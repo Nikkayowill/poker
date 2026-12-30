@@ -3,6 +3,8 @@ import { serverNow } from "@/lib/stackacres/server-clock";
 import { LEGENDS, feedingSpot, legendSpot, onFeedingSpot } from "@/lib/stackacres/fishing-trips";
 import { WAKE_HOUR } from "@/lib/stackacres/clock";
 import { puddlesStanding } from "@/lib/stackacres-td/ambient";
+import { breathShows, fallOf, RAIN_FALL, readSkyKey, sunStrength, type Fall, type Sky } from "@/lib/stackacres-td/sky";
+import { ColdBreath } from "./cold-breath";
 import { drawFeedingWater } from "./feeding-water";
 import { Conversation } from "@/lib/stackacres/talk/conversation";
 import { afterTalk, recall, remember } from "@/lib/stackacres/talk/memory";
@@ -384,6 +386,7 @@ export class TopdownScene extends Phaser.Scene {
   private awaiting: { target: Extract<Target, { kind: "unit" }>; until: number } | null = null;
   private farmerWas: Point = { x: 0, y: 0 };
   private rain!: RainLayer;
+  private breath!: ColdBreath;
   /** A stalk going on across this map, or null. */
   private hunt: HuntGround | null = null;
   /** Today is a rainy one: rain falls outdoors. */
@@ -579,6 +582,9 @@ export class TopdownScene extends Phaser.Scene {
     this.people = new PeopleLife(this, (object) => this.keep(object), STANDING);
     this.livestock = new Livestock(this, (object) => this.keep(object));
     this.rain = new RainLayer(this, (object) => this.keep(object));
+    this.breath = new ColdBreath(this, (object) => this.keep(object));
+    // Frost lies on open grass: where somebody could stand, and not a bed, a path or a roof.
+    this.life.setGrass((x, y) => x >= 0 && y >= 0 && x < this.area.width * this.area.tile && y < this.area.height * this.area.tile && footClear(this.grid, { x, y }) && this.surfaceAt(x, y) === "grass");
     this.walkers = new NpcWalkers(new Map<string, AreaSpecForRoutines>(this.specs), STANDING);
     this.walkers.setHourLength(STACKACRES_HOUR_MS);
     this.walkers.shelvesBare = this.shelvesBare;
@@ -678,7 +684,7 @@ export class TopdownScene extends Phaser.Scene {
       }
     }
     this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.daylight.rainLevel());
-    if (!this.area.indoor) this.life.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.areaName === "empire" ? this.grid : undefined, this.rainy);
+    if (!this.area.indoor) this.life.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.areaName === "empire" ? this.grid : undefined, { rainy: this.rainy, sky: this.sky, season: this.season });
     this.water.update(time, this.reducedMotion, cityView);
     // What he really covered since the last frame, in px a second: the animals go by this. A jump is not a dash.
     const covered = Math.hypot(this.pos.x - this.farmerWas.x, this.pos.y - this.farmerWas.y);
@@ -687,6 +693,12 @@ export class TopdownScene extends Phaser.Scene {
     this.updateLivestock(time, delta, speed);
     this.hunt?.update(time, delta, this.pos, speed, this.daylight.hour(), this.reducedMotion);
     this.rain.update(time, delta, this.cameras.main.worldView, this.reducedMotion, this.puddlesLeft());
+    this.breath.update(
+      time,
+      !this.area.indoor && !this.reducedMotion && this.player.visible && breathShows(this.sky),
+      this.pos,
+      this.facing === "left" ? -1 : this.facing === "right" ? 1 : 0,
+    );
     this.walkers.update(
       time,
       delta,
@@ -764,10 +776,10 @@ export class TopdownScene extends Phaser.Scene {
     this.rainy = rainy;
     // Asleep, the night passes behind a dark screen: the farmer wakes to the day's weather, already there.
     this.daylight?.setRainy(rainy, this.asleep);
-    setAmbienceRain(rainy);
+    setAmbienceRain(this.fallingNow());
     if (!this.booted) return;
     if (this.asleep) this.buildRain();
-    else this.rain.setRaining(rainy);
+    else this.rain.setFall(this.fallNow());
   }
 
   setMillRunning(running: boolean): void {
@@ -816,12 +828,40 @@ export class TopdownScene extends Phaser.Scene {
   private puddlesLeft(): number {
     const hour = this.daylight.hour();
     const today = this.routineDay() - (hour < WAKE_HOUR ? 1 : 0);
-    return puddlesStanding(this.rainy, this.rainyDays.includes(today - 1), hour, WAKE_HOUR);
+    return puddlesStanding(this.rainy && this.sky !== "snow", this.rainyDays.includes(today - 1), hour, WAKE_HOUR);
+  }
+
+  /** The day's sky and season as one word, such as `storm:2`: what the forecast calls today, for the map to show. */
+  setSky(key: string): void {
+    const { sky, season } = readSkyKey(key);
+    if (sky === this.sky && season === this.season) return;
+    this.sky = sky;
+    this.season = season;
+    this.daylight?.setSky(sky, season, this.asleep || !this.booted);
+    this.sunlight?.setSkyStrength(sunStrength(sky, season));
+    setAmbienceRain(this.fallingNow());
+    if (!this.booted) return;
+    if (this.asleep) this.buildRain();
+    else this.rain.setFall(this.fallNow());
+  }
+
+  private sky: Sky = "fair";
+  private season = 0;
+
+  /** What is falling just now. The server says whether it is a wet day; the forecast says what kind. */
+  private fallNow(): Fall | null {
+    return this.rainy ? (fallOf(this.sky) ?? RAIN_FALL) : null;
+  }
+
+  /** The same for the ear. */
+  private fallingNow(): false | "rain" | "storm" | "snow" {
+    if (!this.rainy) return false;
+    return this.sky === "storm" || this.sky === "snow" ? this.sky : "rain";
   }
 
   private buildRain(): void {
     const { width, height, tile, indoor, ambient } = this.area;
-    this.rain.build(this.rainy, indoor, width * tile, height * tile, new Set(ambient.pond.map(([tx, ty]) => `${tx},${ty}`)), tile, (tx, ty) => {
+    this.rain.build(this.fallNow(), indoor, width * tile, height * tile, new Set(ambient.pond.map(([tx, ty]) => `${tx},${ty}`)), tile, (tx, ty) => {
       // Rain stands on bare earth and paving that somebody could walk on, never in a bed or under a wall.
       const at = { x: (tx + 0.5) * tile, y: (ty + 0.5) * tile };
       if (tx < 0 || ty < 0 || tx >= width || ty >= height || !footClear(this.grid, at) || hasSoilTile(this.soilMap, tx, ty)) return false;
@@ -1383,7 +1423,10 @@ export class TopdownScene extends Phaser.Scene {
     this.playerShadow = this.keep(this.add.ellipse(spawn.x + 1, spawn.y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
     this.setPlayerAt(spawn);
     this.resetCamera();
+    this.breath.reset();
     this.daylight.setRainy(this.rainy, true);
+    this.daylight.setSky(this.sky, this.season, true);
+    this.sunlight.setSkyStrength(sunStrength(this.sky, this.season));
     const drawn = new Map(this.propImages.map(({ spec, image }) => [spec, image]));
     this.daylight.build(
       this.area.width * this.area.tile,
@@ -1399,7 +1442,7 @@ export class TopdownScene extends Phaser.Scene {
     );
     this.smoke.build(this.area.emitters);
     this.buildRain();
-    setAmbienceRain(this.rainy);
+    setAmbienceRain(this.fallingNow());
     const furniture = name === "farmhouse" ? this.house.filter(isPlacedInHouse).map(({ kind, tx, ty }) => ({ kind, x: tx * this.area.tile, y: ty * this.area.tile })) : [];
     this.loops.build(this.area.ground === "bakery" ? "bakery" : name, this.propImages, furniture);
     this.life.build(this.area.ambient);

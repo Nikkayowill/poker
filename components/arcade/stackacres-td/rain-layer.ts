@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { puddleOn, showerAt } from "@/lib/stackacres-td/ambient";
 import { easedTowards, WEATHER_TURN_MS } from "@/lib/stackacres-td/daylight";
+import type { Fall } from "@/lib/stackacres-td/sky";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
 
 type Keep = <T extends Phaser.GameObjects.GameObject>(object: T) => T;
@@ -9,10 +10,11 @@ const DROP = "rain-drop";
 const SPLASH = ["rain-splash-0", "rain-splash-1", "rain-splash-2"];
 const DROP_DEPTH = DAYLIGHT_DEPTH - 2;
 const OVERCAST_DEPTH = DAYLIGHT_DEPTH - 3;
-const FALL = 230;
-const DRIFT = -38;
+const FLAKE = ["snow-flake-0", "snow-flake-1"];
+/** How far a snowflake wanders from side to side as it falls, in pixels, and how long one sway takes. */
+const FLAKE_SWAY = { px: 5, ms: 2600 };
 const VIEW_PER_DROP = 360;
-const MAX_DROPS = 320;
+const MAX_DROPS = 480;
 const SPLASH_FRAME_MS = 70;
 
 const DROP_ROWS = [0.2, 0.36, 0.52, 0.66, 0.8, 0.9];
@@ -57,6 +59,8 @@ interface Drop {
   y: number;
   land: number;
   speed: number;
+  /** Where in its sway a snowflake is. Rain has none. */
+  phase: number;
 }
 
 interface Splash {
@@ -72,7 +76,10 @@ export class RainLayer {
   private overcast: Phaser.GameObjects.Rectangle | null = null;
   /** Outdoors, where rain can fall at all. */
   private outdoors = false;
-  private raining = false;
+  /** What is falling, or meant to be. `null` is a dry sky. */
+  private fall: Fall | null = null;
+  /** What was last falling, so that it can thin away as itself once the sky has cleared. */
+  private falling: Fall | null = null;
   /** How far the rain has come on, from 0 to 1. Everything here fades with it. */
   private wet = 0;
   private size = { w: 0, h: 0 };
@@ -90,79 +97,102 @@ export class RainLayer {
     private readonly keep: Keep,
   ) {}
 
-  /** `water` is the area's open water, as "tx,ty" tiles of `tile` pixels. */
-  build(rainy: boolean, indoor: boolean, mapWidth: number, mapHeight: number, water: ReadonlySet<string> = new Set(), tile = 16, pools: (tx: number, ty: number) => boolean = () => false): void {
+  /** `fall` is what the sky is dropping, if anything. `water` is the area's open water, as "tx,ty" tiles of `tile`
+   *  pixels. */
+  build(fall: Fall | null, indoor: boolean, mapWidth: number, mapHeight: number, water: ReadonlySet<string> = new Set(), tile = 16, pools: (tx: number, ty: number) => boolean = () => false): void {
     this.clear();
     this.pools = pools;
     this.water = water;
     this.tile = tile;
     this.outdoors = !indoor;
     this.size = { w: mapWidth, h: mapHeight };
-    this.raining = rainy && this.outdoors;
+    this.fall = this.outdoors ? fall : null;
+    this.falling = this.fall;
     // Walking into a place where it is already raining, the rain is simply there.
-    this.wet = this.raining ? 1 : 0;
+    this.wet = this.fall ? 1 : 0;
   }
 
-  /** The weather turning while the farmer stands in it: rain comes on, or clears, over a few seconds. */
-  setRaining(rainy: boolean): void {
-    this.raining = rainy && this.outdoors;
+  /** The weather turning while the farmer stands in it: rain or snow comes on, or clears, over a few seconds. */
+  setFall(fall: Fall | null): void {
+    this.fall = this.outdoors ? fall : null;
+    if (!this.fall) return;
+    // Rain turning to snow, or a shower into a storm: what is in the air is swapped for the new kind.
+    if (this.falling && this.falling !== this.fall) {
+      for (const drop of this.drops) drop.image.destroy();
+      this.drops = [];
+    }
+    this.falling = this.fall;
   }
 
   /** `damp` is how much water yesterday's rain has left standing, from 0 to 1: puddles outlast the rain that made
    *  them. */
   update(time: number, delta: number, view: Phaser.Geom.Rectangle, reducedMotion: boolean, damp = 0): void {
-    if (this.wet !== (this.raining ? 1 : 0)) {
-      this.wet = reducedMotion ? (this.raining ? 1 : 0) : easedTowards(this.wet, this.raining, Math.min(delta, 100), WEATHER_TURN_MS);
+    const on = this.fall !== null;
+    if (this.wet !== (on ? 1 : 0)) {
+      this.wet = reducedMotion ? (on ? 1 : 0) : easedTowards(this.wet, on, Math.min(delta, 100), WEATHER_TURN_MS);
     }
-    const standing = this.outdoors ? Math.max(this.wet, damp) : 0;
-    if (standing <= 0) {
-      if (this.overcast || this.puddles.size > 0) this.clearAll();
-      this.standing = 0;
+    const fall = this.falling;
+    const falling = this.wet > 0 && fall !== null;
+    // Rain lies in puddles while it falls; snow lies nowhere. Either way yesterday's may still be drying.
+    const standing = this.outdoors ? Math.max(fall?.puddles ? this.wet : 0, damp) : 0;
+    if (!falling && standing <= 0) {
+      if (this.overcast || this.puddles.size > 0 || this.drops.length > 0) this.clearAll();
       return;
     }
     this.ensureTextures();
-    this.layPuddles(view, standing);
-    if (standing !== this.standing) {
-      this.standing = standing;
-      for (const puddle of this.puddles.values()) puddle?.setAlpha(standing);
+    if (standing <= 0) {
+      if (this.puddles.size > 0) this.clearPuddles();
+    } else {
+      this.layPuddles(view, standing);
+      if (standing !== this.standing) {
+        this.standing = standing;
+        for (const puddle of this.puddles.values()) puddle?.setAlpha(standing);
+      }
     }
     this.playSplashes(time);
-    if (this.wet <= 0) {
+    if (falling) {
+      this.fallDrops(time, delta, view, reducedMotion, fall);
+    } else if (this.overcast) {
       // Dry overhead, wet underfoot.
-      if (this.overcast) {
-        this.overcast.destroy();
-        this.overcast = null;
-        for (const drop of this.drops) drop.image.destroy();
-        this.drops = [];
-      }
-      return;
+      this.overcast.destroy();
+      this.overcast = null;
+      for (const drop of this.drops) drop.image.destroy();
+      this.drops = [];
     }
+  }
+
+  /** The cloud over the map and whatever comes out of it. */
+  private fallDrops(time: number, delta: number, view: Phaser.Geom.Rectangle, reducedMotion: boolean, fall: Fall): void {
     this.overcast ??= this.keep(
       this.scene.add
-        .rectangle(-160, -160, this.size.w + 320, this.size.h + 320, 0x34465e, 0.2)
+        .rectangle(-160, -160, this.size.w + 320, this.size.h + 320, 0x34465e)
         .setOrigin(0, 0)
         .setDepth(OVERCAST_DEPTH),
     );
-    this.overcast.setAlpha(this.wet);
+    this.overcast.setAlpha(this.wet * fall.cloud);
     if (reducedMotion) {
       for (const drop of this.drops) drop.image.destroy();
       this.drops = [];
       return;
     }
-    const want = Math.round(Math.min(MAX_DROPS, (view.width * view.height) / VIEW_PER_DROP) * this.wet * showerAt(time));
-    while (this.drops.length < want) this.drops.push(this.spawn(view, true));
+    const snow = fall.kind === "snow";
+    // Snow does not come in waves: it settles in and keeps on.
+    const strength = this.wet * fall.density * (snow ? 1 : showerAt(time));
+    const want = Math.round(Math.min(MAX_DROPS, ((view.width * view.height) / VIEW_PER_DROP) * strength));
+    while (this.drops.length < want) this.drops.push(this.spawn(view, true, fall));
     while (this.drops.length > want) this.drops.pop()?.image.destroy();
 
     const dt = Math.min(delta, 100) / 1000;
     for (const drop of this.drops) {
       drop.y += drop.speed * dt;
-      drop.x += DRIFT * (drop.speed / FALL) * dt;
+      drop.x += fall.slant * drop.speed * dt;
       const off = drop.x < view.x - 40 || drop.x > view.right + 40 || drop.y < view.y - 80;
       if (drop.y >= drop.land || off) {
-        if (!off && drop.land < view.bottom) this.splash(drop.x, drop.land, time);
-        this.respawn(drop, view);
+        if (!off && !snow && drop.land < view.bottom) this.splash(drop.x, drop.land, time);
+        this.respawn(drop, view, false, fall);
       }
-      drop.image.setPosition(Math.round(drop.x), Math.round(drop.y));
+      const sway = snow ? Math.sin(time / FLAKE_SWAY.ms + drop.phase) * FLAKE_SWAY.px : 0;
+      drop.image.setPosition(Math.round(drop.x + sway), Math.round(drop.y));
     }
   }
 
@@ -230,21 +260,28 @@ export class RainLayer {
     if (this.wet >= 0.5 || this.inPuddle(x, y)) this.splash(x, y + 1, time);
   }
 
-  private spawn(view: Phaser.Geom.Rectangle, anywhere: boolean): Drop {
-    const image = this.keep(this.scene.add.image(0, 0, DROP).setOrigin(0.5, 1).setDepth(DROP_DEPTH));
-    image.setRotation(Math.atan2(-DRIFT, FALL));
-    const drop: Drop = { image, x: 0, y: 0, land: 0, speed: FALL };
-    this.respawn(drop, view, anywhere);
+  private spawn(view: Phaser.Geom.Rectangle, anywhere: boolean, fall: Fall): Drop {
+    const snow = fall.kind === "snow";
+    const image = this.keep(
+      this.scene.add
+        .image(0, 0, snow ? FLAKE[Math.random() < 0.3 ? 1 : 0] : DROP)
+        .setOrigin(0.5, 1)
+        .setDepth(DROP_DEPTH),
+    );
+    // A raindrop is a streak along the way it falls. A flake is a dot.
+    if (!snow) image.setRotation(Math.atan(-fall.slant));
+    const drop: Drop = { image, x: 0, y: 0, land: 0, speed: fall.speed, phase: Math.random() * Math.PI * 2 };
+    this.respawn(drop, view, anywhere, fall);
     return drop;
   }
 
-  private respawn(drop: Drop, view: Phaser.Geom.Rectangle, anywhere = false): void {
-    drop.speed = FALL * (0.85 + Math.random() * 0.3);
+  private respawn(drop: Drop, view: Phaser.Geom.Rectangle, anywhere: boolean, fall: Fall): void {
+    drop.speed = fall.speed * (0.85 + Math.random() * 0.3);
     drop.land = view.y + Math.random() * (view.height + 24);
     drop.y = anywhere ? view.y + Math.random() * view.height - 20 : view.y - 10 - Math.random() * 40;
     drop.x = view.x + Math.random() * (view.width + 40);
     if (drop.y > drop.land) drop.y = drop.land - 20;
-    drop.image.setAlpha(0.55 + Math.random() * 0.35);
+    drop.image.setAlpha(fall.kind === "snow" ? 0.7 + Math.random() * 0.3 : 0.55 + Math.random() * 0.35);
   }
 
   private splash(x: number, y: number, time: number): void {
@@ -279,7 +316,8 @@ export class RainLayer {
 
   private clear(): void {
     this.clearAll();
-    this.raining = false;
+    this.fall = null;
+    this.falling = null;
     this.wet = 0;
   }
 
@@ -296,6 +334,15 @@ export class RainLayer {
         canvas.refresh();
       }
     }
+    FLAKE.forEach((key, i) => {
+      if (textures.exists(key)) return;
+      const canvas = textures.createCanvas(key, i + 1, i + 1);
+      if (!canvas) return;
+      const ctx = canvas.getContext();
+      ctx.fillStyle = "rgba(246, 250, 255, 0.95)";
+      ctx.fillRect(0, 0, i + 1, i + 1);
+      canvas.refresh();
+    });
     this.stamp(SPLASH, SPLASH_ROWS);
     this.stamp(RING, RING_ROWS);
     PUDDLE.forEach((key, i) => {

@@ -385,6 +385,9 @@ export interface StackAcresWorldProps extends StackAcresWorldCallbacks {
   millRunning: boolean;
   rainy: boolean;
   rainyDays: readonly number[];
+  /** What the forecast calls today and the season, as one word such as `storm:2` (see `lib/stackacres-td/sky.ts`).
+   *  Only for how the day looks and sounds. Left out, it is a fair spring day. */
+  sky?: string;
   handHired: boolean;
   greenhouse: GreenhouseSite | null;
   greenhouseGhost: GreenhouseGhost | null;

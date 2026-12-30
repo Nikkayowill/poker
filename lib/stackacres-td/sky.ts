@@ -1,0 +1,143 @@
+/**
+ * How the day's forecast looks on the map. The forecast itself (rain, temperature, storms, frost, heatwaves, the four
+ * seasons) is worked out in `lib/stackacres/weather.ts` and already decides how crops fare; nothing here changes it.
+ * This only says what the player sees of it.
+ */
+
+import type { Daylight } from "./daylight";
+
+/** What is falling or hanging over the valley today. Snow is rain on a day at or below freezing. */
+export type Sky = "fair" | "rain" | "storm" | "snow" | "frost" | "heat";
+
+export interface Forecast {
+  temperature: number;
+  condition: string;
+}
+
+/** The sky for a day, from whether the server says it rains and what the forecast calls it. */
+export function skyOf(rainy: boolean, { temperature, condition }: Forecast): Sky {
+  if (rainy) return condition === "Storm" ? "storm" : temperature <= 0 ? "snow" : "rain";
+  if (condition === "Frost") return "frost";
+  if (condition === "Heatwave") return "heat";
+  return "fair";
+}
+
+const SKIES: readonly Sky[] = ["fair", "rain", "storm", "snow", "frost", "heat"];
+
+/** The sky and season as one word for the map, such as `storm:2`, and back again. Anything unknown is a fair spring. */
+export function skyKey(sky: Sky, season: number): string {
+  return `${sky}:${season}`;
+}
+
+export function readSkyKey(key: string): { sky: Sky; season: number } {
+  const [sky, season] = key.split(":");
+  const index = Number(season);
+  return {
+    sky: (SKIES as readonly string[]).includes(sky) ? (sky as Sky) : "fair",
+    season: Number.isInteger(index) && index >= 0 && index <= 3 ? index : 0,
+  };
+}
+
+/** What falls from each sky, if anything. */
+export interface Fall {
+  kind: "rain" | "snow";
+  /** How many drops there are beside ordinary rain. */
+  density: number;
+  /** How fast they come down, in map pixels a second. */
+  speed: number;
+  /** How far they are blown sideways for each pixel fallen. */
+  slant: number;
+  /** How dark the cloud is, as the alpha of the grey laid over the map. */
+  cloud: number;
+  /** Rain lies in puddles; snow does not. */
+  puddles: boolean;
+}
+
+export const RAIN_FALL: Fall = { kind: "rain", density: 1, speed: 230, slant: -0.165, cloud: 0.2, puddles: true };
+
+export function fallOf(sky: Sky): Fall | null {
+  if (sky === "rain") return RAIN_FALL;
+  // A storm drives harder and at more of a slant, under a darker sky.
+  if (sky === "storm") return { kind: "rain", density: 1.5, speed: 300, slant: -0.36, cloud: 0.3, puddles: true };
+  // Snow comes down slowly and nearly straight, under a pale sky.
+  if (sky === "snow") return { kind: "snow", density: 0.85, speed: 34, slant: -0.25, cloud: 0.1, puddles: false };
+  return null;
+}
+
+export type Grade = Pick<Daylight, "r" | "g" | "b">;
+
+export const NO_GRADE: Grade = { r: 1, g: 1, b: 1 };
+
+/**
+ * The cast each season gives the light outdoors: a few parts in a hundred and no more, so the same yard reads warmer
+ * in autumn and colder in winter without looking filtered.
+ */
+const SEASON_GRADE: readonly Grade[] = [
+  NO_GRADE,
+  { r: 1, g: 0.99, b: 0.96 },
+  { r: 1, g: 0.965, b: 0.91 },
+  { r: 0.95, g: 0.98, b: 1 },
+];
+
+/** What a sky adds to that: hard light in a heatwave, a thin cold light over frost and under snow, dusk under a storm. */
+const SKY_GRADE: Readonly<Record<Sky, Grade>> = {
+  fair: NO_GRADE,
+  rain: NO_GRADE,
+  storm: { r: 0.9, g: 0.91, b: 0.95 },
+  snow: { r: 1.06, g: 1.07, b: 1.1 },
+  frost: { r: 0.96, g: 0.99, b: 1 },
+  heat: { r: 1, g: 0.965, b: 0.89 },
+};
+
+/** The cast of this sky in this season, as what each channel of the light is multiplied by. */
+export function gradeOf(sky: Sky, season: number): Grade {
+  const of = SEASON_GRADE[season] ?? NO_GRADE;
+  const by = SKY_GRADE[sky];
+  return { r: of.r * by.r, g: of.g * by.g, b: of.b * by.b };
+}
+
+/** Part of the way from one cast to another, for a sky that turns over a few seconds. */
+export function mixGrade(from: Grade, to: Grade, t: number): Grade {
+  const mix = (a: number, b: number) => a + (b - a) * t;
+  return { r: mix(from.r, to.r), g: mix(from.g, to.g), b: mix(from.b, to.b) };
+}
+
+/** A light with a cast laid on it. No channel is pushed past white. */
+export function castOn(light: Daylight, grade: Grade): Daylight {
+  return {
+    r: Math.min(1, light.r * grade.r),
+    g: Math.min(1, light.g * grade.g),
+    b: Math.min(1, light.b * grade.b),
+    lamps: light.lamps,
+  };
+}
+
+/** The light outdoors under this sky in this season. No channel is pushed past white. */
+export function gradedLight(light: Daylight, sky: Sky, season: number): Daylight {
+  return castOn(light, gradeOf(sky, season));
+}
+
+/** How strong the sun's shafts are beside a fair day: hard in a heatwave, thin in winter. */
+export function sunStrength(sky: Sky, season: number): number {
+  return (sky === "heat" ? 1.35 : 1) * (season === 3 ? 0.7 : 1);
+}
+
+/** How often leaves come down beside spring: autumn sheds, and in winter there are few left to fall. */
+export function leafFallRate(season: number): number {
+  return [1, 1, 3, 0.3][season] ?? 1;
+}
+
+/** Whether frost lies on the grass at this hour: on a frosty or snowy day, from before dawn until mid-morning. */
+export function frostLying(sky: Sky, hour: number): number {
+  if (sky !== "frost" && sky !== "snow") return 0;
+  const h = ((hour % 24) + 24) % 24;
+  if (h >= 4 && h < 8.5) return 1;
+  if (h >= 8.5 && h < 10) return 1 - (h - 8.5) / 1.5;
+  if (h >= 3 && h < 4) return h - 3;
+  return 0;
+}
+
+/** Whether breath shows in the air: on any day cold enough for frost or snow. */
+export function breathShows(sky: Sky): boolean {
+  return sky === "frost" || sky === "snow";
+}

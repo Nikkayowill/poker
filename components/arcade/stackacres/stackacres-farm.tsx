@@ -271,6 +271,7 @@ import { stackacresStockNoun } from "@/lib/stackacres/catalogue";
 import { herdAwayLine } from "@/lib/stackacres/herd-risk";
 import { unitName } from "@/lib/stackacres/barn";
 import { calendar, regions } from "@/lib/stackacres/regional";
+import { skyKey, skyOf } from "@/lib/stackacres-td/sky";
 import type { GroceryView } from "@/lib/stackacres/grocery";
 import type { Venue } from "@/lib/stackacres/restaurant-menu";
 import type { RestaurantView } from "@/lib/stackacres/restaurant";
@@ -2662,6 +2663,7 @@ function StackAcresFarmScreen({
               millRunning={millMachine?.status === "working" && millMachine.readyAt !== null}
               rainy={rainy}
               rainyDays={rainyDays}
+              sky={skyKey(skyOf(rainy, forecast(profile?.id ?? "", growDay)), calendar(growDay).season)}
               revival={revival}
               onSignpostTap={onWorldSignpostTap}
               rayLetter={firstDays.letterOnStep}

@@ -151,28 +151,41 @@ export function roomMusicGain(room: SoundRoom): number {
 
 export const SPEAKER_DUCK = { depth: 0.5, backMs: 900 } as const;
 
-export function roomMix(room: SoundRoom, tod: AmbienceTimeOfDay, rainy = false): AmbienceMix {
+/** What is coming down, for the ear: nothing, ordinary rain (`true` means the same), a storm, or snow. */
+export type Falling = boolean | "rain" | "storm" | "snow";
+
+/** How much closer together a storm's drops come than a shower's. */
+const STORM_GAP = 0.6;
+
+export function roomMix(room: SoundRoom, tod: AmbienceTimeOfDay, falling: Falling = false): AmbienceMix {
   if (room !== "outdoors") return SILENT;
   const mix = ambienceMix(tod);
-  return rainy ? { ...mix, insects: 0 } : mix;
+  return falling ? { ...mix, insects: 0 } : mix;
 }
 
-export function roomCues(room: SoundRoom, tod: AmbienceTimeOfDay, rainy = false): AmbienceCue[] {
-  if (room === "outdoors") return rainy ? rainCues(tod) : ambienceCues(tod);
+export function roomCues(room: SoundRoom, tod: AmbienceTimeOfDay, falling: Falling = false): AmbienceCue[] {
+  if (room === "outdoors") return falling ? fallCues(tod, falling) : ambienceCues(tod);
   const own: AmbienceCue[] = room === "grocery" ? [{ cue: "fridge-hum", minGapMs: 14_000, maxGapMs: 32_000, gain: 0.5 }] : [];
-  // A drip off the eaves, so a wet day is still heard from inside. The grocery's flat roof keeps it out.
-  return rainy && room !== "grocery" ? [...own, { cue: "water-drop", minGapMs: 900, maxGapMs: 2_800, gain: 0.14 }] : own;
+  // A drip off the eaves, so a wet day is still heard from inside. The grocery's flat roof keeps it out, and snow
+  // does not drip.
+  if (!falling || falling === "snow" || room === "grocery") return own;
+  const gap = falling === "storm" ? STORM_GAP : 1;
+  return [...own, { cue: "water-drop", minGapMs: 900 * gap, maxGapMs: 2_800 * gap, gain: 0.14 }];
 }
 
 /** Sounds with no place in the rain: the singers shelter. */
 const QUIET_IN_RAIN: ReadonlySet<AmbienceCueName> = new Set(["bird-high", "bird-low", "crow-caw", "pigeon-coo", "cricket", "owl-hoot", "water-drop"]);
 
 /** Rain as separate drops, two streams of them so they never fall into step. No noise bed: see the top of this file. */
-function rainCues(tod: AmbienceTimeOfDay): AmbienceCue[] {
+function fallCues(tod: AmbienceTimeOfDay, falling: Falling): AmbienceCue[] {
+  const sheltered = ambienceCues(tod).filter((cue) => !QUIET_IN_RAIN.has(cue.cue));
+  // Snow makes no sound of its own: the birds are in and nothing takes their place.
+  if (falling === "snow") return sheltered;
+  const gap = falling === "storm" ? STORM_GAP : 1;
   return [
-    ...ambienceCues(tod).filter((cue) => !QUIET_IN_RAIN.has(cue.cue)),
-    { cue: "water-drop", minGapMs: 260, maxGapMs: 620, gain: 0.3 },
-    { cue: "water-drop", minGapMs: 340, maxGapMs: 900, gain: 0.2 },
+    ...sheltered,
+    { cue: "water-drop", minGapMs: 260 * gap, maxGapMs: 620 * gap, gain: 0.3 },
+    { cue: "water-drop", minGapMs: 340 * gap, maxGapMs: 900 * gap, gain: 0.2 },
   ];
 }
 

@@ -20,6 +20,7 @@ import { footClear, wildlifeStep, type Grid, type Point } from "@/lib/stackacres
 import { gustAt } from "@/lib/stackacres-td/wind";
 import { fishFrame as catchFrame } from "@/lib/stackacres-td/fish-catch";
 import { easedTowards } from "@/lib/stackacres-td/daylight";
+import { frostLying, leafFallRate, type Sky } from "@/lib/stackacres-td/sky";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
 import { newHeading, turned, type Heading } from "@/lib/stackacres/quarry-view";
@@ -55,6 +56,11 @@ const MIST_ALPHA = 0.5;
 const MIST_RETRY_MS = 600;
 const MIST_DRIFT = 5;
 const MIST_LIFE_MS = [9_000, 15_000] as const;
+const FROST_GLINTS = 26;
+const FROST_ALPHA = 0.9;
+const FROST_LIFE_MS = [1_400, 3_600] as const;
+/** On the grass and under everything that stands on it. */
+const FROST_DEPTH = -4.4;
 /** The fish shadows in the water: how big, and how many swim together. */
 const SHOALS = [
   { size: 0.55, count: 3 },
@@ -113,6 +119,9 @@ export class AmbientLife {
   private mist: { image: Phaser.GameObjects.Image; x: number; y: number; born: number; life: number }[] = [];
   /** How far out the butterflies, the dragonfly and the fireflies are, from 0 to 1. */
   private fliers = { butterflies: 0, dragonfly: 0, fireflies: 0 };
+  private frost: { image: Phaser.GameObjects.Rectangle; born: number; life: number }[] = [];
+  /** How often leaves come down beside an ordinary day: more in autumn, few in winter. */
+  private leafRate = 1;
   private wildlifeShown = true;
   private lastTime = 0;
 
@@ -136,18 +145,36 @@ export class AmbientLife {
     this.leaves = [];
     this.wildlife = [];
     this.mist = [];
+    this.frost = [];
     this.fliers = { butterflies: 0, dragonfly: 0, fireflies: 0 };
   }
+
+  /** How to tell grass from a path, a roof or water: only the map knows what is underfoot. */
+  setGrass(grassAt: (x: number, y: number) => boolean): void {
+    this.grassAt = grassAt;
+  }
+
+  private grassAt: (x: number, y: number) => boolean = () => false;
 
   /** The passing animals keep out of the way of a hunt, so the band is the only one about. */
   setWildlifeShown(on: boolean): void {
     this.wildlifeShown = on;
   }
 
-  update(time: number, hour: number, reducedMotion: boolean, view: Phaser.Geom.Rectangle, field?: Grid, rainy = false): void {
+  /** `weather` is the day's: whether anything is falling, what the forecast calls it, and the season. */
+  update(
+    time: number,
+    hour: number,
+    reducedMotion: boolean,
+    view: Phaser.Geom.Rectangle,
+    field?: Grid,
+    weather: { rainy: boolean; sky: Sky; season: number } = { rainy: false, sky: "fair", season: 0 },
+  ): void {
     const delta = Math.min(100, time - this.lastTime);
     this.lastTime = time;
-    const active = reducedMotion ? new Set() : activeCritters(hour, rainy);
+    const { rainy, sky, season } = weather;
+    const active = reducedMotion ? new Set() : activeCritters(hour, rainy, season);
+    this.leafRate = leafFallRate(season);
 
     this.updateButterflies(time, delta, active.has("butterflies"), view);
     this.updateDragonfly(time, delta, active.has("dragonfly"), view);
@@ -157,6 +184,7 @@ export class AmbientLife {
     this.updateShoals(time, delta, !reducedMotion, view);
     this.updateLeaves(time, active.has("leaves"), view);
     this.updateMist(time, delta, reducedMotion ? 0 : mistAt(hour, rainy), view);
+    this.updateFrost(time, frostLying(sky, hour), reducedMotion, view);
     if (field) this.updateWildlife(time, delta, reducedMotion, field);
   }
 
@@ -367,6 +395,35 @@ export class AmbientLife {
     }
   }
 
+  /** Frost on the grass of a cold morning: points of white that catch the light and let it go, each in its own time.
+   *  They are still enough to stay with reduced motion, where they simply lie lit. */
+  private updateFrost(time: number, lying: number, reducedMotion: boolean, view: Phaser.Geom.Rectangle): void {
+    if (lying <= 0) {
+      for (const glint of this.frost) glint.image.setVisible(false);
+      return;
+    }
+    if (this.frost.length === 0) {
+      for (let i = 0; i < FROST_GLINTS; i++) {
+        const image = this.keep(this.scene.add.rectangle(0, 0, 1, 1, 0xf2f8ff).setDepth(FROST_DEPTH).setAlpha(0));
+        this.frost.push({ image, born: time - i * 200, life: 1 });
+      }
+    }
+    for (const glint of this.frost) {
+      if (time - glint.born >= glint.life) {
+        // Somewhere in view, kept only if it is grass: a miss waits out a short life unseen and tries again.
+        const x = Math.floor(view.x + Math.random() * view.width);
+        const y = Math.floor(view.y + Math.random() * view.height);
+        const onGrass = this.grassAt(x, y);
+        glint.image.setPosition(x, y).setVisible(onGrass);
+        glint.life = onGrass ? between(FROST_LIFE_MS, Math.random) : 300;
+        glint.born = time;
+      }
+      if (!glint.image.visible) continue;
+      const lit = reducedMotion ? 0.6 : wispAlpha(time - glint.born, glint.life);
+      glint.image.setAlpha(FROST_ALPHA * lying * lit);
+    }
+  }
+
   private ensureMistTexture(): void {
     if (this.scene.textures.exists(MIST)) return;
     const canvas = this.scene.textures.createCanvas(MIST, MIST_W, MIST_H);
@@ -500,7 +557,7 @@ export class AmbientLife {
     if (!on || time < this.nextLeaf || this.leaves.length >= MAX_LEAVES) return;
     const near = this.canopies.filter((c) => c.x > view.x - 24 && c.x < view.right + 24 && c.y > view.y - 24 && c.y < view.bottom + 24);
     if (near.length === 0) {
-      this.nextLeaf = time + between(LEAF_EVERY, Math.random);
+      this.nextLeaf = time + between(LEAF_EVERY, Math.random) / this.leafRate;
       return;
     }
     const canopy = near[Math.floor(Math.random() * near.length)];
@@ -509,6 +566,6 @@ export class AmbientLife {
     const image = this.keep(this.scene.add.image(x, y, CRITTERS, "leaf_0").setOrigin(0, 0).setDepth(canopy.y + 28));
     this.leaves.push({ image, x, y, drop: 16 + Math.round(Math.random() * 14), born: time });
     const gusty = gustAt(time, canopy.x) > 0.5;
-    this.nextLeaf = time + between(LEAF_EVERY, Math.random) * (gusty ? 0.35 : 1);
+    this.nextLeaf = time + (between(LEAF_EVERY, Math.random) * (gusty ? 0.35 : 1)) / this.leafRate;
   }
 }

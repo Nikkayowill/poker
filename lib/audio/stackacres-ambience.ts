@@ -10,6 +10,7 @@ import {
   type AmbienceCueName,
   type AmbienceTimeOfDay,
   type SoundRoom,
+  type Falling,
 } from "@/lib/stackacres/ambience-plan";
 import { RandomWalk, noiseSource, playVoice, type SynthVoice } from "./synth-voices";
 import { respectSilentSwitch } from "./audio-session";
@@ -146,7 +147,7 @@ class Ambience {
   private tod: AmbienceTimeOfDay = "day";
   private room: SoundRoom = "outdoors";
   private riverUnlocked = false;
-  private rainy = false;
+  private rainy: Falling = false;
   private lastPlayed = new Map<string, number>();
   private herd: Partial<Record<SampleName, number>> = {};
   private muted = false;
@@ -392,7 +393,7 @@ class Ambience {
     if (ctx && this.riverBed) rampTo(this.riverBed.gain.gain, roomRiverGain(room, this.riverUnlocked), ctx.currentTime, ROOM_FADE_S);
   }
 
-  setRain(rainy: boolean): void {
+  setRain(rainy: Falling): void {
     if (rainy === this.rainy) return;
     this.rainy = rainy;
     this.applyPlan();
@@ -658,7 +659,8 @@ export function setAmbienceHerd(herd: { hen?: number; pig?: number; cattle?: num
   ambience.setHerd(herd);
 }
 
-export function setAmbienceRain(rainy: boolean): void {
+/** What is falling outside, if anything: `true` or "rain", "storm" or "snow". */
+export function setAmbienceRain(rainy: Falling): void {
   ambience.setRain(rainy);
 }
 

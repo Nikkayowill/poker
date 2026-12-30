@@ -51,3 +51,30 @@ describe("a rainy day", () => {
     expect(roomCues("house", "day")).toEqual([]);
   });
 });
+
+describe("a storm and a snowfall", () => {
+  const drops = (cues: ReturnType<typeof roomCues>) => cues.filter((cue) => cue.cue === "water-drop");
+
+  it("says rain the same way whether it is called true or rain", () => {
+    expect(roomCues("outdoors", "day", "rain")).toEqual(roomCues("outdoors", "day", true));
+  });
+
+  it("drips faster in a storm, outdoors and in, and no louder", () => {
+    const rain = drops(roomCues("outdoors", "day", "rain"));
+    const storm = drops(roomCues("outdoors", "day", "storm"));
+    expect(storm).toHaveLength(rain.length);
+    storm.forEach((cue, i) => {
+      expect(cue.maxGapMs).toBeLessThan(rain[i].maxGapMs);
+      expect(cue.gain).toBe(rain[i].gain);
+    });
+    expect(drops(roomCues("house", "day", "storm"))[0].maxGapMs).toBeLessThan(drops(roomCues("house", "day", "rain"))[0].maxGapMs);
+  });
+
+  it("falls without a sound when it is snow, with the birds still in", () => {
+    const snow = roomCues("outdoors", "day", "snow");
+    expect(drops(snow)).toHaveLength(0);
+    for (const quiet of ["bird-high", "bird-low", "crow-caw", "pigeon-coo"]) expect(snow.map((cue) => cue.cue)).not.toContain(quiet);
+    expect(roomCues("house", "day", "snow")).toEqual([]);
+    expect(roomMix("outdoors", "night", "snow").insects).toBe(0);
+  });
+});

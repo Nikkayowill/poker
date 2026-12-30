@@ -25,6 +25,13 @@ How the farm should look and move. Sources and export steps are in [the art pipe
 - A game day is 15 real minutes, so players see every change of light and weather happen. Nothing may snap:
   weather turns over `WEATHER_TURN_MS`, and the hour-to-colour keys are eased.
 
+## Weather and seasons
+
+- The map draws the forecast the rules already made. It never invents weather, and nothing drawn changes a crop.
+- A sky is one of fair, rain, storm, snow, frost or heat (`sky.ts`). Each differs in something a player can name:
+  how hard it falls, whether it lies, what the light does.
+- A season is a cast on the light of a few parts in a hundred, never a filter you would notice on its own.
+
 ## Movement
 
 - Ambient motion is small, slow and out of step: seed phases from position, not one shared timer.

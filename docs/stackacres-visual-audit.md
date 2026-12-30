@@ -66,6 +66,23 @@ the "turn sideways" screen, which is the designed portrait behaviour. No page er
 Lit windows are cut away behind people and fade with a see-through house. Player-placed lamp posts, lanterns and
 fires get the same ground pool, and it goes when the piece is moved or stored.
 
+### The forecast, shown
+
+The game already works out a forecast for every day (`lib/stackacres/weather.ts`): four seasons of 14 days, a
+temperature, and a condition of Fair, Rain, Storm, Frost or Heatwave. It decides how crops fare and it is printed in
+the forecast table. The map showed none of it except "rain or not". Nothing below changes a rule; it only draws what
+was already true (`lib/stackacres-td/sky.ts`).
+
+| The forecast says | The map now shows |
+|---|---|
+| Storm | Half again as many drops, faster and at twice the slant, under a darker sky. Drips come closer together |
+| Rain at or below 0°C | Snow: slow, pale flakes that sway as they fall, no splashes and no puddles, and no dripping sound |
+| Frost | Points of frost that glint on open grass from before dawn to mid-morning, and the farmer's breath shows |
+| Heatwave | Harder sun shafts and a slightly warmer, harder light |
+| Autumn, winter, summer | A cast on the outdoor light of a few parts in a hundred: warm in autumn, cold in winter. Leaves fall three times as often in autumn and rarely in winter. No butterflies, dragonflies or fireflies in winter |
+
+The trees stay green and no snow lies on the ground in winter: that needs seasonal art, which is not in the clone.
+
 ## Before and after
 
 Each picture has `main` on top and this branch below, at 932×430.

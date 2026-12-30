@@ -60,6 +60,7 @@ export class SunlightLayer {
   private lastTime = 0;
   private indoor = false;
   private rayStrength = 1;
+  private skyStrength = 1;
   private readonly webgl: boolean;
 
   constructor(
@@ -129,6 +130,11 @@ export class SunlightLayer {
     this.canopies.push({ lit, canopy });
   }
 
+  /** How hard the sun is today beside a fair day: a heatwave's shafts are heavy, a winter's thin. */
+  setSkyStrength(strength: number): void {
+    this.skyStrength = strength;
+  }
+
   /** `overcast` is how far rain has come on, from 0 to 1: at 1 there are no shafts and no lit treetops, only the
    *  cloud shade, moving. */
   update(timeMs: number, hour: number, reducedMotion: boolean, view: Phaser.Geom.Rectangle, overcast = 0): void {
@@ -158,7 +164,7 @@ export class SunlightLayer {
       const sway = Math.sin(t / 7.3 + ray.phase * 2) * viewW * 0.02;
       ray.image.setPosition(screenLeft + at * viewW + sway, screenTop - viewH * 0.04);
       ray.image.setDisplaySize(viewW * width, viewH * 1.3);
-      ray.image.setAlpha(RAY_ALPHA * this.sun.rays * ray.weight * breath * shine * this.rayStrength);
+      ray.image.setAlpha(Math.min(1, RAY_ALPHA * this.sun.rays * ray.weight * breath * shine * this.rayStrength * this.skyStrength));
     });
     const jumped = Math.hypot(view.centerX - this.viewCentre.x, view.centerY - this.viewCentre.y) > view.width;
     this.viewCentre = { x: view.centerX, y: view.centerY };

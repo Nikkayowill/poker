@@ -12,6 +12,18 @@ describe("who is out", () => {
   });
 });
 
+describe("who is out in winter", () => {
+  it("has no butterflies, dragonflies or fireflies, and keeps the birds and the fish", () => {
+    const day = activeCritters(12, false, 3);
+    expect(day.has("butterflies")).toBe(false);
+    expect(day.has("dragonfly")).toBe(false);
+    expect(day.has("birds")).toBe(true);
+    expect(day.has("fish")).toBe(true);
+    expect(activeCritters(23, false, 3).has("fireflies")).toBe(false);
+    expect(activeCritters(23, false, 1).has("fireflies")).toBe(true);
+  });
+});
+
 describe("moths at a lamp", () => {
   it("stay near the bulb and keep moving", () => {
     const spots = Array.from({ length: 400 }, (_, i) => mothAt(3.1, i * 50));

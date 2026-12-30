@@ -2,8 +2,12 @@
 
 type Critter = "butterflies" | "dragonfly" | "birds" | "leaves" | "fish" | "fireflies";
 
-/** Who is out at this hour. Rain sends everything with wings to cover; the fish still rise. */
-export function activeCritters(hour: number, rainy = false): Set<Critter> {
+/** Winter, as the season's number in the farm's calendar. */
+const WINTER = 3;
+
+/** Who is out at this hour. Rain sends everything with wings to cover; the fish still rise. Winter has no
+ *  butterflies, dragonflies or fireflies at all, and the birds stay. */
+export function activeCritters(hour: number, rainy = false, season = 0): Set<Critter> {
   const h = ((hour % 24) + 24) % 24;
   const out = new Set<Critter>();
   if (h >= 7 && h < 19) {
@@ -15,6 +19,7 @@ export function activeCritters(hour: number, rainy = false): Set<Critter> {
   if (h >= 6 && h < 21) out.add("fish");
   if (h >= 20.5 || h < 5) out.add("fireflies");
   if (rainy) for (const flier of ["butterflies", "dragonfly", "birds", "fireflies"] as const) out.delete(flier);
+  if (season === WINTER) for (const insect of ["butterflies", "dragonfly", "fireflies"] as const) out.delete(insect);
   return out;
 }
 

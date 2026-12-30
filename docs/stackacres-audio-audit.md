@@ -22,6 +22,7 @@ Judgements about how a sound sounds still need ears.
 
 - Rain is audible: two streams of separate drips replace birds, crickets, owls, crows and pigeons, with a slower
   drip indoors (none in the grocery). No noise bed.
+- A storm drips at 0.6 of a shower's gaps, outdoors and in. Snow has no drip at all, and the birds stay in.
 - The same effect asked for twice within 45 ms plays once.
 - A boot that lands in a puddle plays `water-splash` at 0.12, under the footstep itself (0.2 to 0.26) and well under
   the fishing plop (0.3). **The level was set from those numbers, not by ear**, so it is the first thing to check.

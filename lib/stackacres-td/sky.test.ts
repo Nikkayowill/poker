@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { calendar } from "../stackacres/regional";
+import { forecast } from "../stackacres/weather";
+import { brightness, daylightAt } from "./daylight";
+import { breathShows, fallOf, frostLying, gradedLight, leafFallRate, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
+
+describe("the sky the forecast gives", () => {
+  it("is rain, a storm or snow on a wet day, by what the forecast calls it and how cold it is", () => {
+    expect(skyOf(true, { temperature: 12, condition: "Rain" })).toBe("rain");
+    expect(skyOf(true, { temperature: 12, condition: "Storm" })).toBe("storm");
+    expect(skyOf(true, { temperature: -2, condition: "Frost" })).toBe("snow");
+    expect(skyOf(true, { temperature: 0, condition: "Frost" })).toBe("snow");
+  });
+
+  it("is frost, heat or fair on a dry one", () => {
+    expect(skyOf(false, { temperature: -3, condition: "Frost" })).toBe("frost");
+    expect(skyOf(false, { temperature: 33, condition: "Heatwave" })).toBe("heat");
+    expect(skyOf(false, { temperature: 15, condition: "Fair" })).toBe("fair");
+  });
+
+  it("never shows rain the server did not send, whatever the forecast says", () => {
+    expect(skyOf(false, { temperature: 12, condition: "Storm" })).toBe("fair");
+    expect(skyOf(false, { temperature: 12, condition: "Rain" })).toBe("fair");
+  });
+
+  it("takes every day of a real year without a sky it does not know", () => {
+    const seen = new Set<string>();
+    for (let day = 0; day < 560; day += 1) {
+      const today = forecast("a-farm", day);
+      seen.add(skyOf(today.rain, today));
+    }
+    for (const sky of seen) expect(["fair", "rain", "storm", "snow", "frost", "heat"]).toContain(sky);
+    expect(seen.has("fair")).toBe(true);
+    expect(seen.has("rain")).toBe(true);
+  });
+
+  it("goes to the map as one word and comes back whole", () => {
+    expect(readSkyKey(skyKey("storm", 2))).toEqual({ sky: "storm", season: 2 });
+    expect(readSkyKey(skyKey("fair", calendar(30).season))).toEqual({ sky: "fair", season: 2 });
+    expect(readSkyKey("hail:9")).toEqual({ sky: "fair", season: 0 });
+    expect(readSkyKey("")).toEqual({ sky: "fair", season: 0 });
+  });
+});
+
+describe("what falls", () => {
+  it("is nothing from a dry sky", () => {
+    for (const sky of ["fair", "frost", "heat"] as const) expect(fallOf(sky)).toBeNull();
+  });
+
+  it("is harder, faster and more slanted in a storm than in rain", () => {
+    const rain = fallOf("rain")!;
+    const storm = fallOf("storm")!;
+    expect(storm.density).toBeGreaterThan(rain.density);
+    expect(storm.speed).toBeGreaterThan(rain.speed);
+    expect(Math.abs(storm.slant)).toBeGreaterThan(Math.abs(rain.slant));
+    expect(storm.cloud).toBeGreaterThan(rain.cloud);
+  });
+
+  it("is slow, sparse and leaves no puddles when it is snow", () => {
+    const snow = fallOf("snow")!;
+    expect(snow.kind).toBe("snow");
+    expect(snow.speed).toBeLessThan(fallOf("rain")!.speed / 4);
+    expect(snow.puddles).toBe(false);
+    expect(fallOf("rain")!.puddles).toBe(true);
+  });
+});
+
+describe("the cast of the light", () => {
+  const noon = daylightAt(12);
+
+  it("leaves a fair spring day exactly as it was", () => {
+    expect(gradedLight(noon, "fair", 0)).toEqual(noon);
+  });
+
+  it("is warmer in autumn and colder in winter, by a few parts in a hundred", () => {
+    const autumn = gradedLight(noon, "fair", 2);
+    const winter = gradedLight(noon, "fair", 3);
+    expect(autumn.r - autumn.b).toBeGreaterThan(noon.r - noon.b);
+    expect(winter.r - winter.b).toBeLessThan(noon.r - noon.b);
+    for (const light of [autumn, winter]) expect(brightness(light)).toBeGreaterThan(brightness(noon) * 0.93);
+  });
+
+  it("is darker under a storm and never past white under snow", () => {
+    expect(brightness(gradedLight(noon, "storm", 1))).toBeLessThan(brightness(noon));
+    const snow = gradedLight(noon, "snow", 3);
+    for (const channel of [snow.r, snow.g, snow.b]) expect(channel).toBeLessThanOrEqual(1);
+  });
+
+  it("leaves the lamps to the hour", () => {
+    expect(gradedLight(daylightAt(23), "storm", 3).lamps).toBe(1);
+  });
+
+  it("has hard shafts in a heatwave and thin ones in winter", () => {
+    expect(sunStrength("heat", 1)).toBeGreaterThan(1);
+    expect(sunStrength("fair", 3)).toBeLessThan(1);
+    expect(sunStrength("fair", 0)).toBe(1);
+  });
+});
+
+describe("the small signs of the season", () => {
+  it("sheds leaves in autumn and few in winter", () => {
+    expect(leafFallRate(2)).toBeGreaterThan(leafFallRate(0));
+    expect(leafFallRate(3)).toBeLessThan(leafFallRate(0));
+  });
+
+  it("lays frost from before dawn to mid-morning on a cold day, and on no other", () => {
+    expect(frostLying("frost", 6)).toBe(1);
+    expect(frostLying("snow", 7)).toBe(1);
+    expect(frostLying("frost", 9.25)).toBeCloseTo(0.5);
+    expect(frostLying("frost", 12)).toBe(0);
+    expect(frostLying("frost", 23)).toBe(0);
+    expect(frostLying("fair", 6)).toBe(0);
+    expect(frostLying("rain", 6)).toBe(0);
+  });
+
+  it("shows breath in the cold", () => {
+    expect(breathShows("frost")).toBe(true);
+    expect(breathShows("snow")).toBe(true);
+    expect(breathShows("rain")).toBe(false);
+  });
+});

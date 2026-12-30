@@ -154,8 +154,8 @@
 .sa-pad-help { display: grid; gap: 4px; margin: 0 0 12px; }
 .sa-pad-help > div { display: flex; justify-content: space-between; gap: 16px; }
 /* The name keeps to one line where it can, and what it does takes the rest. */
-.sa-pad-help dt { flex: 0 1 auto; max-width: 46%; font-weight: 700; white-space: nowrap; overflow-wrap: normal; }
-@media (max-width: 620px) { .sa-pad-help dt { white-space: normal; } }
+.sa-pad-help dt { flex: none; font-weight: 700; white-space: nowrap; }
+@media (max-width: 620px) { .sa-pad-help dt { flex: 0 1 46%; white-space: normal; } }
 .sa-pad-help dd { margin: 0; text-align: right; }
 
 /* Button size: Large, for bigger hands or weaker eyes (control-prefs.ts). Everything round the map is sized from

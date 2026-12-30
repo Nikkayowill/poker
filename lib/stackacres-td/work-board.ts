@@ -214,8 +214,7 @@ export class Crowd {
   }
 
   isTaken(t: Tile, self: Walker): boolean {
-    const k = keyOf(t);
-    return this.walkers.some((w) => w !== self && (keyOf(w.tile) === k || (w.stepLeft > 0 && keyOf(w.from) === k)));
+    return this.walkers.some((w) => w !== self && (sameTile(w.tile, t) || (w.stepLeft > 0 && sameTile(w.from, t))));
   }
 }
 

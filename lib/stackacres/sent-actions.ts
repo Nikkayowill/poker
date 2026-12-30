@@ -21,6 +21,14 @@ export function canResend(sent: SentAction<unknown>, now: number): boolean {
 }
 
 /**
+ * The limiter runs before key lookup. A 429 rules out only this request. Attempt numbers
+ * start over on each press or queue drain, even when the key is still awaiting an answer.
+ */
+export function throttleSettlesAction(sent: SentAction<unknown>, held: SentAction<unknown> | undefined, attempts: number): boolean {
+  return attempts === 1 && sent.key !== held?.key;
+}
+
+/**
  * What this press goes out as. The same ask whose answer never came goes again under its first key, so it lands
  * once. A different amount or place, or one too old to send again, is a new action.
  */

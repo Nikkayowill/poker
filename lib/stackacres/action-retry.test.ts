@@ -47,7 +47,30 @@ describe("sendActionWithRetry", () => {
     const send = vi.fn().mockResolvedValue(new Response("", { status: 429 }));
     const result = await sendActionWithRetry(send, { sleep: noSleep });
     expect(result.response.status).toBe(429);
+    expect(result.attempts).toBe(1);
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops at a 429 without losing an earlier still-saving signal", async () => {
+    const onStillSaving = vi.fn();
+    const send = vi.fn()
+      .mockRejectedValueOnce(new TypeError("lost reply"))
+      .mockResolvedValueOnce(json({ stillSaving: true }))
+      .mockResolvedValueOnce(new Response(null, { status: 429, headers: { "Retry-After": "7" } }));
+    const result = await sendActionWithRetry(send, { sleep: noSleep, onStillSaving });
+    expect(result.response.status).toBe(429);
+    expect(result.response.headers.get("Retry-After")).toBe("7");
+    expect(result.attempts).toBe(3);
+    expect(onStillSaving).toHaveBeenCalledOnce();
+  });
+
+  it("remembers a slow save even if the remaining replies are lost", async () => {
+    const onStillSaving = vi.fn();
+    const send = vi.fn()
+      .mockResolvedValueOnce(json({ stillSaving: true }))
+      .mockRejectedValue(new TypeError("network"));
+    await expect(sendActionWithRetry(send, { sleep: noSleep, onStillSaving })).rejects.toThrow("network");
+    expect(onStillSaving).toHaveBeenCalledOnce();
   });
 
   it("throws the last error once the retries run out", async () => {

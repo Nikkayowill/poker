@@ -1,9 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { RESEND_WITHIN_MS, STILL_SAVING_WITHIN_MS, actionToSend, canResend } from "./sent-actions";
+import { RESEND_WITHIN_MS, STILL_SAVING_WITHIN_MS, actionToSend, canResend, throttleSettlesAction } from "./sent-actions";
 
 const seeds = (quantity: number) => ({ action: "buy-seed", crop: "carrot", quantity });
 const held = { body: seeds(1), key: "first", at: 1_000 };
 const next = () => "second";
+
+describe("a rate limit before key lookup", () => {
+  it("settles a fresh refusal but leaves an automatic retry unconfirmed", () => {
+    expect(throttleSettlesAction(held, undefined, 1)).toBe(true);
+    expect(throttleSettlesAction(held, undefined, 2)).toBe(false);
+  });
+
+  it("keeps the same key when a new press or drain restarts the attempt count", () => {
+    const retry = actionToSend(held, seeds(1), next, 5_000);
+    expect(throttleSettlesAction(retry, held, 1)).toBe(false);
+    expect(throttleSettlesAction({ ...retry, stillSaving: true }, held, 1)).toBe(false);
+    expect(throttleSettlesAction(actionToSend(held, seeds(5), next, 5_000), held, 1)).toBe(true);
+  });
+});
 
 describe("pressing again after an answer was lost", () => {
   it("sends the same ask under its first key", () => {

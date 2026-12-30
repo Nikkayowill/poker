@@ -1,5 +1,6 @@
 import { expect, test, type Page, type BrowserContext } from "./fixtures";
-import { admitGuest, grassRun, openSave, standAt, tapWorld } from "./farm";
+import { admitGuest, grassRun, openSave, standAt, tapSeedStall, tapWorld } from "./farm";
+import { STACKACRES_CATALOGUE } from "@/lib/stackacres/catalogue";
 import type { UseSquare } from "@/components/arcade/stackacres/world-contract";
 
 const view = async (context: BrowserContext) => (await (await context.request.get("/api/stackacres")).json());
@@ -160,6 +161,83 @@ test("a planting the server is still saving is asked after under the same key be
   expect((await view(context)).seedStock.radish).toBe(2);
   await page.unrouteAll({ behavior: "wait" });
 });
+
+async function wheatStall(page: Page, context: BrowserContext) {
+  await admitGuest(context);
+  await openSave(page, { hour: 11 });
+  await tapSeedStall(page);
+  const sheet = page.getByRole("dialog", { name: "Seed seller" });
+  const wheat = sheet.locator(".sa-stock-card", { hasText: "Wheat" });
+  const buy = wheat.getByRole("button", { name: /^Buy 1,/ });
+  await expect(buy).toBeEnabled();
+  const balance = async () => {
+    const farm = await view(context);
+    return { gold: farm.profile.goldBalance, wheat: farm.seedStock.wheat ?? 0 };
+  };
+  return { buy, sheet, balance, before: await balance() };
+}
+
+const throttled = { status: 429, headers: { "Retry-After": "1" } };
+
+test("a first-attempt 429 refuses the purchase without queuing a buy on leave", async ({ page, context }) => {
+  const { buy, sheet, balance, before } = await wheatStall(page, context);
+  let attempts = 0;
+  await page.route("**/api/stackacres/actions", async (route) => {
+    if (route.request().postDataJSON().action !== "buy-seed") return route.continue();
+    attempts++;
+    await route.fulfill(throttled);
+  });
+  await buy.click();
+  await expect(page.getByText("Too many taps. Give it 1s.")).toBeVisible();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await leave(page);
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  expect(attempts).toBe(1);
+  expect(await balance()).toEqual(before);
+});
+
+for (const retry of ["Buy", "leave"] as const) {
+  test(`a lost purchase reply followed by 429 charges once on retry via ${retry}`, async ({ page, context }) => {
+    const { buy, sheet, balance, before } = await wheatStall(page, context);
+    const paid = { gold: before.gold - STACKACRES_CATALOGUE.wheat.seedCost, wheat: before.wheat + 1 };
+    const stale = await view(context);
+    const keys: string[] = [];
+    await page.route("**/api/stackacres/actions", async (route) => {
+      const body = route.request().postDataJSON();
+      if (body.action !== "buy-seed") return route.continue();
+      keys.push(body.key);
+      if (keys.length === 1) {
+        // Commit the actual purchase in memory, then lose only its reply.
+        expect((await route.fetch()).ok()).toBe(true);
+        return route.abort("failed");
+      }
+      if (retry === "Buy" && keys.length === 2) return route.fulfill({ json: { ...stale, stillSaving: true } });
+      if (keys.length <= 3) return route.fulfill(throttled);
+      await route.continue();
+    });
+    await buy.click();
+    await expect(page.getByText("Too many taps. Give it 1s.")).toBeVisible();
+    expect(keys[0]).toBeTruthy();
+    expect(keys).toHaveLength(retry === "Buy" ? 3 : 2);
+    expect(await balance()).toEqual(paid);
+    if (retry === "Buy") {
+      await buy.click();
+      await expect.poll(() => keys.length).toBe(4);
+      await expect(buy).toBeEnabled();
+    }
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await leave(page);
+    if (retry === "leave") {
+      // The first drain is itself rate limited on its first request.
+      await expect(page.getByRole("button", { name: "Go to the home screen" })).toBeEnabled();
+      expect(keys).toHaveLength(3);
+      await page.getByRole("button", { name: "Go to the home screen" }).click();
+    }
+    await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+    expect(keys).toEqual(Array(4).fill(keys[0]));
+    expect(await balance()).toEqual(paid);
+  });
+}
 
 test("pagehide flushes a sowing stroke before its batching timer can fire", async ({ page, context }) => {
   const point = await prepare(page, context);

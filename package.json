@@ -13,7 +13,7 @@
     "test": "vitest run",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
-    "test:acres": "vitest run --maxWorkers=2 lib/stackacres/action-retry.test.ts lib/stackacres/swing-queue.test.ts lib/server/stackacres-access.test.ts lib/server/stackacres-save-slot lib/server/stackacres-payment-backlog.test.ts lib/server/stackacres-sale-store.test.ts lib/server/stackacres-payout-store.test.ts lib/server/stackacres-bus-board-payout.test.ts lib/server/stackacres-fixture-route.test.ts lib/stackacres/sent-actions.test.ts lib/stackacres/saved-names.test.ts lib/server/stackacres-still-saving.test.ts lib/server/stackacres-save-isolation.test.ts lib/server/stackacres-payment-independence.test.ts",
+    "test:acres": "vitest run --maxWorkers=2 lib/stackacres/action-retry.test.ts lib/stackacres/swing-queue.test.ts lib/server/stackacres-access.test.ts lib/server/stackacres-save-slot lib/server/stackacres-payment-backlog.test.ts lib/server/stackacres-sale-store.test.ts lib/server/stackacres-payout-store.test.ts lib/server/stackacres-bus-board-payout.test.ts lib/server/stackacres-fixture-route.test.ts lib/stackacres/sent-actions.test.ts lib/stackacres/saved-names.test.ts lib/server/stackacres-still-saving.test.ts lib/server/stackacres-save-isolation.test.ts lib/server/stackacres-payment-independence.test.ts lib/server/stackacres-settle.test.ts",
     "test:acres:db": "scripts/stackacres-pg/check.sh",
     "test:acres:integrity": "STACKACRES_BROWSER=1 CHRONO_DELOREAN_MODE=1 playwright test --global-timeout=300000 --max-failures=1 stackacres-save-drain.spec.ts stackacres-launch-checks.spec.ts stackacres-launch-gates.spec.ts",
     "test:db": "vitest run lib/server/seated-tables.test.ts lib/server/gold-ledger.db.test.ts",

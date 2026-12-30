@@ -39,6 +39,12 @@ The nightly job and opening a farm paid sales first and stopped if one failed, s
 bus payouts stayed unpaid. Nothing was lost: the receipts stayed owed. The two are now settled separately.
 Reproduced in `stackacres-payment-independence.test.ts`.
 
+### Smaller faults
+
+- With more than 500 receipts owed, one that kept failing stopped the pass, so newer ones waited on it.
+- If raising the revision failed, the screen dropped a saved change until the next read.
+- Deleting a farm with a payment owed said only "Could not delete that farm."
+
 ### A browser test failed about one run in ten
 
 The pagehide test paused the page clock at a time already past. It now pauses a second ahead.
@@ -49,11 +55,7 @@ None of these was seen to lose Gold or goods. All come from reading the code and
 
 | Risk | Effect | Suggested owner |
 |---|---|---|
-| A refused action whose answer is lost is recorded as finished, so the resend reports success | The farm shown is right and nothing is charged, but a caller may treat the press as done | Reliability |
-| If raising the revision fails, the answer carries revision 0 and the screen drops it | The change shows only after the next read | Reliability |
 | Closing the page sends what is ready to send. A swing or sowing still waiting on an earlier request is not sent | That press is lost; nothing is charged | Reliability |
-| With more than 500 receipts owed, one that keeps failing stops the pass after the first page | Later receipts wait for the failing one | Reliability |
-| Deleting a farm with a payment owed says only "Could not delete that farm." | The player isn't told why | UI |
 | What a remade farm should inherit from the deleted one has not been reviewed | An economy question, not a save fault | Economy |
 
 One browser test, "a confirmed refusal settles the queue", failed once waiting for its planting to be sent and

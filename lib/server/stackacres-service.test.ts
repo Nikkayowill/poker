@@ -2406,7 +2406,7 @@ describe("revision guard", () => {
       stockStackAcres(token, { stock: "carrot" }, T0),
     );
 
-    expect(second.revision).toBe(first.revision + 1);
+    expect(second.revision!).toBe(first.revision! + 1);
   });
 
   it("does not move on a refusal, and the next real action still counts up from there", async () => {
@@ -2427,7 +2427,7 @@ describe("revision guard", () => {
     const after = await run(token, randomUUID(), "stock", () =>
       stockStackAcres(token, { stock: "carrot" }, T0),
     );
-    expect(after.revision).toBe(before.revision + 1);
+    expect(after.revision!).toBe(before.revision! + 1);
   });
 
   it("hands a replay the same revision as the original, not a fresh bump", async () => {
@@ -2446,7 +2446,7 @@ describe("revision guard", () => {
     const first = await run(token, null, "stock", () => stockStackAcres(token, { stock: "carrot" }, T0));
     const second = await run(token, null, "stock", () => stockStackAcres(token, { stock: "carrot" }, T0));
 
-    expect(second.revision).toBe(first.revision + 1);
+    expect(second.revision!).toBe(first.revision! + 1);
   });
 
   it("a plain read reports the current revision without bumping it", async () => {
@@ -2481,8 +2481,8 @@ describe("revision guard", () => {
     releaseA();
     const aResult = await a;
 
-    const [older, newer] = aResult.revision < b.revision ? [aResult, b] : [b, aResult];
-    expect(newer.revision).toBeGreaterThan(older.revision);
+    const [older, newer] = aResult.revision! < b.revision! ? [aResult, b] : [b, aResult];
+    expect(newer.revision).toBeGreaterThan(older.revision!);
     const newerIds = new Set(newer.units.map((unit) => unit.id));
     for (const unit of older.units) expect(newerIds.has(unit.id)).toBe(true);
   });

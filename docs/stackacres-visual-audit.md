@@ -100,6 +100,8 @@ Each picture has `main` on top and this branch below, at 932×430.
 | Town in rain | ![town rain](screenshots/stackacres-visual-polish/town-rain.png) |
 | Rain at night | ![rain at night](screenshots/stackacres-visual-polish/homestead-rain-night.png) |
 | Farmhouse at night | ![farmhouse](screenshots/stackacres-visual-polish/farmhouse-night.png) |
+| A wet day as it was, then a storm and snow | ![storm and snow](screenshots/stackacres-visual-polish/storm-and-snow.png) |
+| A frosty morning after snow | ![frost](screenshots/stackacres-visual-polish/frost-morning.png) |
 
 The town at night is the largest change. Sunset is slight.
 

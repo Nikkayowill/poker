@@ -37,6 +37,7 @@ export function dashboardHtml(report) {
 <section id="animals"></section>
 <section id="professions"></section>
 <section id="businesses"></section>
+<section id="town"></section>
 <section id="machines"></section>
 <section id="assumptions"></section>
 </main>
@@ -227,8 +228,13 @@ function render() {
   section("businesses", "Businesses", "Per real day. Kitchen supply is either bought from the Market (delivery) or grown, charged at what it would have sold for.",
     "<h3>Market</h3>" + table(["Shelves", "Takings", "Wages", "Left over"], D.market.map(function (m) { return [m.label, m.takings, m.wages, m.pay]; })) +
     "<h3>Best dish per kitchen</h3>" + table(["Kitchen", "Supply", "Dish", "Served", "Paid", "Inputs", "Net"], D.kitchens.map(function (k) {
-      return [k.venue, k.supply, k.dishes.join(", "), k.served, k.pay, k.inputCost, k.net];
+      return [k.venue, k.supply, k.dishes.join(", "), k.served, k.pay, k.ingredientCost, k.net];
     })));
+
+  section("town", "The town", "Repairs only take Gold; none pays it back, but the shelter's first one opens city homes. Influence takes a share off shovels and feed.",
+    "<h3>Repairs</h3>" + table(["Place", "Stage", "Gold", "Gold so far", "Materials worth", "Also needs", "Gives"], D.repairs.map(function (r) { return [r.label, r.stage, r.gold, r.goldSoFar, r.materialValue, r.needs, r.gives]; })).replace("<table>", '<table class="basis">') +
+    "<h3>Influence</h3>" + table(["Tier", "Influence", "Discount %", "Board orders to reach it", "Feed saved a real day, full herd"], D.influence.map(function (i) { return [i.tier, i.influence, i.discountPercent, Math.round(i.orders), Math.round(i.feedSavedPerDay)]; })) +
+    "<h3>Supply Board orders</h3>" + table(["Good", "Asked for", "Counts for", "Pays", "Sells in town for", "Extra", "Influence"], D.orders.map(function (o) { return [o.item, o.quantity, o.countsFor, o.pays, o.sells, o.extra, o.influence]; })));
 
   section("machines", "Machines and recipes", "Added value is what the batch sells for less what its inputs would sell for unmade.",
     table(["Machine", "Cost with materials", "Best recipe", "Added per batch", "Batches to pay back"], D.machines.map(function (m) {
@@ -237,7 +243,7 @@ function render() {
 
   var a = D.assumptions;
   section("assumptions", "Assumptions", "Change them in lib/stackacres-economy/assumptions.ts and profiles.ts, then regenerate. Starting Gold this run: " + D.options.startGold.map(fmt).join(", ") + ". Seeds: " + D.options.seeds.join(", ") + ".",
-    table(["Assumption", "Value"], [["Minutes played per farm day", a.minutesPerFarmDay], ["Seconds per action", JSON.stringify(a.seconds)], ["Sprinkler layout efficiency", a.layoutEfficiency]]) +
+    table(["Assumption", "Value"], [["Minutes played per farm day", a.minutesPerFarmDay], ["Seconds per action", JSON.stringify(a.seconds)], ["Supply Board orders filled each visit", a.supplyOrdersPerVisit], ["Sprinkler layout efficiency", a.layoutEfficiency]]) +
     table(["Scenario", "Minutes a real day", "Visits", "Skill"], D.profiles.map(function (p) { return [p.label, p.minutesPerDay, p.sessions, p.skill]; })));
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STACKACRES_DAY_MS as DAY, STACKACRES_HOUR_MS as HOUR } from "./clock";
+import { mulberry32 } from "@/lib/seeded-random";
 import { newRestaurant, restaurantTillPay, settleRestaurant, type RestaurantState } from "./restaurant";
 import { awayForecast, realWait } from "./restaurant-forecast";
 import type { Venue } from "./restaurant-menu";
@@ -48,5 +49,27 @@ describe("awayForecast", () => {
     expect(awayForecast(kitchen("restaurant", { fridge: {} }))).toMatchObject({ guests: 0, payThen: 0 });
     expect(awayForecast(kitchen("restaurant", { staff: [] }))).toMatchObject({ guests: 0 });
     expect(awayForecast(settleRestaurant(kitchen("restaurant"), FROM + SERVICE.tillDays * DAY))).toBeNull();
+  });
+});
+
+describe("a kitchen's till, however often it is looked at", () => {
+  it.each(["restaurant", "bakery"] as const)("pays the %s's owner the same for one long absence as for many short looks", (venue) => {
+    for (const watched of [0, 12 * HOUR]) {
+      for (let seed = 1; seed <= 6; seed++) {
+        const random = mulberry32(seed);
+        const base = kitchen(venue, { fridge: { flour: 5 + Math.floor(random() * 80) } });
+        const start = { ...base, shift: { ...base.shift, presentUntil: watched && FROM + watched } };
+        const end = FROM + Math.floor((1 + random() * 8) * DAY);
+        const once = settleRestaurant(start, end);
+        let often = start;
+        for (let at = FROM; at < end; ) {
+          at = Math.min(end, at + 1 + Math.floor(random() * 3 * HOUR));
+          often = settleRestaurant(often, at);
+        }
+        expect(once.shift.served).toBeGreaterThan(0);
+        expect([often.shift.served, often.shift.lost, often.till.takings]).toEqual([once.shift.served, once.shift.lost, once.till.takings]);
+        expect(often.till.wages).toBeCloseTo(once.till.wages, 6);
+      }
+    }
   });
 });

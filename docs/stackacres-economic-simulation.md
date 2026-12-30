@@ -40,14 +40,18 @@ cover 75% of their best shape.
 - Weather: rain is counted and severe weather takes one produce at random per planting. Heat and storms are not
   replayed bed by bed.
 - Kitchens use the one best dish the farm can supply, and stay shut if it would lose.
-- Supply Board orders, contracts and gathering earn nothing in the scenarios, and nobody hires Earl. Stone for sprinklers is a fixed daily
+- One Supply Board order is filled on each visit. It counts for deliveries and Influence only: the Gold it pays over a
+  plain sale is small, and is left out. Gathering earns nothing, and nobody hires Earl. Stone for sprinklers is a fixed daily
   amount.
 - Bought animals age by the batches they give, give one less when old and retire. One is replaced at full price only if another would earn it
   back. Breeding, the visiting sire and the fair are not modelled.
 - Sheep and cows need straw, so their wheat beds are planted first.
 - Region is not a choice: a farm sits in one region and the other two are its suppliers, so there is no region filter.
 - Nobody buys an acre, so land upkeep is never charged.
-- Bus orders, revival projects, bloodlines, breeding, energy food and dice are not modelled.
+- The chapel's first repair comes before the first city home, as in the game. It waits for eight cooked meals, so for a
+  Stew Pot. The other eleven repairs give no Gold back, so nobody buys them; the report lists what they cost.
+- The Influence discount is worked out in the report but not taken off the scenarios' feed.
+- Bus orders, bloodlines, breeding, energy food and dice are not modelled.
 - Wealth counts lasting purchases at cost. Nothing is assumed to be resaleable.
 
 So treat totals as the right size, not the right figure. Ratios between choices are more reliable than totals.
@@ -64,7 +68,7 @@ functions but have no separate end-to-end comparison.
 | File | Holds |
 |---|---|
 | `lib/stackacres-economy/prices.ts` | Every price the model reads, and hypothetical overrides |
-| `farm.ts`, `making.ts`, `businesses.ts`, `professions.ts`, `investments.ts` | The comparison tables |
+| `farm.ts`, `making.ts`, `businesses.ts`, `professions.ts`, `town.ts`, `investments.ts` | The comparison tables |
 | `simulate.ts`, `profiles.ts` | Day-by-day scenarios |
 | `run.ts` | One report object |
 | `scripts/stackacres-economy/` | Command line and dashboard |

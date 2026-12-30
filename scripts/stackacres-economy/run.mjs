@@ -96,7 +96,7 @@ async function main() {
     write("report.json", JSON.stringify(report, null, 1));
     write("summary.md", markdown(report));
     write("report.html", dashboardHtml(report));
-    for (const key of ["summary", "crops", "animals", "lifetimes", "investments", "professions", "recipes", "machines", "market", "kitchens"]) {
+    for (const key of ["summary", "crops", "animals", "lifetimes", "investments", "professions", "recipes", "machines", "market", "kitchens", "orders", "repairs", "influence"]) {
       write(`${key}.csv`, csv(report[key]));
     }
     write("results.csv", csv(report.results.map((run) => ({

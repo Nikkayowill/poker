@@ -8,6 +8,7 @@ import { GREENHOUSE_BUILD_COST, GREENHOUSE_SLOT_CAP } from "@/lib/stackacres/gre
 import { animalRows, cropRows, herdCap, lifetimeOf } from "./farm";
 import { bestKitchen, crewHiringCost, housingPerDay, loungeRows, marketDay } from "./businesses";
 import { machineRows, recipeRows } from "./making";
+import { repairRows } from "./town";
 import { cropIds, type Prices } from "./prices";
 
 export interface Routine {
@@ -102,7 +103,10 @@ export function investmentRows(prices: Prices, routine: Routine = DEFAULT_ROUTIN
   rows.push(row("Market, eggplant stocked", "business", prices["price.market"], stocked.pay - stocked.stockValueAtBuyers,
     "Opening crew; stock charged at what the town buyers pay"));
 
-  rows.push(row("City home", "home", prices["price.home"], housingPerDay(1, prices), "Rent collected once a day"));
+  rows.push(row("City home", "home", prices["price.home"], housingPerDay(1, prices), "Rent collected once a day, once the chapel is repaired"));
+  const chapel = repairRows(prices).find((r) => r.institution === "shelter" && r.stage === 1)!;
+  rows.push(row("First city home, with the chapel repair", "home", prices["price.home"] + chapel.gold + chapel.materialValue, housingPerDay(1, prices),
+    "The repair also takes 8 cooked meals or blankets delivered, 30 wood and 15 stone"));
 
   // Each is bought over the last, so it earns only what it adds to that one's own rich harvests.
   const share = (tier: StackAcresToolTier) => STACKACRES_TOOL_TIER_DEFS[tier].critChance * STACKACRES_TOOL_TIER_DEFS[tier].critBonus;

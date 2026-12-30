@@ -20,6 +20,9 @@ import { SPRINKLER_DEFS } from "@/lib/stackacres/sprinklers";
 import { HITS_TO_BREAK, REGROW_MS, STONE_NODE_IDS, STONE_PER_SWING } from "@/lib/stackacres/stone-nodes";
 import { MENU_RULES } from "@/lib/stackacres/restaurant-menu";
 import { GROCERY_ECONOMY } from "@/lib/stackacres/grocery-economy";
+import { FRESH_REVIVAL, REVIVAL_STAGES, gateProgress } from "@/lib/stackacres/revival";
+import { supplyInstitutionOf } from "@/lib/stackacres/institutions";
+import { ordersFor } from "./town";
 import { ASSUMPTIONS } from "./assumptions";
 import type { KeptAnimal } from "@/lib/stackacres/bloodlines";
 import { animalRows, herdCap, lifetimeOf, stageAfter } from "./farm";
@@ -36,7 +39,9 @@ export type Purchase =
   | { kind: "bakery" }
   | { kind: "restaurant" }
   | { kind: "lounge" }
-  | { kind: "home"; count: number };
+  | { kind: "home"; count: number }
+  /** The chapel's first repair. No home is sold before it, so it is put in front of the first one. */
+  | { kind: "chapel" };
 
 export interface Profile {
   id: string;
@@ -96,6 +101,8 @@ export interface SimResult {
   /** Real day each Gold threshold was first held in the wallet, or null. */
   reached: Record<number, { realDay: number; farmDay: number } | null>;
   bought: { purchase: string; cost: number; realDay: number; farmDay: number }[];
+  /** Goods delivered through the Supply Board, and the Influence they earned. */
+  town: { shelter: number; grocery: number; influence: number };
   unmet: string | null;
   daily: DayRecord[];
 }
@@ -103,6 +110,8 @@ export interface SimResult {
 export const THRESHOLDS = [1_000, 5_000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000];
 
 const DAY_COUNT_LIMIT = 4_000;
+const CHAPEL = REVIVAL_STAGES.shelter[0];
+const CHAPEL_STONE = CHAPEL.cost.materials.find((m) => m.item === "stone")?.quantity ?? 0;
 const FIRST_CROPS: readonly StackAcresCrop[] = ["radish", "carrot", "wheat"];
 /** The five stone outcrops, broken once each time they come back, over the minutes one farm day is played. */
 export const STONE_PER_FARM_DAY = (STONE_NODE_IDS.length * HITS_TO_BREAK * STONE_PER_SWING) *
@@ -115,6 +124,7 @@ export function purchaseLabel(p: Purchase): string {
     case "sprinklers": return `${p.count} stone sprinklers`;
     case "animal": return `${p.count} ${p.id === "pig" ? "sheep" : p.id === "cattle" ? "cows" : "hens"}`;
     case "home": return `${p.count} city home${p.count > 1 ? "s" : ""}`;
+    case "chapel": return "Chapel, first repair";
     default: return p.kind[0].toUpperCase() + p.kind.slice(1);
   }
 }
@@ -130,6 +140,7 @@ export function purchaseCost(p: Purchase, prices: Prices): number {
     case "restaurant": return prices["price.restaurant"] + bestKitchen("restaurant", "delivery", prices).staffCost;
     case "lounge": return prices["price.lounge"];
     case "home": return prices["price.home"] * Math.min(p.count, HOME_COUNT);
+    case "chapel": return prices["repair.shelter.1"];
   }
 }
 
@@ -179,11 +190,16 @@ export function simulate(s: Scenario): SimResult {
   /** Animals bought together, and the batches each has given. They grow old by them and retire. */
   let herd: { kind: KeptAnimal; count: number; given: number }[] = [];
   const working = (kind: KeptAnimal) => herd.reduce((sum, group) => sum + (group.kind === kind ? group.count : 0), 0);
-  const owned = { market: false, bakery: false, restaurant: false, lounge: false, homes: 0, sprinklers: 0 };
+  const owned = { market: false, bakery: false, restaurant: false, lounge: false, chapel: false, homes: 0, sprinklers: 0 };
+  const town = { shelter: 0, grocery: 0, influence: 0 };
   let tool: StackAcresToolTier = "trowel";
   let cash = s.startGold;
   let invested = 0;
-  const goals = [...profile.goals];
+  const goals = profile.goals.flatMap((goal, i): Purchase[] =>
+    goal.kind === "home" && profile.goals.findIndex((g) => g.kind === "home") === i ? [{ kind: "chapel" }, goal] : [goal]);
+  let today = 0;
+  let ordersDue = 0;
+  const board = ordersFor(() => ({ id, machines: [...built], stocks: herd.map((group) => group.kind) }), () => today);
   const bought: SimResult["bought"] = [];
   const daily: DayRecord[] = [];
 
@@ -215,6 +231,7 @@ export function simulate(s: Scenario): SimResult {
     const played = Math.min(farmDaysPerRealDay, s.farmDays - d * farmDaysPerRealDay);
     const fraction = played / farmDaysPerRealDay;
     const growDay = Math.floor(d * farmDaysPerRealDay);
+    today = growDay;
     let dayIn = 0;
     let dayOut = 0;
     const earn = (source: IncomeSource, gold: number) => {
@@ -340,13 +357,22 @@ export function simulate(s: Scenario): SimResult {
       if (owned.market) earn("market", Math.min(units, marketProducePerDay * fraction) * quote * (GROCERY_ECONOMY.retailMultiplier - 1));
     }
 
+    // Orders count for deliveries and Influence only. What they pay over a plain sale is small, and is left out.
+    for (ordersDue += profile.sessions * ASSUMPTIONS.supplyOrdersPerVisit * fraction; ordersDue >= 1; ordersDue -= 1) {
+      const order = board.next().value;
+      if (!order) continue;
+      town[supplyInstitutionOf(order.item)] += order.quantity;
+      town.influence += order.influenceReward;
+    }
+
     // Buy the next goals in order while they can be paid for. Sprinklers cost stone, not Gold.
     stone += STONE_PER_FARM_DAY * played;
     while (goals.length) {
       const next = goals[0];
       const cost = purchaseCost(next, prices);
       if (cash < cost) break;
-      const stoneNeeded = next.kind === "sprinklers" ? next.count * SPRINKLER_DEFS.stone.stone : 0;
+      const stoneNeeded = next.kind === "sprinklers" ? next.count * SPRINKLER_DEFS.stone.stone : next.kind === "chapel" ? CHAPEL_STONE : 0;
+      if (next.kind === "chapel" && !gateProgress(CHAPEL.gate, FRESH_REVIVAL, town).met) break;
       if (stone < stoneNeeded) break;
       stone -= stoneNeeded;
       goals.shift();
@@ -384,6 +410,7 @@ export function simulate(s: Scenario): SimResult {
     activeIncome: INCOME_SOURCES.reduce((sum, k) => sum + income[k], 0) - passiveIncome,
     reached,
     bought,
+    town,
     unmet: goals.length ? purchaseLabel(goals[0]) : null,
     daily,
   };

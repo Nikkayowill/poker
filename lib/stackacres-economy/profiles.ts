@@ -41,7 +41,7 @@ export const PROFILES: readonly Profile[] = [
   {
     id: "business-owner", label: "Business Owner", minutesPerDay: 45, sessions: 3, skill: "average",
     time: { farming: 0.4, fishing: 0, hunting: 0, shift: 0.4, chores: 0.2 }, beds: 100, marketAnimals: NO_MARKET_ANIMALS, claimsBoard: true,
-    goals: [sprinklers(5), { kind: "bakery" }, { kind: "restaurant" }, { kind: "lounge" }, { kind: "market" }, home(5)],
+    goals: [sprinklers(5), { kind: "bakery" }, { kind: "restaurant" }, { kind: "lounge" }, { kind: "market" }, ...machine("stew_pot"), home(5)],
   },
   {
     id: "entrepreneur", label: "Diversified Entrepreneur", minutesPerDay: 90, sessions: 3, skill: "experienced",
@@ -51,7 +51,7 @@ export const PROFILES: readonly Profile[] = [
   {
     id: "passive-investor", label: "Passive Investor", minutesPerDay: 15, sessions: 1, skill: "average",
     time: { farming: 0.5, fishing: 0, hunting: 0, shift: 0.4, chores: 0.1 }, beds: 100, marketAnimals: NO_MARKET_ANIMALS, claimsBoard: true,
-    goals: [sprinklers(10), home(2), home(5), { kind: "bakery" }, home(10), { kind: "restaurant" }, home(17), { kind: "market" }],
+    goals: [sprinklers(10), ...machine("stew_pot"), home(2), home(5), { kind: "bakery" }, home(10), { kind: "restaurant" }, home(17), { kind: "market" }],
   },
   {
     id: "optimizer", label: "Experienced Optimizer", minutesPerDay: 120, sessions: 6, skill: "expert",

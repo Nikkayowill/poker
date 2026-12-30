@@ -173,6 +173,11 @@ the Wallow and Ox Fields could never open and are gone.
 
 - Live data: what real players earn, own or abandon.
 - Lounge, Market and kitchen tills against the database (only the pure rules and the memory store).
-- The revival projects and influence discounts are read, not modelled.
+- Town repairs cost 124,000 Gold in all, 31,000 a place. Only the shelter's first one leads to income: it opens city homes.
+  A first home really costs 23,000 Gold plus materials, and rent takes about 38 real days to return it, not 33.
+- Only cooked meals and blankets count for the shelter, so a farm with neither a Stew Pot nor a Loom and sheep stays at 0
+  deliveries. The repair sheet did not say so. It does now.
+- Every Supply Board order pays more than a town buyer would.
+- At the top Influence tier, 15% off saves about 91 Gold a real day on feed for a full herd.
 - Gold per real hour: the model works in active minutes and real days.
 - Bloodlines and breeding results are not modelled; they change which animals a player has, not their sale rules.

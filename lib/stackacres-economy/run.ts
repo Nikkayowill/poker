@@ -5,6 +5,7 @@ import { housingPerDay, loanRows, loungeRows, marketDays, bestKitchen, HOME_COUN
 import { investmentRows } from "./investments";
 import { machineRows, recipeRows } from "./making";
 import { professionRows } from "./professions";
+import { influenceRows, orderRows, repairRows } from "./town";
 import { authoritativePrices, withOverrides, type Prices } from "./prices";
 import { PROFILES } from "./profiles";
 import { simulate, type Profile, type SimResult } from "./simulate";
@@ -92,6 +93,9 @@ export function buildReport(options: RunOptions = DEFAULT_OPTIONS) {
     kitchens: (["bakery", "restaurant"] as const).flatMap((venue) =>
       (["delivery", "farm"] as const).map((supply) => ({ supply, ...bestKitchen(venue, supply, prices) }))),
     housing: Array.from({ length: HOME_COUNT }, (_, i) => ({ homes: i + 1, perDay: housingPerDay(i + 1, prices) })),
+    orders: orderRows(prices),
+    repairs: repairRows(prices),
+    influence: influenceRows(prices),
     summary: summarise(results),
     results,
   };

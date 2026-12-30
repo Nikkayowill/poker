@@ -15,6 +15,8 @@ export const ASSUMPTIONS = {
     animalVisit: 6,
     townTrip: 60,
   },
+  /** Supply Board orders filled on each visit. The game sets no limit. */
+  supplyOrdersPerVisit: 1,
   /** Stone for sprinklers is gathered as it regrows while the player is there. Wood is not counted. */
   /** Fraction of the eight-by-eight ground a player plants, to stand in for paths, fences and walking. */
   layoutEfficiency: 0.75,

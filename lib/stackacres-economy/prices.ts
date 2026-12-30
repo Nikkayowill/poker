@@ -15,6 +15,7 @@ import { MACHINE_CATALOGUE } from "@/lib/stackacres/machines";
 import { ALL_MACHINE_ITEM_IDS, machineItemSellPrice } from "@/lib/stackacres/machine-items";
 import { stackacresStockPrice } from "@/lib/stackacres/market";
 import { MARKET_PRICE } from "@/lib/stackacres/market-deal";
+import { REVIVAL_STAGES } from "@/lib/stackacres/revival";
 import { SPRINKLER_CAP } from "@/lib/stackacres/sprinklers";
 import { priceFor } from "@/lib/stackacres/restaurant";
 import { stackacresCapacityPrice } from "@/lib/stackacres/catalogue";
@@ -40,6 +41,7 @@ export function authoritativePrices(): Prices {
   prices["price.bakery"] = priceFor("bakery");
   prices["price.lounge"] = LOUNGE_PRICE;
   prices["price.home"] = HOME_PRICE;
+  for (const [id, stages] of Object.entries(REVIVAL_STAGES)) stages.forEach(({ cost }, i) => { prices[`repair.${id}.${i + 1}`] = cost.gold; });
   prices["rent.hourly"] = HOURLY_RENT;
   prices["price.huntingTag"] = HUNTING_TAG_PRICE;
   prices["price.cat"] = HOMESTEAD_CAT_GOLD;

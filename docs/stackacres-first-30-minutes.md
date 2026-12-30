@@ -252,9 +252,9 @@ Played on from the first stew, which left the scripted farm 787 Gold: coop, fenc
 | A Feeder Pig's card said "Ready to sell in 2 hours" but not that it stops growing when hungry, every 30 minutes | It says so before you pay, as a hen's card does |
 | Ray said an animal was hungry, but not that the farm had no feed | He says so and where to buy it. So does the Sale Barn when you buy a pig with no feed at home |
 
-### For whoever owns prices: a rented hen on bought feed loses Gold
+### A rented hen on bought feed lost Gold
 
-Measured in the running game, one batch each. No value was changed.
+Measured in the running game, one batch each, before the change below.
 
 | | Paid out | Sold for | Result |
 | --- | --- | --- | --- |
@@ -262,10 +262,10 @@ Measured in the running game, one batch each. No value was changed.
 | Hen fed one Spinach (sells for 2) | 35 rent + 2 | 5 eggs, 60 | earns 23 |
 | Feeder Pig, four sack servings, two hours | 250 + 64 | 600 | earns 286 |
 
-A new player buys a 2,500 Gold coop and the obvious way to run it loses money. Ray's tip now names Spinach and suggests a
-pig while saving, which works with today's prices.
+A new player bought a 2,500 Gold coop and the obvious way to run it lost money. Ray's tip now names Spinach and suggests a
+pig while saving, which still holds.
 
-A lower rent is proposed in `stackacres-hen-rent.md`.
+Kayo approved a rent of 25 on 30 December 2026, so the first row now earns 7. See `stackacres-hen-rent.md`.
 
 ### From the first stew to the coop, played by script
 

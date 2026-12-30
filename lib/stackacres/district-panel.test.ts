@@ -103,8 +103,8 @@ describe("buyOptionsForZone", () => {
   it("says what is short before the tap, not after it", () => {
     const [hen] = buyOptionsForZone("henhaven", { units: [], gold: 20, capacity: {}, henHome: "Hens need a Chicken Coop." });
     expect(hen.label).toBe("Hen");
-    expect(hen.seedReason).toBe("Need 15 more Gold");
-    expect(hen.outrightReason).toBe("Need 1,730 more Gold");
+    expect(hen.seedReason).toBe("Need 5 more Gold");
+    expect(hen.outrightReason).toBe("Need 1,230 more Gold");
     expect(hen.home).toBe("Hens need a Chicken Coop.");
     expect(hen.gives).toMatch(/^Gives .*Eggs?, ready 15 minutes after it moves in\.$/);
     const [sheep] = buyOptionsForZone("wallow", { units: [], gold: 1_000_000, capacity: {}, henHome: "Hens need a Chicken Coop." });

@@ -3,7 +3,7 @@ import {
   stackacresStockOwnableOutright,
   STACKACRES_SEED_MULTIPLE_TO_OWN,
 } from "./market";
-import { STACKACRES_CATALOGUE, STACKACRES_STOCK } from "./catalogue";
+import { STACKACRES_CATALOGUE, STACKACRES_FEED, STACKACRES_STOCK } from "./catalogue";
 import { yieldValue } from "./items";
 
 describe("the round trip", () => {
@@ -16,14 +16,22 @@ describe("the round trip", () => {
   });
 });
 
-describe("the 2026-10-02 lease retune", () => {
-  it("makes one leased cycle of every animal and of corn pay a little", () => {
-    expect(STACKACRES_CATALOGUE.hen.seedCost).toBe(35);
+/** An animal arrives fed, so its first meal falls due one hunger window later. */
+function feedBill(stock: (typeof STACKACRES_STOCK)[number]): number {
+  const { durationMs, hungerMs } = STACKACRES_CATALOGUE[stock];
+  const sack = STACKACRES_FEED.feed_sack;
+  return hungerMs === null ? 0 : (Math.ceil(durationMs / hungerMs) - 1) * (sack.cost / sack.servings);
+}
+
+describe("lease prices", () => {
+  it("makes one leased cycle of every animal and of corn pay a little, on feed bought by the sack", () => {
+    expect(feedBill("hen")).toBe(16);
+    expect(STACKACRES_CATALOGUE.hen.seedCost).toBe(25);
     expect(STACKACRES_CATALOGUE.pig.seedCost).toBe(170);
     expect(STACKACRES_CATALOGUE.cattle.seedCost).toBe(670);
     expect(STACKACRES_CATALOGUE.corn.seedCost).toBe(75);
     for (const stock of ["hen", "pig", "cattle", "corn", "hog", "steer"] as const) {
-      expect(yieldValue(stock)).toBeGreaterThan(STACKACRES_CATALOGUE[stock].seedCost);
+      expect(yieldValue(stock)).toBeGreaterThan(STACKACRES_CATALOGUE[stock].seedCost + feedBill(stock));
     }
   });
 

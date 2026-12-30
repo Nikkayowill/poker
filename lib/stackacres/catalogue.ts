@@ -123,7 +123,7 @@ export const STACKACRES_CATALOGUE: Readonly<Record<StackAcresStock, StackAcresSt
 
   hen: {
     label: "Hen",
-    seedCost: 35,
+    seedCost: 25,
     durationMs: 15 * 60 * 1000,
     hungerMs: 8 * 60 * 1000,
     needsWater: false,

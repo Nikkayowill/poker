@@ -263,6 +263,8 @@ export interface GroceryGhost {
 export interface GroceryScene {
   layout: readonly GroceryPlacement[];
   staff: readonly string[];
+  /** What the tills have taken since they were emptied, for the owner's welcome. */
+  takings?: number;
 }
 
 export interface RestaurantGhost {

@@ -44,4 +44,31 @@ describe("restaurant manager dialogue", () => {
     expect(managerGreeting(context)).toContain("Welcome to the shift");
     expect(managerShiftOffer(context)).toContain("prep board");
   });
+
+  it("introduces himself once", () => {
+    expect(managerGreeting({ ...ready, visits: 0 })).toContain("I am Marlowe");
+    expect(managerGreeting({ ...ready, visits: 4 })).toBe("Good to see you again. Check in with me before you take a station.");
+    expect(managerGreeting({ ...ready, visits: 4, staffCount: 0 })).not.toContain("I am Marlowe");
+  });
+
+  it("greets the owner as the owner, with what the till really holds", () => {
+    const owner = { ...ready, owner: true };
+    expect(managerGreeting({ ...owner, visits: 0 })).toContain("you own it");
+    expect(managerGreeting({ ...owner, visits: 1, tillPay: 1340 })).toContain("The till is holding 1,340 Gold for you.");
+    expect(managerGreeting({ ...owner, visits: 1, tillPay: 0 })).toContain("nothing in the till yet");
+    expect(managerGreeting({ ...owner, visits: 1, tillPay: 50, hasOpenOrders: true })).toContain("It is your kitchen.");
+    expect(managerGreeting({ ...owner, visits: 1 })).not.toContain("Check in with me");
+  });
+
+  it("mentions the Market only to the farmer who bought it, and not every time", () => {
+    const owner = { ...ready, owner: true, tillPay: 10 };
+    expect(managerGreeting({ ...owner, visits: 2, ownsMarket: true })).toContain("The Market looks better in your hands");
+    expect(managerGreeting({ ...owner, visits: 3, ownsMarket: true })).not.toContain("The Market");
+    expect(managerGreeting({ ...owner, visits: 2, ownsMarket: false })).not.toContain("The Market");
+  });
+
+  it("still tells the owner what is stopping the room, without starting over", () => {
+    const blocked = { ...ready, owner: true, visits: 3, status: { title: "Closed", fix: "Put out a prep board to open." } };
+    expect(managerGreeting(blocked)).toBe("We can't open yet. Put out a prep board to open.");
+  });
 });

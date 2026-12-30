@@ -5800,6 +5800,7 @@ export class TopdownScene extends Phaser.Scene {
 
   private readonly storePa = new StoreAnnouncer(() => Math.random(), { opens: WORKSITE_TUNING.opens, closes: WORKSITE_TUNING.closes });
   private paNextAt = 0;
+  private ownerWelcomedOn = -1;
   private paCheckedAt = 0;
   private paDelivered = false;
   private paPending = false;
@@ -5828,8 +5829,12 @@ export class TopdownScene extends Phaser.Scene {
       impatient: view.customers.filter((c) => c.mood !== "calm").length,
       delivered: this.paDelivered,
     };
-    const timed = this.storePa.due(state);
-    const line = timed?.text ?? (time >= this.paNextAt ? this.storePa.next(state) : null);
+    // `grocery` is only set for the farmer who owns the shop. Once a farm day, so walking in and out isn't a chorus.
+    const today = Math.floor(this.routineDay());
+    const owner = this.grocery && !this.marketForSale && view.open && this.ownerWelcomedOn !== today ? this.storePa.ownerIn(this.grocery.takings ?? 0) : null;
+    if (owner) this.ownerWelcomedOn = today;
+    const timed = owner ? null : this.storePa.due(state);
+    const line = owner ?? timed?.text ?? (time >= this.paNextAt ? this.storePa.next(state) : null);
     if (!line) return;
     this.paDelivered = false;
     this.paPending = true;

@@ -1492,9 +1492,10 @@ function StackAcresFarmScreen({
   });
   const groceryLayout = arrange.layout;
   const groceryStaff = grocery?.owned ? grocery.staff : null;
+  const groceryTakings = grocery?.owned ? Math.floor(grocery.till.takings) : 0;
   const groceryScene = useMemo<GroceryScene | null>(
-    () => (groceryLayout && groceryStaff ? { layout: groceryLayout, staff: groceryStaff } : null),
-    [groceryLayout, groceryStaff],
+    () => (groceryLayout && groceryStaff ? { layout: groceryLayout, staff: groceryStaff, takings: groceryTakings } : null),
+    [groceryLayout, groceryStaff, groceryTakings],
   );
   const onJobBoardTap = useCallback(() => setDesk({ tab: "hiring", focus: null }), []);
   const onStoreDeskTap = useCallback((tab: "till" | "stock") => setDesk({ tab, focus: null }), []);

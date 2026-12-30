@@ -173,8 +173,8 @@ test("while the wheat grows, the tag offers a paid job and counts the mornings",
   }
   for (const { id: unitId, stock } of (await farm(context)).units) if (stock === "radish") await act(context, { action: "water", unitId });
 
-  // The Carrots are sold.
-  await give(context, id, "carrot", -((await farm(context)).inventory.carrot ?? 0));
+  // And the Carrots are sold, which would come first as well.
+  await act(context, { action: "sell", buyer: "general-store", item: "carrot", quantity: 3, key: crypto.randomUUID() });
   await openSave(page, { hour: 9 });
   await expect(goal(page)).toContainText(/Your wheat is ripe in \d mornings/);
   // Which jobs came up depends on the farm, and one it cannot do today is left out.

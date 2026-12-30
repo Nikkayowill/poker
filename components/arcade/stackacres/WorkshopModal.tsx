@@ -36,6 +36,7 @@ import {
 } from "@/lib/stackacres/machines";
 import type { MachineView } from "@/lib/stackacres/optimistic-actions";
 import { seedsOpenedLine } from "@/lib/stackacres/seed-unlocks";
+import { recipeWorthLine } from "@/lib/stackacres/recipe-uses";
 import { RECIPE_CATALOGUE, RECIPE_VERB, batchesAvailable, isInstantRecipe, recipesForMachine, type RecipeId } from "@/lib/stackacres/recipes";
 import { FEED_SILO_DAILY_FEEDS } from "@/lib/stackacres/feed-silo";
 import { BARN_CAPACITY_BONUS } from "@/lib/stackacres/barn";
@@ -241,6 +242,7 @@ function RecipeLine({ recipe, inventory }: { recipe: RecipeId; inventory: StackA
         {machineItemLabel(def.output.item, def.output.quantity)}
         <em> · {pace}</em>
       </span>
+      <em className="sa-workshop-recipe-worth">{recipeWorthLine(recipe)}</em>
     </p>
   );
 }

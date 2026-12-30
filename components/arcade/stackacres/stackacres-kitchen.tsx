@@ -16,7 +16,7 @@ import {
   type RecipeId,
 } from "@/lib/stackacres/recipes";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
-import { cookableFirst, recipeIngredients, whereToGet } from "@/lib/stackacres/recipe-uses";
+import { cookableFirst, recipeIngredients, recipeWorthLine, whereToGet } from "@/lib/stackacres/recipe-uses";
 import { flourFor, type FlourChoices } from "@/lib/stackacres/flour-choice";
 import { FlourSummary, FlourImpact } from "./flour-choices";
 import { BuildCostLines } from "./build-cost-lines";
@@ -295,6 +295,7 @@ function KitchenRecipe({ recipe, flour, inventory, inUse, busy, onMake, onHandCo
           );
         })}
       </ul>
+      <p className="sa-stock-terms">{recipeWorthLine(recipe)}</p>
       {preview && <FlourImpact choices={flour} amount={cost} id={preview} />}
       <button type="button" className="sa-cta" aria-describedby={preview} disabled={pending || inUse || !ready} onClick={() => onMake(1)}>
         {RECIPE_VERB[recipe]} {def.label}

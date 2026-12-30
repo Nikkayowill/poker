@@ -114,6 +114,8 @@ Later passes:
   for, earn about 42 a farm day.
 - Watering by hand adds one to a crop each time, up to two, and rain, sprinklers and Earl add none. That is 3 carrots or
   5. The seed stall, the watering can, the sprinkler and Ray's card now say it. Only a line after the harvest did.
+- The Workshop and Kitchen listed what goes into a batch and what comes out, never what either sells for. Making adds 0
+  to 14%, so a player could not see that a 1,500 Gold Stew Pot does not pay by selling stew. Each recipe now says both.
 - The Fridge tab said "guests a day" for a farm day of 15 real minutes. It now says so.
 - Rent, wages, tills, Lounge servings, silo feeds, acre upkeep and order passes say "real hour" or "real day". They
   follow the calendar, but a farm hour is about 37 seconds, so "25 Gold per hour" could be read 96 times too high. The

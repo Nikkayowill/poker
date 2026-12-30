@@ -107,7 +107,7 @@ free to keep.
 
 | Item and value | Now | Possible change |
 |---|---|---|
-| Stew Pot, 1,500 | Best batch adds 5, about 300 batches. Its value is energy | None, or say so where it is sold |
+| Stew Pot, 1,500 | Best batch adds 5, about 300 batches. Its value is energy | None. Each recipe now shows what it adds |
 | Kitchen Counter, 800 | 400 batches of its best recipe | Same |
 | Golden Spade 250,000, Iron Shovel 45,000 | 500 and 200 days at 2,000 Gold of harvest a day; about a week for a heavy farmer | None if they are meant for heavy farmers |
 | Greenhouse | No gain over free open beds for two visits a day, in season | None; it matters out of season |

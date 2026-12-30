@@ -3197,6 +3197,7 @@
 
 .sa-workshop-recipe-item.is-short em { color: var(--sa-ink); font-weight: 800; }
 .sa-workshop-recipe-out { white-space: nowrap; }
+.sa-workshop-recipe-worth { flex-basis: 100%; }
 .sa-workshop-recipe-arrow { color: var(--sa-ink-soft); }
 
 /* What a machine costs to build, and what the player already has of it.

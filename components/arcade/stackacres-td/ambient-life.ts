@@ -45,6 +45,7 @@ const BUTTERFLY_FRAMES = 4;
 const BIRD_FRAMES = 6;
 const LEAF_FRAMES = 15;
 const MAX_LEAVES = 6;
+const STORM_LEAF_BLOW = -1.6;
 /** How long the day fliers take to come out or slip away, so dusk and a shower do not blink them off. */
 const FLIERS_FADE_MS = 1800;
 const MIST = "mist-wisp";
@@ -123,6 +124,8 @@ export class AmbientLife {
   /** How often leaves come down beside an ordinary day: more in autumn, few in winter. */
   private leafRate = 1;
   private leafTint: number | null = null;
+  /** How far a storm carries a leaf sideways for each pixel it falls: the way the rain is driven. */
+  private leafBlow = 0;
   private wildlifeShown = true;
   private lastTime = 0;
 
@@ -177,6 +180,7 @@ export class AmbientLife {
     const active = reducedMotion ? new Set() : activeCritters(hour, rainy, season);
     this.leafRate = leafFallRate(season, sky);
     this.leafTint = leafTint(season);
+    this.leafBlow = sky === "storm" ? STORM_LEAF_BLOW : 0;
 
     this.updateButterflies(time, delta, active.has("butterflies"), view);
     this.updateDragonfly(time, delta, active.has("dragonfly"), view);
@@ -553,7 +557,7 @@ export class AmbientLife {
         return false;
       }
       if (!fall.landed) leaf.image.setFrame(`leaf_${Math.floor((time - leaf.born) / 90) % LEAF_FRAMES}`);
-      leaf.image.setPosition(leaf.x + fall.dx, leaf.y + fall.dy).setAlpha(fall.alpha).setVisible(on);
+      leaf.image.setPosition(leaf.x + fall.dx + Math.round(fall.dy * this.leafBlow), leaf.y + fall.dy).setAlpha(fall.alpha).setVisible(on);
       return true;
     });
     if (!on || time < this.nextLeaf || this.leaves.length >= MAX_LEAVES) return;

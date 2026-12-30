@@ -14,6 +14,10 @@ export function StackAcresKeyboardSettings() {
     window.addEventListener(BINDINGS_CHANGED, refresh);
     return () => window.removeEventListener(BINDINGS_CHANGED, refresh);
   }, []);
+  const cancel = () => {
+    setEditing(null);
+    setMessage("");
+  };
   const save = (next: typeof bindings, note = "Controls saved on this browser.") => {
     try {
       localStorage.setItem(BINDINGS_STORAGE_KEY, JSON.stringify(next));
@@ -28,16 +32,22 @@ export function StackAcresKeyboardSettings() {
       <h3>Keyboard controls</h3>
       <p>Choose a control, then press any key. Escape cancels. Arrows also move, Space also uses, and the number pad also picks tools, unless you give those keys another job. Left click uses, right click cancels, and the wheel zooms.</p>
       {(Object.keys(CONTROL_LABELS) as ControlAction[]).map((action) => (
-        <button key={action} type="button" className="sa-settings-row" aria-label={`${CONTROL_LABELS[action]}: ${keyLabel(bindings[action])}`} onClick={() => { setEditing(action); setMessage(""); }} onBlur={() => setEditing(null)}
+        <button key={action} type="button" className="sa-settings-row"
+          aria-label={`${CONTROL_LABELS[action]}: ${editing === action ? "Press a key…" : keyLabel(bindings[action])}`}
+          onClick={() => { setEditing(action); setMessage(""); }} onBlur={cancel}
           onKeyDown={(event) => {
             if (editing !== action) return;
             event.preventDefault();
             event.stopPropagation();
-            if (event.key === "Escape") { setEditing(null); return; }
+            if (event.key === "Escape") { cancel(); return; }
             if (event.repeat) return;
             if (!isBindableKey(event.code)) { setMessage("That key belongs to your system. Choose another."); return; }
             captured.current = event.code;
             const next = assignKey(bindings, action, event.code);
+            if (next.conflict) {
+              setMessage(`${keyLabel(event.code)} is assigned to ${CONTROL_LABELS[next.conflict]}. Change that control first or choose another key.`);
+              return;
+            }
             save(next.bindings, next.swapped ? `${keyLabel(event.code)} moved here. ${CONTROL_LABELS[next.swapped]} is now ${keyLabel(next.bindings[next.swapped])}.` : undefined);
           }}
           onKeyUp={(event) => {

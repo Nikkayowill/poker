@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "./fixtures";
 import { admitGuest, grantAccess, grassRun, pickSaveOne, standAt, unlockAdmin } from "./farm";
+import { BINDINGS_STORAGE_KEY, DEFAULT_BINDINGS } from "@/lib/stackacres-td/keyboard-controls";
 
 type FarmWindow = Window & { __stackacres: { scene: {
   farmerPoint(): { x: number; y: number };
@@ -9,6 +10,44 @@ type FarmWindow = Window & { __stackacres: { scene: {
   targetAt(map: { x: number; y: number }): { kind: string };
 } } };
 const position = (page: Page) => page.evaluate(() => (window as unknown as FarmWindow).__stackacres.scene.farmerPoint());
+
+test("legacy keyboard controls keep custom keys through conflicts, cancellation, and reload", async ({ context, page }) => {
+  await admitGuest(context);
+  await page.goto("/games/stackacres");
+  const legacy = { up: "KeyI", left: "KeyE", down: "KeyS", right: "KeyD", use: "KeyF" };
+  await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [BINDINGS_STORAGE_KEY, JSON.stringify(legacy)]);
+  const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), BINDINGS_STORAGE_KEY);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const status = page.getByRole("region", { name: "Keyboard controls" }).getByRole("status");
+  await button("Settings").click();
+
+  // F is in use and E is also taken. Keep listening and allow Escape without writing anything.
+  await button("Full screen: Not set").press("Enter");
+  await page.keyboard.press("f");
+  await expect(status).toContainText("Use / interact");
+  await expect(button("Full screen: Press a key…")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(button("Full screen: Not set")).toBeFocused();
+  await expect(status).toBeEmpty();
+  expect(await saved()).toEqual(legacy);
+
+  // Free E, then give F to Full screen. Capturing the key must not toggle full screen.
+  await button("Move left: E").press("Space");
+  await page.keyboard.press("a");
+  await button("Full screen: Not set").press("Enter");
+  await page.keyboard.press("f");
+  await expect(status).toContainText("Use / interact is now E");
+  expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+  expect(await saved()).toEqual({ ...DEFAULT_BINDINGS, up: "KeyI" });
+  await page.reload();
+  await button("Settings").click();
+  await expect(button("Move up: I")).toBeVisible();
+  await expect(button("Use / interact: E")).toBeVisible();
+  await expect(button("Full screen: F")).toBeVisible();
+  await button("Reset controls").press("Enter");
+  await expect(button("Move up: W")).toBeVisible();
+  expect(await saved()).toEqual(DEFAULT_BINDINGS);
+});
 
 test("desktop controls move, stop, rebind and put the corners under the mouse", async ({ context, page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });

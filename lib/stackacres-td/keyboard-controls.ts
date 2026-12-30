@@ -52,11 +52,15 @@ export function parseBindings(raw: string | null): KeyBindings {
     if (CORE.some((action) => !usable(saved[action])) || new Set(CORE.map((action) => saved[action])).size !== CORE.length) return { ...DEFAULT_BINDINGS };
     const bindings = { ...DEFAULT_BINDINGS };
     const taken = new Set<string>();
-    // Saves from before the tool keys hold only the core five, and may use a digit for one of them.
+    // Reserve every saved key before filling gaps. A later action may now own a missing tool's digit.
     for (const action of ACTIONS) {
-      const code = [saved[action], DEFAULT_BINDINGS[action]].find((each): each is string => usable(each) && !taken.has(each)) ?? "";
-      bindings[action] = code;
-      if (code) taken.add(code);
+      const code = saved[action];
+      bindings[action] = usable(code) && !taken.has(code) ? code : "";
+      if (bindings[action]) taken.add(bindings[action]);
+    }
+    for (const action of ACTIONS) {
+      const fallback = DEFAULT_BINDINGS[action];
+      if (!bindings[action] && !taken.has(fallback)) bindings[action] = fallback;
     }
     return bindings;
   } catch { return { ...DEFAULT_BINDINGS }; }
@@ -65,9 +69,21 @@ export function readBindings(): KeyBindings {
   try { return parseBindings(localStorage.getItem(BINDINGS_STORAGE_KEY)); }
   catch { return { ...DEFAULT_BINDINGS }; }
 }
-export function assignKey(bindings: KeyBindings, action: ControlAction, code: string): { bindings: KeyBindings; swapped: ControlAction | null } {
+export function assignKey(bindings: KeyBindings, action: ControlAction, code: string): {
+  bindings: KeyBindings; swapped: ControlAction | null; conflict?: ControlAction;
+} {
   const swapped = ACTIONS.find((other) => other !== action && bindings[other] === code) ?? null;
-  return { bindings: { ...bindings, [action]: code, ...(swapped ? { [swapped]: bindings[action] } : {}) }, swapped };
+  const next = { ...bindings, [action]: code };
+  if (swapped) {
+    let replacement = bindings[action];
+    // An unbound shortcut has nothing to trade. Movement and Use must always keep a key.
+    if (!replacement && CORE.includes(swapped)) {
+      replacement = DEFAULT_BINDINGS[swapped];
+      if (Object.values(bindings).includes(replacement)) return { bindings, swapped: null, conflict: swapped };
+    }
+    next[swapped] = replacement;
+  }
+  return { bindings: next, swapped };
 }
 export function actionForKey(code: string, bindings: KeyBindings): ControlAction | undefined {
   // An action with no key is saved as "", which must not match a key press that carries no code.

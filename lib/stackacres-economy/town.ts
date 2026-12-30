@@ -1,14 +1,15 @@
 /** The town: what Supply Board orders pay over a plain sale, what each repair takes, and what Influence saves. */
 import { hashString, mulberry32 } from "@/lib/seeded-random";
-import type { StackAcresStock } from "@/lib/stackacres/catalogue";
+import { STACKACRES_CROPS, type StackAcresStock } from "@/lib/stackacres/catalogue";
 import { CONTRACT_RUNGS, contractableItems, drawContract, type ContractDef } from "@/lib/stackacres/contracts";
 import { INFLUENCE_TIERS } from "@/lib/stackacres/influence-tiers";
 import { INSTITUTION_IDS, INSTITUTION_LABELS, supplyInstitutionOf, type InstitutionId, type SupplyInstitution } from "@/lib/stackacres/institutions";
 import { machineItemLabel } from "@/lib/stackacres/machine-items";
-import type { MachineKind } from "@/lib/stackacres/machines";
+import { MACHINE_KINDS, type MachineKind } from "@/lib/stackacres/machines";
 import { REVIVAL_STAGES } from "@/lib/stackacres/revival";
 import { repairGives } from "@/lib/stackacres/revival-gives";
-import { animalRows, herdCap } from "./farm";
+import { BUS_EVERY_DAYS, busTier, departure, drawManifest, manifestValue, type BusFacts } from "@/lib/stackacres/supply-bus";
+import { animalRows, farmDayMinutes, herdCap } from "./farm";
 import type { Prices } from "./prices";
 
 export interface OrderRow {
@@ -114,4 +115,44 @@ export function influenceRows(prices: Prices): InfluenceRow[] {
     orders: threshold === 0 ? 0 : ordersUntil(FULL_KITCHEN, (sums) => sums.influence >= threshold)!,
     feedSavedPerDay: (feedPerDay * discountBps) / 10_000,
   }));
+}
+
+export interface BusRow {
+  farm: string;
+  plots: number;
+  tier: number;
+  /** What the goods asked for would sell for, on average. */
+  goodsWorth: number;
+  /** Added by filling it, on average. A truck that leaves short pays none of this. */
+  bonus: number;
+  influence: number;
+  /** The most an hour of play can add: every truck met and filled. */
+  bonusPerHour: number;
+}
+
+const BUS_FARMS: readonly { farm: string; plots: number; facts: BusFacts }[] = [
+  { farm: "Crops only", plots: 8, facts: { stocks: STACKACRES_CROPS, machines: [] } },
+  { farm: "Crops, hens and a kitchen", plots: 24, facts: { stocks: [...STACKACRES_CROPS, "hen"], machines: FULL_KITCHEN } },
+  { farm: "Everything", plots: 48, facts: { stocks: [...STACKACRES_CROPS, "hen", "pig", "cattle"], machines: MACHINE_KINDS, hunts: true } },
+];
+
+/** The town truck, which only calls on a farm that owns the Market. Goods are priced from the game, not from overrides. */
+export function busRows(trucks = 400): BusRow[] {
+  return BUS_FARMS.map(({ farm, plots, facts }) => {
+    let goods = 0;
+    let paid = 0;
+    let influence = 0;
+    for (let cycle = 0; cycle < trucks; cycle++) {
+      const manifest = drawManifest(`bus-${farm}`, cycle, facts, plots);
+      const full = departure({ manifest, loaded: Object.fromEntries(manifest.map((line) => [line.item, line.quantity])) });
+      goods += manifestValue(manifest);
+      paid += full.gold;
+      influence += full.influence;
+    }
+    const bonus = (paid - goods) / trucks;
+    return {
+      farm, plots, tier: busTier(plots), goodsWorth: goods / trucks, bonus, influence: influence / trucks,
+      bonusPerHour: (bonus * 60) / (BUS_EVERY_DAYS * farmDayMinutes),
+    };
+  });
 }

@@ -7,7 +7,7 @@ import { EMPIRE_BUILDINGS } from "./empire-buildings";
 import type { CommunitySupply } from "./institutions";
 import type { RevivalStages } from "./revival";
 import { CHAPTERS, STEP_WHY, chapterGoalCue, isChapterDone, type ChapterGoal, type GoalCue } from "./chapters";
-import type { FarmBoardLine, FarmBoardView } from "./farm-board";
+import { boardChangesLine, type FarmBoardLine, type FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine } from "./build-cost";
 import { isLivestock, isMarketLivestock, STACKACRES_CATALOGUE, STACKACRES_CROPS, type SeedStock, stackacresStockNoun } from "./catalogue";
 import { unitName } from "./barn";
@@ -139,6 +139,7 @@ export interface JournalView {
   readonly reach: readonly JournalReachStep[];
   readonly nextMilestoneOpens: readonly string[];
   readonly board: readonly FarmBoardLine[];
+  readonly boardChanges: string | null;
   readonly bus: JournalBus | null;
   readonly market: JournalMarket | null;
   readonly skills: readonly SkillProgress[];
@@ -566,6 +567,7 @@ export function journalView(input: JournalInput): JournalView {
     reach: journalReach(input),
     nextMilestoneOpens: milestone >= STACKACRES_QUEST_FLAGS.length ? [] : opensAtMilestone(milestone + 1),
     board: input.farmBoard?.lines ?? [],
+    boardChanges: boardChangesLine((input.farmBoard?.lines ?? []).filter((line) => !line.claimed), new Date(input.nowMs)),
     bus: input.bus ?? null,
     market: journalMarket(input),
     skills: SKILL_IDS.map((id) => skillProgress(id, input.skills?.[id] ?? 0)),

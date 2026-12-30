@@ -5,7 +5,8 @@
 
 import { hashString } from "@/lib/seeded-random";
 import type { MachineKind } from "./machines";
-import { RECIPE_CATALOGUE, type RecipeId } from "./recipes";
+import { untilNextExchangeDay } from "./exchange";
+import { RECIPE_CATALOGUE, isRecipeId, type RecipeId } from "./recipes";
 import type { FarmEvent } from "./farm-events";
 import { objectiveAdvance, objectiveLabel, type FarmObjective } from "./farm-objectives";
 
@@ -32,19 +33,24 @@ export interface FarmBoardEntry {
 type FarmBoardRequirement =
   | { readonly kind: "none" }
   | { readonly kind: "crops" }
-  | { readonly kind: "livestock" }
+  | { readonly kind: "collects" }
+  | { readonly kind: "feeds" }
   | { readonly kind: "machine"; readonly machine: MachineKind }
   | { readonly kind: "recipe"; readonly recipe: RecipeId };
 
 export interface FarmBoardFacts {
   readonly machines: readonly MachineKind[];
   readonly hasCrops: boolean;
-  readonly hasLivestock: boolean;
+  /** Keeps an animal that gives something. Hogs and steers are only ever sold. */
+  readonly collects: boolean;
+  /** Keeps an animal the player feeds. The Feed Silo feeds everything but hogs and steers. */
+  readonly feedsByHand: boolean;
 }
 
 const NONE: FarmBoardRequirement = { kind: "none" };
 const CROPS: FarmBoardRequirement = { kind: "crops" };
-const LIVESTOCK: FarmBoardRequirement = { kind: "livestock" };
+const ANIMALS_TO_COLLECT_FROM: FarmBoardRequirement = { kind: "collects" };
+const ANIMALS_TO_FEED: FarmBoardRequirement = { kind: "feeds" };
 
 function recipe(id: RecipeId): FarmBoardRequirement {
   return { kind: "recipe", recipe: id };
@@ -65,13 +71,13 @@ export const FARM_BOARD_POOL: readonly FarmBoardEntry[] = [
   { code: "easy_visit_ray", slot: "easy", objective: { kind: "reach-place", place: "ray_porch", target: 1 }, goldReward: EASY_GOLD, influenceReward: EASY_INFLUENCE, needs: NONE },
   { code: "easy_harvest_3", slot: "easy", objective: { kind: "harvest-any-crop", target: 3 }, goldReward: EASY_GOLD, influenceReward: EASY_INFLUENCE, needs: CROPS },
   { code: "easy_water_5", slot: "easy", objective: { kind: "water", target: 5 }, goldReward: EASY_GOLD, influenceReward: EASY_INFLUENCE, needs: CROPS },
-  { code: "easy_collect_2", slot: "easy", objective: { kind: "collect-livestock", target: 2 }, goldReward: EASY_GOLD, influenceReward: EASY_INFLUENCE, needs: LIVESTOCK },
+  { code: "easy_collect_2", slot: "easy", objective: { kind: "collect-livestock", target: 2 }, goldReward: EASY_GOLD, influenceReward: EASY_INFLUENCE, needs: ANIMALS_TO_COLLECT_FROM },
 
   { code: "steady_chop_12", slot: "steady", objective: { kind: "chop", target: 12 }, goldReward: STEADY_GOLD, influenceReward: STEADY_INFLUENCE, needs: NONE },
   { code: "steady_mine_10", slot: "steady", objective: { kind: "mine", target: 10 }, goldReward: STEADY_GOLD, influenceReward: STEADY_INFLUENCE, needs: NONE },
   { code: "steady_fish_3", slot: "steady", objective: { kind: "fish", target: 3 }, goldReward: STEADY_GOLD, influenceReward: STEADY_INFLUENCE, needs: NONE },
   { code: "steady_harvest_10", slot: "steady", objective: { kind: "harvest-any-crop", target: 10 }, goldReward: STEADY_GOLD, influenceReward: STEADY_INFLUENCE, needs: CROPS },
-  { code: "steady_feed_4", slot: "steady", objective: { kind: "feed", target: 4 }, goldReward: STEADY_GOLD, influenceReward: STEADY_INFLUENCE, needs: LIVESTOCK },
+  { code: "steady_feed_4", slot: "steady", objective: { kind: "feed", target: 4 }, goldReward: STEADY_GOLD, influenceReward: STEADY_INFLUENCE, needs: ANIMALS_TO_FEED },
   { code: "steady_flour_2", slot: "steady", objective: { kind: "process", recipe: "flour", target: 2 }, goldReward: STEADY_GOLD, influenceReward: STEADY_INFLUENCE, needs: recipe("flour") },
   { code: "steady_bread_1", slot: "steady", objective: { kind: "process", recipe: "bread", target: 1 }, goldReward: STEADY_GOLD, influenceReward: STEADY_INFLUENCE, needs: recipe("bread") },
   { code: "steady_stew_1", slot: "steady", objective: { kind: "process", recipe: "stew", target: 1 }, goldReward: STEADY_GOLD, influenceReward: STEADY_INFLUENCE, needs: recipe("stew") },
@@ -92,18 +98,26 @@ export function farmBoardEntry(code: string): FarmBoardEntry | null {
   return BY_CODE[code] ?? null;
 }
 
+/** Bread takes an Oven, and the Feed Grinder for its Flour. */
+function canMake(id: RecipeId, machines: readonly MachineKind[]): boolean {
+  const { machine, inputs } = RECIPE_CATALOGUE[id];
+  return machines.includes(machine) && inputs.every(({ item }) => !isRecipeId(item) || canMake(item, machines));
+}
+
 function farmBoardRequirementMet(need: FarmBoardRequirement, facts: FarmBoardFacts): boolean {
   switch (need.kind) {
     case "none":
       return true;
     case "crops":
       return facts.hasCrops;
-    case "livestock":
-      return facts.hasLivestock;
+    case "collects":
+      return facts.collects;
+    case "feeds":
+      return facts.feedsByHand;
     case "machine":
       return facts.machines.includes(need.machine);
     case "recipe":
-      return facts.machines.includes(RECIPE_CATALOGUE[need.recipe].machine);
+      return canMake(need.recipe, facts.machines);
   }
 }
 
@@ -239,6 +253,16 @@ export function farmBoardLines(
       },
     ];
   });
+}
+
+/** A finished job that is not claimed is lost when the board changes, so the board says when that is. */
+export function boardChangesLine(lines: readonly Pick<FarmBoardLine, "slot" | "periodEnd">[], now: Date): string | null {
+  if (lines.length === 0) return null;
+  const weekly = lines.find((line) => line.slot === "long");
+  const days = weekly ? Math.ceil((Date.parse(weekly.periodEnd) - now.getTime()) / 86_400_000) : 0;
+  const daily = `Today's jobs change in ${untilNextExchangeDay(now)}`;
+  const both = days > 1 ? `${daily}, and this week's in ${days} real days` : weekly ? `Every job changes in ${untilNextExchangeDay(now)}` : daily;
+  return `${both}. Take your Gold before then, or it's gone.`;
 }
 
 export function sortFarmBoardLines(lines: readonly FarmBoardLine[]): readonly FarmBoardLine[] {

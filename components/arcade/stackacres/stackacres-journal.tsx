@@ -408,6 +408,7 @@ export function StackAcresJournalSheet({
               {view.board.length > 0 && (
                 <section className="sa-journal-block" aria-labelledby="sa-journal-board">
                   <h3 id="sa-journal-board">Farm Board · Today</h3>
+                  {view.boardChanges && <p className="sa-sheet-note">{view.boardChanges}</p>}
                   <BoardLines lines={view.board} onClaim={onClaimBoard} />
                 </section>
               )}

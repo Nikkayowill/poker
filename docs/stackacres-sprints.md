@@ -65,6 +65,8 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 - For Kayo to decide: a ceiling on crop Gold, and passive limits across the three farm saves.
 - [x] Hogs and steers keep their usual meals in the Bigger Barn, so they reach full weight. Approved by Kayo.
 - [x] The repair sheet says which goods count for the shelter and what a farm needs before the board asks for them.
+- [x] The Farm Board only draws jobs the farm can do, and says when unclaimed Gold is lost.
+- [x] The item guide lists every use of every good, and each skill says what a level is worth.
 - [x] The model repairs the chapel before it buys a home, and reports town repairs, orders and Influence savings.
 
 ## Verification for StackAcres

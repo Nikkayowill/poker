@@ -5,7 +5,7 @@ import { housingPerDay, loanRows, loungeRows, marketDays, bestKitchen, HOME_COUN
 import { investmentRows } from "./investments";
 import { machineRows, recipeRows } from "./making";
 import { professionRows } from "./professions";
-import { influenceRows, orderRows, repairRows } from "./town";
+import { busRows, influenceRows, orderRows, repairRows } from "./town";
 import { authoritativePrices, withOverrides, type Prices } from "./prices";
 import { PROFILES } from "./profiles";
 import { simulate, type Profile, type SimResult } from "./simulate";
@@ -96,6 +96,7 @@ export function buildReport(options: RunOptions = DEFAULT_OPTIONS) {
     orders: orderRows(prices),
     repairs: repairRows(prices),
     influence: influenceRows(prices),
+    trucks: busRows(),
     summary: summarise(results),
     results,
   };

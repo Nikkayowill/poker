@@ -15,7 +15,7 @@ import {
   type FarmBoardView,
   type StoredFarmBoard,
 } from "@/lib/stackacres/farm-board";
-import { isLivestock, isStackAcresCrop, type SeedStock, type StackAcresStock } from "@/lib/stackacres/catalogue";
+import { isLivestock, isMarketLivestock, isStackAcresCrop, type SeedStock, type StackAcresStock } from "@/lib/stackacres/catalogue";
 import type { MachineKind } from "@/lib/stackacres/machines";
 import type { FarmEvent } from "@/lib/stackacres/farm-events";
 import {
@@ -73,7 +73,8 @@ export function farmBoardFacts(
   return {
     machines,
     hasCrops: stocks.some(isStackAcresCrop) || Object.values(seedStock).some((held) => (held ?? 0) > 0),
-    hasLivestock: stocks.some(isLivestock),
+    collects: stocks.some((stock) => isLivestock(stock) && !isMarketLivestock(stock)),
+    feedsByHand: stocks.some((stock) => (machines.includes("feed_silo") ? isMarketLivestock(stock) : isLivestock(stock))),
   };
 }
 

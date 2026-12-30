@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PROFILES } from "./profiles";
 import { authoritativePrices } from "./prices";
 import { simulate } from "./simulate";
-import { influenceRows, orderRows, ordersUntil, repairRows } from "./town";
+import { busRows, influenceRows, orderRows, ordersUntil, repairRows } from "./town";
 
 const prices = authoritativePrices();
 
@@ -20,6 +20,17 @@ describe("the town in the economy model", () => {
     const eight = (sums: { shelter: number }) => sums.shelter >= 8;
     expect(ordersUntil(["mill", "oven", "counter"], eight, 2)).toBeNull();
     expect(ordersUntil(["stew_pot"], eight)).toBeLessThan(10);
+  });
+
+  it("adds a quarter of the goods for a full truck, more on a bigger farm", () => {
+    const rows = busRows();
+    for (const [i, row] of rows.entries()) {
+      expect(row.bonus / row.goodsWorth, row.farm).toBeCloseTo(0.25, 2);
+      expect(row.influence).toBe(45);
+      // Every third farm day is 45 real minutes.
+      expect(row.bonusPerHour).toBeCloseTo((row.bonus * 4) / 3);
+      if (i > 0) expect(row.bonus).toBeGreaterThan(rows[i - 1].bonus);
+    }
   });
 
   it("asks for more orders at each Influence tier, for a bigger saving", () => {

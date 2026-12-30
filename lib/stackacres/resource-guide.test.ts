@@ -14,7 +14,14 @@ import { CONTRACT_RUNGS } from "./contracts";
 import { machineItemIcon } from "./machine-items";
 import { RECIPE_CATALOGUE, RECIPE_IDS } from "./recipes";
 import { FISH_SPECIES } from "./fishing";
-import { DISH_IDS } from "./restaurant-menu";
+import { DISH_IDS, INGREDIENTS } from "./restaurant-menu";
+import { GREENHOUSE_BUILD_COST } from "./greenhouse";
+import { groceryStockBin } from "./grocery-economy";
+import { INSTITUTION_IDS } from "./institutions";
+import { isLoungeMeal, loungeMealPrice } from "./lounge";
+import { ALL_MACHINE_ITEM_IDS } from "./machine-items";
+import { REVIVAL_STAGES } from "./revival";
+import { SPRINKLER_DEFS } from "./sprinklers";
 
 const AREAS_DIR = join(process.cwd(), "public/stackacres-td/areas");
 
@@ -53,6 +60,44 @@ describe("nothing is sellable but useless", () => {
       expect(resourceUses(item).some((use) => use.kind === "sell"), item).toBe(false);
     }
     expect(resourceUses("wood").some((use) => use.kind === "sell")).toBe(true);
+    expect(resourceUses("stone").some((use) => use.label === "Load it on the town truck for 6 Gold each")).toBe(true);
+  });
+
+  it("says everything wood and stone are spent on, with what each takes", () => {
+    const takes = (item: "wood" | "stone", label: string) => resourceUses(item).find((use) => use.label === label)?.detail;
+    expect(takes("wood", "Make a Wooden Sprinkler")).toBe(`Takes ${SPRINKLER_DEFS.wooden.wood}`);
+    expect(takes("stone", "Make a Wooden Sprinkler")).toBeUndefined();
+    expect(takes("stone", "Make a Stone Sprinkler")).toBe(`Takes ${SPRINKLER_DEFS.stone.stone}`);
+    expect(takes("wood", "Put up fence from your Bag")).toBe("Takes 2 a piece");
+    expect(takes("stone", "Lay cobblestone from your Bag")).toBe("Takes 1 a piece");
+    expect(takes("wood", "Make room for another animal")).toBe("Takes 5 to 15");
+  });
+
+  it("says the Greenhouse takes Flour and Cloth, and nothing else", () => {
+    for (const item of ALL_MACHINE_ITEM_IDS) {
+      const cost = (GREENHOUSE_BUILD_COST as Partial<Record<string, number>>)[item];
+      const use = resourceUses(item).find(({ label }) => label === "Build the Greenhouse");
+      expect(use?.detail, item).toBe(cost === undefined ? undefined : `Takes ${cost}`);
+    }
+  });
+
+  it("counts every material the town's repairs take", () => {
+    const costs = INSTITUTION_IDS.flatMap((id) => REVIVAL_STAGES[id].flatMap(({ cost }) => cost.materials));
+    for (const item of new Set(costs.map((cost) => cost.item))) {
+      const total = costs.filter((cost) => cost.item === item).reduce((sum, cost) => sum + cost.quantity, 0);
+      const use = resourceUses(item).find(({ kind }) => kind === "repair");
+      expect(use?.detail, item).toBe(`Takes ${total.toLocaleString()} in all`);
+    }
+  });
+
+  it("names the player's own businesses for exactly the goods each one takes", () => {
+    for (const item of ALL_MACHINE_ITEM_IDS) {
+      const labels = resourceUses(item).filter(({ kind }) => kind === "business").map(({ label }) => label).join(" | ");
+      expect(labels.includes("Restaurant or Bakery"), item).toBe(INGREDIENTS.includes(item));
+      expect(labels.includes("your own Market"), item).toBe(groceryStockBin(item) !== null);
+      expect(labels.includes("your own Lounge"), item).toBe(isLoungeMeal(item));
+      if (isLoungeMeal(item)) expect(labels).toContain(`${loungeMealPrice(item).toLocaleString()} Gold`);
+    }
   });
 
   it("lists every recipe that takes an item among that item's uses", () => {

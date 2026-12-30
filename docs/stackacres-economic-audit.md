@@ -166,6 +166,13 @@ Gifts, time with animals, new job applicants and Lounge snacks also turn over on
 - A second stove is not needed for a second cook, and "tomorrow" on paid shifts was the next farm day.
 - A crowded pen is not helped by a dog or a fence. The dog, placing and "wandered off" lines say what is.
 
+- The Farm Board handed out jobs a farm could not do: bread without a Feed Grinder, collecting from hogs and steers, which
+  only ship, and feeding by hand where the Feed Silo does it all. It checks first now.
+- A finished Farm Board job loses its Gold when the board changes. The board now says when that is.
+- The item guide left out the Greenhouse, sprinklers, fences, paths, animal room, town repairs and the player's own
+  businesses. It lists them all with what each takes.
+- Skills said how they are learned but not what they do. Farming and Husbandry change nothing, and now say so.
+
 One audit claim was checked and thrown out: hogs and steers are not locked on a new farm. The screens for clearing
 the Wallow and Ox Fields could never open and are gone.
 
@@ -178,6 +185,7 @@ the Wallow and Ox Fields could never open and are gone.
 - Only cooked meals and blankets count for the shelter, so a farm with neither a Stew Pot nor a Loom and sheep stays at 0
   deliveries. The repair sheet did not say so. It does now.
 - Every Supply Board order pays more than a town buyer would.
+- The town truck, for Market owners, adds a quarter to a full load: about 110 to 1,130 Gold a truck, one every 45 played minutes.
 - At the top Influence tier, 15% off saves about 91 Gold a real day on feed for a full herd.
 - Gold per real hour: the model works in active minutes and real days.
 - Bloodlines and breeding results are not modelled; they change which animals a player has, not their sale rules.

@@ -11,7 +11,7 @@ import {
 import type { MachineKind } from "./machines";
 import { RECIPE_CATALOGUE } from "./recipes";
 
-const BUS_EVERY_DAYS = 3;
+export const BUS_EVERY_DAYS = 3;
 export const BUS_ARRIVES_HOUR = 7;
 export const BUS_LEAVES_HOUR = 18;
 /** Where it is loaded. In town it is only unloaded. */

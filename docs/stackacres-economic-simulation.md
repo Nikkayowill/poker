@@ -51,7 +51,8 @@ cover 75% of their best shape.
 - The chapel's first repair comes before the first city home, as in the game. It waits for eight cooked meals, so for a
   Stew Pot. The other eleven repairs give no Gold back, so nobody buys them; the report lists what they cost.
 - The Influence discount is worked out in the report but not taken off the scenarios' feed.
-- Bus orders, bloodlines, breeding, energy food and dice are not modelled.
+- The town truck is priced in the report but not added to the scenarios: how often a player fills it is not known.
+- Bloodlines, breeding, energy food and dice are not modelled.
 - Wealth counts lasting purchases at cost. Nothing is assumed to be resaleable.
 
 So treat totals as the right size, not the right figure. Ratios between choices are more reliable than totals.

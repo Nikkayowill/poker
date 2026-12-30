@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { saveStickSide, useStickSide } from "./use-stick-side";
+import { saveKeySize, saveStickSide, useKeySize, useStickSide } from "./use-stick-side";
 import { TOUCH_HELP, padHelp } from "@/lib/stackacres-td/gamepad-controls";
 import { usePadFamily } from "./gamepad-poll";
 import { assignKey, BINDINGS_CHANGED, BINDINGS_STORAGE_KEY, CONTROL_LABELS, DEFAULT_BINDINGS, isBindableKey, keyLabel, readBindings, type ControlAction } from "@/lib/stackacres-td/keyboard-controls";
@@ -61,15 +61,22 @@ export function StackAcresKeyboardSettings() {
   );
 }
 
-/** For a touch screen: which thumb gets the stick. */
+/** For a touch screen: which thumb gets the stick, and how big the keys are. */
 export function StackAcresStickSideSetting() {
   const { side, offered } = useStickSide();
+  const size = useKeySize();
   if (!offered) return null;
   return (
-    <button type="button" className="sa-settings-row" aria-label={`Thumb stick: ${side} side`} onClick={() => saveStickSide(side === "left" ? "right" : "left")}>
-      <span className="sa-settings-row-label">Thumb stick</span>
-      <span className="sa-settings-row-value">{side === "left" ? "Left side" : "Right side"}</span>
-    </button>
+    <>
+      <button type="button" className="sa-settings-row" aria-label={`Thumb stick: ${side} side`} onClick={() => saveStickSide(side === "left" ? "right" : "left")}>
+        <span className="sa-settings-row-label">Thumb stick</span>
+        <span className="sa-settings-row-value">{side === "left" ? "Left side" : "Right side"}</span>
+      </button>
+      <button type="button" className="sa-settings-row" aria-label={`Button size: ${size}`} onClick={() => saveKeySize(size === "normal" ? "large" : "normal")}>
+        <span className="sa-settings-row-label">Button size</span>
+        <span className="sa-settings-row-value">{size === "normal" ? "Normal" : "Large"}</span>
+      </button>
+    </>
   );
 }
 

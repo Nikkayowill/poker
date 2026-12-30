@@ -148,3 +148,21 @@
 .sa-pad-help > div { display: flex; justify-content: space-between; gap: 16px; }
 .sa-pad-help dt { font-weight: 700; }
 .sa-pad-help dd { margin: 0; text-align: right; }
+
+/* Button size: Large, for bigger hands or weaker eyes (use-stick-side.ts). Everything round the map is sized from
+   these few lengths, so the keys, the stick, the drawer and the room they are given all grow together. */
+[data-sa-input="touch"][data-sa-keys="large"] .sa-shell {
+  --hud-u: 52px;
+  --hud-thumb: 120px;
+  --kit-slot: 62px;
+  --kit-kit-key: 66px;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  [data-sa-input="touch"][data-sa-keys="large"] .sa-shell {
+    --hud-u: 48px;
+    --hud-thumb: 100px;
+    --kit-slot: 58px;
+    --kit-kit-key: 62px;
+  }
+}
+[data-sa-input="touch"][data-sa-keys="large"] .sa-theme :is(.htp-trigger, .sa-clock, .sa-energy, .gold-balance.floor-wallet) { font-size: 1.1em; }

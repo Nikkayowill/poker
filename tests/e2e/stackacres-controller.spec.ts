@@ -279,6 +279,41 @@ test.describe("on a phone", () => {
     expect(await middle(".sa-joystick"), "the side was forgotten").toBeGreaterThan(284);
   });
 
+  test("large buttons are larger, and still whole and apart on the smallest phone", async ({ context, page }) => {
+    await admitGuest(context);
+    await page.addInitScript(() => {
+      HTMLMediaElement.prototype.play = () => Promise.resolve();
+      window.localStorage.setItem("sa-ray-welcomed", "1");
+    });
+    await page.goto("/games/stackacres");
+    await page.locator(".sa-play-go").tap({ timeout: 60_000 });
+    await page.getByRole("button", { name: /Open farm save 1|Start a new farm in save slot 1/ }).tap({ timeout: 30_000 });
+    await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+    const keys = () => page.evaluate(() => {
+      const drawn = Array.from(document.querySelectorAll<HTMLElement>(".sa-kit-key, .sa-music-toggle, .htp-trigger, .sa-clock, .sa-joystick, .sa-energy"))
+        .map((key) => ({ name: key.className.split(" ")[0]!, box: key.getBoundingClientRect() }))
+        .filter(({ box }) => box.width > 0);
+      const off = drawn.filter(({ box }) => box.left < 0 || box.top < 0 || box.right > window.innerWidth || box.bottom > window.innerHeight).map(({ name }) => name);
+      const over: string[] = [];
+      drawn.forEach((a, i) => drawn.slice(i + 1).forEach((b) => {
+        if (a.box.left < b.box.right - 1 && b.box.left < a.box.right - 1 && a.box.top < b.box.bottom - 1 && b.box.top < a.box.bottom - 1) over.push(`${a.name}/${b.name}`);
+      }));
+      const height = (name: string) => drawn.find((key) => key.name === name)?.box.height ?? 0;
+      return { off, over, menu: height("sa-music-toggle"), stick: height("sa-joystick") };
+    });
+    const normal = await keys();
+    await page.locator(".sa-music-toggle").tap();
+    await page.getByRole("tab", { name: "Settings" }).tap();
+    await page.getByRole("button", { name: "Button size: normal" }).tap();
+    await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).tap();
+    const large = await keys();
+    expect(large.menu).toBeGreaterThan(normal.menu);
+    expect(large.stick).toBeGreaterThan(normal.stick);
+    expect(large.off).toEqual([]);
+    expect(large.over).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
   test("a sheet rises clear of the keyboard for the name being typed, and goes back", async ({ context, page }) => {
     await admitGuest(context);
     await page.addInitScript(() => {

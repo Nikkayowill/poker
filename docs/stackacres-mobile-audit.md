@@ -48,6 +48,7 @@ P1 is serious friction, P2 a quality problem, P3 a refinement. No P0 (unplayable
 | 20 | P2 | On a PC the kit, the map and the farm menu could only be clicked | No keys | Q, M and J open them, M and J shut what they opened, and all three can be rebound. Their tooltips name the key. A save that already uses one of those keys keeps it |
 | 21 | P3 | Button hints named Xbox buttons whatever the controller | A, B, X, Y only | PlayStation and Nintendo pads are named from the controller's own id, on the keys and in Settings. By position, so a Nintendo pad's lower button is B |
 | 22 | P3 | Nothing told a touch player what a drag, a pinch or a second thumb does | No reference | Settings lists the touch gestures first on a device with a touch screen, then the keys, then the controller |
+| 23 | P2 | One size of key for every hand and every pair of eyes | 40 to 44 px keys, 84 to 100 px stick | Settings has "Button size: Normal / Large" on a touch screen. Large is 48 to 52 px keys and a 100 to 120 px stick, with the drawer and the room round them grown to match. Checked whole and apart at 568 × 320 |
 
 Pictures (before on the left, after on the right, 568 × 320): [keys](screenshots/stackacres-mobile-polish/hud.png),
 [restaurant](screenshots/stackacres-mobile-polish/restaurant.png), [gym](screenshots/stackacres-mobile-polish/gym.png),

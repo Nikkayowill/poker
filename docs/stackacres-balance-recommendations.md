@@ -51,7 +51,7 @@ wrong figures that were found are fixed and listed in the [audit](stackacres-eco
 - **Affects:** business owners without a herd or crops for the menu.
 - **Now:** -1,836 a day at the Bakery, -1,200 at the Restaurant.
 - **Now shown:** each dish on the Menu tab lists what a plate sells for and, added here, what its ingredients cost
-  delivered (bread 33 against 46).
+  delivered (bread 33 against 46), and the Till and Hiring tabs show what the food on hand will earn.
 - **Proposed:** keep prices and see whether owners still lose money. If they do, warn when an order is placed.
 - **Unintended:** none known.
 - **Confidence:** high. **Approval:** owner, for the wording and layout.

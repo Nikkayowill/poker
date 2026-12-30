@@ -241,13 +241,18 @@ export function crewPace({ plan, staff }: Pick<ShiftInput, "plan" | "staff">): {
   return { perHour: least.perHour * SERVICE.awayPace, heldBy: least.heldBy };
 }
 
-export function wagesPerOpenHour(staff: readonly RestaurantHire[]): number {
-  const open = SHIFTS.lunch.closes - SHIFTS.lunch.opens + SHIFTS.dinner.closes - SHIFTS.dinner.opens;
-  const perDay = staff.reduce((sum, hire) => {
+/** The crew's wages for a real hour, averaged over open and closed hours. */
+export function wagesPerRealHour(staff: readonly RestaurantHire[]): number {
+  return staff.reduce((sum, hire) => {
     const person = storePerson(hire.name);
     return sum + (person ? hourlyWage(person) : 0);
-  }, 0) * (STACKACRES_DAY_MS / 3_600_000);
-  return perDay / open;
+  }, 0);
+}
+
+export function wagesPerOpenHour(staff: readonly RestaurantHire[], venue?: Venue): number {
+  const { lunch, dinner } = hoursFor(venue);
+  const open = lunch.closes - lunch.opens + dinner.closes - dinner.opens;
+  return (wagesPerRealHour(staff) * (STACKACRES_DAY_MS / 3_600_000)) / open;
 }
 
 export function tipRate(ambiance: number): number {
@@ -359,7 +364,7 @@ class Run {
         open += Math.max(0, Math.min(to, start + (closes - opens) * STACKACRES_HOUR_MS) - Math.max(from, start));
       }
     }
-    this.till.wages += wagesPerOpenHour(this.input.staff) * (open / STACKACRES_HOUR_MS);
+    this.till.wages += wagesPerOpenHour(this.input.staff, this.was.shift.venue) * (open / STACKACRES_HOUR_MS);
   }
 
   private pay(ticket: Ticket, waited: number): void {

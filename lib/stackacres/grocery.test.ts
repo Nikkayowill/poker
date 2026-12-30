@@ -14,7 +14,7 @@ import {
   withItem,
   type GroceryPlacement,
 } from "./grocery-layout";
-import { noPostFor } from "./grocery";
+import { hireEffect, noPostFor } from "./grocery";
 
 const ROOM = room as unknown as { blocked: [number, number][]; zones: { tag: string; x: number; y: number }[] };
 const moved = (id: string, tx: number | null, ty: number | null) => {
@@ -124,6 +124,15 @@ describe("what the store earns", () => {
     expect(rates.soldPerHour).toBe(0);
     expect(rates.wagesPerHour).toBeGreaterThan(0);
     expect(rates.holdUp).toBe("hire-cashier");
+  });
+
+  it("shows a produce clerk costing Gold beside bare islands and paying beside full ones", () => {
+    const shop = { staff: [...STARTING_CREW], layout: DEFAULT_GROCERY_LAYOUT };
+    const otto = STORE_PEOPLE.find((p) => p.name === "otto")!;
+    const cole = STORE_PEOPLE.find((p) => p.name === "cole")!;
+    expect(hireEffect(otto, { ...shop, stock: {} })).toBe(-216);
+    expect(hireEffect(otto, { ...shop, stock: { eggplant: 100_000 } })).toBeGreaterThan(20_000);
+    expect(hireEffect(cole, { ...shop, stock: {} })).toBeGreaterThan(1_000);
   });
 
   it("fills the till by the hour, and holds a day", () => {

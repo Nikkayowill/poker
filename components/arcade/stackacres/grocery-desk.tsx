@@ -8,7 +8,7 @@ import { regions, type Region } from "@/lib/stackacres/regional";
 import { offer } from "@/lib/stackacres/regional-supply";
 import type { OrderIntent, Reorder } from "@/lib/stackacres/grocery-orders";
 import type { Action } from "@/lib/stackacres/farm-actions";
-import { noPostFor, type GroceryView } from "@/lib/stackacres/grocery";
+import { hireEffect, noPostFor, type GroceryView } from "@/lib/stackacres/grocery";
 import { JOB_LABELS, hiringFee, hourlyWage, ratings, traitNotes } from "@/lib/stackacres/grocery-crew";
 import { GROCERY_ECONOMY, HOLD_UP_ADVICE, hourEstimate, readTill, settleTill, type HoldUp } from "@/lib/stackacres/grocery-economy";
 import { groceryStockBin, GROCERY_STOCK_BINS } from "@/lib/stackacres/grocery-economy";
@@ -100,6 +100,7 @@ function TillTab({
   walletGold,
   unlimitedGold,
   onHire,
+  onStock,
   onArrange,
 }: {
   grocery: GroceryView;
@@ -108,6 +109,7 @@ function TillTab({
   walletGold: number;
   unlimitedGold: boolean;
   onHire: () => void;
+  onStock: () => void;
   onArrange: () => void;
 }) {
   const till = useTill(grocery, serverNowMs);
@@ -142,6 +144,12 @@ function TillTab({
 
   const holdUp: HoldUp | null = rates.holdUp;
   const hireFix = holdUp === "hire-cashier" || holdUp === "hire-produce" || holdUp === "hire-stocker";
+  // The queue is real, but a hire only pays when there is something on the shelves for them to sell.
+  const losingHire = useMemo(() => {
+    const job = holdUp === "hire-cashier" ? "cashier" : holdUp === "hire-produce" ? "produce" : holdUp === "hire-stocker" ? "stocker" : null;
+    const fits = grocery.applicants.flatMap((name) => storePerson(name) ?? []).filter((person) => person.job === job);
+    return job && fits.length > 0 && fits.every((person) => hireEffect(person, grocery) < 0) ? JOB_LABELS[job].one.toLowerCase() : null;
+  }, [grocery, holdUp]);
   const appealShare = rates.appealBonus / GROCERY_ECONOMY.appealMax;
 
   return (
@@ -150,7 +158,7 @@ function TillTab({
       <section className={clsx("sa-grocery-card sa-grocery-advice", holdUp && "is-hold")} aria-label="What to do next">
         <div className="sa-grocery-advice-text">
           <p className="sa-grocery-kicker">{holdUp ? "What's holding the shop back" : "Running smoothly"}</p>
-          <p>{holdUp ? HOLD_UP_ADVICE[holdUp] : "Every shopper is getting what they came for. Add decor to bring more in."}</p>
+          <p>{losingHire ? `Shoppers are waiting, but with so little for a ${losingHire} to sell, the wage costs more than they bring in. Stock up first.` : holdUp ? HOLD_UP_ADVICE[holdUp] : "Every shopper is getting what they came for. Add decor to bring more in."}</p>
         {rates.idle.length > 0 && (
           <p className="sa-grocery-note is-warn">
             {rates.idle.map((name) => firstName(storePerson(name)!)).join(" and ")} {rates.idle.length === 1 ? "has" : "have"} no post to work
@@ -165,8 +173,8 @@ function TillTab({
             </button>
           )}
           {hireFix && (
-            <button type="button" className="sa-cta" onClick={onHire}>
-              See who&apos;s hiring
+            <button type="button" className="sa-cta" onClick={losingHire ? onStock : onHire}>
+              {losingHire ? "Stock the shelves" : "See who\u2019s hiring"}
             </button>
           )}
         </div>
@@ -422,6 +430,7 @@ function HiringTab({ grocery, walletGold, unlimitedGold, act }: { grocery: Groce
   const [busy, setBusy] = useState<string | null>(null);
   const [refused, setRefused] = useState<{ name: string; text: string } | null>(null);
   const applicants = useMemo(() => grocery.applicants.map((name) => storePerson(name)).filter((p): p is StorePerson => !!p), [grocery.applicants]);
+  const effects = useMemo(() => new Map(applicants.map((person) => [person.name, hireEffect(person, grocery)])), [applicants, grocery]);
 
   const hire = async (person: StorePerson) => {
     setBusy(person.name);
@@ -440,6 +449,7 @@ function HiringTab({ grocery, walletGold, unlimitedGold, act }: { grocery: Groce
           const first = firstName(person);
           const fee = hiringFee(person);
           const noPost = noPostFor(person, grocery);
+          const adds = effects.get(person.name) ?? 0;
           const short = !unlimitedGold && walletGold < fee ? fee - walletGold : 0;
           return (
             <li key={person.name} className="sa-grocery-applicant">
@@ -469,7 +479,11 @@ function HiringTab({ grocery, walletGold, unlimitedGold, act }: { grocery: Groce
                   </dd>
                 </div>
               </dl>
-              {noPost && <p className="sa-grocery-note is-warn">{noPost}</p>}
+              {noPost ? <p className="sa-grocery-note is-warn">{noPost}</p> : (
+                <p className={clsx("sa-grocery-note", adds < 0 && "is-warn")}>
+                  With what&apos;s on the shelves now, {adds < 0 ? "costs" : "adds"} about {gold(Math.abs(adds))} Gold a real day after wages.
+                </p>
+              )}
               {refused?.name === person.name && <p className="sa-grocery-said is-bad">{refused.text}</p>}
               <button type="button" className="sa-cta" disabled={noPost !== null || short > 0 || busy !== null} onClick={() => void hire(person)}>
                 {busy === person.name ? "Hiring…" : short > 0 ? `Need ${gold(short)} more Gold` : `Hire ${first}`}
@@ -606,7 +620,7 @@ export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unli
             </div>
             <div key={tab} className="sa-store-panel" role="tabpanel">
               {tab === "till" && (
-                <TillTab grocery={grocery} act={act} serverNowMs={serverNowMs} walletGold={walletGold} unlimitedGold={unlimitedGold} onHire={() => onTab("hiring")} onArrange={onArrange} />
+                <TillTab grocery={grocery} act={act} serverNowMs={serverNowMs} walletGold={walletGold} unlimitedGold={unlimitedGold} onHire={() => onTab("hiring")} onStock={() => onTab("stock")} onArrange={onArrange} />
               )}
               {tab === "stock" && <StockTab grocery={grocery} inventory={inventory} act={act} serverNowMs={serverNowMs} />}
               {tab === "staff" && <StaffTab grocery={grocery} focus={focus} act={act} />}

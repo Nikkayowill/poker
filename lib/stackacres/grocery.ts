@@ -4,7 +4,7 @@ import { MAX_STOCKERS, STARTING_CREW, storePerson, type StorePerson } from "@/li
 import { settleGrocery, type Procurement } from "./grocery-orders";
 import { npcStock } from "./regional-supply";
 import { applicantsFor } from "./grocery-crew";
-import { freshTill, groceryRates, groceryStockQuantity, groceryStockRetailValue, GROCERY_STOCK_BINS, type GroceryRates, type GroceryStock, type GroceryStockBin, type GroceryTill } from "./grocery-economy";
+import { GROCERY_ECONOMY, freshTill, groceryRates, hourEstimate, groceryStockQuantity, groceryStockRetailValue, GROCERY_STOCK_BINS, type GroceryRates, type GroceryStock, type GroceryStockBin, type GroceryTill } from "./grocery-economy";
 import { DEFAULT_GROCERY_LAYOUT, layoutCapacity, type GroceryPlacement } from "./grocery-layout";
 
 export function groceryFreeTakeOverEnabled(): boolean {
@@ -81,4 +81,14 @@ export function noPostFor(person: StorePerson, state: { staff: readonly string[]
   }
   if (person.job === "stocker" && alike >= MAX_STOCKERS) return `The stockroom has room for ${MAX_STOCKERS} stockers.`;
   return null;
+}
+
+/**
+ * What hiring this person adds to one full till, or takes off it, with what is on the shelves now. A produce clerk
+ * beside empty produce islands is only a wage.
+ */
+export function hireEffect(person: Pick<StorePerson, "name">, state: { staff: readonly string[]; layout: readonly GroceryPlacement[]; stock: GroceryStock }): number {
+  const capacity = layoutCapacity(state.layout);
+  const net = (staff: readonly string[]) => hourEstimate(state.stock, groceryRates(staff, capacity), GROCERY_ECONOMY.tillHoldsHours).net;
+  return Math.round(net([...state.staff, person.name]) - net(state.staff));
 }

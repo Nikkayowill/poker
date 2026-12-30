@@ -97,6 +97,14 @@ Later passes:
   what the first hen adds.
 - The "Land upkeep paid" notice says how often it is charged.
 - Each kitchen dish shows its delivered ingredient cost beside its selling price.
+- The kitchen Till says how many more guests the food will feed, when it runs out and what the till holds then
+  (`restaurant-forecast.ts`, which runs the till's own settlement forward). It used to suggest more staff or say the
+  crew could feed everyone, though a full fridge can be gone in under an hour and wages carry on after it.
+- Kitchen applicants show what a full till would pay with and without them. Fed 300 flour, a cook alone and a crew of
+  three serve the same 300 guests, and the crew ends 703 Gold behind.
+- Market applicants show what they add or cost over a real day with the current shelves. A new Market was told to hire a
+  produce clerk, which takes 216 to 480 a day off its 1,578 while the islands are bare. It now says to stock up first.
+- The Fridge tab said "guests a day" for a farm day of 15 real minutes. It now says so.
 - Rent, wages, tills, Lounge servings, silo feeds, acre upkeep and order passes say "real hour" or "real day". They
   follow the calendar, but a farm hour is about 37 seconds, so "25 Gold per hour" could be read 96 times too high. The
   spent pass said "Pass again tomorrow", which sleeping did not bring; it now counts the hours left.

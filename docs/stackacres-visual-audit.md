@@ -79,6 +79,7 @@ was already true (`lib/stackacres-td/sky.ts`).
 | Rain at or below 0°C | Snow: slow, pale flakes that sway as they fall, with no splashes and no dripping sound. It settles in small white drifts on paths, paving and grass, which lie through the next morning and melt as puddles dry |
 | Frost | Points of frost that glint on open grass from before dawn to mid-morning, and the farmer's breath shows |
 | Heatwave | Harder sun shafts and a slightly warmer, harder light |
+| Any of them | The mark beside the farm clock, which was a sun by day and a moon by night whatever the weather, is the day's sky (`sky-icon.tsx`). Only the fair-weather sun was seen on screen; the others come from the same icon set |
 | Autumn, winter, summer | A cast on the outdoor light of a few parts in a hundred: warm in autumn, cold in winter. Leaves fall three times as often in autumn and rarely in winter. No butterflies, dragonflies or fireflies in winter |
 
 I tried turning the trees with a seasonal tint and took it out: it turned the Deep Woods' pines brown, since a

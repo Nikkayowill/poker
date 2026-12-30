@@ -7,7 +7,7 @@ import { kindFor } from "@/lib/stackacres/hunt-anatomy";
 import { reviewArrow, type HuntBook, type HuntReview } from "@/lib/stackacres/hunt-review";
 import { CALL_REACTION_MS, rangeFor, spriteOf, type ShotParams, type ShotResult } from "@/lib/stackacres/hunt-shot";
 import { SPRITES, SPRITE_SHEET, type SpriteKind } from "@/lib/stackacres/hunt-sprites";
-import { huntScore, MISS_WORDS, PART_WORDS } from "@/lib/stackacres/hunt-words";
+import { huntScore, MISS_WORDS, PART_WORDS, quarryGives } from "@/lib/stackacres/hunt-words";
 import { QUARRY_CATALOGUE, QUARRY_SPECIES, WEAPON_LABELS, type HuntingWeapon, type QuarrySpecies } from "@/lib/stackacres/hunting";
 import { clamp } from "@/lib/stackacres/maths";
 
@@ -227,6 +227,7 @@ export function FieldJournal({ book, weapon, practice, close }: {
           <small>{{ day: "Daylight", twilight: "Dawn & dusk", night: "Night" }[def.active]} · {def.bigGame ? "Tag required" : "No tag"}</small>
           <h2>{def.label}</h2>
           <p>{NOTES[selected]}</p>
+          <p>{quarryGives(selected)}</p>
           <strong>{entry ? `Best ${entry.score}% · ${WEAPON_LABELS[entry.weapon]}${entry.prime ? " · Heart" : ""}` : "No harvest yet"}</strong>
           <div className="sa-hunt-keys">
             <button type="button" className="sa-cta" disabled={locked} onClick={() => practice(selected)}>{locked ? "Rifle needed" : "Practice free"}</button>

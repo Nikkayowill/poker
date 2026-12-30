@@ -3,7 +3,7 @@
 import { isDish, type DishId } from "@/lib/stackacres/restaurant-menu";
 import { TASTES, type HandCooked } from "@/lib/stackacres/hand-cooking";
 import { Fragment, useState } from "react";
-import { ENERGY_MAX, FOOD_ENERGY, FOOD_ITEMS, type FoodItem } from "@/lib/stackacres/energy";
+import { ENERGY_MAX, FOOD_ENERGY, FOOD_ITEMS, isFoodItem, type FoodItem } from "@/lib/stackacres/energy";
 import { MACHINE_CATALOGUE, isMachineDone, machineProgress, type MachineKind } from "@/lib/stackacres/machines";
 import type { MachineView } from "@/lib/stackacres/optimistic-actions";
 import { machineItemIcon, machineItemLabel, type MachineItemId } from "@/lib/stackacres/machine-items";
@@ -281,6 +281,7 @@ function KitchenRecipe({ recipe, flour, inventory, inUse, busy, onMake, onHandCo
       <p className="sa-kitchen-where">
         {MACHINE_CATALOGUE[def.machine].label}
         {inUse ? " · In use" : !isInstantRecipe(recipe) && ` · ${Math.round(def.processingMs / 1000)}s`}
+        {isFoodItem(def.output.item) && ` · +${FOOD_ENERGY[def.output.item]} energy${def.output.quantity > 1 ? " each" : ""}`}
       </p>
       <ul className="sa-kitchen-ingredients">
         {ingredients.map((ingredient) => {

@@ -1,5 +1,5 @@
-import { expect, it } from "vitest";
-import { LOST_WORDS, woodsAreStill } from "./hunt-words";
+import { describe, expect, it } from "vitest";
+import { LOST_WORDS, woodsAreStill, quarryGives } from "./hunt-words";
 
 it("says how long the woods stay quiet", () => {
   expect(woodsAreStill(41_200)).toBe("The woods are still. Fresh tracks in about 45 seconds.");
@@ -10,4 +10,12 @@ it("says how long the woods stay quiet", () => {
 
 it("owns up to the short wait after every trail that ends without a shot", () => {
   for (const why of ["gone", "charged", "left"] as const) expect(LOST_WORDS[why]).toContain("will settle shortly");
+});
+
+describe("what an animal gives", () => {
+  it("names the meat, the pelts, and what a heart shot changes", () => {
+    expect(quarryGives("rabbit")).toBe("Gives 1 Game Meat.");
+    expect(quarryGives("fox")).toBe("Gives 1 Clean Pelt.");
+    expect(quarryGives("bear")).toBe("Gives 4 Game Meat and 2 Clean Pelts. A heart shot makes the meat Prime Venison.");
+  });
 });

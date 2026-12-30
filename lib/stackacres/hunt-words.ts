@@ -2,6 +2,8 @@
 
 import type { Part } from "./hunt-anatomy";
 import type { Sense } from "./hunt-band";
+import { harvestYield, type QuarrySpecies } from "./hunting";
+import { machineItemLabel, machineItemNoun } from "./machine-items";
 
 export type Miss = "high" | "low" | "ahead" | "behind" | "late";
 
@@ -59,4 +61,12 @@ export function woodsAreStill(waitMs: number): string {
 export function huntScore(stalk: number, shot: number): number {
   const held = (v: number) => Math.max(0, Math.min(100, v));
   return Math.round(held(stalk) * 0.4 + held(shot) * 0.6);
+}
+
+/** What an animal is worth stalking for. */
+export function quarryGives(species: QuarrySpecies): string {
+  const { item, quantity, pelts } = harvestYield(species, "clean");
+  const goods = [quantity > 0 && machineItemLabel(item, quantity), pelts > 0 && machineItemLabel("pelt", pelts)].filter(Boolean);
+  const best = harvestYield(species, "prime").item;
+  return `Gives ${goods.join(" and ")}.${best !== item ? ` A heart shot makes the meat ${machineItemNoun(best, 1)}.` : ""}`;
 }

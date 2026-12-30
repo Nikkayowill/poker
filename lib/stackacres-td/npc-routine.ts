@@ -6,6 +6,7 @@ import type { RevivalStages } from "@/lib/stackacres/revival";
 import { gapBetween } from "./elbow-room";
 import { findPath, tileKey, type Grid, type Point } from "./movement";
 import { gatheringOnDay, type GatheringId } from "@/lib/stackacres/gatherings";
+import { VISIT_FROM, VISIT_TO } from "@/lib/stackacres/visitors";
 
 export type Dir = "down" | "up" | "left" | "right";
 
@@ -42,10 +43,15 @@ export interface Routine {
   revived?: readonly { institution: InstitutionId; atLeast: number; steps: RoutineStep[] }[];
   /** Their day when the town gathers, for each gathering. */
   gatherings?: Partial<Record<GatheringId, RoutineStep[]>>;
-  /** The day they walk out to see the farm. */
-  visit?: RoutineStep[];
+  /** Where they stand when they walk out to see the farm. The visit is laid over whatever day they would have had. */
+  visit?: string;
   /** Their ordinary day once this chapter of their own story has been heard. */
   settled?: { chapter: number; steps: RoutineStep[] };
+}
+
+/** A day with its middle given over to the walk out to the farm and back. */
+function visitDay(steps: RoutineStep[], station: string): RoutineStep[] {
+  return [...steps.filter((step) => step.hour < VISIT_FROM || step.hour >= VISIT_TO), { hour: VISIT_FROM, station }].sort((a, b) => a.hour - b.hour);
 }
 
 export function stepsFor(routine: Routine, day?: number, rainy = false, revival?: RevivalStages, chapters = 0, visiting = false): RoutineStep[] {
@@ -56,10 +62,9 @@ export function stepsFor(routine: Routine, day?: number, rainy = false, revival?
   if (gathered) return gathered;
   const weekly = routine.weekly?.[((Math.floor(day) % 7) + 7) % 7];
   if (weekly) return weekly;
-  if (visiting && routine.visit) return routine.visit;
-  if (routine.settled && chapters >= routine.settled.chapter) return routine.settled.steps;
   const revived = revival ? routine.revived?.filter((variant) => revival[variant.institution] >= variant.atLeast).at(-1) : undefined;
-  return revived?.steps ?? routine.steps;
+  const usual = routine.settled && chapters >= routine.settled.chapter ? routine.settled.steps : (revived?.steps ?? routine.steps);
+  return visiting && routine.visit ? visitDay(usual, routine.visit) : usual;
 }
 
 export interface AreaExit {
@@ -412,7 +417,7 @@ interface Hours {
 /** When someone may be at each of their stations, on any kind of day. A step starts up to 20 minutes either side. */
 function stationHours(routine: Routine): Map<string, Hours[]> {
   const hours = new Map<string, Hours[]>();
-  const days = [routine.steps, routine.rainy, ...Object.values(routine.weekly ?? {}), ...(routine.revived ?? []).map((variant) => variant.steps), routine.settled?.steps, routine.visit, ...Object.values(routine.gatherings ?? {})];
+  const days = [routine.steps, routine.rainy, ...Object.values(routine.weekly ?? {}), ...(routine.revived ?? []).map((variant) => variant.steps), routine.settled?.steps, routine.visit ? visitDay(routine.steps, routine.visit) : undefined, ...Object.values(routine.gatherings ?? {})];
   for (const day of days) {
     const steps = [...(day ?? [])].sort((a, b) => a.hour - b.hour);
     steps.forEach((step, i) => {

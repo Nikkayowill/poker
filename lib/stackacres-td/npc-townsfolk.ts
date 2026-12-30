@@ -3,7 +3,6 @@
 import type { InstitutionId } from "@/lib/stackacres/institutions";
 import { GATHERINGS } from "@/lib/stackacres/gatherings";
 import { DRESSING } from "./gathering-dressing";
-import { VISIT_FROM, VISIT_TO } from "@/lib/stackacres/visitors";
 import type { Temperament } from "./npc-mind";
 import type { Chore, Dir, Routine, Spot, Station } from "./npc-routine";
 
@@ -204,9 +203,8 @@ function build(): { stations: Record<string, Station>; routines: Record<string, 
         return { institution: variant.institution, atLeast: variant.atLeast, steps: stepsOf(variant.day) };
       });
     }
-    // The middle of the day is given over to the walk out to the farm and back.
     stations[`${name}-visit`] = { area: "homestead", spots: [FARM_GATE] };
-    routines[name].visit = [...routines[name].steps.filter((step) => step.hour < VISIT_FROM || step.hour >= VISIT_TO), { hour: VISIT_FROM, station: `${name}-visit` }].sort((a, b) => a.hour - b.hour);
+    routines[name].visit = `${name}-visit`;
     const settled = PEOPLE[name].settled;
     if (settled) {
       visits.clear();

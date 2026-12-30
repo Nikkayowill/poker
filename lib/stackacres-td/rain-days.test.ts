@@ -39,4 +39,12 @@ describe("a day changed by someone's own story", () => {
     expect(stepsFor(elsie, 2, false, undefined, 4)).toBe(elsie.settled?.steps);
     expect(stepsFor(elsie, 0, false, undefined, 4)).toBe(elsie.weekly?.[0]);
   });
+
+  it("keeps to her own spot on a day she also walks out to the farm", () => {
+    const elsie = NPC_ROUTINES.elsie;
+    const day = stepsFor(elsie, 2, false, undefined, 4, true).map((step) => step.station);
+    expect(day).toContain("elsie-visit");
+    expect(day).toContain(elsie.settled!.steps[0].station);
+    expect(stepsFor(elsie, 2, false, undefined, 0, true).map((step) => step.station)).not.toContain(elsie.settled!.steps[0].station);
+  });
 });

@@ -159,6 +159,7 @@ import { usePageZoomGuard } from "./use-page-zoom-guard";
 import { useDialogFocus } from "./use-dialog-focus";
 import { useKeyboardRoom } from "./use-keyboard-room";
 import { useGamepadMenus } from "./use-gamepad-menus";
+import { useKeyLabel, withKey } from "../stackacres-td/use-key-label";
 import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
 import { STOCK_ICON } from "./stock-icon";
 import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
@@ -625,6 +626,8 @@ function StackAcresFarmScreen({
   // Nothing plays until a real gesture, which browsers require before audio may start.
   const [hasStarted, setHasStarted] = useState(false);
   useLandscapeLock(hasStarted);
+  const mapKey = useKeyLabel("map");
+  const menuKey = useKeyLabel("menu");
   // Whether Ray's seed pouch has been claimed. A cached copy never says, so an offline visit is never taken for a new
   // farm.
   const [starterClaimed, setStarterClaimed] = useState<boolean | null>(null);
@@ -2524,7 +2527,7 @@ function StackAcresFarmScreen({
       )}
       <header className="floor-bar">
         <div className="floor-bar-left">
-          <button type="button" className="htp-trigger" onClick={openMap}>
+          <button type="button" className="htp-trigger" title={withKey("Map", mapKey)} onClick={openMap}>
             <StackAcresPixelIcon name="map" /> Map
           </button>
         </div>
@@ -2570,7 +2573,7 @@ function StackAcresFarmScreen({
             <strong>{profile?.unlimitedGold ? "∞" : profile ? profile.goldBalance.toLocaleString() : "—"}</strong>
           </span>
           <StackAcresFullscreenKey />
-          <button type="button" className="sa-music-toggle" aria-label="More" title="Farm menu"
+          <button type="button" className="sa-music-toggle" aria-label="More" title={withKey("Farm menu", menuKey)}
             aria-haspopup="dialog" aria-expanded={showFarmMenu} onClick={() => { journalSound(); setShowFarmMenu(true); }}>
             <StackAcresPixelIcon name="more" />
           </button>

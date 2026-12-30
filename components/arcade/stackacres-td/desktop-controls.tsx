@@ -2,9 +2,11 @@
 
 import { useEffect } from "react";
 import type { Point } from "@/lib/stackacres-td/movement";
-import { pressHudKey } from "./hud-keys";
+import { closeHudSheet, pressHudKey } from "./hud-keys";
 import { inputBlocked, watchUi } from "./input-blocked";
 import { actionForKey, BINDINGS_CHANGED, isShortcut, movementForKeys, readBindings, hudKeyForKey, toolSlotForKey, zoomForKey } from "@/lib/stackacres-td/keyboard-controls";
+
+const TYPED_IN = 'input, textarea, select, [contenteditable="true"], [role="textbox"]';
 
 /** The keys round the map that a mouse clicks between strokes of farm work. */
 const CLICK_KEYS = ".sa-kit-key, .sa-belt-slot, .sa-fullscreen-toggle";
@@ -45,7 +47,14 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onZoo
         if (!event.repeat && !event.defaultPrevented && !inputBlocked()) { release(); onCancel(); }
         return;
       }
-      if (hidden || event.defaultPrevented || event.isComposing || isShortcut(event, bindings) || inputBlocked()) { release(); return; }
+      if (hidden || event.defaultPrevented || event.isComposing || isShortcut(event, bindings)) { release(); return; }
+      if (inputBlocked()) {
+        release();
+        // The key that opened the map or the farm menu shuts it again. Never while the player is typing a name.
+        const shut = event.repeat || (event.target as Element | null)?.closest?.(TYPED_IN) ? null : hudKeyForKey(event.code, bindings);
+        if (shut && closeHudSheet(shut)) event.preventDefault();
+        return;
+      }
       if ((event.code === "Space" || event.code === "Enter") && (event.target as HTMLElement | null)?.closest?.('button, a, [role="button"]')) return;
       const slot = toolSlotForKey(event.code, bindings);
       if (slot !== null) {

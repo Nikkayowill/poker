@@ -91,7 +91,7 @@ test("the tag and signs lead to the first sale, and a double tap sells only what
   await store.getByRole("button", { name: /^Sell all 3/ }).dblclick();
   await expect(store.locator(".sa-stock-card", { hasText: "Carrot" })).toHaveCount(0);
   await expect(goal(page)).toHaveAttribute("data-goal", "seed");
-  await expect(store.locator(".sa-speech")).toContainText("from Ray's old farm");
+  await expect(store.getByTestId("first-sale")).toContainText("+15");
   const after = await farm(context);
   expect(after.inventory.carrot ?? 0).toBe(0);
   expect(after.inventory.wood).toBe(5);

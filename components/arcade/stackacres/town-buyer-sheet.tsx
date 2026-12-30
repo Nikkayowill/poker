@@ -33,7 +33,7 @@ import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import type { WorkshopActionResult } from "./workshop-action-result";
-import { StackAcresSpeech } from "./stackacres-speech";
+import { FirstSale } from "./first-sale";
 import { ActionNote, type ActionNoteText } from "./action-note";
 
 interface SaleBarnProps {
@@ -73,7 +73,7 @@ export function TownBuyerSheet({
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
   const [note, setNote] = useState<ActionNoteText | null>(null);
-  const [welcome, setWelcome] = useState<string | null>(null);
+  const [welcome, setWelcome] = useState<{ line: string; gold: number } | null>(null);
   const [shelf, setShelf] = useState<StoreTab | null>(null);
   const tabs = STORE_TABS.filter(tab => buyer === "sale-barn" ? tab.id === "livestock" : buyer === "general-store" && tab.id !== "livestock");
   const def = TOWN_BUYERS[buyer];
@@ -89,7 +89,7 @@ export function TownBuyerSheet({
     const result = await onSell(buyer, item, quantity);
     if (lastOfIt) guard.moved();
     if (result.ok && result.sold && firstSale && buyer === "general-store") {
-      setWelcome(irisFirstSale(machineItemNoun(result.sold.item, 2)));
+      setWelcome({ line: irisFirstSale(machineItemNoun(result.sold.item, 2)), gold: result.sold.net });
       goldSound();
     }
     if (!result.ok) setNote({ tone: "refused", text: result.message });
@@ -137,10 +137,10 @@ export function TownBuyerSheet({
           <div key={shelf} className="sa-store-panel" role="tabpanel">{renderStock(shelf)}</div>
         ) : (
           <div className="sa-store-panel" role={tabs.length ? "tabpanel" : undefined}>
-            {welcome ? <StackAcresSpeech name={def.name} line={welcome} /> : <p className="sa-sheet-note">{def.greeting}</p>}
+            {welcome ? <FirstSale {...welcome} /> : <p className="sa-sheet-note">{def.greeting}</p>}
             <ActionNote note={note} />
             {saleBarn && <SaleBarnPanel {...saleBarn} isPending={isPending} onNote={setNote} />}
-            {takes.length > 0 && held.length === 0 && (
+            {takes.length > 0 && held.length === 0 && !welcome && (
               <p className="sa-stock-terms">Nothing on hand that {def.place} buys.</p>
             )}
             {held.length > 0 && (

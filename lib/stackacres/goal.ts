@@ -131,7 +131,7 @@ export function farmGoal(input: FarmGoalInput): FarmGoal | null {
   }
   if (canSleepAt(input.hour)) return { id: "sleep", label: "Sleep until morning", hint: "Your bed is in the house. Crops grow at 6 AM.", place: HOUSE };
   if (!picked && earlyNight(input.hour, crops)) {
-    return { id: "early", label: "Turn in early", hint: `Your beds are in, and they grow at 6 AM. Just this once you can sleep before dark. Not tired? ${input.loafStep ?? "Fish off the dock."}`, place: HOUSE };
+    return { id: "early", label: "Turn in early", hint: `Your beds are in. Just this once, you can sleep before dark. Not tired? ${input.loafStep ?? "Fish off the dock."}`, place: HOUSE };
   }
   return noSeed && crops.length <= STARTER_SEED_COUNT
     ? { id: "seed", label: "Buy more seed", hint: `Your pouch is empty. Cora sells seed at ${SEED_SELLER_WHERE}.`, place: SEED_PLACE }

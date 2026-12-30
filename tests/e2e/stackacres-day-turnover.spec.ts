@@ -1,6 +1,6 @@
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, gameHourAt, growDayAt } from "@/lib/stackacres/clock";
 import { admitWithWeather, expect, test, type Browser, type BrowserContext, type FarmWeather, type Page } from "./fixtures";
-import { enterFarm, unlockAdmin, faceDown } from "./farm";
+import { enterFarm, faceDown, setGold, standAt, tapWorld, unlockAdmin } from "./farm";
 
 const YARD_START = { x: 504, y: 472 };
 const BED_TILE = { tx: -1, ty: 8 };
@@ -113,6 +113,41 @@ test("a watering still on its way at bedtime counts for the night, and the summa
     expect((await read(context)).units[0]).toMatchObject({ state: "ready", daysGrown: 1 });
   } finally {
     await page.unrouteAll({ behavior: "ignoreErrors" });
+    await farm.close();
+  }
+});
+
+test("a day spent building reads as Gold put into the farm, not as a loss", async ({ browser }) => {
+  const farm = await farmAt(browser, 19, () => true);
+  const { page, context } = farm;
+  try {
+    await unlockAdmin(context.request);
+    const { profile } = (await (await context.request.get("/api/stackacres")).json()) as { profile: { id: string; goldBalance: number } };
+    await setGold(context.request, profile, 9_000);
+    for (const item of ["wood", "stone"]) {
+      expect((await context.request.post("/api/admin/stackacres-items", { data: { profileId: profile.id, item, delta: 90 } })).ok()).toBe(true);
+    }
+    await enterFarm(page);
+    await page.waitForTimeout(1500);
+    await standAt(page, "farmhouse", { x: 100, y: 90 });
+    await tapWorld(page, { x: 96, y: 54 });
+    const house = page.getByRole("dialog", { name: "Your House" });
+    await house.locator(".sa-kitchen-card", { has: page.getByRole("heading", { name: "Kitchen Counter", exact: true }) }).getByRole("button", { name: /Build/ }).click();
+    const milestone = page.getByRole("dialog", { name: "Fresh Greens" });
+    await expect(milestone).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press("Escape");
+    await expect(milestone).toHaveCount(0);
+    if (await house.count()) await house.getByRole("button", { name: "Close" }).click();
+
+    await standAt(page, "farmhouse", BEDSIDE);
+    await page.waitForTimeout(800);
+    await tapWorld(page, BED);
+    await page.getByRole("dialog", { name: "Go to sleep?" }).getByRole("button", { name: "Sleep", exact: true }).click();
+    const summary = page.getByRole("dialog", { name: "Good night, farmer" });
+    await expect(summary.locator(".sa-day-summary-line", { hasText: "Built" }).locator("strong")).toHaveText("Kitchen Counter", { timeout: 15_000 });
+    await expect(summary).toContainText("Gold put into the farm");
+    await expect(summary.locator(".is-negative")).toHaveCount(0);
+  } finally {
     await farm.close();
   }
 });

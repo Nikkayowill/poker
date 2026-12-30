@@ -47,6 +47,8 @@ export function useFullscreenKey(): void {
     const down = (event: KeyboardEvent) => {
       if (event.repeat || event.defaultPrevented || event.isComposing) return;
       if ((event.target as Element | null)?.closest?.('input, textarea, select, [contenteditable="true"], [role="textbox"]')) return;
+      // At the stove F turns the pan, whether or not the stage still has the focus.
+      if (event.code === "KeyF" && document.querySelector(".sa-kitchen-heat-stage")) return;
       const bindings = readBindings();
       if (isShortcut(event, bindings) || actionForKey(event.code, bindings) !== "fullscreen") return;
       event.preventDefault();

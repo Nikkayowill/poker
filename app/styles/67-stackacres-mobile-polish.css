@@ -54,3 +54,14 @@
 [data-sa-input="touch"] .sa-theme .sa-fullscreen-toggle { display: none; }
 .sa-theme .sa-fullscreen-toggle { display: grid; place-items: center; padding: 0; cursor: pointer; }
 .sa-fullscreen-icon { width: 18px; height: 18px; flex: none; }
+
+/* A key to press means nothing to a thumb. */
+[data-sa-input="touch"] .sa-key-hint { display: none; }
+
+/* A sideways phone leaves the bag about three rows tall: give the rows less air, and keep every line of them. */
+@media (max-height: 420px) {
+  .sa-shell .sa-bag { gap: 2px; padding-block: 0; }
+  .sa-shell .sa-bag .sa-bag-row { flex: none; min-height: 44px; padding-block: 0; border-width: 5px 8px 6px; border-image-width: 5px 8px 6px; }
+  .sa-shell .sa-bag .sa-bag-row.sa-bag-action { margin-bottom: 0; }
+  .sa-shell .sa-bag .sa-bag-text span { line-height: 1.15; }
+}

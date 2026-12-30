@@ -2425,7 +2425,7 @@ function StackAcresFarmScreen({
                 <strong>On the trail</strong>
                 <button className="sa-field-hunt" type="button" onClick={() => { setHuntGuide(false); huntGame.openJournal(); }}>Field journal</button>
               </div>
-              <span>Follow the tracks against the wind. Freeze when a head comes up. Aim first, then tap Call or press C to whistle once. It stops for a moment, then bolts. In practice, the gold ring shows where your shot will land.</span>
+              <span>Follow the tracks against the wind. Freeze when a head comes up. Aim first, then tap Call<span className="sa-key-hint"> or press C</span> to whistle once. It stops for a moment, then bolts. In practice, the gold ring shows where your shot will land.</span>
               <span>Big game needs a tag{(processing.inventory.hunting_tag ?? 0) === 0 ? " from the General Store" : ""}. You have {processing.inventory.hunting_tag ?? 0}, so {(processing.inventory.hunting_tag ?? 0) === 0 ? "you'll be after small game" : weapon === "rifle" ? "you could find anything" : "you could find deer"}.</span>
               {!ownedWeapons.bow && !ownedWeapons.rifle ? (
                 <span>You need a bow or a rifle. The General Store sells both, under Hunting.</span>

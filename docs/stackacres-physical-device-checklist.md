@@ -7,6 +7,7 @@ Nothing below has been checked on real hardware. Emulated Chromium covered layou
 | --- | --- | --- |
 | Landscape: keys clear of the notch, camera island and home bar, both ways round | ☐ | ☐ |
 | Portrait: the turn-sideways screen shows, and turning brings back the same spot | ☐ | ☐ |
+| Rotation lock on: "Turn it for me" turns the farm, and the back gesture returns to the turn screen | no button | ☐ |
 | Add to Home Screen: opens full screen in landscape, no gap at the bottom | ☐ | ☐ |
 | Installed: the farm is still signed in, and leaving returns where expected | ☐ | ☐ |
 | Walk along a row of crops with the stick: he stays on the row, and angled walking still feels free | ☐ | ☐ |

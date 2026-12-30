@@ -44,29 +44,59 @@ function leave(): void {
   }
 }
 
-/** Must be called from a press or a key: browsers refuse it at any other time. */
-export function toggleFullscreen(): void {
-  if (isOn()) {
-    leave();
-    return;
-  }
-  if (!offered()) return;
+/** Rejects where the browser refuses, or has no full screen at all. */
+function enter(): Promise<void> {
   // The whole page, not the map alone, so every menu and sheet is still drawn.
   const page = document.documentElement as OldElement;
   try {
-    if (!page.requestFullscreen) {
-      page.webkitRequestFullscreen?.();
-      return;
-    }
     // Older browsers answer with nothing at all where newer ones give a promise.
-    void Promise.resolve(page.requestFullscreen({ navigationUI: "hide" })).then(
-      // Where the browser allows it, a tap of Escape goes on closing menus and holding it leaves full screen.
-      () => keyboardLock()?.lock?.(["Escape"])?.catch(() => undefined),
-      () => undefined,
-    );
-  } catch {
-    // Refused. The page stays as it is and the key still reads "Full screen".
+    if (page.requestFullscreen) return Promise.resolve(page.requestFullscreen({ navigationUI: "hide" }));
+    if (page.webkitRequestFullscreen) {
+      page.webkitRequestFullscreen();
+      return Promise.resolve();
+    }
+  } catch (error) {
+    return Promise.reject(error);
   }
+  return Promise.reject(new Error("This browser has no full screen."));
+}
+
+/** Must be called from a press or a key: browsers refuse it at any other time. */
+export function toggleFullscreen(): void {
+  if (isOn()) leave();
+  else if (offered()) {
+    void enter()
+      // Where the browser allows it, a tap of Escape goes on closing menus and holding it leaves full screen.
+      .then(() => keyboardLock()?.lock?.(["Escape"]))
+      // Refused. The page stays as it is and the key still reads "Full screen".
+      .catch(() => undefined);
+  }
+}
+
+/** Chrome on Android can turn a full screen page whatever the phone's rotation lock says. Missing from the DOM types. */
+type Turnable = ScreenOrientation & { lock?: (mode: string) => Promise<void> };
+const turnable = () => (typeof screen === "undefined" ? undefined : (screen.orientation as Turnable | undefined));
+
+/** Whether to offer turning the farm for a player whose phone is locked upright. Browsers that cannot still refuse. */
+export const canTurnSideways = () => allowed() && typeof turnable()?.lock === "function";
+
+/**
+ * Goes full screen and turns the farm sideways, from a press. Answers false where the browser refused, having put
+ * the page back as it was. Leaving full screen hands the turning back to the phone.
+ */
+export async function turnSideways(): Promise<boolean> {
+  try {
+    await enter();
+    await turnable()!.lock!("landscape");
+    return true;
+  } catch {
+    if (isOn()) leave();
+    return false;
+  }
+}
+
+export function useCanTurnSideways(): boolean {
+  return useSyncExternalStore(subscribe, canTurnSideways, never);
 }
 
 export function useFullscreen(): { offered: boolean; on: boolean } {

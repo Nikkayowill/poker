@@ -153,7 +153,7 @@ import { StackAcresLeaveFarm } from "./stackacres-leave-farm";
 import { StackAcresMenuSettings } from "./stackacres-menu-settings";
 import { useFarmSound } from "./stackacres-music-toggle";
 import { StackAcresPlayScreen } from "./stackacres-play-screen";
-import { StackAcresFullscreenKey } from "./fullscreen-controls";
+import { StackAcresFullscreenKey, StackAcresTurnButton } from "./fullscreen-controls";
 import { useFullscreenKey } from "./use-fullscreen";
 import { usePageZoomGuard } from "./use-page-zoom-guard";
 import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
@@ -363,6 +363,7 @@ function RotateScreen() {
         </div>
         <h1>{prompt.title}</h1>
         <p>{prompt.line}</p>
+        {prompt.turn && <StackAcresTurnButton label={prompt.turn} />}
         <HomeScreenButton className="sa-a2hs-button is-primary" />
       </div>
     </div>

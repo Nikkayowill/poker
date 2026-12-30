@@ -1,6 +1,7 @@
 "use client";
 
-import { toggleFullscreen, useFullscreen } from "./use-fullscreen";
+import { useState } from "react";
+import { toggleFullscreen, turnSideways, useCanTurnSideways, useFullscreen } from "./use-fullscreen";
 
 /** Four corners, pointing out to go full screen and in to come back. */
 function Corners({ on }: { on: boolean }) {
@@ -28,12 +29,26 @@ export function StackAcresFullscreenKey() {
 /** The same switch as a line in Settings. */
 export function StackAcresFullscreenRow() {
   const { offered, on } = useFullscreen();
-  if (!offered) return null;
+  // A phone turned sideways from the rotate screen is in full screen too, and needs a way out.
+  if (!offered && !on) return null;
   return (
     <button type="button" className="sa-settings-row" aria-pressed={on} onClick={toggleFullscreen}>
       <Corners on={on} />
       <span className="sa-settings-row-label">Full screen</span>
       <span className="sa-settings-row-value">{on ? "On" : "Off"}</span>
+    </button>
+  );
+}
+
+/** On the rotate screen: turns the farm for a player whose phone will not turn. Gone where the browser cannot. */
+export function StackAcresTurnButton({ label }: { label: string }) {
+  const can = useCanTurnSideways();
+  const [refused, setRefused] = useState(false);
+  if (!can) return null;
+  if (refused) return <p role="status">This browser can&apos;t turn the farm for you. Turn off rotation lock instead.</p>;
+  return (
+    <button type="button" className="sa-cta" onClick={() => void turnSideways().then((turned) => setRefused(!turned))}>
+      {label}
     </button>
   );
 }

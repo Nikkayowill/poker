@@ -263,6 +263,23 @@ What is left of the city's is mostly opening the grocery's working day, 25 ms.
 `stackacres-leaving-frees-the-map.spec.ts` fails if going back into town uploads a map-sized picture; it fails on
 the old code.
 
+### 10. The grocery's warm-up built text to compare squares
+
+**Seen.** Walking into the grocery plays its first ninety seconds of trade at once, 1,800 steps, so the shop is
+already busy. At eleven in the morning that took 86 ms here in Node. Checking whether a square is taken wrote every
+walker's square out as text, on every step.
+
+**Change.** `Crowd.isTaken` in `work-board.ts` compares the numbers.
+
+**Result.** 86.5 ms (85.7 to 88.3) to 70.2 ms (67.7 to 73.2), four alternating runs each.
+
+**Checked.** Thirty-six shops, six hours by six seeds, four minutes of trade each: all 6,444 events and everyone's
+position every half second are identical before and after.
+
+**Left.** Most of the rest is route-finding, much of it the same route asked for again by someone who is stuck.
+Remembering routes would save more, but one could go stale when the player moves furniture, so it is for whoever
+owns the shop.
+
 ## Tried and dropped
 
 **Reusing rain's splash images.** Rain lands about 230 splashes a second, each an image made and destroyed.

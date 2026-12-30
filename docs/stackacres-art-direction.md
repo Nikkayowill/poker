@@ -14,7 +14,7 @@ How the farm should look and move. Sources and export steps are in [the art pipe
 
 - The farm clock decides. `lib/stackacres-td/daylight.ts` holds the only hour-to-colour keys.
 - One multiply tint over the view. Light is added above it (`DAYLIGHT_DEPTH + 1`). Do not stack more full-screen filters.
-- Night is blue and readable, never black. Crops, people and tap targets must stay legible.
+- Night outdoors is blue and readable, never black. Indoors it is lamplight: warm and a little dim. Crops, people and tap targets must stay legible.
 - Light comes from something drawn: glass, a lamp, a fire. No glow without a source.
 - Windows glow in the shape of their glass (`lib/stackacres-td/window-glass.ts` finds blue-grey panes in building
   art). A new building gets this by having a window light and glass in that colour range.

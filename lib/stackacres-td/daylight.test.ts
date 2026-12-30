@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brightness, daylightAt, overcastAt } from "./daylight";
+import { brightness, daylightAt, indoorDaylightAt, overcastAt } from "./daylight";
 
 describe("the light through a day", () => {
   it("warms toward sunset and is at its coolest at night", () => {
@@ -26,5 +26,12 @@ describe("the light through a day", () => {
     expect(rainy.lamps).toBeGreaterThan(0);
     // Night rain keeps every lamp fully on.
     expect(overcastAt(daylightAt(23)).lamps).toBe(1);
+  });
+
+  it("is lamplit indoors at night: dimmer than by day and warm, where the yard outside is blue", () => {
+    const room = indoorDaylightAt(23);
+    expect(room.r).toBeGreaterThan(room.b);
+    expect(brightness(room)).toBeLessThan(brightness(indoorDaylightAt(12)));
+    expect(brightness(room)).toBeGreaterThan(brightness(daylightAt(23)));
   });
 });

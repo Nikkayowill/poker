@@ -37,6 +37,7 @@ the "turn sideways" screen, which is the designed portrait behaviour. No page er
 | Footsteps in rain left nothing | Small splash at the farmer's feet |
 | Sunset looked much like midday; midday shafts washed out paving | Warmer late-afternoon keys, fainter shafts, fainter still on city paving |
 | Indoor lamp glows were strong orbs | Turned down to 55% |
+| Rooms at night had a cold lavender wash under lit lamps, while the same windows glowed amber from the street | Indoor night light is warm and a little dim (`INDOOR_NIGHT` in `daylight.ts`). A taste call that touches every room: easy to revert |
 | Dust, chips and sparks ignored reduced motion | They respect it |
 | One sound could be asked for twice in the same instant | Repeats within 45 ms are dropped |
 | Lit windows, ground light and a placed lamp's glow showed through a barn or silo built in front of them | A piece the player sets down hides the light behind it, and the light returns when the piece is moved |
@@ -58,7 +59,7 @@ Each picture has `main` on top and this branch below, at 932×430.
 | Rain at night | ![rain at night](screenshots/stackacres-visual-polish/homestead-rain-night.png) |
 | Farmhouse at night | ![farmhouse](screenshots/stackacres-visual-polish/farmhouse-night.png) |
 
-The town at night is the largest change. Sunset and the farmhouse are slight.
+The town at night is the largest change. Sunset is slight.
 
 ## Performance
 

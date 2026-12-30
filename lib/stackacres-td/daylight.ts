@@ -46,7 +46,8 @@ export function daylightAt(hour: number): Daylight {
 }
 
 const INDOOR_DAY: Daylight = { r: 1, g: 0.98, b: 0.94, lamps: 0.15 };
-const INDOOR_NIGHT: Daylight = { r: 0.66, g: 0.64, b: 0.84, lamps: 1 };
+/** Lamplight, not moonlight: from the street the same room's windows glow amber. */
+const INDOOR_NIGHT: Daylight = { r: 0.84, g: 0.72, b: 0.66, lamps: 1 };
 
 export function indoorDaylightAt(hour: number): Daylight {
   const t = daylightAt(hour).lamps;

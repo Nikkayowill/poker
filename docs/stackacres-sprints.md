@@ -201,6 +201,7 @@ Cosmetic only: no rules, prices or saves change.
 - [x] Windows glow in the shape of their glass at night, with light on the ground; the floating yard glow is gone.
 - [x] Rain looks and sounds like rain: no sun shafts, lamps on, fliers gone, splashes, drips.
 - [x] Warmer sunset, fainter midday shafts, reduced motion honoured by particle bursts.
+- [x] Rooms are lamplit at night instead of blue. Buildings set down in front of a light hide it.
 - [x] [Visual audit](stackacres-visual-audit.md), [art direction](stackacres-art-direction.md) and [audio audit](stackacres-audio-audit.md).
 - [ ] Play it by hand on a phone, with sound on. Nothing was listened to or run on a device.
 

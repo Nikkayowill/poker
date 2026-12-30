@@ -62,6 +62,9 @@ together or not at all, and a retry under the same key changes nothing. Until th
 uses the separate writes as before. Tested on Postgres, and against the old path for the same answer
 (`stackacres-harvest-together.test.ts`). The path through `supabase-js` itself has not run against a real project.
 
+Collecting a finished machine had the same gap and is closed the same way (`collect_homestead_machine`, a third
+migration).
+
 ### Smaller faults
 
 - The nightly job paid no farm sales or payouts when the poker duel sweep or the refund scan failed first, and one

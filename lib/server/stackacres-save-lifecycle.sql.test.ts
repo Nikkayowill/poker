@@ -242,3 +242,39 @@ describe.skipIf(!CONTAINER)("a whole harvest in one transaction on real Postgres
     expect([await row(first), await row(second)].every((found) => found.startsWith("working|1"))).toBe(true);
   });
 });
+
+describe.skipIf(!CONTAINER)("collecting a machine in one transaction on real Postgres", () => {
+  const NOW = "2026-12-30T12:00:00Z";
+  const flour = (farm: string) => psql(`select coalesce(sum(quantity), 0) from homestead_processing_inventory where profile_id = '${farm}' and item = 'flour'`);
+  async function mill(farm: string, readyAt: string) {
+    const id = randomUUID();
+    await psql(`insert into homestead_machines (id, profile_id, kind, status, started_at, ready_at, recipe_id, units_processing)
+      values ('${id}', '${farm}', 'mill', 'working', '2026-12-30T10:00:00Z', '${readyAt}', 'flour', 3)`);
+    return id;
+  }
+  const collect = (farm: string, machine: string, version: number, key: string) =>
+    psql(`select collect_homestead_machine('${farm}', '${machine}', ${version}, '${NOW}', 'flour', '${key}')`).then((answer) => JSON.parse(answer) as { settled: boolean; quantity?: number });
+  const state = (machine: string) => psql(`select status, version, units_processing, recipe_id is null from homestead_machines where id = '${machine}'`);
+
+  it("empties the machine and shelves what its row made, once however often it is tried", async () => {
+    const farm = await newPlayer();
+    const machine = await mill(farm, NOW);
+    const tries = await Promise.all(Array.from({ length: 4 }, () => collect(farm, machine, 1, "machine-key-1")));
+    expect(tries.every((answer) => answer.settled && answer.quantity === 3)).toBe(true);
+    expect(await flour(farm)).toBe("3");
+    expect(await state(machine)).toBe("idle|2|0|t");
+    // A second collect of the same row under a new key finds it moved.
+    expect((await collect(farm, machine, 1, "machine-key-2")).settled).toBe(false);
+    expect(await flour(farm)).toBe("3");
+  });
+
+  it("leaves alone a machine still running, one that changed, and another farm's", async () => {
+    const [farm, other] = [await newPlayer(), await newPlayer()];
+    const [running, theirs] = [await mill(farm, "2026-12-30T13:00:00Z"), await mill(other, NOW)];
+    expect((await collect(farm, running, 1, "machine-key-3")).settled).toBe(false);
+    expect((await collect(farm, theirs, 1, "machine-key-4")).settled).toBe(false);
+    expect((await collect(other, theirs, 2, "machine-key-5")).settled).toBe(false);
+    expect([await flour(farm), await flour(other)]).toEqual(["0", "0"]);
+    expect([await state(running), await state(theirs)]).toEqual(["working|1|3|f", "working|1|3|f"]);
+  });
+});

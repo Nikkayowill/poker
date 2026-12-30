@@ -88,6 +88,7 @@ export {
   createStackAcresMachine,
   startStackAcresMachine,
   collectStackAcresMachine,
+  collectStackAcresMachineAtOnce,
   writeStackAcresSiloFeeds,
 } from "./stackacres-tables/machines";
 export {

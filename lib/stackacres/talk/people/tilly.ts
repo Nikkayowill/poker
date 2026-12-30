@@ -29,6 +29,11 @@ export const TILLY: Persona = {
     { say: "When it's quiet, I like to sit by the wheel and just listen.", minTalks: 3 },
     { say: "You grow it, I grind it, they bake it. I like being a link.", minTalks: 6 },
   ],
-  supper: "This whole table started as flour! I helped! I'm so proud I could burst!",
+  gatherings: {
+    planting: "Soon there'll be wheat, and then flour, and then EVERYTHING. I love the start!",
+    river: "The wheel turns slower when the river's low. Gives me the afternoon off!",
+    harvest: "This whole table started as flour! I helped! I'm so proud I could burst!",
+    longnight: "The wheel's iced up, so I'm free! I've had three cups of something hot!",
+  },
   bye: ["Bye! Mind the wheel!", "Come back when you've got wheat!", "Bye bye! Wash the flour off!", "See you at the mill!"],
 };

@@ -30,6 +30,11 @@ export const CORA: Persona = {
     { say: "Selling seed means you never see how it turns out. Unless somebody comes back and tells you.", minTalks: 3 },
     { say: "You come back and tell me. You've no idea how much I like that.", minTalks: 6 },
   ],
-  supper: "Every seed I sold this year is somebody's supper now. Look at it all!",
+  gatherings: {
+    planting: "My best day of the year! Everybody wants seed and nobody haggles!",
+    river: "Nobody buys seed on river day. I shut the stall and put my feet in.",
+    harvest: "Every seed I sold this year is somebody's supper now. Look at it all!",
+    longnight: "The seed's all sorted and waiting. Tomorrow it's spring and I'm busy again. Lovely.",
+  },
   bye: ["Go on, get it in the ground.", "Mind the frost. And yourself.", "Off you go, love. Grow me something.", "Come and tell me how it does."],
 };

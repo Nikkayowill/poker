@@ -61,6 +61,11 @@ export const MAYA: Persona = {
     call: "HELLO! It's Mateo! At your gate! I closed the bakery for an hour! Don't tell anyone!",
     hello: ["So THIS is where my flour is born! Look at it! I'm going to cry in your field!", { say: "Wheat! Yours! Do you know what this becomes? Everything! It becomes everything!", when: has("wheat") }],
   },
-  supper: "BREAD FOR EVERYONE! I baked since three! I regret nothing! Sit, eat!",
+  gatherings: {
+    planting: "The first loaf of spring! Smell it! It smells like starting over!",
+    river: "Too hot to bake! So I baked at midnight! There are rolls! Take two!",
+    harvest: "BREAD FOR EVERYONE! I baked since three! I regret nothing! Sit, eat!",
+    longnight: "HOT ROLLS! Straight from the oven! One in each hand, that's what they're for!",
+  },
   bye: ["The ovens are calling! Go, go!", "Back to the dough!", "I need a nap. Bye!", "Come by early. The first loaf is the best one."],
 };

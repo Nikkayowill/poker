@@ -37,6 +37,11 @@ export const MABEL: Persona = {
   repairs: {
     grocery: "You paid for {round} on the Market, dear. Forty years I've waited for somebody to. Thank you.",
   },
-  supper: "Forty harvest suppers I've sat down to, dear. They never get old. I do.",
+  gatherings: {
+    planting: "Another spring, dear. I always think I've seen my last, and I never have.",
+    river: "I used to swim across and back, dear. Now I watch, and that's lovely too.",
+    harvest: "Forty harvest suppers I've sat down to, dear. They never get old. I do.",
+    longnight: "I never miss it, dear. You see the winter out, or it follows you into spring.",
+  },
   bye: ["Off you go, dear. Mind the cobbles.", "Lovely talking. Take your time.", "Goodbye, dear. Come by the stalls.", "I'll see you Saturday. And every other day."],
 };

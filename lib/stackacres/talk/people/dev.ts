@@ -62,6 +62,11 @@ export const DEV: Persona = {
     call: "Farmer! Dev, at your gate. Inspection. Unannounced. That's the point.",
     hello: ["Fences straight. Ground worked. You've kept good order. I'd have marked you down for the gate hinge.", { say: "Potatoes. Yours? Good size. Somebody listened to me.", when: has("potato") }],
   },
-  supper: "Mess call for the whole town. Good order, considering. Sit down, farmer.",
+  gatherings: {
+    planting: "Seed's in the ground by the week's end or it's late. Eat first. That's an order.",
+    river: "Hottest day of the year. Drink water. I'll be checking.",
+    harvest: "Mess call for the whole town. Good order, considering. Sit down, farmer.",
+    longnight: "I've stood many a cold watch. Never one with this much company. Good.",
+  },
   bye: ["Dismissed. Go farm.", "Right. Back to the beds.", "Carry on, farmer.", "Good talk. Short. Like it should be."],
 };

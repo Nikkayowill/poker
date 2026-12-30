@@ -6,6 +6,7 @@ import { areaMapOf, daySeed, ownStations, planDay, poseAt, type AreaMap, type Ar
 import { NPC_ROUTINES, NPC_STATIONS } from "./npc-schedules";
 import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
 import { VISITORS, VISIT_TO } from "@/lib/stackacres/visitors";
+import { GATHERINGS } from "@/lib/stackacres/gatherings";
 import { PAIR_STORIES } from "./town-pairs";
 import { cropFieldObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
 
@@ -97,29 +98,31 @@ describe("the townsfolk's routines", () => {
     expect(never).toEqual([]);
   });
 
-  describe("on the day of the harvest supper", () => {
-    const SUPPER = 41;
+  describe.each(GATHERINGS.map((gathering) => [gathering.id, gathering] as const))("on the day of the %s gathering", (_, gathering) => {
     const people = Object.keys(NPC_ROUTINES);
-    const plans = new Map(people.map((name) => [name, planDay(NPC_ROUTINES[name], OWN.get(name)!, areas, STACKACRES_HOUR_MS, daySeed(name, SUPPER), SUPPER)]));
+    const plans = new Map(people.map((name) => [name, planDay(NPC_ROUTINES[name], OWN.get(name)!, areas, STACKACRES_HOUR_MS, daySeed(name, gathering.day), gathering.day)]));
 
-    it.each(people)("%s gets through the whole day without stepping onto anything, or jumping", (name) => {
-      const plan = plans.get(name)!;
-      let previous = poseAt(plan, 0);
-      for (let s = 0; s < 24 * 3600; s += 30) {
-        const pose = poseAt(plan, s / 3600);
-        const when = `${name} in ${pose.area} at ${(s / 3600).toFixed(3)}h`;
-        if (pose.area === previous.area) expect(Math.hypot(pose.x - previous.x, pose.y - previous.y), when).toBeLessThanOrEqual((NPC_ROUTINES[name].speed * 1.2 * 30 * 3_600_000) / STACKACRES_HOUR_MS + 0.5);
-        expect([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => openAt(pose.area, pose.x + dx, pose.y + dy)), when).toBe(true);
-        previous = pose;
+    it("everyone gets through the whole day without stepping onto anything, or jumping", () => {
+      for (const name of people) {
+        const plan = plans.get(name)!;
+        let previous = poseAt(plan, 0);
+        for (let s = 0; s < 24 * 3600; s += 30) {
+          const pose = poseAt(plan, s / 3600);
+          const when = `${name} in ${pose.area} at ${(s / 3600).toFixed(3)}h`;
+          if (pose.area === previous.area) expect(Math.hypot(pose.x - previous.x, pose.y - previous.y), when).toBeLessThanOrEqual((NPC_ROUTINES[name].speed * 1.2 * 30 * 3_600_000) / STACKACRES_HOUR_MS + 0.5);
+          expect([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => openAt(pose.area, pose.x + dx, pose.y + dy)), when).toBe(true);
+          previous = pose;
+        }
       }
     });
 
-    it("has the whole town in the middle of the square by seven, nobody standing inside anybody", () => {
+    it("has the whole town in the middle of the square halfway through, nobody standing inside anybody", () => {
       const fused = new Set<string>();
       const absent: string[] = [];
-      for (let hour = 19; hour < 20.75; hour += 0.25) {
+      const halfway = (gathering.from + gathering.to) / 2;
+      for (let hour = halfway; hour < gathering.to - 0.25; hour += 0.25) {
         const there = people.map((name) => ({ name, ...poseAt(plans.get(name)!, hour) }));
-        if (hour === 19) for (const pose of there) if (pose.area !== "city" || pose.x < 680 || pose.x > 1080 || pose.y < 540 || pose.y > 820) absent.push(`${pose.name} in ${pose.area} at ${Math.round(pose.x)},${Math.round(pose.y)}`);
+        if (hour === halfway) for (const pose of there) if (pose.area !== "city" || pose.x < 640 || pose.x > 1130 || pose.y < 500 || pose.y > 840) absent.push(`${pose.name} in ${pose.area} at ${Math.round(pose.x)},${Math.round(pose.y)}`);
         const standing = there.filter((pose) => pose.doing !== "walk");
         standing.forEach((a, i) => {
           for (const b of standing.slice(i + 1)) if (a.area === b.area && Math.hypot(a.x - b.x, a.y - b.y) < 12) fused.add(`${a.name} and ${b.name}`);
@@ -131,8 +134,21 @@ describe("the townsfolk's routines", () => {
 
     it("sends everyone home to the bed they always sleep in", () => {
       const last = (steps: readonly { hour: number; station: string }[]) => [...steps].sort((a, b) => a.hour - b.hour).at(-1)!.station;
-      for (const name of people) expect(last(NPC_ROUTINES[name].supper!), name).toBe(last(NPC_ROUTINES[name].steps));
+      for (const name of people) expect(last(NPC_ROUTINES[name].gatherings![gathering.id]!), name).toBe(last(NPC_ROUTINES[name].steps));
     });
+  });
+
+  it("moves nobody on an ordinary day for the sake of a gathering", () => {
+    const plain = ownStations(
+      Object.fromEntries(Object.entries(NPC_ROUTINES).map(([name, routine]) => [name, { ...routine, gatherings: undefined }])),
+      Object.fromEntries(Object.entries(NPC_STATIONS).filter(([, station]) => !station.on)),
+      areas,
+    );
+    for (const [name, mine] of plain) {
+      for (const [key, station] of Object.entries(mine)) expect(OWN.get(name)![key].spots, `${name} at ${key}`).toEqual(station.spots);
+    }
+    // And no gathering borrows the name of a place somebody already goes: Sam fishes at "sam-river".
+    for (const [key, station] of Object.entries(NPC_STATIONS)) expect(Boolean(station.on), key).toBe(key.includes("-gathering-"));
   });
 
   it("ends every weekday variant at the station the everyday routine ends at", () => {

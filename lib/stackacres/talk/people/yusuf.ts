@@ -57,6 +57,11 @@ export const YUSUF: Persona = {
     call: "My friend! It is Yusuf, at your gate. No one is hurt. I only came to visit.",
     hello: ["Good air out here. I would prescribe it, if I could carry it back.", { say: "Peppers! Grown here? My friend, we must talk about a fish I have in mind.", when: has("pepper", "bell_pepper") }],
   },
-  supper: "Everybody eats. That is the rule, and at this table the whole town keeps it.",
+  gatherings: {
+    planting: "Fresh greens after a long winter. This is medicine. Take two helpings.",
+    river: "Pepper fish for the whole town. And hats. Please, everyone, hats.",
+    harvest: "Everybody eats. That is the rule, and at this table the whole town keeps it.",
+    longnight: "Hot soup for everyone, and gloves for those who forgot. I brought spares.",
+  },
   bye: ["Stay hydrated. I mean it.", "Off you go. Mind your fingers with that hoe.", "Grill's hot. Gotta go.", "Take care of yourself, friend."],
 };

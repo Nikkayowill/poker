@@ -5,6 +5,7 @@
 
 import type { CommunitySupply, InstitutionId, SupplyInstitution } from "../institutions";
 import type { NpcId, RememberedGift } from "../friendship";
+import type { GatheringId } from "../gatherings";
 import type { MachineItemId } from "../machine-items";
 import { REVIVAL_STAGES, type RepairedDaysAgo, type RevivalStages } from "../revival";
 
@@ -88,8 +89,8 @@ export interface Persona {
     story: readonly Line[];
   };
   thanks?: { loved: readonly [string, string]; liked: readonly [string]; neutral: readonly [string]; already: string };
-  /** What they say at the harvest supper. */
-  supper?: string;
+  /** What they say at each of the town's gatherings. */
+  gatherings?: Partial<Record<GatheringId, string>>;
   /** Keeps the town's book, and will read from it. */
   book?: boolean;
   /** For a friend who lives in town: what they call from the farm's gate, and what they say out there. */

@@ -52,6 +52,11 @@ export const IVY: Persona = {
     loved: "I did the maths on {gift}. It checks out. It was great.",
     first: "Remember {gift}? Your very first gift! I drew it. It's in the margin of a bridge.",
   },
-  supper: "Look at everyone! I worked out the seating. Nobody followed it. It's perfect anyway.",
+  gatherings: {
+    planting: "Everyone brought seeds to swap! I made a chart of who has what. It's already wrong. I love it.",
+    river: "They race little boats! I built one. It has a keel. It's very fast, in theory.",
+    harvest: "Look at everyone! I worked out the seating. Nobody followed it. It's perfect anyway.",
+    longnight: "I worked out how much longer tomorrow's daylight is. Two minutes! It counts!",
+  },
   bye: ["Okay, back to my diagrams!", "See you soon! Think about drainage.", "Bye! Go be brilliant.", "Catch you later!"],
 };

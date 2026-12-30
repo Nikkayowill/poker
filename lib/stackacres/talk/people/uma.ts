@@ -62,6 +62,11 @@ export const UMA: Persona = {
     call: "Good day. It is Umar, at your gate. I thought the walk would do me good, and it has.",
     hello: ["A farm that feeds a town. I have read about such places. It is better to stand in one.", { say: "Radishes from this ground? My wife swore by them. You have made an old man's day.", when: has("radish") }],
   },
-  supper: "A town at one table. I shall press a leaf for it. Sit by me. There is tea.",
+  gatherings: {
+    planting: "They have held this supper longer than the church has stood. I looked it up.",
+    river: "This river carried the first families here. Now it carries toy boats. A fair retirement.",
+    harvest: "A town at one table. I shall press a leaf for it. Sit by me. There is tea.",
+    longnight: "We sit up with the old year so that it does not leave alone. It is the oldest custom we have.",
+  },
   bye: ["Go gently.", "Off you go. Mind the steps.", "Come back for tea.", "I'll write this one in my book. A good chat."],
 };

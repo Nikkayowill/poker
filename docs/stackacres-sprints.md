@@ -175,6 +175,7 @@ No points, prices or rewards changed.
 - Thanks, repairs and businesses are mentioned only when the save shows them.
 - The gift card's × works, and one person no longer talks from two cards.
 - They remember your first gift and the last one they loved. All eighteen each have a four-scene story.
+- The whole town gathers in the square on the last day of each season. A new gathering is one entry in `lib/stackacres/gatherings.ts` and a line per person.
 - A friend from town walks out to the farm gate on some days. Marlowe and the Market's speaker greet the owner as the owner.
 - **Needs a migration**, `*_stackacres_townspeople_remember.sql`. It only adds columns, and code and database work in either order: without it nobody has a story or remembers a gift.
 - People squeezed together no longer spin on the spot. The crowd test watches for it.

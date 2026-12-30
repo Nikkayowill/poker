@@ -30,6 +30,11 @@ export const FELIX: Persona = {
     { say: "I get restless when it's quiet. Running makes my head calm.", minTalks: 3 },
     { say: "You never tell me to slow down. That's why I like you.", minTalks: 6 },
   ],
-  supper: "I carried nine dishes here! Running! Dropped none! Well. One. It was soup.",
+  gatherings: {
+    planting: "I ran the seed packets to every table! Twice! Somebody has to!",
+    river: "I've raced everyone to the bridge! I won most! Kito doesn't count!",
+    harvest: "I carried nine dishes here! Running! Dropped none! Well. One. It was soup.",
+    longnight: "I ran a lap of the square to keep warm! Six laps! I'm very warm!",
+  },
   bye: ["Bye! Race you later!", "Gotta go gotta go gotta go!", "See you! I'll be faster next time!", "Bye bye bye!"],
 };

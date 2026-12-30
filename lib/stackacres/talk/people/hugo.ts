@@ -30,6 +30,11 @@ export const HUGO: Persona = {
     { say: "I've seen this town thin out and come back. It does that.", minTalks: 3 },
     { say: "You remind me of the fellows who built the bridge. Stubborn. Good.", minTalks: 6 },
   ],
-  supper: "Best seat's the one by the pie. I've held it since noon.",
+  gatherings: {
+    planting: "Sixty planting suppers. The seeds change. The arguments don't.",
+    river: "I've a chair, a hat and the river. Ask me for nothing till it cools.",
+    harvest: "Best seat's the one by the pie. I've held it since noon.",
+    longnight: "Eighty winters seen out from this spot. This one wasn't the worst.",
+  },
   bye: ["Aye. Off you go.", "Mind the bridge. It's older than it looks.", "Hm. Good talking.", "Sit again sometime."],
 };

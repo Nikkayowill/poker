@@ -30,6 +30,11 @@ export const WINNIE: Persona = {
     { say: "I talk to the stones. They don't mind my chatter.", minTalks: 3 },
     { say: "You have a kind way of listening. I don't meet it often.", minTalks: 6 },
   ],
-  supper: "I brought lavender for the tables. The bees came too. They weren't asked.",
+  gatherings: {
+    planting: "The bees are waking. I told them about the supper. They're pleased.",
+    river: "The dragonflies are out. I've counted nine. One sat on my hat.",
+    harvest: "I brought lavender for the tables. The bees came too. They weren't asked.",
+    longnight: "I say a name for everyone who isn't here. It takes a while. I don't mind.",
+  },
   bye: ["Go gently, dear.", "Come by the lavender again.", "Bye now. Mind the bees.", "Thank you for stopping."],
 };

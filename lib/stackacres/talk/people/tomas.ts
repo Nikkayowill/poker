@@ -29,6 +29,11 @@ export const TOMAS: Persona = {
     { say: "Quiet isn't lonely, if you pick it yourself.", minTalks: 3 },
     { say: "I like you. You don't fill every silence.", minTalks: 6 },
   ],
-  supper: "A lot of people. I'll stay an hour. ...It's been two. Don't mention it.",
+  gatherings: {
+    planting: "Everyone's cheerful. It's the light. I'm cheerful too. Don't spread it about.",
+    river: "Whole town's by the river. Means my road is empty. I came anyway. Odd.",
+    harvest: "A lot of people. I'll stay an hour. ...It's been two. Don't mention it.",
+    longnight: "Dark, cold and quiet. My kind of night. And they've all turned up to it.",
+  },
   bye: ["Right. Back to my washing.", "Mind the road.", "Hm. Good talk. Short.", "Bye, then. Don't be a stranger."],
 };

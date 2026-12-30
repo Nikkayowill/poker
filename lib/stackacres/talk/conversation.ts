@@ -2,7 +2,7 @@
 
 import { CLOSE_FROM, FRIEND_FROM, visitsShown } from "../closeness";
 import type { InstitutionId } from "../institutions";
-import { supperOn } from "../festival";
+import { gatheringNow } from "../gatherings";
 import { TOWN_NEWS } from "./town";
 import { bookPages } from "./town-book";
 import { giftWords } from "./gift-words";
@@ -70,8 +70,10 @@ export class Conversation {
 
   open(): Turn {
     if (this.scene) return { line: this.say(this.scene.opens), replies: ["scene", "bye"], done: false };
-    const { visit, supper } = this.persona;
-    if (supper && supperOn(this.ctx.day, this.ctx.hour, this.ctx.rainy) && !this.seen.includes(supper)) return { line: this.say(supper), replies: this.replies(), done: false };
+    const { visit, gatherings } = this.persona;
+    const gathering = gatheringNow(this.ctx.day, this.ctx.hour, this.ctx.rainy);
+    const there = gathering ? gatherings?.[gathering.id] : undefined;
+    if (there && !this.seen.includes(there)) return { line: this.say(there), replies: this.replies(), done: false };
     if (this.ctx.visiting && visit) return { line: this.pick(visit.hello) ?? visit.call, replies: this.replies(), done: false };
     const thanks = this.repairThanks();
     if (thanks) return { line: this.say(thanks), replies: this.replies(), done: false };

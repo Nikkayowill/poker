@@ -56,6 +56,11 @@ export const RAY: Persona = {
   repairs: {
     shelter: "You paid for {round} on the shelter. Mm. That's the farm doing what it was for. Proud of you.",
   },
-  supper: "Mm. Whole town at one table. My father would have liked this. Sit.",
+  gatherings: {
+    planting: "First supper of the growing year. Eat light. There's work in the morning.",
+    river: "River day. Hot. I'm in the shade and I'm staying in it.",
+    harvest: "Mm. Whole town at one table. My father would have liked this. Sit.",
+    longnight: "Last night of winter. We stay up and see it out. Always have.",
+  },
   bye: ["Mm. Back to it.", "Good talk. Don't be late for supper.", "Right. See you tomorrow.", "Mind the weather."],
 };

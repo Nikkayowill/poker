@@ -1,7 +1,7 @@
 /** The rest of the Town Square's people: fifteen more who keep a loose day about the square. */
 
 import type { InstitutionId } from "@/lib/stackacres/institutions";
-import { SUPPER_FROM, SUPPER_TO } from "@/lib/stackacres/festival";
+import { GATHERINGS } from "@/lib/stackacres/gatherings";
 import { VISIT_FROM, VISIT_TO } from "@/lib/stackacres/visitors";
 import type { Temperament } from "./npc-mind";
 import type { Chore, Dir, Routine, Spot, Station } from "./npc-routine";
@@ -278,29 +278,33 @@ export function withTownWeek(routines: Record<string, Routine>, stations: Record
   return { routines: outRoutines, stations: outStations };
 }
 
-/** Where the tables are: every standing spot about the middle of the square. */
-const SUPPER_SPOTS = [...PLACES.stalls, ...PLACES.cross, ...PLACES.board, ...PLACES.well, ...PLACES.bench];
+/** Every standing spot about the middle of the square. */
+const SQUARE_SPOTS = [...PLACES.stalls, ...PLACES.cross, ...PLACES.board, ...PLACES.well, ...PLACES.bench];
 
 /**
- * The harvest supper: everyone's market day up to the evening, then the square, then home at their usual hour or
- * when the supper ends, whichever is later. Ray, Beara and Pierre walk in from the farm for it.
+ * The town's gatherings. Each is everyone's market day with those hours spent in the square, then the rest of
+ * their day, ending at home at their usual hour or when the gathering does, whichever is later. Ray, Beara and
+ * Pierre walk in from the farm, so they set out early.
  */
-export function withSupper(routines: Record<string, Routine>, stations: Record<string, Station>): { routines: Record<string, Routine>; stations: Record<string, Station> } {
+export function withGatherings(routines: Record<string, Routine>, stations: Record<string, Station>): { routines: Record<string, Routine>; stations: Record<string, Station> } {
   const outStations = { ...stations };
   const outRoutines = { ...routines };
   Object.keys(routines).forEach((name, who) => {
     const routine = routines[name];
     const day = routine.weekly?.[MARKET_DAY] ?? routine.steps;
     const last = [...routine.steps].sort((a, b) => a.hour - b.hour).at(-1)!;
-    const key = `${name}-supper`;
-    // It is a long walk in from the farm, so those who live there set out early.
-    const from = stations[last.station].area === "city" ? SUPPER_FROM : SUPPER_FROM - 1.5;
-    outStations[key] = { area: "city", spots: [SUPPER_SPOTS[(who * 5) % SUPPER_SPOTS.length], SUPPER_SPOTS[(who * 5 + 11) % SUPPER_SPOTS.length]].map((spot) => ({ ...spot, chore: "idle" as const, seat: undefined })) };
-    outRoutines[name] = {
-      ...routine,
-      supper: [...day.filter((step) => step.hour < from), { hour: from, station: key }, { hour: Math.max(SUPPER_TO, last.hour), station: last.station }].sort((a, b) => a.hour - b.hour),
-    };
+    const days: NonNullable<Routine["gatherings"]> = {};
+    GATHERINGS.forEach((gathering, nth) => {
+      const key = `${name}-gathering-${gathering.id}`;
+      if (stations[key]) throw new Error(`${key} is already somebody's station`);
+      // A different pair of spots each time, so nobody has a fixed place at every gathering.
+      const at = (who * 5 + nth * 7) % SQUARE_SPOTS.length;
+      outStations[key] = { area: "city", on: gathering.id, spots: [SQUARE_SPOTS[at], SQUARE_SPOTS[(at + 11) % SQUARE_SPOTS.length]].map((spot) => ({ ...spot, chore: "idle" as const, seat: undefined })) };
+      const from = stations[last.station].area === "city" ? gathering.from : gathering.from - 1.5;
+      const after = day.filter((step) => step.hour >= gathering.to && step.hour < last.hour);
+      days[gathering.id] = [...day.filter((step) => step.hour < from), { hour: from, station: key }, ...after, { hour: Math.max(gathering.to, last.hour), station: last.station }].sort((a, b) => a.hour - b.hour);
+    });
+    outRoutines[name] = { ...routine, gatherings: days };
   });
   return { routines: outRoutines, stations: outStations };
 }
-

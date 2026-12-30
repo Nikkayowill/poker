@@ -31,6 +31,11 @@ export const IRIS: Persona = {
     { say: "I used to think I'd leave. Then I realised I knew what everyone takes in their tea.", minTalks: 3 },
     { say: "I put things aside when I think you'd like them. Just to show you. Is that odd?", minTalks: 6 },
   ],
-  supper: "Oh, isn't it lovely? I know who brought every dish. Ask me. Go on.",
+  gatherings: {
+    planting: "I've a new seed rack in for the season. I'm only mentioning it. Twice.",
+    river: "I sold every sun hat in the shop. Every one! I'm wearing the last.",
+    harvest: "Oh, isn't it lovely? I know who brought every dish. Ask me. Go on.",
+    longnight: "I sold the last pair of mittens at noon. To myself. It's bitter out.",
+  },
   bye: ["Bell's going! Bye!", "Come and tell me more later!", "Off you go. I've a shelf calling my name.", "Bye! Mind the step."],
 };

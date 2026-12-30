@@ -9,6 +9,7 @@ import { preparePaths, tileKey, type Point } from "./movement";
 import { Mind, pickChat } from "./npc-mind";
 import { areaMapOf, daySeed, ownStations, planDay, poseOn, type AreaMap, type DayPlan } from "./npc-routine";
 import { NPC_ROUTINES, NPC_STATIONS, NPC_TEMPERAMENTS } from "./npc-schedules";
+import { GATHERINGS } from "@/lib/stackacres/gatherings";
 
 const FRAME_MS = 33;
 const areas: Record<string, AreaMap> = Object.fromEntries(
@@ -100,11 +101,11 @@ describe("a crowded town", () => {
     expect(watchTown(0, 8, 11).spins).toBeLessThan(5);
   }, 60_000);
 
-  it("gets the whole town through the harvest supper without a pile-up", () => {
-    const supper = watchTown(41, 17.5, 19.5);
-    expect(supper.mostInTown).toBeGreaterThanOrEqual(30);
-    expect(supper.spins).toBeLessThan(10);
-    expect(supper.overlapMs).toBeLessThan(20_000);
-    expect(supper.chats).toBeGreaterThan(10);
+  it.each(GATHERINGS.map((gathering) => [gathering.id, gathering] as const))("gets the whole town through the %s gathering without a pile-up", (_, gathering) => {
+    const seen = watchTown(gathering.day, gathering.from + 0.5, gathering.from + 2.5);
+    expect(seen.mostInTown).toBeGreaterThanOrEqual(30);
+    expect(seen.spins).toBeLessThan(10);
+    expect(seen.overlapMs).toBeLessThan(20_000);
+    expect(seen.chats).toBeGreaterThan(10);
   });
 });

@@ -30,6 +30,11 @@ export const LENA: Persona = {
     { say: "I'm learning though. Elsie is teaching me to fold dough. Slowly.", minTalks: 3 },
     { say: "You're easy to be around. Like a warm loaf.", minTalks: 6 },
   ],
-  supper: "I've had the bread. And the other bread. I'm pacing myself. I'm not.",
+  gatherings: {
+    planting: "There's herb bread. HERB bread. Spring is my favourite now.",
+    river: "Fried fish in a bread roll. Whoever thought of it should be mayor.",
+    harvest: "I've had the bread. And the other bread. I'm pacing myself. I'm not.",
+    longnight: "Hot bread in cold hands. I may never go indoors again.",
+  },
   bye: ["Bye! I'm off to the bakery. Again.", "See you! Save me a crust.", "Gotta run. Bread waits for no one.", "Later! Come by when it's fresh."],
 };

@@ -58,6 +58,11 @@ export const BRUNO: Persona = {
     call: "Hey! It's Bruno, at your gate. I added the farm to my loop. Just this once.",
     hello: ["Nice walk out. Nobody timing it. Your place smells like dirt and bread. That's a compliment.", { say: "Is that bread? Made out here? Okay, I'm adding the farm to the loop for good.", when: has("bread") }],
   },
-  supper: "No schedule, a long table, good bread. This is my whole philosophy on a plate.",
+  gatherings: {
+    planting: "Planting supper. You eat, you get a seed, nobody rushes you. Civilised.",
+    river: "Nowhere to be and a river to look at. Best day on the calendar.",
+    harvest: "No schedule, a long table, good bread. This is my whole philosophy on a plate.",
+    longnight: "Cold hands, warm cup, nobody in a hurry. I'd keep winter for nights like this.",
+  },
   bye: ["Alright, I'm off to the docks.", "Catch you later. No hurry.", "Good chat. Seriously.", "Bakery's calling. Later."],
 };

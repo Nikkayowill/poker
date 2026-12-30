@@ -65,6 +65,11 @@ export const KIKO: Persona = {
     call: "My friend! It is Kito, at your gate. I walked out. The road is good training.",
     hello: ["This is where your strength comes from. Earth, water, lifting. It is the oldest gym there is.", { say: "Spinach? From this ground? Now I understand everything about you.", when: has("spinach") }],
   },
-  supper: "My friend! At the harvest supper we rest and we eat. This also is training. Sit, sit.",
+  gatherings: {
+    planting: "A new season, my friend. The ground begins again, and so may we.",
+    river: "My friend! We swam at dawn. The river is the best coach. It never flatters.",
+    harvest: "My friend! At the harvest supper we rest and we eat. This also is training. Sit, sit.",
+    longnight: "Even the longest winter ends, my friend. I have learned this more than once.",
+  },
   bye: ["Go well. Drink water.", "One rep, one day. See you, my friend.", "Shoulders back as you walk away. Good.", "Come train with us soon."],
 };

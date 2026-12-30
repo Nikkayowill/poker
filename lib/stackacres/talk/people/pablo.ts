@@ -55,6 +55,11 @@ export const PABLO: Persona = {
     call: "Farmer! Pablo, at your gate. I had long odds on finding the place. I win.",
     hello: ["So this is where the goods come from. I'd have bet on smaller. Good for you.", { say: "Corn off this ground? I'd put money on this farm. Small money. But money.", when: has("corn") }],
   },
-  supper: "Odds of this whole town agreeing on a supper? Long. And here we are.",
+  gatherings: {
+    planting: "I'll give you good odds on this year's harvest. I've seen who's planting.",
+    river: "I'm taking bets on the boat race. Small ones. Beara's boat is the long shot.",
+    harvest: "Odds of this whole town agreeing on a supper? Long. And here we are.",
+    longnight: "Odds of spring coming? Even I won't take the other side of that.",
+  },
   bye: ["Alright, the lounge awaits.", "Gemma's waving. Gotta haul.", "Catch you later. Odds are good.", "Stay sharp, farmer."],
 };

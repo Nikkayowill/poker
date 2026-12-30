@@ -30,6 +30,11 @@ export const HANK: Persona = {
     { say: "People think it's a hard trade. It is. You have to like them, or you shouldn't do it.", minTalks: 3 },
     { say: "You treat your animals right. I notice that before I notice anything else about a person.", minTalks: 6 },
   ],
-  supper: "Not a thing to sell at this table, and I'm happy. Don't tell my customers.",
+  gatherings: {
+    planting: "Lambs and calves coming. Busy weeks ahead. I'm eating while I can.",
+    river: "Even the cattle are standing in the shallows. Smartest animals I know.",
+    harvest: "Not a thing to sell at this table, and I'm happy. Don't tell my customers.",
+    longnight: "Stock's all in and bedded. First time in a month I've stood still.",
+  },
   bye: ["Right. I've a pig to find.", "Mind the gate.", "Good doing business. Or not doing it.", "See you at the rail."],
 };

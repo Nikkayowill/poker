@@ -65,6 +65,11 @@ export const ADA: Persona = {
     call: "Hey. It's Ada. Your gate was open. I'm not snooping. I'm looking.",
     hello: ["So this is it. It's bigger than I thought. Quieter, too. I get why you like it.", { say: "You've got eggs on you. From here? Okay. That's actually cool.", when: has("eggs") }],
   },
-  supper: "It's fine. It's a lot of people. ...The food's good. I'm staying a bit.",
+  gatherings: {
+    planting: "They hand out seeds at this thing. I took some. Don't know why. Might plant them.",
+    river: "Everyone's got their feet in the river like kids. ...It's cold. It's nice.",
+    harvest: "It's fine. It's a lot of people. ...The food's good. I'm staying a bit.",
+    longnight: "Everybody stays out till winter's over. It's dumb. I've got cocoa. I'm staying.",
+  },
   bye: ["Okay. Bye.", "I'm done talking now.", "See you. Or not. Whatever.", "Thanks. For stopping."],
 };

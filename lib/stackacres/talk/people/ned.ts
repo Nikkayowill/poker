@@ -29,6 +29,11 @@ export const NED: Persona = {
     { say: "Every stitch I take is somebody's good day tomorrow.", minTalks: 3 },
     { say: "You wear your clothes like you mean it. I respect that.", minTalks: 6 },
   ],
-  supper: "Good cloth on the tables. I hemmed it. Nobody's noticed. You have, now.",
+  gatherings: {
+    planting: "I mended every apron in town for the planting. Not one thank you. One, now.",
+    river: "Sun's good for drying. Every line in town is full. Lovely sight.",
+    harvest: "Good cloth on the tables. I hemmed it. Nobody's noticed. You have, now.",
+    longnight: "I mended mittens all week for this. Every thumb in town is my work.",
+  },
   bye: ["Hm. Back to the needle.", "Mind that sleeve.", "Good day. Tell me if anything tears.", "Right. See you around."],
 };

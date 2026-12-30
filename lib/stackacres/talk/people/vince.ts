@@ -60,6 +60,11 @@ export const VINCE: Persona = {
     call: "Kid! Vince, at your gate. Came to look at your chimney. And you. Mostly the chimney.",
     hello: ["Not bad. Woodpile's a sensible distance from the house. Somebody raised you right.", { say: "That your wood? Dry? Stacked off the ground? Good kid.", when: has("wood") }],
   },
-  supper: "Candles on every table. I checked each one. Twice. Enjoy your supper, kid.",
+  gatherings: {
+    planting: "I checked the hall stove was off. Now I can eat. Happy planting, kid.",
+    river: "Hot, dry, and somebody's lit a fryer. I'm standing right next to it. Relax.",
+    harvest: "Candles on every table. I checked each one. Twice. Enjoy your supper, kid.",
+    longnight: "I checked every lamp on the square. Twice. Go and warm up, kid.",
+  },
   bye: ["Alright. Go check your alarms.", "Back to work.", "Stay safe, kid.", "Get outta here. Kidding. Bye."],
 };

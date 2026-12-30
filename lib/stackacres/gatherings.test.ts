@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { calendar, seasons } from "./regional";
+import { daysUntil, gatheringNow, gatheringOnDay, GATHERINGS } from "./gatherings";
+import { PEOPLE } from "./talk/people";
+import { NPC_ROUTINES } from "@/lib/stackacres-td/npc-schedules";
+
+describe("the town's gatherings", () => {
+  it("fall on the last day of each season, always a market day, once a farm year each", () => {
+    expect(GATHERINGS.map((gathering) => [gathering.id, seasons[calendar(gathering.day).season], calendar(gathering.day).date, gathering.day % 7])).toEqual([
+      ["planting", "Spring", 14, 6],
+      ["river", "Summer", 14, 6],
+      ["harvest", "Autumn", 14, 6],
+      ["longnight", "Winter", 14, 6],
+    ]);
+    const year = Array.from({ length: 112 }, (_, day) => gatheringOnDay(day)?.id ?? null);
+    expect(year.filter(Boolean)).toHaveLength(8);
+    expect([year[41], year[97], year[40]]).toEqual(["harvest", "harvest", null]);
+  });
+
+  it("count down to the next one", () => {
+    const harvest = GATHERINGS.find((gathering) => gathering.id === "harvest")!;
+    expect([40, 41, 42].map((day) => daysUntil(harvest, day))).toEqual([1, 0, 55]);
+  });
+
+  it("are on for their own hours, unless it rains", () => {
+    expect([16.9, 17, 20.9, 21].map((hour) => gatheringNow(41, hour, false)?.id ?? null)).toEqual([null, "harvest", "harvest", null]);
+    expect([10.9, 11, 14.9, 15].map((hour) => gatheringNow(27, hour, false)?.id ?? null)).toEqual([null, "river", "river", null]);
+    expect(gatheringNow(41, 18, true)).toBeNull();
+    expect(gatheringNow(40, 18, false)).toBeNull();
+  });
+
+  it("have a word from everyone who lives here, at every one", () => {
+    for (const name of Object.keys(NPC_ROUTINES)) for (const { id } of GATHERINGS) expect(PEOPLE[name]?.gatherings?.[id], `${name} at ${id}`).toBeTruthy();
+  });
+
+  it("give nobody the same thing to say at two of them", () => {
+    for (const name of Object.keys(NPC_ROUTINES)) expect(new Set(Object.values(PEOPLE[name].gatherings ?? {})).size, name).toBe(GATHERINGS.length);
+  });
+
+  it("have talk short enough for a speech bubble", () => {
+    for (const gathering of GATHERINGS) for (const line of [...gathering.open, ...gathering.reply]) expect(line.length, line).toBeLessThanOrEqual(40);
+  });
+});

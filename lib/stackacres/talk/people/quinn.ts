@@ -60,6 +60,11 @@ export const QUINN: Persona = {
     call: "Quinn, at your gate. Supplier visit. I've three minutes. Maybe ten.",
     hello: ["I like to see where my stock starts. Tidy rows. I approve. It's going on the clipboard.", { say: "Eggs, laid here? Fresh today? That's what I tell customers. Nice to see it's true.", when: has("eggs") }],
   },
-  supper: "I'm not counting anything at the supper. ...Forty-one plates. Fine. Now I'm not counting.",
+  gatherings: {
+    planting: "The seed swap balances, near enough. I'm not auditing it. I looked. It's fine.",
+    river: "Sold out of lemons by ten. I planned for it. I still sold out.",
+    harvest: "I'm not counting anything at the supper. ...Forty-one plates. Fine. Now I'm not counting.",
+    longnight: "The stores lasted the winter. Just. I've never been so glad to see a bare shelf.",
+  },
   bye: ["Right. Deliveries.", "Back to the counter.", "Bring me tomatoes. Bye.", "Shelves won't stock themselves."],
 };

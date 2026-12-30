@@ -30,6 +30,11 @@ export const OLIVE: Persona = {
     { say: "I've baked for every wedding in this town. And a few funerals.", minTalks: 4 },
     { say: "You grow what I bake. Between us, we feed this place.", minTalks: 7 },
   ],
-  supper: "My loaves are at the far end. Mateo's are louder. Mine are better. Don't tell him.",
+  gatherings: {
+    planting: "First spring loaf's on the table. Mateo's shouting about his. Mine's quieter.",
+    river: "No baking in this heat. I brought yesterday's loaf and nobody's complained.",
+    harvest: "My loaves are at the far end. Mateo's are louder. Mine are better. Don't tell him.",
+    longnight: "Last loaf of the winter. I always bake it a little sweeter, to send it off.",
+  },
   bye: ["Off you go, love. Mind the heat.", "Come by early. The first loaf is the best.", "Bye now. Eat something warm.", "Take a roll for the road."],
 };

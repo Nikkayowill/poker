@@ -17,7 +17,7 @@ import {
   type ContractPassMark,
   type StackAcresContractRow,
 } from "@/lib/stackacres/contracts";
-import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
+import { stackacresExchangeDay, untilNextExchangeDay } from "@/lib/stackacres/exchange";
 import { serverNow } from "@/lib/stackacres/server-clock";
 import { whereToGet } from "@/lib/stackacres/resource-guide";
 import {
@@ -146,6 +146,7 @@ export function TownContractsModal({
   /** The order a pass was just spent on. Whatever order shows after it came from today's pass. */
   const [passedFrom, setPassedFrom] = useState<string | null>(null);
   const [today] = useState(() => stackacresExchangeDay(new Date(serverNow())));
+  const [passAgainIn] = useState(() => untilNextExchangeDay(new Date(serverNow())));
   const [passMark] = useState(readPassMark);
   const passSpent = contract !== null && (
     (passedFrom !== null && contract.id !== passedFrom) || passSpentOnOrder(passMark, contract.id, today)
@@ -481,7 +482,7 @@ export function TownContractsModal({
             disabled={working || passSpent}
             onClick={contain(() => void handlePassContract())}
           >
-            {passSpent ? "Passed once today. Pass again tomorrow." : "Pass on this one"}
+            {passSpent ? `Already passed one. You can pass again in ${passAgainIn}.` : "Pass on this one"}
           </button>
         )}
 
@@ -516,7 +517,7 @@ export function TownContractsModal({
         <p className="sa-sheet-note">
           A delivery pays in Gold and earns Town Influence, which lowers Ray&apos;s prices on tools,
           cutters and feed. One order is open at a time, and it keeps until you fill it. You can
-          pass on one order a day.
+          pass on one order each real day.
         </p>
       </section>
     </SheetScrim>

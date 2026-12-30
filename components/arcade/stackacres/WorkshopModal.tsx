@@ -463,7 +463,7 @@ export function WorkshopModal({
                       <h3>{def.label}</h3>
                       <p className="sa-workshop-job">{SILO_LINE}</p>
                       <p className="sa-stock-yield">
-                        {left} of {FEED_SILO_DAILY_FEEDS} auto-feeds left today
+                        {left} of {FEED_SILO_DAILY_FEEDS} auto-feeds left this real day
                       </p>
                     </article>
                   );

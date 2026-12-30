@@ -18,7 +18,7 @@ import {
 import { canFulfillContract, contractableItems, contractPassSpent, drawContract, drawFirstContract } from "@/lib/stackacres/contracts";
 import { secureRandom } from "@/lib/secure-random";
 import { ensureProfile, FARM_SAVE_GONE } from "../profile-store";
-import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
+import { stackacresExchangeDay, untilNextExchangeDay } from "@/lib/stackacres/exchange";
 import { inventoryQuantity } from "@/lib/stackacres/inventory";
 import { readGrocery } from "../stackacres-grocery-store";
 import { loadSupplyBus, settleSupplyBuses } from "../stackacres-supply-bus-service";
@@ -110,7 +110,7 @@ export async function passStackAcresContract(
     throw await refusal(
       profile.id,
       now,
-      "You have already passed on an order today. The town will hold this one until tomorrow.",
+      `You have already passed on an order today. You can pass again in ${untilNextExchangeDay(now)}.`,
     );
   }
 

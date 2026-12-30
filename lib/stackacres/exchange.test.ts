@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stackacresExchangeDay } from "./exchange";
+import { stackacresExchangeDay, untilNextExchangeDay } from "./exchange";
 
 describe("stackacresExchangeDay", () => {
   it("is UTC, matching the daily grant rather than the device", () => {
@@ -14,3 +14,11 @@ describe("stackacresExchangeDay", () => {
   });
 });
 
+describe("untilNextExchangeDay", () => {
+  it("counts to the moment the day turns, rounding up so it is never promised early", () => {
+    expect(untilNextExchangeDay(new Date("2026-12-30T00:00:00.000Z"))).toBe("about 24 hours");
+    expect(untilNextExchangeDay(new Date("2026-12-30T18:30:00.000Z"))).toBe("about 6 hours");
+    expect(untilNextExchangeDay(new Date("2026-12-30T23:59:59.999Z"))).toBe("about 1 hour");
+    expect(stackacresExchangeDay(new Date("2026-12-31T00:00:00.000Z"))).toBe("2026-12-31");
+  });
+});

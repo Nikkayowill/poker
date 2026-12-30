@@ -73,7 +73,7 @@ export function useAcreDeed({ active, acres, gold, unlimitedGold, inventory, act
     const short = buildShortfall(cost);
     const can = affordable(cost.lines);
     const say = `This acre is ${acre.width} by ${acre.height} squares: ${costSummary(cost)}. ${
-      short ?? `Keeping it costs ${acres.upkeepEach} Gold on each day you play.`
+      short ?? `Keeping it costs ${acres.upkeepEach} Gold on each real day you play.`
     }`;
     controls = (
       <BuildBar label="Buy this acre" problem={notice ?? (short && say)} say={say}>

@@ -91,7 +91,7 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
               <p className="sa-lounge-kicker">For sale</p>
               <h3>The Lantern Lounge</h3>
               <p className="sa-lounge-muted">
-                Marlowe will sell you the place. Stock its kitchen with cooked meals and it serves {lounge.servesPerHour} an hour while you&apos;re away. The takings wait in the till.
+                Marlowe will sell you the place. Stock its kitchen with cooked meals and it serves {lounge.servesPerHour} a real hour while you&apos;re away. The takings wait in the till.
               </p>
             </div>
             <div className="sa-lounge-actions">
@@ -113,7 +113,7 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
               <p className="sa-lounge-kicker">Your Lounge</p>
               <h3>The kitchen</h3>
               <p className="sa-lounge-muted">
-                It serves {lounge.servesPerHour} meals an hour from what you stock, in the order listed. The till holds a day of takings.
+                It serves {lounge.servesPerHour} meals a real hour from what you stock, in the order listed. The till holds 24 hours of takings.
               </p>
             </div>
             <div className="sa-lounge-till">

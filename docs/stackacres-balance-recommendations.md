@@ -1,6 +1,6 @@
 # StackAcres balance recommendations, 30 December 2026
 
-Nothing below is applied. Each needs the owner's approval, and several would lower what honest players earn. Figures
+Nothing below is applied, except the hen room fee, marked as such. Each needs the owner's approval, and several would lower what honest players earn. Figures
 are model results ([method](stackacres-economic-simulation.md)), not measured play.
 
 No P0 (Gold created wrongly or lost) and no P1 (a blocker or a wrong calculation still standing) was found. The
@@ -68,18 +68,12 @@ wrong figures that were found are fixed and listed in the [audit](stackacres-eco
 - **Unintended:** removes a sink; a player could keep the fee off by never owning a hen.
 - **Confidence:** high on the behaviour, low on whether it is intended. **Approval:** owner.
 
-## P2 · 4b. An extra hen slot can cost more in land fee than the hen earns
+## Approved and applied · Hen room no longer raises the land fee
 
-- **Rule and value:** a slot costs 2,000 Gold and 5 Wood, and each one raises the daily fee: +70, +80, then +87 with the
-  crop field open (130 to 200, 280, 367).
-- **Source:** `sectors.ts` (`unlockedPlotCount`), `upkeep.ts`, `catalogue.ts`.
-- **Problem:** an owned hen clears 32 a batch. With two 15-minute visits a day that is 64, less than the first slot's fee.
-- **Reproduce:** `economy.test.ts`, "shows the same land fee rise for a hen slot as the server then charges".
-- **Affects:** players who fill the hen pen. Herd animals' room does not raise the fee.
-- **Now:** the rise is shown on the button (fixed here). The numbers are unchanged.
-- **Proposed:** leave hen room out of the fee, as herd room already is. **Outcome:** a fourth hen earns its 64 or more.
-  Arithmetic, not simulated.
-- **Unintended:** removes a sink. **Confidence:** high on the figures. **Approval:** owner.
+Each extra hen slot used to add 70, 80, then 87 Gold a day on top of its 2,000 Gold and 5 Wood, while an owned hen
+clears 32 a batch. Kayo dropped it on 30 December 2026. The fee now counts cleared ground only (`unlockedPlotCount`
+in `sectors.ts`), so a farm with an open crop field and no acres pays 130 whatever its hen room. The three slots gave
+up to 237 a day per farm back to the player. Tested through the real server actions in `economy.test.ts`.
 
 ## P3 · 5. Sprinkled radish earns nothing
 

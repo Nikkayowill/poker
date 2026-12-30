@@ -37,8 +37,8 @@ export function HousingSheet({ home, owned, unlocked, gold, busy, onBuy, onClose
           </div>
           <button type="button" ref={closeButtonRef} className="sa-sheet-close" onClick={onClose}>Done</button>
         </header>
-        <p className="sa-sheet-note">The residents stay. Rent of {HOURLY_RENT} Gold per full hour goes straight to your wallet. While you&apos;re away it builds up for {RENT_HOLDS_HOURS} hours.</p>
-        <p className="sa-sheet-note">Your rental income is {owned.length * HOURLY_RENT} Gold per hour.</p>
+        <p className="sa-sheet-note">The residents stay. Rent of {HOURLY_RENT} Gold per full real hour goes straight to your wallet. While you&apos;re away it builds up for {RENT_HOLDS_HOURS} real hours.</p>
+        <p className="sa-sheet-note">Your rental income is {owned.length * HOURLY_RENT} Gold per real hour.</p>
         {owned.includes(home) ? (
           <p className="sa-contracts-note is-paid" role="status">You own this home.</p>
         ) : (

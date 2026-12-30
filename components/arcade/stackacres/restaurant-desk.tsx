@@ -133,7 +133,7 @@ function BusinessSummary({ businesses }: Pick<RestaurantDeskProps, "businesses">
         <p className="sa-grocery-note"><strong>Market</strong> · {grocery.staff.length} staff · stock worth {count(grocery.stockRetailValue)} Gold · {count(grocery.loanOwed)} Gold owed</p>
       )}
       {lounge?.owned && (
-        <p className="sa-grocery-note"><strong>Lantern Lounge</strong> · {lounge.servesPerHour} servings/hour · {count(lounge.till.pay)} Gold in till</p>
+        <p className="sa-grocery-note"><strong>Lantern Lounge</strong> · {lounge.servesPerHour} servings a real hour · {count(lounge.till.pay)} Gold in till</p>
       )}
     </details>
   );
@@ -211,7 +211,7 @@ function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<Restaur
           <span style={{ width: `${filled * 100}%` }} />
         </div>
         <p className={clsx("sa-grocery-note", full && "is-warn")}>
-          {full ? "The till is full, so the doors are shut. Empty it to open again." : "It holds a day of takings, then the doors shut until you empty it."}
+          {full ? "The till is full, so the doors are shut. Empty it to open again." : "It holds 24 real hours of takings, then the doors shut until you empty it."}
         </p>
         {!bakery && <>{collectButton}{feedback}</>}
       </section>
@@ -230,7 +230,7 @@ function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<Restaur
             <dd>{count(state.shift.lost)}</dd>
           </div>
           <div>
-            <dt>Wages an hour</dt>
+            <dt>Wages a real hour</dt>
             <dd>{count(wages)}</dd>
           </div>
         </dl>
@@ -426,7 +426,7 @@ function StaffTab({ state, focus, act }: Pick<RestaurantDeskProps, "state" | "fo
   return (
     <div>
       <p className="sa-grocery-intro">
-        {state.staff.length} of {RESTAURANT_MAX_STAFF} jobs filled. Wages come to <strong>{count(wagesPerHour(state.staff))} Gold an hour</strong>, paid
+        {state.staff.length} of {RESTAURANT_MAX_STAFF} jobs filled. Wages come to <strong>{count(wagesPerHour(state.staff))} Gold a real hour</strong>, paid
         from the till.
       </p>
       {state.staff.length === 0 && (
@@ -445,7 +445,7 @@ function StaffTab({ state, focus, act }: Pick<RestaurantDeskProps, "state" | "fo
                 <p className="sa-grocery-job">{ROLE_LABELS[role].one}</p>
                 <p className="sa-grocery-does">{state.shift.venue === "bakery" && role === "host" ? "Takes orders at the counter and seats café guests." : ROLE_LABELS[role].does}</p>
                 <PersonFacts person={person} />
-                <p className="sa-grocery-wage">Wage {hourlyWage(person)} Gold an hour</p>
+                <p className="sa-grocery-wage">Wage {hourlyWage(person)} Gold a real hour</p>
                 {said(name)}
               </div>
               <div className="sa-grocery-person-keys">
@@ -520,7 +520,7 @@ function HiringTab({ view, state, gold, unlimitedGold, act }: Pick<RestaurantDes
                   <dd>
                     <StackAcresPixelIcon name="coin" />
                     {hourlyWage(person)}
-                    <small>/hour</small>
+                    <small>/real hour</small>
                   </dd>
                 </div>
               </dl>
@@ -530,7 +530,7 @@ function HiringTab({ view, state, gold, unlimitedGold, act }: Pick<RestaurantDes
                 Best fit · {ROLE_LABELS[best].one} · {Math.round(paceOf(person.name, role) * 100)}% pace as {ROLE_LABELS[role].one}
               </p>
               <p className="sa-grocery-note">
-                With this hire · {wagesPerHour(crew)} Gold/hour · {capacity.perHour.toFixed(1)} guests per game hour away
+                With this hire · {wagesPerHour(crew)} Gold a real hour · {capacity.perHour.toFixed(1)} guests per game hour away
               </p>
               {said(person.name)}
               <button

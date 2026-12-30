@@ -187,7 +187,7 @@ function TillTab({
         <p className={clsx("sa-grocery-note", till.full && "is-warn")}>
           {till.full
             ? "The till is full, so the shop has shut. Empty it to open again."
-            : `It holds a day of takings. Full in about ${hoursLeft} ${hoursLeft === 1 ? "hour" : "hours"}.`}
+            : `It holds 24 hours of takings. Full in about ${hoursLeft} real ${hoursLeft === 1 ? "hour" : "hours"}.`}
         </p>
         <button type="button" className="sa-cta sa-grocery-empty" disabled={!canEmpty || busy} onClick={empty}>
           {busy ? "Emptying…" : "Empty the till"}
@@ -200,7 +200,7 @@ function TillTab({
       </section>
 
       <section className="sa-grocery-card" aria-label="Next hour">
-        <p className="sa-grocery-kicker">Next hour with what&apos;s on the shelves</p>
+        <p className="sa-grocery-kicker">Next real hour with what&apos;s on the shelves</p>
         <dl className="sa-grocery-hourly">
           <div>
             <dt>Takings</dt>
@@ -375,7 +375,7 @@ function StaffTab({ grocery, focus, act }: { grocery: GroceryView; focus: string
     <div>
       <p className="sa-grocery-intro">
         {grocery.staff.length} {grocery.staff.length === 1 ? "person works" : "people work"} here. Wages come to{" "}
-        <strong>{gold(grocery.rates.wagesPerHour)} Gold an hour</strong>, paid from the till.
+        <strong>{gold(grocery.rates.wagesPerHour)} Gold a real hour</strong>, paid from the till.
       </p>
       {grocery.staff.length === 0 && <p className="sa-grocery-note is-warn">Nobody works here, so nothing sells. Hire someone from the board.</p>}
       <ul className="sa-grocery-people">
@@ -391,7 +391,7 @@ function StaffTab({ grocery, focus, act }: { grocery: GroceryView; focus: string
                 <p className="sa-grocery-job">{JOB_LABELS[person.job].one}</p>
                 {idle.has(name) && <p className="sa-grocery-note is-warn">No post to work. Add a {person.job === "cashier" ? "checkout lane" : "produce island"}.</p>}
                 <PersonFacts person={person} />
-                <p className="sa-grocery-wage">Wage {hourlyWage(person)} Gold an hour</p>
+                <p className="sa-grocery-wage">Wage {hourlyWage(person)} Gold a real hour</p>
                 {refused?.name === name && <p className="sa-grocery-said is-bad">{refused.text}</p>}
               </div>
               <div className="sa-grocery-person-keys">
@@ -465,7 +465,7 @@ function HiringTab({ grocery, walletGold, unlimitedGold, act }: { grocery: Groce
                   <dd>
                     <StackAcresPixelIcon name="coin" />
                     {hourlyWage(person)}
-                    <small>/hour</small>
+                    <small>/real hour</small>
                   </dd>
                 </div>
               </dl>

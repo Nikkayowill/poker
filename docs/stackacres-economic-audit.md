@@ -77,7 +77,7 @@ work.
 
 ## Corrected in this change
 
-Display only. No price, yield, rate or payout changed.
+Display only, apart from the hen room fee noted below, which Kayo approved.
 
 | Where | Said | Now |
 |---|---|---|
@@ -91,13 +91,17 @@ The till, sale barn, order receipt and guide wording were checked on screen in a
 sale and order replies there were stand-ins, because a ready hog and a stocked order take hours to reach. The
 removed requirement was not screenshotted; the clearing browser test passed.
 
-A later pass also added the daily land fee rise to "Make room for one more" for hens (it was not mentioned), and
-said how often land upkeep is charged in the "Land upkeep paid" notice. It also added the delivered ingredient
-cost to each kitchen dish, beside its selling price.
+Later passes:
 
-Also missing rather than wrong, and left alone: the land maintenance fee is announced when buying an acre or
-hen room but not before opening the crop field, and "a day" means a 15-minute farm day in some places
-(hired hand, paid orders) and a real day in others (till, fee, passes).
+- Buying hen room no longer raises the daily land fee. It used to, without saying so.
+- The "Land upkeep paid" notice says how often it is charged.
+- Each kitchen dish shows its delivered ingredient cost beside its selling price.
+- Rent, wages, tills, Lounge servings, silo feeds, acre upkeep and order passes say "real hour" or "real day". They
+  follow the calendar, but a farm hour is about 37 seconds, so "25 Gold per hour" could be read 96 times too high. The
+  spent pass said "Pass again tomorrow", which sleeping did not bring; it now counts the hours left.
+
+Also missing rather than wrong, and left alone: the land maintenance fee is announced when buying an acre but
+not before opening the crop field. Tending animals and gifts also turn over on the real day but still say "today".
 
 ## Not checked
 

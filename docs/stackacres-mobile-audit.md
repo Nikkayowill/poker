@@ -38,6 +38,7 @@ P1 is serious friction, P2 a quality problem, P3 a refinement. No P0 (unplayable
 | 11 | P2 | On PC, Space after clicking the kit key pressed that key again instead of farming (there before this work, and found while reviewing full screen) | Kit closed, or full screen left | The mouse click hands focus back. Keyboard users keep theirs |
 | 12 | P2 | A mouse or keyboard had no way to zoom the map; only two fingers could | No zoom on PC | The wheel, a trackpad pinch, or + and - (rebindable) zoom a whole step at a time |
 | 13 | P2 | iPhone and iPad ignore the site's no-zoom setting, so a pinch over a menu would zoom the whole page with no way to pan back | By research, not reproduced: [WebKit's iOS 10 notes](https://webkit.org/?p=7367) | Blocked on the farm and its title only, by `touch-action` and Safari's gesture event. The map's own pinch is unchanged |
+| 14 | P2 | The thumb stick steered at any angle, so a thumb a few degrees off slid the farmer a square sideways for every seven walked along a row | Found by reading `stickVector`; 8° off is 14% drift | Within 15° of a row or column he walks dead straight, within 6° of a diagonal he holds it, and angles between still turn smoothly (`assistHeading`). A feel change for Kayo to judge |
 
 Pictures (before on the left, after on the right, 568 × 320): [keys](screenshots/stackacres-mobile-polish/hud.png),
 [restaurant](screenshots/stackacres-mobile-polish/restaurant.png), [gym](screenshots/stackacres-mobile-polish/gym.png),

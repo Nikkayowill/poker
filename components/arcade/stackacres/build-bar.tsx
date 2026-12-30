@@ -128,15 +128,15 @@ export function FurnitureTray<G extends string, K extends string>({
                 {picture}
                 <div className="sa-build-about">
                   <h3>{def.label}</h3>
-                  <p>{def.blurb}</p>
+                  {def.blurb && <p>{def.blurb}</p>}
                   {gives && <p className="sa-grocery-gives">{gives}</p>}
                   {inStorage > 0 ? (
                     <InStorage count={inStorage} />
                   ) : (
                     <p className="sa-build-cost">
                       <span className={clsx(short > 0 && "is-short")}>
-                        <StackAcresPixelIcon name="coin" />
-                        {def.gold.toLocaleString()}
+                        {def.gold > 0 && <StackAcresPixelIcon name="coin" />}
+                        {def.gold > 0 ? def.gold.toLocaleString() : "Free"}
                       </span>
                       <span className="sa-grocery-have">
                         {have} of {def.max}
@@ -145,7 +145,7 @@ export function FurnitureTray<G extends string, K extends string>({
                   )}
                 </div>
                 <button type="button" className="sa-cta" disabled={full || short > 0} onClick={() => onChoose(kind)}>
-                  {inStorage > 0 ? "Place" : full ? (def.max === 1 ? "You have it" : "No room") : short > 0 ? `Need ${short.toLocaleString()}` : "Buy"}
+                  {inStorage > 0 ? "Place" : full ? (def.max === 1 ? "You have it" : "No room") : short > 0 ? `Need ${short.toLocaleString()}` : def.gold > 0 ? "Buy" : "Add"}
                 </button>
               </li>
             );

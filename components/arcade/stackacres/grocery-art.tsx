@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { itemVariants, type GroceryItemKind } from "@/lib/stackacres/grocery-layout";
+import { housePieces } from "@/lib/stackacres/house-layout";
 import { piecesNamed } from "@/lib/stackacres/restaurant-layout";
 
 interface AtlasFrame {
@@ -127,6 +128,19 @@ export function RestaurantPicture({ name, width = 72, height = 48 }: { name: str
     async (canvas) => {
       const atlas = await loadAtlas(`${RESTAURANT}.png`, `${RESTAURANT}.json`);
       paintPieces(canvas, piecesNamed(name), () => atlas, width, height);
+    },
+    [name, width, height],
+  );
+  return <canvas ref={ref} className="sa-grocery-pic" style={{ width, height }} aria-hidden="true" />;
+}
+
+const HOUSE = "/stackacres-td/areas/farmhouse/pieces";
+
+export function HousePicture({ name, width = 72, height = 48 }: { name: string; width?: number; height?: number }) {
+  const ref = useCanvas(
+    async (canvas) => {
+      const atlas = await loadAtlas(`${HOUSE}.png`, `${HOUSE}.json`);
+      paintPieces(canvas, housePieces(name), () => atlas, width, height);
     },
     [name, width, height],
   );

@@ -205,7 +205,8 @@ import { GREENHOUSE_TILES_DEEP, GREENHOUSE_TILES_WIDE, greenhouseDoor, greenhous
 import { EMPIRE_BUILDINGS, buildingTiles, doorTile, yardCounterAt, isPlaced, isWalkedOver, type EmpireBuildingKind, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
 import { isYardDecor, YARD_DECOR, yardDecorFrames } from "@/lib/stackacres/yard-decor";
 import type { Acre } from "@/lib/stackacres/acres";
-import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, PlacementPreview, PlacementVerdict, RestaurantGhost } from "../stackacres/world-contract";
+import { composeHouse, houseFingerprint, houseFootprint, houseFrameName, HOUSE_ITEMS, housePieces, houseSpot, houseStandingSquare, isPlacedInHouse, STARTING_HOUSE_LAYOUT, withHousePiece, type HousePlacement } from "@/lib/stackacres/house-layout";
+import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, HouseGhost, PlacementPreview, PlacementVerdict, RestaurantGhost } from "../stackacres/world-contract";
 import { WORKSITE_TUNING, bareShelves, quietShop, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
 import { STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
 import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
@@ -451,6 +452,9 @@ export class TopdownScene extends Phaser.Scene {
   private restaurantGhost: RestaurantGhost | null = null;
   private restaurantObjects: Phaser.GameObjects.GameObject[] = [];
   private restaurantFloor: RestaurantFloor | null = null;
+  private house: readonly HousePlacement[] = STARTING_HOUSE_LAYOUT;
+  private houseGhost: HouseGhost | null = null;
+  private houseObjects: Phaser.GameObjects.GameObject[] = [];
   private restaurantCrew: WorksiteCrew<RestaurantFloor> | null = null;
   private heldDish: Phaser.GameObjects.Container | null = null;
   private restaurantDeliveryMarker: Phaser.GameObjects.Ellipse | null = null;
@@ -524,6 +528,7 @@ export class TopdownScene extends Phaser.Scene {
     for (const area of AREAS) this.specs.set(area, this.cache.json.get(`area:${area}`) as AreaSpec);
     this.composeGrocery();
     this.composeRestaurant();
+    this.composeHouse();
     drawNodeTextures(this.textures);
     this.cameras.main.setRoundPixels(false).setZoom(this.zoom);
     this.time.addEvent({
@@ -1195,6 +1200,8 @@ export class TopdownScene extends Phaser.Scene {
     this.groceryObjects = [];
     for (const object of this.restaurantObjects) object.destroy();
     this.restaurantObjects = [];
+    for (const object of this.houseObjects) object.destroy();
+    this.houseObjects = [];
     this.wetTiles.clear();
     this.unitNodes.clear();
     this.marker = null;
@@ -1332,7 +1339,8 @@ export class TopdownScene extends Phaser.Scene {
     this.daylight.build(this.area.width * this.area.tile, this.area.height * this.area.tile, this.area.lights, this.area.indoor, `props:${name}`);
     this.smoke.build(this.area.emitters);
     this.rain.build(this.rainy, this.area.indoor, this.area.width * this.area.tile, this.area.height * this.area.tile);
-    this.loops.build(this.area.ground === "bakery" ? "bakery" : name, this.propImages);
+    const furniture = name === "farmhouse" ? this.house.filter(isPlacedInHouse).map(({ kind, tx, ty }) => ({ kind, x: tx * this.area.tile, y: ty * this.area.tile })) : [];
+    this.loops.build(this.area.ground === "bakery" ? "bakery" : name, this.propImages, furniture);
     this.life.build(this.area.ambient);
     this.water.build(this.area.water, `water:${name}`, `ground:${name}:0`, this.reflectable(), name === "city" ? 1 : 2);
 
@@ -1345,6 +1353,7 @@ export class TopdownScene extends Phaser.Scene {
     this.drawGhost();
     this.drawGroceryGhost();
     this.drawRestaurantGhost();
+    this.drawHouseGhost();
     this.drawRayLetter();
     if (name === "grocery" && !this.buildMode) this.openGrocery();
     if (name === "restaurant" && !this.buildMode) this.openRestaurant();
@@ -2403,7 +2412,7 @@ export class TopdownScene extends Phaser.Scene {
       return;
     }
     if (this.buildMode) {
-      if (this.areaName !== "empire" && this.areaName !== "grocery" && this.areaName !== "restaurant" && this.areaName !== "homestead") return;
+      if (this.areaName !== "empire" && this.areaName !== "grocery" && this.areaName !== "restaurant" && this.areaName !== "farmhouse" && this.areaName !== "homestead") return;
       const rect = this.host.getBoundingClientRect();
       const map = this.cssToMap(clientX - rect.left, clientY - rect.top);
       const { tile } = this.area;
@@ -6093,6 +6102,69 @@ export class TopdownScene extends Phaser.Scene {
           .setScale(piece.scale)
           .setAlpha(0.72)
           .setDepth(top + 1 + y / 1000),
+      );
+    }
+  }
+
+  private composeHouse(): void {
+    const loaded = this.cache?.json.get("area:farmhouse") as AreaSpec | undefined;
+    if (loaded) this.specs.set("farmhouse", composeHouse(loaded, this.house));
+  }
+
+  setHouse(layout: readonly HousePlacement[]): void {
+    const changed = houseFingerprint(this.house) !== houseFingerprint(layout);
+    this.house = layout;
+    if (!changed) return;
+    this.composeHouse();
+    if (!this.booted || this.areaName !== "farmhouse") return;
+    // Re-entering puts the camera back on the farmer. Halfway through arranging, it stays where the player left it.
+    const view = this.buildMode && !this.following ? { centre: this.centre, zoom: this.zoom, zoomedByPlayer: this.zoomedByPlayer, pannedToGhost: this.pannedToGhost } : null;
+    const { tile } = this.area;
+    const at = { tx: Math.floor(this.pos.x / tile), ty: Math.floor(this.pos.y / tile) };
+    const to = houseStandingSquare(layout, at);
+    this.enterArea("farmhouse", to === at ? { ...this.pos } : { x: (to.tx + 0.5) * tile, y: (to.ty + 0.5) * tile });
+    if (!view) return;
+    this.following = false;
+    this.centre = view.centre;
+    this.zoomedByPlayer = view.zoomedByPlayer;
+    this.pannedToGhost = view.pannedToGhost;
+    this.zoomTarget = view.zoom;
+    this.applyZoom(view.zoom);
+  }
+
+  setHouseGhost(ghost: HouseGhost | null): void {
+    this.houseGhost = ghost;
+    if (!this.booted) return;
+    this.drawHouseGhost();
+    if (ghost && this.areaName === "farmhouse") this.showSpot(ghost.tx, ghost.ty, HOUSE_ITEMS[ghost.kind].w, HOUSE_ITEMS[ghost.kind].h);
+  }
+
+  private drawHouseGhost(): void {
+    for (const object of this.houseObjects) object.destroy();
+    this.houseObjects = [];
+    if (this.areaName !== "farmhouse") return;
+    const ghost = this.houseGhost;
+    const from = this.house.filter(isPlacedInHouse).find(({ id }) => id === ghost?.id);
+    const lifted = from ? houseSpot(from) : null;
+    for (const { spec, image } of this.propImages) image.setAlpha(lifted !== null && spec.piece === lifted ? 0.25 : 1);
+    if (!ghost) return;
+    const { tile } = this.area;
+    const top = 1_000_000;
+    for (const piece of housePieces(houseFrameName(withHousePiece(this.house, ghost), ghost))) {
+      this.houseObjects.push(
+        this.add
+          .image(ghost.tx * tile + piece.x - piece.ax, ghost.ty * tile + piece.y - piece.ay, "pieces:farmhouse", piece.frame)
+          .setOrigin(0, 0)
+          .setScale(piece.scale)
+          .setAlpha(0.85)
+          .setDepth(top),
+      );
+    }
+    // Over the piece, not under it: a bed or a rug covers every square it stands on.
+    const colour = ghost.ok ? 0x71ad66 : 0xc84e38;
+    for (const at of houseFootprint(ghost.kind, ghost.tx, ghost.ty)) {
+      this.houseObjects.push(
+        this.add.rectangle(at.tx * tile + 0.5, at.ty * tile + 0.5, tile - 1, tile - 1, colour, 0.34).setOrigin(0).setStrokeStyle(1, colour, 0.85).setDepth(top + 1),
       );
     }
   }

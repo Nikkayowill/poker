@@ -41,7 +41,7 @@ export const LOADS_WITH: Record<TopdownArea, TopdownArea> = {
 };
 
 /** Atlases an area draws from beyond its own props sheet. */
-const AREA_ATLASES: Partial<Record<TopdownArea, readonly string[]>> = { homestead: ["decor"], city: ["decor"], grocery: ["decor"], restaurant: ["pieces", "bakery-props"] };
+const AREA_ATLASES: Partial<Record<TopdownArea, readonly string[]>> = { homestead: ["decor"], city: ["decor"], grocery: ["decor"], restaurant: ["pieces", "bakery-props"], farmhouse: ["pieces"] };
 
 /** The bakery has its own floor plan but shares the restaurant asset bundle. */
 const AREA_GROUNDS: Partial<Record<TopdownArea, readonly string[]>> = { restaurant: ["bakery"] };
@@ -291,6 +291,8 @@ export interface PropSpec {
   passable?: boolean;
   falls?: { top: number; height: number };
   atlas?: string;
+  /** The piece of house furniture this is a picture of. */
+  piece?: string;
   flat?: boolean;
   revival?: RevivalGate;
 }

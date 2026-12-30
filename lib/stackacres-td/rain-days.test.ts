@@ -47,4 +47,12 @@ describe("a day changed by someone's own story", () => {
     expect(day).toContain(elsie.settled!.steps[0].station);
     expect(stepsFor(elsie, 2, false, undefined, 0, true).map((step) => step.station)).not.toContain(elsie.settled!.steps[0].station);
   });
+
+  it("puts a gathering off for everyone when it rains, rainy day of their own or not", () => {
+    for (const [name, routine] of Object.entries(NPC_ROUTINES)) {
+      const wet = stepsFor(routine, 41, true).map((step) => step.station);
+      expect(wet.some((station) => station.includes("-gathering-")), name).toBe(false);
+      expect(stepsFor(routine, 41, false).some((step) => step.station.includes("-gathering-")), name).toBe(true);
+    }
+  });
 });

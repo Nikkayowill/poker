@@ -4,7 +4,7 @@ import { CLOSE_FROM, FRIEND_FROM, visitsShown } from "../closeness";
 import type { InstitutionId } from "../institutions";
 import { gatheringNow } from "../gatherings";
 import { TOWN_NEWS } from "./town";
-import { bookPages } from "./town-book";
+import { bookPages, pageKey } from "./town-book";
 import { giftWords } from "./gift-words";
 import type { Line, Persona, Reply, Scene, TalkContext, Topic } from "./types";
 
@@ -185,17 +185,22 @@ export class Conversation {
 
   private reading = false;
 
+  private heardPage(page: string): boolean {
+    const key = pageKey(page);
+    return this.seen.some((line) => pageKey(line) === key);
+  }
+
   /** The book is read in order, a page at a time, from wherever the farmer last got to. It can be asked for again. */
   private read(): Turn {
     const pages = bookPages(this.ctx).filter((page) => !this.said.includes(page));
-    const page = pages.find((each) => !this.seen.includes(each)) ?? pages[0];
+    const page = pages.find((each) => !this.heardPage(each)) ?? pages[0];
     this.reading = true;
     return { line: this.say(page ?? this.persona.bye.map(text)[0]), replies: this.replies(), done: false };
   }
 
   private replies(): Topic[] {
     // The book comes first only while it holds a page the farmer hasn't heard, so it never crowds out the rest.
-    const unread = this.persona.book === true && bookPages(this.ctx).some((page) => !this.seen.includes(page) && !this.said.includes(page));
+    const unread = this.persona.book === true && bookPages(this.ctx).some((page) => !this.heardPage(page) && !this.said.includes(page));
     const rest: Exclude<Topic, "bye">[] = ["needs", "general", "story", "town"];
     const order: Exclude<Topic, "bye">[] = unread ? ["book", ...rest] : [...rest, "book"];
     const open = order.filter((topic) => !this.asked.has(topic) && this.hasFresh(topic));

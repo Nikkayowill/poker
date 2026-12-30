@@ -10,6 +10,7 @@ import { SCENES } from "@/lib/stackacres/talk/scenes";
 import { visitCall } from "@/lib/stackacres/talk/gifts";
 import type { GatheringId } from "@/lib/stackacres/gatherings";
 import { DRESSING, dressedFor, dressingTiles } from "@/lib/stackacres-td/gathering-dressing";
+import { FARM_GATE } from "@/lib/stackacres-td/npc-townsfolk";
 import type { Reply } from "@/lib/stackacres/talk/types";
 import Phaser from "phaser";
 import { FRIEND_FROM } from "@/lib/stackacres/closeness";
@@ -262,6 +263,10 @@ import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import { treeNodeIdForProp } from "@/lib/stackacres/tree-nodes";
 import { ACTIONS, ANIMAL_ARMS_LENGTH, ANIMAL_REACH, ANIMAL_WAIT_MS, AREAS, AREA_NAMES, ASSETS, type AreaSpec, BANK_TAP_REACH, BEEP_GAP_MS, BELL_MS, BEYOND, CAMERA_HOME_EPSILON, CAMERA_RETURN_RATE, CHARACTERS, CHARGE_MS, CHIP_COLOURS, CHIP_PIECES, CHOICES_IDLE_MS, CHOICES_REACH, CORE_ART, type CastRun, DECOR_FRAME_MS, DOCK_CAST_SPOT, DOCK_PLANKS, type Dir, EMPIRE_ENABLED, EXIT_TAP_GRACE, FALL_SPEED, FENCE_FRAME, FOREST_SCALE, FOREST_SHRINK, GHOST_BLOCKED_TINT, GREENHOUSE, GROCERY_SETTLE_MS, GYM_SESSION_MS, HEALTH_BAR_DEPTH, HEALTH_BAR_MS, HOVER_LOOK_MS, LEAF_COLOURS, LOADS_WITH, MARKET_OWNER_NAMES, MARKET_OWNER_SPOTS, MARKET_TUNING, NEAR_SHORE, NEAR_WATER, NPC_STEP_HEARD_PX, NPC_STEP_LOUDNESS, PA_CHECK_MS, PA_FIRST_MS, PA_GAP_MS, PA_WORDS_AFTER_MS, PIECES_LAND_ABOVE_FEET, PINNED_CLOCK_MS_PER_HOUR, PLACE_CHARACTERS, POSTMAN, PRODUCE_ART, type PropSpec, REACH, RECENT_SWING_MS, RESTAURANT_SYNC_MS, ROW_RIPPLE_MS, SEED_COLOURS, SLEEP_BEAT_MS, SLEEP_DARK_MS, SLEEP_FADE_MS, SLEEP_FADE_REDUCED_MS, SPOT_EDGE_CSS, STALL_AWAY, STALL_CLOSED, STALL_REACH, STANDING, TAP_LABEL_MS, TAP_SLOP, TRAVEL_DEPTH, TRAVEL_MS, TURN_LEAN, type Target, type TopdownCallbacks, type UnitNode, WALK_SPEED, WALK_TIMED_FOR, WARM_GATE_REACH, WARM_RELEASE_REACH, WARM_RETRY_MS, WATER_FRAME_MS, ZOOM_SETTLE_EPSILON, ZOOM_SETTLE_RATE, areaArt, factsOf, floatTexture, shrunk, waterOf } from "./scene-settings";
 
+
+/** How near the gate a visitor must be before they call, and how long before a sheet that failed to load is asked for again. */
+const GATE_REACH = 44;
+const VISITOR_SHEET_RETRY_MS = 60_000;
 
 export class TopdownScene extends Phaser.Scene {
   private readonly callbacks: TopdownCallbacks;
@@ -678,10 +683,8 @@ export class TopdownScene extends Phaser.Scene {
     this.drops.update(time, delta);
     this.daylight.update(time, this.reducedMotion, cityView);
     if (!this.reducedMotion) {
-      for (const { image, frames, phase } of [...this.movingDecor, ...this.dressingMoving]) {
-        const frame = frames[Math.floor(time / DECOR_FRAME_MS + phase) % frames.length];
-        if (image.frame.name !== frame) image.setFrame(frame);
-      }
+      this.turnDecor(this.movingDecor, time);
+      this.turnDecor(this.dressingMoving, time);
     }
     this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView);
     if (!this.area.indoor) this.life.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.areaName === "empire" ? this.grid : undefined);
@@ -1138,8 +1141,10 @@ export class TopdownScene extends Phaser.Scene {
 
   private dropPlace(place: TopdownArea): void {
     this.placesLoaded.delete(place);
-    for (const key of this.placeTextures(place)) if (this.textures.exists(key)) this.textures.remove(key);
-    for (const name of PLACE_CHARACTERS[place] ?? []) this.cache.json.remove(name);
+    // Not a sheet somebody on screen is drawn from: a friend visiting the farm has theirs loaded here.
+    const drawn = (key: string) => this.npcSprites.has(key);
+    for (const key of this.placeTextures(place)) if (this.textures.exists(key) && !drawn(key)) this.textures.remove(key);
+    for (const name of PLACE_CHARACTERS[place] ?? []) if (!drawn(name)) this.cache.json.remove(name);
   }
 
   private enterArea(name: TopdownArea, spawn: Point): void {
@@ -1363,11 +1368,12 @@ export class TopdownScene extends Phaser.Scene {
     this.drawFences();
     this.drawSprinklers();
     this.drawPaths();
-    this.drawBuildings();
-    // What stood in the last area went with it. After the buildings, which reset the placed lights.
+    // What stood in the last area went with it.
     this.dressed = null;
     this.dressingImages = [];
     this.dressingMoving = [];
+    this.dressingLights = [];
+    this.drawBuildings();
     if (this.dressSquare()) this.applyGates();
     this.drawGhost();
     this.drawGroceryGhost();
@@ -5097,15 +5103,29 @@ export class TopdownScene extends Phaser.Scene {
   private drawBuildings(): void {
     this.clearBuildings();
     this.placeBuildings();
-    this.daylight.setPlacedLights(
-      this.empireBuildings.flatMap(({ id, kind, area, tx, ty }) => {
-        const light = isYardDecor(kind) ? YARD_DECOR[kind].light : undefined;
-        if (!light || area !== this.areaName || id === this.buildGhost?.movingId) return [];
-        const base = this.buildingBase(kind, tx, ty);
-        return [{ kind: light.kind, x: base.x, y: base.y - light.up }];
-      }),
-    );
+    this.placeLights();
     if (!this.area.indoor) this.retrackSeeThrough();
+  }
+
+  /**
+   * Every glow from something set down: the farmer's own pieces, and what the square is dressed with. They are one
+   * list to the daylight, so whichever of the two changes, both are handed over.
+   */
+  private placeLights(): void {
+    const built = this.empireBuildings.flatMap(({ id, kind, area, tx, ty }) => {
+      const light = isYardDecor(kind) ? YARD_DECOR[kind].light : undefined;
+      if (!light || area !== this.areaName || id === this.buildGhost?.movingId) return [];
+      const base = this.buildingBase(kind, tx, ty);
+      return [{ kind: light.kind, x: base.x, y: base.y - light.up }];
+    });
+    this.daylight.setPlacedLights([...built, ...this.dressingLights]);
+  }
+
+  private turnDecor(pieces: readonly { image: Phaser.GameObjects.Image; frames: readonly string[]; phase: number }[], time: number): void {
+    for (const { image, frames, phase } of pieces) {
+      const frame = frames[Math.floor(time / DECOR_FRAME_MS + phase) % frames.length];
+      if (image.frame.name !== frame) image.setFrame(frame);
+    }
   }
 
   private placeBuildings(): void {
@@ -5796,7 +5816,10 @@ export class TopdownScene extends Phaser.Scene {
   private visitorDrawn(name: string): boolean {
     if (this.npcSprites.has(name)) return true;
     if (!this.textures.exists(name)) {
-      if (this.load.isLoading()) return false;
+      // Asked for again only after a while: offline, it would otherwise be fetched every second of the day.
+      const tried = this.visitorSheetTriedAt.get(name);
+      if (this.load.isLoading() || (tried !== undefined && this.time.now - tried < VISITOR_SHEET_RETRY_MS)) return false;
+      this.visitorSheetTriedAt.set(name, this.time.now);
       this.load.aseprite(name, `${ASSETS}/characters/${name}.png`, `${ASSETS}/characters/${name}.json`);
       this.load.start();
       return false;
@@ -5811,6 +5834,7 @@ export class TopdownScene extends Phaser.Scene {
   private dressCheckedAt = 0;
   private dressingImages: Phaser.GameObjects.Image[] = [];
   private dressingMoving: { image: Phaser.GameObjects.Image; frames: readonly string[]; phase: number }[] = [];
+  private dressingLights: { kind: "lamp" | "lantern"; x: number; y: number }[] = [];
 
   /**
    * Sets out the square for a gathering, or clears it away. True when what stands there has changed, so the ground
@@ -5824,7 +5848,8 @@ export class TopdownScene extends Phaser.Scene {
     this.dressingImages = [];
     this.dressingMoving = [];
     this.dressed = now;
-    const lights: { kind: "lamp" | "lantern"; x: number; y: number }[] = [];
+    this.dressingLights = [];
+    const lights = this.dressingLights;
     for (const { kind, tx, ty } of now ? DRESSING[now].pieces : []) {
       const def = YARD_DECOR[kind];
       const base = { x: (tx + def.w / 2) * this.area.tile, y: (ty + def.h) * this.area.tile };
@@ -5834,10 +5859,11 @@ export class TopdownScene extends Phaser.Scene {
       if (frames.length > 1) this.dressingMoving.push({ image, frames, phase: (tx * 7 + ty * 3) % frames.length });
       if (def.light) lights.push({ kind: def.light.kind, x: base.x, y: base.y - def.light.up });
     }
-    this.daylight.setPlacedLights(lights);
+    this.placeLights();
     return true;
   }
 
+  private visitorSheetTriedAt = new Map<string, number>();
   private visitorCheckedAt = 0;
   private visitorAnnouncedOn = -1;
 
@@ -5850,7 +5876,8 @@ export class TopdownScene extends Phaser.Scene {
     const name = this.callbacks.visitorOn(day);
     if (!name || !this.visitorDrawn(name)) return;
     const sprite = this.npcSprites.get(name)?.sprite;
-    if (!sprite?.visible || sprite.anims.currentAnim?.key.startsWith("walk")) return;
+    // By where they stand, not how they are drawn: with reduced motion nobody is ever drawn walking.
+    if (!sprite?.visible || Math.hypot(sprite.x - FARM_GATE.x, sprite.y - FARM_GATE.y) > GATE_REACH) return;
     const text = visitCall(name);
     if (!text) return;
     this.visitorAnnouncedOn = day;

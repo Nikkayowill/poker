@@ -48,7 +48,7 @@ const PLACES: Record<string, Spot[]> = {
 };
 
 /** Just inside the farm's west gate, and to one side of it so the way in stays clear. */
-const FARM_GATE: Spot = spot(88, 640, "right", "idle", 14_000);
+export const FARM_GATE: Spot = spot(88, 640, "right", "idle", 14_000);
 
 const HOMES: Spot[] = [
   spot(240, 1224, "up", "idle", 60_000),

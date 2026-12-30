@@ -57,7 +57,8 @@ function visitDay(steps: RoutineStep[], station: string): RoutineStep[] {
 export function stepsFor(routine: Routine, day?: number, rainy = false, revival?: RevivalStages, chapters = 0, visiting = false): RoutineStep[] {
   if (day === undefined) return routine.steps;
   if (rainy && routine.rainy) return routine.rainy;
-  const gathering = gatheringOnDay(day);
+  // Rain puts a gathering off for everyone, whether or not they have a rainy day of their own.
+  const gathering = rainy ? null : gatheringOnDay(day);
   const gathered = gathering && routine.gatherings?.[gathering.id];
   if (gathered) return gathered;
   const weekly = routine.weekly?.[((Math.floor(day) % 7) + 7) % 7];

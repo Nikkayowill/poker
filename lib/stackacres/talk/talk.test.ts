@@ -406,6 +406,14 @@ describe("the town's book", () => {
     expect(convo("uma", { talks: 3, lastDay: 4, ...state, friends: 3 }, heard).open().replies[0]).toBe("book");
   });
 
+  it("does not come forward again just because a day has passed", () => {
+    const state = (days: number) => ({ revival: { ...FRESH_REVIVAL, shelter: 1 }, repaired: { ...NEVER_REPAIRED, shelter: days } });
+    const heard = read(state(1));
+    expect(heard[0]).toContain("I wrote that down yesterday.");
+    expect(convo("uma", { talks: 3, lastDay: 4, ...state(2) }, heard).open().replies[0]).not.toBe("book");
+    expect(convo("uma", { talks: 3, lastDay: 4, ...state(2), revival: { ...FRESH_REVIVAL, shelter: 2 } }, heard).open().replies[0]).toBe("book");
+  });
+
   it("is Umar's alone", () => {
     expect(convo("luis", { talks: 3, lastDay: 4, friends: 5 }).open().replies).not.toContain("book");
   });

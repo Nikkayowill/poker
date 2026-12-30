@@ -34,6 +34,14 @@ function entered(daysAgo: number | null): string {
 
 const count = (n: number, one: string, many: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
+/**
+ * What a page is about, whatever day it is read on. "I wrote that down 3 days ago" is tomorrow's "4 days ago",
+ * and that alone must not make an old page new.
+ */
+export function pageKey(page: string): string {
+  return page.replace(/ I wrote that down .*$/, "");
+}
+
 /** The pages, in the order he reads them. Never empty: a farmer with nothing behind them gets the blank page. */
 export function bookPages(c: TalkContext): string[] {
   const pages: string[] = [];

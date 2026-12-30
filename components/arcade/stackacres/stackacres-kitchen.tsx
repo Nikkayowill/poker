@@ -279,7 +279,7 @@ function KitchenRecipe({ recipe, flour, inventory, inUse, busy, onMake, onHandCo
       </h3>
       <p className="sa-kitchen-where">
         {MACHINE_CATALOGUE[def.machine].label}
-        {!isInstantRecipe(recipe) && ` · ${Math.round(def.processingMs / 1000)}s`}
+        {inUse ? " · In use" : !isInstantRecipe(recipe) && ` · ${Math.round(def.processingMs / 1000)}s`}
       </p>
       <ul className="sa-kitchen-ingredients">
         {ingredients.map((ingredient) => {

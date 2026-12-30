@@ -112,15 +112,18 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save }: 
         clean = result.zone !== "miss" && !result.foul;
         // The scene itself decides when to uncover the review. A second
         // timer used to let the map take input between the two views.
-        setVerdict({ practice: free, params, arrows, result, haul: null, record: null, refused: false });
+        setVerdict({ practice: free, params, arrows, result, haul: null, record: null, unsaved: null });
         if (attemptId !== null) {
           pending.current = { id: attemptId, weapon: hunt.weapon, save: save.current };
           void act({ action: "take-shot", attemptId, ...pick, arrows }).then((answer) => {
             if (answer.ok || pending.current?.id !== attemptId) return;
-            // The farm did not take the shot, so nothing went in the pack and there is nothing to cheer.
-            pending.current = null;
             clean = false;
-            setVerdict((was) => (was && !was.practice ? { ...was, haul: answer.message, refused: true } : was));
+            // With no answer the shot is still pending: it is sent again on reconnecting, and `settle` finishes it then.
+            if (!answer.unanswered) pending.current = null;
+            const unsaved = answer.unanswered
+              ? "The farm hasn’t answered yet. This shot is sent again when you reconnect."
+              : `Nothing was brought home. ${answer.message}`;
+            setVerdict((was) => (was && !was.practice ? { ...was, unsaved } : was));
           });
         }
       },
@@ -170,13 +173,13 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save }: 
           // The journal still works for this session.
         }
       }
-      let text = shot.spooked ?? null;
+      let text = shot.spooked ?? "";
       if (shot.harvest) {
         const parts = shot.harvest.quantity > 0 ? [machineItemLabel(shot.harvest.item, shot.harvest.quantity)] : [];
         if (shot.harvest.pelts > 0) parts.push(machineItemLabel("pelt", shot.harvest.pelts));
         text = `${parts.join(" and ")}. +${shot.xp} Hunting`;
       }
-      setVerdict((was) => (was && !was.practice ? { ...was, haul: text, record } : was));
+      setVerdict((was) => (was && !was.practice ? { ...was, haul: text, record, unsaved: null } : was));
     },
     practice: () => practiseOn("deer"),
     ui: (

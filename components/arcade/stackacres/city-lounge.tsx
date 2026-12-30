@@ -46,6 +46,7 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
     const result = await act(action);
     setBusy(false);
     setNotice(result.ok ? done : result.message);
+    return result;
   }
 
   const buySnack = (item: LoungeSnack) =>
@@ -53,7 +54,11 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
   const buyLounge = () => run({ action: "lounge-buy" }, "The Lounge is yours. Stock the kitchen and it serves while you're away.");
   const stock = (item: LoungeMeal, quantity: number) =>
     run({ action: "lounge-stock", item, quantity }, `${machineItemLabel(item, quantity)} went into the kitchen.`);
-  const collect = () => run({ action: "lounge-collect" }, `You took ${fmt(lounge?.till.pay ?? 0)} Gold from the till.`);
+  const collect = async () => {
+    const result = await run({ action: "lounge-collect" }, "You emptied the till.");
+    // The till keeps filling while it is open, so the amount is what the farm paid and not what was on screen.
+    if (result.ok && result.loungePaid) setNotice(`You took ${fmt(result.loungePaid)} Gold from the till.`);
+  };
 
   const canAfford = (price: number) => wallet !== null && wallet >= price;
 

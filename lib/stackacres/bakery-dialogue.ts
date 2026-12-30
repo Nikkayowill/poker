@@ -54,7 +54,7 @@ export function scoopProblem(dish: DishId, scoops: readonly number[]): string | 
     const item = BAKERY_PANTRY[scoop];
     const need = needs.find((input) => input.item === item)?.quantity ?? 0;
     if (scoops.filter((each) => each === scoop).length <= need) continue;
-    return need === 0 ? `${machineItemNoun(item, 1)} isn’t in this recipe. Undo it.` : `Too much ${machineItemNoun(item, 1).toLowerCase()}. Undo a scoop.`;
+    return need === 0 ? `${machineItemNoun(item, 1)} isn’t in this recipe. Undo it.` : `One scoop of ${machineItemNoun(item, 1).toLowerCase()} too many. Undo it.`;
   }
   return null;
 }

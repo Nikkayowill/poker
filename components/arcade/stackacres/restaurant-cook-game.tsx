@@ -393,10 +393,7 @@ function FinishRound({ dish, seed, parts, onEnd }: RoundProps & { parts: number[
   }, []);
   const action = { pot: "Swirl", bowl: "Dress", pan: "Sauce", oven: "Glaze" }[cookingStyle(dish)];
   return (
-    <div onKeyDownCapture={(event) => {
-      // Still holding the key that placed the last part must not gamble the plate.
-      if (event.repeat && isPressKey(event.key)) event.preventDefault();
-    }}>
+    <>
       <strong className="sa-finish-call">Green +25 · Gold +60 · Miss −20</strong>
       <div className="sa-cook-heat sa-chef-finish" aria-hidden="true">
         <span className="sa-cook-band" style={{ left: `${(target - FINISH.radius) * 100}%`, width: `${FINISH.radius * 200}%` }} />
@@ -406,10 +403,12 @@ function FinishRound({ dish, seed, parts, onEnd }: RoundProps & { parts: number[
       <div className="sa-kitchen-keys">
         <button type="button" className="sa-cta sa-cook-key" onClick={() => finish(false)}>Keep {safe}%</button>
         <button type="button" autoFocus className="sa-cta sa-cook-key is-cued"
+          // The key that placed the last part may still be held, and must not gamble the plate.
+          onKeyDown={event => { if (event.repeat && isPressKey(event.key)) event.preventDefault(); }}
           onPointerDown={event => { event.preventDefault(); finish(true); }}
           onClick={() => finish(true)}>{action} now</button>
       </div>
-    </div>
+    </>
   );
 }
 

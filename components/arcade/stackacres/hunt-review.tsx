@@ -16,8 +16,8 @@ export interface Verdict extends HuntReview {
   result: ShotResult;
   haul: string | null;
   record: string | null;
-  /** The farm turned the shot down or never answered: `haul` says why. */
-  refused: boolean;
+  /** Why nothing is in the pack, when the farm turned the shot down or has not answered. */
+  unsaved: string | null;
 }
 
 /** Use the exact sprite cell the rules tested, including its direction. */
@@ -160,7 +160,7 @@ export function ShotReview({ verdict, retry, practice, close }: {
           <p>{arrows.length > 1 && <b>Shot {index + 1} · </b>}{impact.miss === "late" ? null : outcome} {tip}</p>
           {!verdict.practice && <>
             <strong>{record}</strong>
-            <p role="status">{verdict.refused ? `Nothing was brought home. ${haul}` : haul === null ? "Saving…" : last ? serverNote : null}</p>
+            <p role="status">{verdict.unsaved ?? (haul === null ? "Saving…" : last ? serverNote : null)}</p>
             <small>Stalk {params.stalk}% · Shot {result.score}%</small>
           </>}
           <div className="sa-hunt-keys">

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import clsx from "clsx";
 import { panelSound } from "@/lib/audio/stackacres-sfx";
 import type { Action } from "@/lib/stackacres/farm-actions";
+import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import type { Cell } from "@/lib/stackacres/grocery-layout";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { inService, restaurantStatus, settleRestaurant, type RestaurantState, type RestaurantStatus, type RestaurantView } from "@/lib/stackacres/restaurant";
@@ -85,6 +86,8 @@ interface RestaurantShell {
 }
 
 const MANAGER_LINES = { greeting: managerGreeting, offer: managerShiftOffer };
+
+const farmDay = (farmNow: number) => Math.floor(farmNow / STACKACRES_DAY_MS);
 
 export function useRestaurant({
   view,
@@ -208,9 +211,9 @@ export function useRestaurant({
   }, [notice]);
 
   const live = useMemo(() => (state ? settleRestaurant(state, now) : null), [state, now]);
-  // A paid order the clock has taken. It stays named until the next one, so it does not just vanish.
+  // A paid order the clock has taken. It stays named until the next one or the next day, so it does not just vanish.
   const expired = employee && live
-    ? state?.shift.tickets.find((ticket) => ticket.step !== "eat" && !live.shift.tickets.some((left) => left.id === ticket.id)) ?? null
+    ? state?.shift.tickets.find((ticket) => ticket.step !== "eat" && farmDay(ticket.orderedAt) === farmDay(now) && !live.shift.tickets.some((left) => left.id === ticket.id)) ?? null
     : null;
   const serving = live !== null && inService(live, now);
   const arrange = useRestaurantArrange({ active: active && !!view?.owned, serving, state, gold, unlimitedGold, act, farmerTile });

@@ -19,7 +19,7 @@ it("praises the mix only when the pour and every dough mark were right", () => {
 it("names the scoop that keeps the recipe from matching", () => {
   expect(scoopProblem("biscuits", [])).toBeNull();
   expect(scoopProblem("biscuits", [at("flour"), at("eggs")])).toBeNull();
-  expect(scoopProblem("biscuits", [at("flour"), at("eggs"), at("eggs")])).toMatch(/^Too much .*Undo a scoop\.$/);
+  expect(scoopProblem("biscuits", [at("flour"), at("eggs"), at("eggs")])).toMatch(/^One scoop of .* too many\. Undo it\.$/);
   expect(scoopProblem("biscuits", [at("onion")])).toBe("Onion isn’t in this recipe. Undo it.");
 });
 

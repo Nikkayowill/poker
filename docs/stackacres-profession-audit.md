@@ -26,7 +26,7 @@ P1 means a player is told something false or loses something with no explanation
 
 | | Where | Before | Now |
 |---|---|---|---|
-| P1 | Hunting | If the server refused a shot, the review still said "Clean shot" and played the Gold sound. The pack stayed empty | "Nothing was brought home." and the reason, with no fanfare. "Saving…" until the server answers |
+| P1 | Hunting | If the server refused a shot, the review still said "Clean shot" and played the Gold sound. The pack stayed empty | "Nothing was brought home." and the reason, with no fanfare. "Saving…" until the server answers. If the connection drops, it says the shot will be sent again, because it may still count |
 | P1 | Bakery | A dough with one mark worked scored 65 to 70% and was told "Measured and worked by hand!" | "Cut the biscuits: only 1 of 4 marks worked." A bad pour says longer or less |
 | P1 | Paid shifts | An order that ran past three minutes disappeared without a word, and used one of the day's six | The shift card names the guest, and says the order still counts |
 | P1 | Workshop shelf | Cheese, cake, bread, biscuits, salad, coleslaw and cured pelts promised recipes or town orders that do not exist | Each line is read from the recipes, orders and food tables |
@@ -35,7 +35,7 @@ P1 means a player is told something false or loses something with no explanation
 | P2 | Bakery receipt | Collecting wages closed it, so the next order was a trip to the shift board | It stays open with "Take order" ready |
 | P2 | Bakery oven | One button starts, turns and takes out. A double tap or a held key ran through all three | Repeats and taps within 0.3 seconds are ignored. The earliest stripe is two seconds in |
 | P2 | Bakery pour | Brushing the button poured nothing, scored nothing and could not be undone | A press under 0.2 seconds is not a pour |
-| P2 | Bakery scoops | A wrong scoop disabled the button with no reason | "Too much flour. Undo a scoop." |
+| P2 | Bakery scoops | A wrong scoop disabled the button with no reason | "One scoop of flour too many. Undo it." |
 | P2 | Bakery | After a station timed out, "That cooking round has ended." also appeared | Gone |
 | P2 | Plating | Holding Enter on the last part also took the risky finish | Held keys are ignored there |
 | P2 | Hunting | "The woods are still. Give it a moment." for one to five minutes | "Fresh tracks in about 45 seconds." Leaving a trail says the woods need a minute |

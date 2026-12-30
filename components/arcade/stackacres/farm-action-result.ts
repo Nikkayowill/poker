@@ -9,6 +9,7 @@ export type FarmActionResult =
       readonly groceryPaid?: number;
       readonly groceryToLoan?: number;
       readonly restaurantPaid?: number;
+      readonly loungePaid?: number;
       readonly shipped?: StackAcresShipment;
     }
-  | { readonly ok: false; readonly message: string; /** The farm refused it and nothing on screen says why yet. */ readonly unsaid?: boolean };
+  | { readonly ok: false; readonly message: string; /** The farm refused it and nothing on screen says why yet. */ readonly unsaid?: boolean; /** No answer came back. It may have been saved, and it is sent again on reconnecting. */ readonly unanswered?: boolean };

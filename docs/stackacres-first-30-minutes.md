@@ -34,7 +34,11 @@ P0 stops a new farmer or loses something. P1 leaves them lost. P2 is friction. P
 | P2 | About four real minutes on day one with nothing that must be done | Softened, see Pacing |
 | P3 | The night summary counted 0 crops watered after a rainy first day on which three were. A dry day counted 3 | A 0 is no longer shown. Cause not confirmed |
 | P3 | The night summary shows a day spent building the Workshop as a large red loss | Fixed |
-| P3 | "Pull the weeds" puts CHOP on the button, and Influence is not explained in the farm menu | Open |
+| P1 | "Pull the weeds", the first job on the list, is off the screen from the front door, small, and green on green | Fixed: a sign leads there |
+| P2 | An open note covers a sign that points up and to the left | Fixed: the sign waits below the note |
+| P3 | "Pull the weeds" puts CHOP on the button | Fixed: it says PULL |
+| P3 | Inside the house, the Oven step still says "Head to the House" | Fixed: it names the stove |
+| P3 | Influence is not explained in the farm menu | Open |
 | P3 | Slots called "Farm 1" and "Empty slot 2" | Open |
 
 No P0 was found.
@@ -136,3 +140,11 @@ Kayo asked for these, so they are built. No prices, rewards or growth times chan
 5. **A kinder night summary.** Buildings are listed by name, with their Gold as "put into the farm" and not as spending. "Crops watered 0" no longer shows: the count is kept only while the farm is open, so a reload zeroes it. That is the likely cause of the wrong 0 seen once, but it was not reproduced.
 
 For the economy: the early bedtime comes at most six farm hours (under four minutes) sooner than the usual one, once per farm, and fills energy as any sleep does.
+
+## A second pass
+
+A new replay with those five in place found faults in this work, now fixed:
+
+- After a noon sale the tag said "Turn in early" to a farmer standing in town with an empty pouch. Wheat sown that evening is a day sooner, so buying seed now comes first.
+- While Wheat grew, the tag could offer a job the farm could not do, such as picking ten crops with none ripe. It now offers only jobs that can be done that day.
+- It sent the farmer to "the Journal" for pay, a name the game never shows. The note's button now opens the Farm Board itself.

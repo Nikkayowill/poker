@@ -258,5 +258,6 @@ Follow-up on the same bakery branch: distinct bread/biscuit/cake/pie dough work 
 - [x] A double tap on Sell no longer sells the next item, the Supply Truck no longer holds the farmer at the west gate, and doormats work as doors.
 - [x] The letter turns its pages, and the Workshop is first in the build list.
 - [x] Iris marks the first sale, the tag offers the day's jobs while the Wheat grows, Ray speaks the morning after the first loaf, and the night summary names what was built.
+- [x] A sign leads to the first weed, which was off the screen, and the tag only offers jobs the farm can do that day.
 - [ ] Five first-time players on their own phones. Only emulated so far.
 - [ ] For the map: rows 45 and 46, columns 16 to 35, look bare but refuse beds and buildings.

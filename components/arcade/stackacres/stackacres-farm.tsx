@@ -2913,6 +2913,7 @@ function StackAcresFarmScreen({
       {townBuyer && (
         <TownBuyerSheet
           key={townBuyer}
+          orderFor={orderFor}
           renderStock={storeTab => (
             <TownStock
               storeTab={storeTab}
@@ -2962,6 +2963,7 @@ function StackAcresFarmScreen({
       {busOpen && supplyBus && (
         <SupplyBusSheet
           bus={supplyBus}
+          orderFor={orderFor}
           location={busOpen}
           hour={clockHour}
           isPending={isPending}

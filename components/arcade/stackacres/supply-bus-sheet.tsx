@@ -7,6 +7,7 @@ import { machineItemIcon, machineItemNoun, type MachineItemId } from "@/lib/stac
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import { groceryStockBin } from "@/lib/stackacres/grocery-economy";
 import { BUS_LEAVES_HOUR, departure, type StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
+import { whereToGet } from "@/lib/stackacres/resource-guide";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 
@@ -17,6 +18,7 @@ export function SupplyBusSheet({
   isPending,
   onLoad,
   inventory,
+  orderFor,
   groceryOwned,
   onShipToGrocery,
   onClose,
@@ -27,6 +29,8 @@ export function SupplyBusSheet({
   isPending: (intent: string) => boolean;
   onLoad: (item: MachineItemId, quantity: number) => void;
   inventory: StackAcresInventory;
+  /** What a good does for the open town order. */
+  orderFor: (item: MachineItemId) => string | null;
   groceryOwned: boolean;
   onShipToGrocery: (item: MachineItemId, quantity: number) => void;
   onClose: () => void;
@@ -60,6 +64,9 @@ export function SupplyBusSheet({
             {bus.lines.map((line) => {
               const room = line.need - line.loaded;
               const load = canLoad(line);
+              const onFarm = location === "homestead";
+              const order = onFarm && load > 0 ? orderFor(line.item) : null;
+              const where = onFarm && line.held < room ? whereToGet(line.item) : null;
               return (
                 <div key={line.item} className="sa-stock-card">
                   <h3>
@@ -73,7 +80,9 @@ export function SupplyBusSheet({
                   <span className="sa-journal-meter" aria-hidden="true">
                     <span style={{ width: `${Math.min(1, line.loaded / line.need) * 100}%` }} />
                   </span>
-                  {location === "homestead" && room > 0 && (
+                  {where && <p className="sa-stock-terms">{where}</p>}
+                  {order && <p className="sa-stock-terms">{order}</p>}
+                  {onFarm && room > 0 && (
                     <div className="sa-buy-qty-row">
                       <button type="button" className="sa-cta" disabled={load <= 0 || isPending(`load-supply-bus:${line.item}:${load}`)} onClick={() => onLoad(line.item, load)}>
                         {load > 0 ? `Load ${load}` : "None in the barn"}
@@ -103,7 +112,8 @@ export function SupplyBusSheet({
               <div className="sa-stock-cards">
                 {forMarket.map((item) => {
                   const quantity = inventoryQuantity(inventory, item);
-                  return <div className="sa-stock-card" key={item}><h3>{machineItemNoun(item, quantity)}</h3><button type="button" className="sa-cta" onClick={() => onShipToGrocery(item, quantity)}>Ship {quantity} to the Market</button></div>;
+                  const order = orderFor(item);
+                  return <div className="sa-stock-card" key={item}><h3>{machineItemNoun(item, quantity)}</h3>{order && <p className="sa-stock-terms">{order}</p>}<button type="button" className="sa-cta" onClick={() => onShipToGrocery(item, quantity)}>Ship {quantity} to the Market</button></div>;
                 })}
               </div>
             </section>

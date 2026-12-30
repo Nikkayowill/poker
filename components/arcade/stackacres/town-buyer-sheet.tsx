@@ -47,6 +47,7 @@ export function TownBuyerSheet({
   soldVegetable,
   inventory,
   flour,
+  orderFor,
   isPending,
   onSell,
   onClose,
@@ -59,6 +60,8 @@ export function TownBuyerSheet({
   soldVegetable?: boolean;
   inventory: StackAcresInventory;
   flour: FlourChoices;
+  /** What a good does for the open town order. */
+  orderFor: (item: MachineItemId) => string | null;
   isPending: (intent: string) => boolean;
   onSell: (buyer: TownBuyerId, item: MachineItemId, quantity: number) => Promise<WorkshopActionResult>;
   onClose: () => void;
@@ -132,6 +135,8 @@ export function TownBuyerSheet({
                 {held.map((item) => {
                   const count = inventoryQuantity(inventory, item);
                   const price = isStackAcresCrop(item) ? marketQuote(market.profile, item, market.day).price : machineItemSellPrice(item);
+                  // Flour has its own fuller note below.
+                  const order = item === "flour" ? null : orderFor(item);
                   return (
                     <div key={item} className="sa-stock-card">
                       <h3>
@@ -145,6 +150,7 @@ export function TownBuyerSheet({
                         </span>{" "}
                         each
                       </p>
+                      {order && <p className="sa-stock-terms">{order}</p>}
                       {item === "flour" && flour.order && (
                         <div className="sa-stock-terms">
                           Town needs {flour.order.quantity} Flour.

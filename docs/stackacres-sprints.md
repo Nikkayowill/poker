@@ -260,4 +260,6 @@ Rented animals no longer breed or age, the herd stays inside fences, the Feed Si
 
 Payment recovery · `codex/astra-night-herd` · If a sire visit, pairing or fair entry loses its reply and the herd book cannot confirm it, the server keeps the debit and asks the player to reload. A verified failure refunds once. In-memory tests cover lost replies, retries and competing purchases, including two visits for the same animal.
 
+Follow-up · `codex/astra-night-herd` · Competing requests now claim the pairing or fair entry before spending Gold. Tested lost refusals, exact fees and a full legacy pen through the next generation. The memory store now admits one birth at a time per farm and lists each coat pair once per kind.
+
 [Audit](stackacres-agricultural-audit.md), [simulation](stackacres-agricultural-simulation.md), [what was built](stackacres-agricultural-expansion.md).

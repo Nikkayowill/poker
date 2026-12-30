@@ -55,6 +55,7 @@ interface MemoryHerd {
   lastDay: number | null;
   book: Map<string, StoredHerdAnimal>;
   ribbons?: Ribbon[];
+  welcomes?: Promise<void>;
 }
 
 const memoryHerds = heldMemory("Herds", () => new Map<string, MemoryHerd>());
@@ -119,13 +120,17 @@ const KEPT = new Set(["hen", "pig", "cattle"]);
 
 function fromMemory(herd: MemoryHerd | undefined): StoredHerd {
   const all = [...(herd?.book.values() ?? [])].map((animal) => structuredClone(animal));
+  const coats = new Map<string, CoatHad>();
+  for (const { stock, coat } of all) {
+    if (KEPT.has(stock)) coats.set(`${stock}:${coat}`, { stock, coat });
+  }
   return {
     days: herd?.days ?? 0,
     lastDay: herd?.lastDay ?? null,
     animals: all.filter((animal) => animal.leftOn === null),
     gone: all.filter((animal) => animal.leftOn !== null && KEPT.has(animal.stock)).reverse().slice(0, GONE_SHOWN),
     ribbons: [...(herd?.ribbons ?? [])].sort((a, b) => b.season - a.season || a.stock.localeCompare(b.stock)).slice(0, GONE_SHOWN),
-    coats: all.filter((animal) => KEPT.has(animal.stock)).map(({ stock, coat }) => ({ stock, coat })),
+    coats: [...coats.values()].sort((a, b) => a.stock.localeCompare(b.stock) || a.coat.localeCompare(b.coat)),
   };
 }
 
@@ -234,23 +239,30 @@ export async function welcomeStackAcresYoung(
   const supabase = adminClient();
   if (!supabase) {
     const herd = memoryHerds.get(profileId);
-    const parent = herd?.book.get(carrier.id);
-    if (!herd || !parent?.expecting || parent.leftOn !== null || parent.expecting.dueOn > herd.days) return "not-due";
-    const units = await listStackAcresUnits(profileId);
-    if (units.filter((unit) => unit.stock === carrier.stock).length >= cap) return "no-room";
-    const { withId } = parent.expecting;
-    const other = herd.book.get(withId);
-    const unit = await createStackAcresUnit(profileId, {
-      id: young.unitId, stock: carrier.stock, stake: young.stake, yieldQuantity: young.yieldQuantity, startedAt: young.startedAt, readyAt: young.readyAt, lastFedAt: young.startedAt, lastWateredAt: null, permanent: true,
+    if (!herd) return "not-due";
+    // SQL locks the parent and checks capacity on insert. Queue welcomes per farm so the next
+    // one sees both the new unit and its parent's updated page, even for different parents.
+    const run = (herd.welcomes ?? Promise.resolve()).then(async () => {
+      const parent = herd.book.get(carrier.id);
+      if (!parent?.expecting || parent.leftOn !== null || parent.expecting.dueOn > herd.days) return "not-due" as const;
+      const units = await listStackAcresUnits(profileId);
+      if (units.filter((unit) => unit.stock === carrier.stock).length >= cap) return "no-room" as const;
+      const { withId } = parent.expecting;
+      const other = herd.book.get(withId);
+      const unit = await createStackAcresUnit(profileId, {
+        id: young.unitId, stock: carrier.stock, stake: young.stake, yieldQuantity: young.yieldQuantity, startedAt: young.startedAt, readyAt: young.readyAt, lastFedAt: young.startedAt, lastWateredAt: null, permanent: true,
+      });
+      herd.book.set(unit.id, {
+        unitId: unit.id, stock: unit.stock, name: null, bornOn: herd.days, traits: young.traits, coat: young.coat, parents: [carrier.id, withId],
+        generation: Math.max(parent.generation, other?.generation ?? 1) + 1, expecting: null, bredYear: null, young: 0, leftOn: null,
+      });
+      parent.expecting = null;
+      parent.young += 1;
+      if (other) other.young += 1;
+      return { unitId: unit.id };
     });
-    herd.book.set(unit.id, {
-      unitId: unit.id, stock: unit.stock, name: null, bornOn: herd.days, traits: young.traits, coat: young.coat, parents: [carrier.id, withId],
-      generation: Math.max(parent.generation, other?.generation ?? 1) + 1, expecting: null, bredYear: null, young: 0, leftOn: null,
-    });
-    parent.expecting = null;
-    parent.young += 1;
-    if (other) other.young += 1;
-    return { unitId: unit.id };
+    herd.welcomes = run.then(() => undefined, () => undefined);
+    return run;
   }
   const { data, error } = await supabase.rpc("welcome_homestead_young", {
     p_profile_id: profileId,

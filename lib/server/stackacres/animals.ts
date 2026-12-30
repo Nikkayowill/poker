@@ -26,6 +26,7 @@ import {
   unitName,
 } from "@/lib/stackacres/barn";
 import { ensureProfile } from "../profile-store";
+import { claimStackAcresIntent, completeStackAcresIntent, releaseStackAcresIntent } from "../stackacres-intent-store";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import {
   keepStackAcresHerd,
@@ -182,6 +183,28 @@ export async function nameStackAcresAnimalFor(
   return { ...(await view(profile, now)), named: { unitId, name: name === "" ? unitName({ ...row, life: undefined }) : name } };
 }
 
+/**
+ * Two different request keys can pay for the same pairing or ribbon. If the losing write loses its
+ * reply too, the winner's herd record would confirm both debits. Claim the farm's one opportunity
+ * before spending, and release it only when payForChange knows the purchase failed.
+ */
+async function payForHerdChange(
+  profileId: string,
+  now: Date,
+  key: string,
+  purchase: Omit<Parameters<typeof payForChange>[2], "giveBack">,
+): Promise<void> {
+  const claim = await claimStackAcresIntent(profileId, key, purchase.reason, now.getTime());
+  if (claim.kind !== "fresh") throw await refusal(profileId, now, "That moved on.", 409);
+  let failed = false;
+  try {
+    await payForChange(profileId, now, { ...purchase, giveBack: async () => { failed = true; } });
+  } finally {
+    if (failed) await releaseStackAcresIntent(profileId, key);
+    else await completeStackAcresIntent(profileId, key, null);
+  }
+}
+
 /** Only a readable book can tell payForChange that the pairing didn't happen. */
 async function pairingLanded(profileId: string, unitId: string, withId: string): Promise<boolean | null> {
   const herd = await readHerd(profileId);
@@ -220,7 +243,7 @@ export async function pairStackAcresAnimalsFor(
 
   const price = pairingPrice(a.stock);
   const { carryDays } = LIVES[a.stock];
-  await payForChange(profile.id, now, {
+  await payForHerdChange(profile.id, now, `pair:${yearOf(growDay)}:${unitId}`, {
     gold: price,
     reason: "stackacres_pairing",
     short: `Pairing them costs ${price.toLocaleString()} Gold.`,
@@ -328,7 +351,7 @@ export async function visitStackAcresStudFor(token: string, input: { unitId: str
   const stud = visitingStud(kind, growDay);
   const price = studPrice(kind);
   const { carryDays } = LIVES[kind];
-  await payForChange(profile.id, now, {
+  await payForHerdChange(profile.id, now, `pair:${yearOf(growDay)}:${unitId}`, {
     gold: price,
     reason: "stackacres_stud",
     short: `A visit from ${stud.name} costs ${price.toLocaleString()} Gold.`,
@@ -353,7 +376,7 @@ export async function enterStackAcresFairFor(token: string, input: { unitId: str
 
   const score = fairScore(record, herd.days, liveCareStreak({ caredOn: row.caredOn ?? null, careStreak: row.careStreak ?? 0, careBonus: 0 }, today));
   const ribbon = { season: fairSeasonOf(growDay), stock: kind, unitId, name, place: fairPlace(score) };
-  await payForChange(profile.id, now, {
+  await payForHerdChange(profile.id, now, `fair:${ribbon.season}:${kind}`, {
     gold: FAIR_ENTRY_FEE,
     reason: "stackacres_fair",
     short: `Entering costs ${FAIR_ENTRY_FEE} Gold.`,

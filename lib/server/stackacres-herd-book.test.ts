@@ -39,7 +39,7 @@ async function farm(gold = 500_000) {
   return { token, id: profile.id, gold: async () => (await ensureProfile(token)).goldBalance };
 }
 /** Sheep straight onto the farm: buying is tested where it lives. */
-async function sheep(id: string, count: number, stock: "pig" | "hen" | "hog" = "pig") {
+async function sheep(id: string, count: number, stock: "pig" | "hen" | "cattle" | "hog" = "pig") {
   const made = [];
   for (let i = 0; i < count; i += 1) {
     made.push(await createStackAcresUnit(id, {
@@ -60,6 +60,19 @@ async function flock(count = 2) {
 beforeEach(() => __resetStackAcresHerdsForTest());
 
 describe("the herd book", () => {
+  it("keeps one entry per stock and coat across a full pen and retired animals, as the herd read does", async () => {
+    const { id, token } = await farm();
+    const ewes = await sheep(id, 3);
+    const [hen] = await sheep(id, 1, "hen");
+    const day = growDayAt(AUTUMN.getTime(), 0);
+    await book.keepStackAcresHerd(id, day, [...ewes, hen].map(({ id: unitId }, index) => ({
+      unitId, age: 14, traits: { giving: 1, hardy: 0, gentle: 0 }, coat: index === 0 ? "pr" : "pp",
+    })));
+    await retireStackAcresStock(token, ewes[0].id, AUTUMN);
+    const herd = await book.keepStackAcresHerd(id, day, []);
+    expect(herd?.coats).toEqual([{ stock: "hen", coat: "pp" }, { stock: "pig", coat: "pp" }, { stock: "pig", coat: "pr" }]);
+  });
+
   it("takes in animals already here as young adults, and changes nothing they give", async () => {
     const { token, id } = await farm();
     const [unit] = await sheep(id, 1);
@@ -277,7 +290,7 @@ describe.each([
     // Memory records the money movements but confirmation is a no-op there.
     const confirm = vi.spyOn(wallet, "confirmGoldDebitLedgered");
     const refund = vi.spyOn(wallet, "creditGoldByProfileLedgered");
-    return { id, gold, before, run, debit, confirm, refund };
+    return { id, input, gold, before, run, debit, confirm, refund };
   }
 
   const checks = ["readable", "unavailable"];
@@ -332,19 +345,124 @@ describe.each([
     expect(await gold()).toBe(before - fee);
   });
 
-  it("charges once for simultaneous requests with different keys", async () => {
-    const { gold, before, run, debit, confirm, refund } = await purchase();
+  it("allows only one debit and write for simultaneous requests with different keys", async () => {
+    const { id, gold, before, run, confirm, refund } = await purchase();
+    const commit = vi.spyOn(book, write);
     const results = await Promise.allSettled([run(), run(randomUUID())]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(results).toContainEqual(expect.objectContaining({ status: "rejected", reason: expect.objectContaining({ status: 409 }) }));
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(await wallet.goldMovesSince(id, reason, "")).toEqual([-fee]);
     expect(await gold()).toBe(before - fee);
     expect(confirm).toHaveBeenCalledTimes(1);
-    expect(refund).toHaveBeenCalledTimes(1);
-    expect([confirm.mock.calls[0][0], refund.mock.calls[0][2]].sort()).toEqual(debit.mock.calls.map((call) => call[2]).sort());
+    expect(refund).not.toHaveBeenCalled();
+  });
+
+  it("refunds a lost refusal when a different pairing or animal won the race", async () => {
+    const { id, input, before, gold, run, debit, refund, confirm } = await purchase();
+    const { pairStackAcresStud, enterStackAcresFair, pairStackAcresAnimals } = book;
+    const loseRefusal = (accepted: boolean) => {
+      if (accepted) return true;
+      throw new Error("Lost refusal");
+    };
+    if (action === "enter-fair") {
+      vi.spyOn(book, "enterStackAcresFair").mockImplementationOnce(async (profileId, entry) => {
+        await enterStackAcresFair(profileId, { ...entry, unitId: input.withId, name: "Bo" });
+        return loseRefusal(await enterStackAcresFair(profileId, entry));
+      });
+    } else if (action === "visit-stud") {
+      vi.spyOn(book, "pairStackAcresStud").mockImplementationOnce(async (profileId, carrier, stud, days, year) => {
+        await pairStackAcresAnimals(profileId, carrier, input.withId, days, year);
+        return loseRefusal(await pairStackAcresStud(profileId, carrier, stud, days, year));
+      });
+    } else {
+      vi.spyOn(book, "pairStackAcresAnimals").mockImplementationOnce(async (profileId, carrier, partner, days, year) => {
+        await pairStackAcresAnimals(profileId, partner, carrier, days, year);
+        return loseRefusal(await pairStackAcresAnimals(profileId, carrier, partner, days, year));
+      });
+    }
+    await expect(run()).rejects.toThrow("Lost refusal");
+    expect(await gold()).toBe(before);
+    expect(refund).toHaveBeenCalledExactlyOnceWith(id, fee, debit.mock.calls[0][2], "stackacres_refund");
+    expect(confirm).not.toHaveBeenCalled();
   });
 });
 
 describe("the visiting sire", () => {
+  it.each([
+    { stock: "hen", days: 28, price: 1_750 },
+    { stock: "pig", days: 0, price: 8_500 },
+    { stock: "cattle", days: 42, price: 33_500 },
+  ] as const)("charges the outright price for a $stock visit and 150 for the fair, down to the last Gold", async ({ stock, days, price }) => {
+    const { id, token, gold } = await farm(price - 1);
+    const [animal] = await sheep(id, 1, stock);
+    const input = { unitId: animal.id };
+    const now = later(AUTUMN, days);
+    await careForStackAcresAnimal(token, animal.id, now);
+    await expect(visitStackAcresStudFor(token, input, now)).rejects.toMatchObject({ status: 400 });
+    expect(await gold()).toBe(price - 1);
+    await adjustGold(id, 1);
+    await visitStackAcresStudFor(token, input, now);
+    expect(await gold()).toBe(0);
+    await adjustGold(id, 149);
+    await expect(enterStackAcresFairFor(token, input, now)).rejects.toMatchObject({ status: 400 });
+    expect(await gold()).toBe(149);
+    await adjustGold(id, 1);
+    await enterStackAcresFairFor(token, input, now);
+    expect(await gold()).toBe(0);
+    expect(await wallet.goldMovesSince(id, "stackacres_stud", "")).toEqual([-price]);
+    expect(await wallet.goldMovesSince(id, "stackacres_fair", "")).toEqual([-150]);
+  });
+
+  it("keeps a full legacy herd playable and charges only after the fair and sire are available", async () => {
+    const { id, token, gold, units: [ada, spare] } = await flock(3);
+    const before = await gold();
+    const input = { unitId: ada.id };
+    const herd = (await readStackAcresHerd(id))!;
+    const legacy = vi.spyOn(book, "readStackAcresHerd").mockResolvedValue({ ...herd, ribbons: null, coats: null });
+    try {
+      expect((await readStackAcres(token, AUTUMN)).herd?.animals).toHaveLength(3);
+      await expect(visitStackAcresStudFor(token, input, AUTUMN)).rejects.toMatchObject({ status: 503 });
+      await expect(enterStackAcresFairFor(token, input, AUTUMN)).rejects.toMatchObject({ status: 503 });
+      expect(await gold()).toBe(before);
+    } finally {
+      legacy.mockRestore();
+    }
+    await enterStackAcresFairFor(token, input, AUTUMN);
+    const visit = await visitStackAcresStudFor(token, input, AUTUMN);
+    __ageStackAcresHerdForTest(id, LIVES.pig.carryDays);
+    await expect(welcomeStackAcresYoungFor(token, input, AUTUMN)).rejects.toThrow(/no room/);
+    await retireStackAcresStock(token, spare.id, AUTUMN);
+    const born = await welcomeStackAcresYoungFor(token, input, AUTUMN);
+    const lamb = born.born!.unitId;
+    expect(born.herd!.animals.find((r) => r.unitId === lamb)).toMatchObject({ generation: 2, parents: [ada.id, visit.paired!.withId] });
+    expect(await gold()).toBe(before - 8_500 - 150);
+
+    __ageStackAcresHerdForTest(id, LIVES.pig.growDays);
+    const nextYear = later(AUTUMN, FARM_YEAR);
+    await careForStackAcresAnimal(token, lamb, nextYear);
+    await enterStackAcresFairFor(token, { unitId: lamb }, nextYear);
+    const nextVisit = await visitStackAcresStudFor(token, { unitId: lamb }, nextYear);
+    expect(nextVisit.paired!.withId).not.toBe(visit.paired!.withId);
+    expect(nextVisit.herd!.ribbons!.map((r) => r.unitId)).toEqual([lamb, ada.id]);
+    expect(await gold()).toBe(before - 2 * (8_500 + 150));
+  });
+
+  it.each(["same", "different"])("admits one lamb to the last spot for simultaneous welcomes (%s parent)", async (which) => {
+    const { token, id, units: [a, b] } = await flock();
+    await visitStackAcresStudFor(token, { unitId: a.id }, AUTUMN);
+    if (which === "different") await visitStackAcresStudFor(token, { unitId: b.id }, AUTUMN);
+    __ageStackAcresHerdForTest(id, LIVES.pig.carryDays);
+    const welcome = (unitId: string) => welcomeStackAcresYoungFor(token, { unitId }, AUTUMN);
+    const results = await Promise.allSettled([welcome(a.id), welcome(which === "same" ? a.id : b.id)]);
+    expect(await listStackAcresUnits(id)).toHaveLength(3);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results).toContainEqual(expect.objectContaining({ status: "rejected", reason: expect.objectContaining({ status: 409 }) }));
+    const herd = (await readStackAcresHerd(id))!;
+    expect(herd.animals.filter((r) => r.generation === 2)).toHaveLength(1);
+    expect(herd.animals.filter((r) => r.expecting)).toHaveLength(which === "same" ? 0 : 1);
+  });
+
   it("gives one animal young with no relation here, for what buying one costs, once", async () => {
     const f = await flock(1);
     const [ewe] = f.units;

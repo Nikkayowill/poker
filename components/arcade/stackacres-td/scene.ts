@@ -782,7 +782,7 @@ export class TopdownScene extends Phaser.Scene {
     this.rainy = rainy;
     // Asleep, the night passes behind a dark screen: the farmer wakes to the day's weather, already there.
     this.daylight?.setRainy(rainy, this.asleep);
-    setAmbienceRain(this.fallingNow());
+    setAmbienceRain(this.fallingNow(), this.season);
     if (!this.booted) return;
     if (this.asleep) this.buildRain();
     else this.rain.setFall(this.fallNow());
@@ -847,7 +847,7 @@ export class TopdownScene extends Phaser.Scene {
     this.season = season;
     this.daylight?.setSky(sky, season, this.asleep || !this.booted);
     this.sunlight?.setSkyStrength(sunStrength(sky, season));
-    setAmbienceRain(this.fallingNow());
+    setAmbienceRain(this.fallingNow(), this.season);
     if (!this.booted) return;
     if (this.asleep) this.buildRain();
     else this.rain.setFall(this.fallNow());
@@ -1468,7 +1468,7 @@ export class TopdownScene extends Phaser.Scene {
     );
     this.smoke.build(this.area.emitters);
     this.buildRain();
-    setAmbienceRain(this.fallingNow());
+    setAmbienceRain(this.fallingNow(), this.season);
     const furniture = name === "farmhouse" ? this.house.filter(isPlacedInHouse).map(({ kind, tx, ty }) => ({ kind, x: tx * this.area.tile, y: ty * this.area.tile })) : [];
     this.loops.build(this.area.ground === "bakery" ? "bakery" : name, this.propImages, furniture);
     this.life.build(this.area.ambient);

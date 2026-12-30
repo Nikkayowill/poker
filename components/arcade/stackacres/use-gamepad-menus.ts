@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { menuStep } from "@/lib/stackacres-td/gamepad-controls";
 import { watchPad } from "../stackacres-td/gamepad-poll";
+import { sendKey } from "../stackacres-td/synthetic-keys";
 import { coveringUi } from "../stackacres-td/input-blocked";
 import { TIMED_GAME, moveFocus, topModal, type Way } from "../stackacres-td/focus-moves";
 
@@ -17,13 +18,8 @@ function screenInHand(): HTMLElement | null {
   return topModal() ?? (covers[covers.length - 1] as HTMLElement);
 }
 
-/** A key going down or coming up on `target`, for games that count presses and holds, not clicks. */
-function sendKey(target: HTMLElement, type: "keydown" | "keyup", key: string): void {
-  target.dispatchEvent(new KeyboardEvent(type, { key, code: key === " " ? "Space" : `Key${key.toUpperCase()}`, bubbles: true, cancelable: true }));
-}
-
 function sendEscape(): void {
-  (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+  sendKey("keydown", "Escape", "Escape");
 }
 
 /**
@@ -36,6 +32,7 @@ export function useGamepadMenus(): void {
     let heading: ReturnType<typeof menuStep> = null;
     let nextAt = 0;
     let held: HTMLElement | null = null;
+    let lastScreen: HTMLElement | null = null;
 
     const move = (screen: HTMLElement, way: Way) => {
       // In a timed kitchen game the stick must not wander off the key being hammered.
@@ -48,14 +45,18 @@ export function useGamepadMenus(): void {
     return watchPad((read) => {
       // First, and whatever is on screen now: a key held when its game ended must still come up.
       if (held && !read.use) {
-        sendKey(held, "keyup", " ");
+        sendKey("keyup", " ", "Space", held);
         held = null;
       }
       const screen = screenInHand();
+      const fresh = screen !== lastScreen;
+      lastScreen = screen;
       if (!screen) {
         heading = null;
         return;
       }
+      // The press that opened this screen is not also a press on whatever it opens with the focus on.
+      const pressed = fresh ? [] : read.pressed;
       const now = performance.now();
       const pushed = menuStep(read.stick);
       if (pushed !== heading) {
@@ -66,18 +67,18 @@ export function useGamepadMenus(): void {
         nextAt = now + NEXT_REPEAT_MS;
         move(screen, pushed);
       }
-      for (const button of read.pressed) {
+      for (const button of pressed) {
         if (button === "cancel") sendEscape();
         else if (button === "kit") {
           // At the stove X turns the pan, as F does.
           const stove = document.activeElement?.closest<HTMLElement>(".sa-kitchen-heat-stage");
-          if (stove) sendKey(document.activeElement as HTMLElement, "keydown", "f");
+          if (stove) sendKey("keydown", "f", "KeyF");
         }
         else if (button === "use") {
           const lit = document.activeElement;
           if (lit instanceof HTMLElement && lit.closest(TIMED_GAME)) {
             // Held for as long as A is, since some of these games heat while the key is down.
-            sendKey(lit, "keydown", " ");
+            sendKey("keydown", " ", "Space", lit);
             held = lit;
           } else if (lit instanceof HTMLElement && screen.contains(lit)) lit.click();
           else move(screen, "down");

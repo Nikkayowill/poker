@@ -1,4 +1,4 @@
-import { stickVector, type Point } from "./movement";
+import { STICK_DEAD_ZONE as THUMB_DEAD_ZONE, stickVector, type Point } from "./movement";
 
 /** One reading of a controller in the browser's standard layout: sticks, then buttons down or up. */
 export interface PadState {
@@ -47,8 +47,8 @@ const [PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT] = [12, 13, 14, 15];
 
 /** A worn stick rests a little off centre. Nothing inside this much of its travel counts. */
 const STICK_DEAD_ZONE = 0.3;
-/** `stickVector` ignores the first fifth of whatever radius it is given. */
-const STICK_RADIUS = STICK_DEAD_ZONE / 0.2;
+/** `stickVector` ignores the thumb stick's share of whatever radius it is given, so this radius makes that share ours. */
+const STICK_RADIUS = STICK_DEAD_ZONE / THUMB_DEAD_ZONE;
 
 function padDirection(buttons: readonly boolean[]): Point | null {
   const x = Number(buttons[PAD_RIGHT] ?? false) - Number(buttons[PAD_LEFT] ?? false);
@@ -61,6 +61,9 @@ function padDirection(buttons: readonly boolean[]): Point | null {
  * Reads a controller against how its buttons stood a frame ago. Walking is all or nothing, as on the thumb stick
  * and the keyboard, and a nearly straight push walks dead straight.
  */
+/** A controller with nothing pushed and nothing down: what is read when one is unplugged, so whatever it held is let go. */
+export const PAD_AT_REST: PadRead = { stick: null, byPad: false, use: false, look: null, active: false, pressed: [] };
+
 export function readPad(now: PadState, before: readonly boolean[]): PadRead {
   const [x = 0, y = 0] = now.axes;
   const pushed = Number.isFinite(x) && Number.isFinite(y) ? stickVector(x, y, STICK_RADIUS) : null;

@@ -3,10 +3,8 @@
 import { useEffect } from "react";
 import type { Point } from "@/lib/stackacres-td/movement";
 import { closeHudSheet, pressHudKey } from "./hud-keys";
-import { inputBlocked, watchUi } from "./input-blocked";
+import { TYPED_IN, inputBlocked, watchUi } from "./input-blocked";
 import { actionForKey, BINDINGS_CHANGED, isShortcut, movementForKeys, readBindings, hudKeyForKey, toolSlotForKey, zoomForKey } from "@/lib/stackacres-td/keyboard-controls";
-
-const TYPED_IN = 'input, textarea, select, [contenteditable="true"], [role="textbox"]';
 
 /** The keys round the map that a mouse clicks between strokes of farm work. */
 const CLICK_KEYS = ".sa-kit-key, .sa-belt-slot, .sa-fullscreen-toggle";

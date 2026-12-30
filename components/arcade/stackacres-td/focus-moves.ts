@@ -13,9 +13,12 @@ export function topModal(): HTMLElement | null {
 
 /** What Tab would stop on inside `within`, in order. */
 export function focusable(within: HTMLElement): HTMLElement[] {
-  return Array.from(within.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-    (each) => !each.hasAttribute("disabled") && !each.closest("[inert]") && each.getClientRects().length > 0,
-  );
+  return Array.from(within.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((each) => {
+    if (each.hasAttribute("disabled") || each.closest("[inert]") || each.getClientRects().length === 0) return false;
+    // A key that has been put away is still in the page, faded out and deaf to presses.
+    const style = getComputedStyle(each);
+    return style.visibility !== "hidden" && style.pointerEvents !== "none";
+  });
 }
 
 export type Way = "up" | "down" | "left" | "right";

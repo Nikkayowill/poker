@@ -211,7 +211,8 @@ export function inDoorway(door: { x: number; y: number; w: number; h: number }, 
 
 export const FOOT = { halfWidth: 5, halfHeight: 3 };
 
-const STICK_DEAD_ZONE = 0.2;
+/** How much of its reach a stick is pushed before it counts. */
+export const STICK_DEAD_ZONE = 0.2;
 
 const CORNER_ASSIST = (grid: Grid) => grid.tile + FOOT.halfWidth;
 const SUBSTEP = 4;

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import type { Point } from "@/lib/stackacres-td/movement";
 import { watchPad } from "./gamepad-poll";
 import { pressHudKey } from "./hud-keys";
+import { sendKey } from "./synthetic-keys";
 import { inputBlocked } from "./input-blocked";
 import { focusable, moveFocus } from "./focus-moves";
 
@@ -23,11 +24,6 @@ function openPanel(): HTMLElement | null {
 
 /** How fast the right stick slides the view when pushed all the way. */
 const LOOK_CSS_PER_SECOND = 620;
-
-/** A fight on the line listens for Space itself, and a hunt for C. The controller's buttons are those keys to them. */
-function sendKey(type: "keydown" | "keyup", key: string, code: string): void {
-  (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(type, { key, code, bubbles: true, cancelable: true }));
-}
 
 /**
  * A controller on the farm. It drives the same calls the keyboard does, so everything those already guard (a cast
@@ -50,9 +46,13 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
   useEffect(() => {
     let stick: Point | null = null;
     let using = false;
+    // Space is what a fish on the line listens for. Whether this has it held down for the player.
     let spaceDown = false;
     let lookedAt = 0;
     let barPress = false;
+    // A is not Use until it has been seen up. It is often still down from what came before: closing a sheet,
+    // pressing Buy, landing a fish. Counting that as a fresh press would swing the tool or open the shop again.
+    let armed = false;
 
     const letGo = () => {
       if (stick) onStick(null);
@@ -63,20 +63,33 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
         else onUseHeld(false);
       }
       using = false;
+      if (spaceDown) sendKey("keyup", " ", "Space");
+      spaceDown = false;
     };
     const stop = watchPad((read) => {
+      if (!read.use) armed = true;
       if (inputBlocked()) {
         letGo();
+        armed = false;
         return;
       }
       if (hidden) {
+        // Something else has the farmer. Everything but Space is let go, and A is Space to it.
+        const reel = read.use && armed;
+        const holding = spaceDown;
+        spaceDown = false;
         letGo();
-        if (read.use !== spaceDown) sendKey(read.use ? "keydown" : "keyup", " ", "Space");
-        spaceDown = read.use;
+        if (reel !== holding) sendKey(reel ? "keydown" : "keyup", " ", "Space");
+        spaceDown = reel;
         if (read.pressed.includes("cancel")) onCancel();
         return;
       }
-      spaceDown = false;
+      if (spaceDown) {
+        // The fight is over with A still down: Space comes up, and that press is spent.
+        sendKey("keyup", " ", "Space");
+        spaceDown = false;
+        armed = false;
+      }
       // While a panel is open over the map, the stick still walks (and carries a piece being placed) and the
       // direction pad works the panel's buttons, which are otherwise out of a controller's reach.
       const bar = openPanel();
@@ -97,7 +110,7 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
       }
       // A press that went to the bar is not also a swing of the tool, for as long as A stays down.
       if (!read.use) barPress = false;
-      const use = read.use && !barPress;
+      const use = read.use && armed && !barPress;
       if (using !== use) onUseHeld(use);
       using = use;
       const now = performance.now();

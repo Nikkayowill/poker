@@ -5,9 +5,11 @@ export function coveringUi(): Element[] {
   return Array.from(document.querySelectorAll(BLOCKING_UI));
 }
 
+/** Anything a player types or picks in with the keyboard, where a key press is theirs and not the farm's. */
+export const TYPED_IN = 'input, textarea, select, [contenteditable="true"], [role="textbox"]';
+
 export function inputBlocked(): boolean {
-  return coveringUi().length > 0
-    || !!document.activeElement?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]');
+  return coveringUi().length > 0 || !!document.activeElement?.closest(TYPED_IN);
 }
 
 /** Calls `changed` whenever a screen may have come up or gone. Returns the call that stops watching. */

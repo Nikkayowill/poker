@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { notePadUse } from "@/lib/stackacres/haptics";
-import { padFamily, readPad, type PadFamily, type PadRead } from "@/lib/stackacres-td/gamepad-controls";
+import { PAD_AT_REST, padFamily, readPad, type PadFamily, type PadRead } from "@/lib/stackacres-td/gamepad-controls";
 
 type Listener = (read: PadRead) => void;
 
@@ -9,22 +9,33 @@ let frame = 0;
 let before: readonly boolean[] = [];
 let wired = false;
 
-/** The first controller that is plugged in and awake. Browsers show none until one of its buttons is pressed. */
+/**
+ * The first controller in the browser's standard layout that is plugged in and awake. Browsers show none until one
+ * of its buttons is pressed. A wheel, a flight stick or a pad the browser has no layout for is left alone: its
+ * sticks and buttons are in other places, and one resting off centre would walk him for ever.
+ */
 function firstPad(): Gamepad | null {
   try {
-    for (const pad of navigator.getGamepads?.() ?? []) if (pad?.connected) return pad;
+    for (const pad of navigator.getGamepads?.() ?? []) if (pad?.connected && pad.mapping === "standard") return pad;
   } catch {
     // Not allowed here (an embedded page without the permission). There is no controller to read.
   }
   return null;
 }
 
+/** Nothing is being read any more: whatever was held is let go, and the screen goes back to mouse or touch. */
+function rest(): void {
+  if (before.length > 0) for (const listener of [...listeners]) listener(PAD_AT_REST);
+  before = [];
+  delete document.documentElement.dataset.saPad;
+}
+
 function tick(): void {
   frame = 0;
   const pad = firstPad();
   if (!pad || listeners.size === 0) {
-    before = [];
-    delete document.documentElement.dataset.saPad;
+    // Unplugged, or asleep. A stick that was pushed must not go on walking him.
+    rest();
     return;
   }
   frame = requestAnimationFrame(tick);
@@ -51,8 +62,9 @@ function start(): void {
 }
 
 /**
- * Calls `listener` every frame while a controller is connected, and not at all while none is: a farm with no
- * controller pays nothing for this. Returns the call that stops it.
+ * Calls `listener` every frame while a controller is connected and the page is showing, once more with the
+ * controller at rest when it is unplugged, and not at all while there is none: a farm with no controller pays
+ * nothing for this. Returns the call that stops it.
  */
 export function watchPad(listener: Listener): () => void {
   listeners.add(listener);
@@ -65,10 +77,10 @@ export function watchPad(listener: Listener): () => void {
   start();
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0 && frame !== 0) {
+    if (listeners.size === 0) {
       cancelAnimationFrame(frame);
       frame = 0;
-      before = [];
+      rest();
     }
   };
 }

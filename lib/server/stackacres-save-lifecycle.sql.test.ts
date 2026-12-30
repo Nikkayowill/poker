@@ -1,0 +1,161 @@
+import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { promisify } from "node:util";
+import { describe, expect, it } from "vitest";
+
+/**
+ * The three farm saves and the Gold ledger on the migrated schema. Opt-in: set STACKACRES_PG_MIGRATED_CONTAINER
+ * (see docs/stackacres-recovery-testing.md). Every test makes its own accounts.
+ */
+const CONTAINER = process.env.STACKACRES_PG_MIGRATED_CONTAINER;
+const run = promisify(execFile);
+
+async function psql(sql: string): Promise<string> {
+  const child = run("docker", ["exec", "-i", CONTAINER!, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-At", "-F", "|", "-q"], {
+    maxBuffer: 1 << 24,
+  });
+  child.child.stdin!.end(sql);
+  return (await child).stdout.trim();
+}
+
+/** What the title screen reads. It also remakes the row of a deleted farm 2 or 3, which went with its profile. */
+const list = (owner: string) => psql(`select * from list_stackacres_save_slots_v3('${owner}')`);
+
+async function newPlayer(gold = 1000) {
+  const id = randomUUID();
+  const session = randomUUID();
+  await psql(`
+    insert into player_sessions (token, display_name) values ('${session}', 'T');
+    insert into profiles (id, session_token, display_name, initials, gold_balance) values ('${id}', '${session}', 'T', 'T', ${gold});
+  `);
+  await list(id);
+  return id;
+}
+
+const generationOf = (owner: string, slot: number) =>
+  psql(`select generation from stackacres_save_slots where owner_profile_id = '${owner}' and slot_number = ${slot}`);
+/** A new farm is opened with a name; one that exists is opened with null. */
+const open = async (owner: string, slot: number, name: string | null) =>
+  psql(`select open_stackacres_save('${owner}', ${slot}::smallint, '${await generationOf(owner, slot)}', ${name ? `'${name}'` : "null"})`);
+/** A little of several kinds of progress. */
+const furnish = (farm: string, feed: number) =>
+  psql(`
+    insert into homestead_feed (profile_id, servings) values ('${farm}', ${feed});
+    insert into homestead_processing_inventory (profile_id, item, quantity) values ('${farm}', 'wheat', ${feed});
+    insert into empire_buildings (profile_id, kind, area, tx, ty, w, h) values ('${farm}', 'woodshed', 'homestead', 3, 3, 2, 2);
+    insert into homestead_house (profile_id, layout, version) values ('${farm}', '[]', 1);
+  `);
+const holdings = (farm: string) =>
+  psql(`select
+    (select coalesce(sum(servings), 0) from homestead_feed where profile_id = '${farm}'),
+    (select coalesce(sum(quantity), 0) from homestead_processing_inventory where profile_id = '${farm}'),
+    (select count(*) from empire_buildings where profile_id = '${farm}'),
+    (select count(*) from homestead_house where profile_id = '${farm}')`);
+const gold = (id: string) => psql(`select gold_balance from profiles where id = '${id}'`);
+const remove = async (owner: string, slot: number) =>
+  psql(`select ok, was_reset from delete_stackacres_save('${owner}', ${slot}::smallint, '${await generationOf(owner, slot)}', 0)`);
+
+describe.skipIf(!CONTAINER)("the three farm saves on real Postgres", () => {
+  it("deleting one farm leaves the others and the player's Gold alone, and its replacement starts empty", async () => {
+    const owner = await newPlayer();
+    // Farm 1 exists from the start, under the account's own id.
+    const first = await open(owner, 1, null);
+    const second = await open(owner, 2, "Two");
+    const third = await open(owner, 3, "Three");
+    expect(first).toBe(owner);
+    expect(new Set([first, second, third]).size).toBe(3);
+    await furnish(first, 11);
+    await furnish(second, 22);
+    await furnish(third, 33);
+
+    const oldSecond = await generationOf(owner, 2);
+    expect(await remove(owner, 2)).toBe("t|t");
+    await list(owner);
+    expect(await holdings(first)).toBe("11|11|1|1");
+    expect(await holdings(second)).toBe("0|0|0|0");
+    expect(await holdings(third)).toBe("33|33|1|1");
+    expect(await gold(owner)).toBe("1000");
+    expect(await generationOf(owner, 2)).not.toBe(oldSecond);
+    // A tab still holding the deleted save can neither reopen it nor claim an action on it.
+    expect(await psql(`select open_stackacres_save('${owner}', 2::smallint, '${oldSecond}', null) is null`)).toBe("t");
+    expect(await psql(`select claim_stackacres_save_action('${second}', '${oldSecond}', 'k', 'buy-feed')->>'kind'`)).toBe("stale");
+    const replacement = await open(owner, 2, "Again");
+    expect(replacement).not.toBe(second);
+    expect(await holdings(replacement)).toBe("0|0|0|0");
+
+    // Farm 1 shares the account's own id, so it is emptied row by row instead of by deleting a profile.
+    expect(await remove(owner, 1)).toBe("t|t");
+    expect(await holdings(first)).toBe("0|0|0|0");
+    expect(await holdings(third)).toBe("33|33|1|1");
+    expect(await gold(owner)).toBe("1000");
+  });
+
+  it("never deletes another account's farm", async () => {
+    const owner = await newPlayer();
+    const other = await newPlayer();
+    const farm = await open(owner, 2, "Mine");
+    await furnish(farm, 5);
+    expect(await psql(`select ok, was_reset from delete_stackacres_save('${other}', 2::smallint, '${await generationOf(owner, 2)}', 0)`)).toBe("f|f");
+    expect(await holdings(farm)).toBe("5|5|1|1");
+  });
+
+  /**
+   * Farm 1 is emptied by table name. A farm table named any other way, or an `empire_` table the delete function
+   * doesn't list, would carry the old farm's rows into the new one.
+   */
+  it("has no farm table a Farm 1 delete would miss", async () => {
+    const missed = await psql(`
+      select c.table_name from information_schema.columns c
+      join information_schema.tables t using (table_schema, table_name)
+      where c.table_schema = 'public' and t.table_type = 'BASE TABLE' and c.column_name = 'profile_id'
+        and c.table_name like 'empire\\_%'
+        and position('delete from public.' || c.table_name in pg_get_functiondef('public.delete_stackacres_save'::regproc)) = 0
+    `);
+    expect(missed).toBe("");
+    // A farm table under another prefix would be skipped too. `farm_starts` counts an account's new farms on purpose.
+    const misnamed = await psql(`
+      select string_agg(distinct conrelid::regclass::text, ',') from pg_constraint
+      where contype = 'f' and confrelid = 'public.profiles'::regclass
+        and conrelid::regclass::text !~ '^(homestead|stackacres|empire)_' and conrelid::regclass::text ~ 'farm|acre'
+    `);
+    expect(misnamed).toBe("farm_starts");
+  });
+});
+
+describe.skipIf(!CONTAINER)("the Gold ledger behind farm purchases on real Postgres", () => {
+  const spend = (id: string, amount: number, key: string) =>
+    psql(`select success, already_applied from spend_gold_by_profile_ledgered('${id}', ${amount}, '${key}', 'stackacres_test')`);
+  const credit = (id: string, amount: number, key: string) =>
+    psql(`select success, already_applied from credit_gold_by_profile_ledgered('${id}', ${amount}, '${key}', 'stackacres_test')`);
+  const orphans = (id: string) => psql(`select count(*) from find_orphaned_gold_debits(0) where profile_id = '${id}'`);
+
+  it("charges one purchase once, however many requests carry it", async () => {
+    const id = await newPlayer(100);
+    const key = randomUUID();
+    await Promise.allSettled([spend(id, 60, key), spend(id, 60, key), spend(id, 60, key)]);
+    expect(await gold(id)).toBe("40");
+    expect(await spend(id, 60, key)).toBe("t|t");
+    expect(await gold(id)).toBe("40");
+  });
+
+  it("never lets two purchases at once take more Gold than there is", async () => {
+    const id = await newPlayer(100);
+    const results = await Promise.all([spend(id, 70, randomUUID()), spend(id, 70, randomUUID())]);
+    expect(results.sort()).toEqual(["f|f", "t|f"]);
+    expect(await gold(id)).toBe("30");
+  });
+
+  it("leaves a confirmed purchase out of the nightly refund, and refunds a stranded one once", async () => {
+    const id = await newPlayer(100);
+    const kept = randomUUID();
+    const stranded = randomUUID();
+    await spend(id, 10, kept);
+    await psql(`select confirm_gold_debit_ledgered('${kept}')`);
+    await spend(id, 25, stranded);
+    expect(await orphans(id)).toBe("1");
+    await credit(id, 25, stranded);
+    expect(await credit(id, 25, stranded)).toBe("t|t");
+    expect(await gold(id)).toBe("90");
+    expect(await orphans(id)).toBe("0");
+  });
+});

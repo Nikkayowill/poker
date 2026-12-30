@@ -19,7 +19,7 @@ import {
 export type SmartWorldTarget =
   | { kind: "interact"; word: string }
   | { kind: "forage" }
-  | { kind: "axe" }
+  | { kind: "axe"; weed?: boolean }
   | { kind: "pickaxe" };
 
 type SmartKind =
@@ -179,7 +179,7 @@ export function resolveSmartAction({ world, soil, ctx, pinned, nearWater }: Smar
   if (water.kind === "water") return belt("can", "water", 3, water);
   const plant = resolveBeltAction("seeds", soil, ctx);
   if (plant.kind === "plant") return belt("seeds", "plant", 3, plant);
-  if (world?.kind === "axe") return { kind: "axe", tier: 3, tool: null, world: true, word: "Chop", icon: "axe" };
+  if (world?.kind === "axe") return { kind: "axe", tier: 3, tool: null, world: true, word: world.weed ? "Pull" : "Chop", icon: world.weed ? "hand" : "axe" };
   if (world?.kind === "pickaxe") return { kind: "pickaxe", tier: 3, tool: null, world: true, word: "Mine", icon: "pick" };
   // A tile that can't go here says why. It never turns into digging a bed.
   if (pinned === "path") return NO_PLAN;

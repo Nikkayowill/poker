@@ -2,7 +2,7 @@
 
 import { buySound, panelSound } from "@/lib/audio/stackacres-sfx";
 import { Lock, Sparkles } from "lucide-react";
-import { applyInfluenceDiscount, influenceTier, nextInfluenceTier } from "@/lib/stackacres/influence-tiers";
+import { applyInfluenceDiscount, influenceTier, townFavorLine } from "@/lib/stackacres/influence-tiers";
 import { BuyQuantityControls, StoreCost, StoreShelf, type StoreTab } from "./shop-parts";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresBuySection } from "./stackacres-district-panel";
@@ -78,18 +78,13 @@ export function TownStock({
   cutter,
   pickCutter,
 }: TownStockProps) {
-  const tier = influenceTier(influence);
-  const next = nextInfluenceTier(influence);
   return (
     <>
       {(storeTab === "feed" || storeTab === "equipment") && (
         <p className="sa-store-favor">
           <Sparkles size={14} aria-hidden="true" />
-          <strong>{tier.label}</strong>
-          <span>
-            {tier.discountBps > 0 ? `${tier.discountBps / 100}% off tools, cutters and feed.` : "No discount yet."}
-            {next && ` ${(next.threshold - influence).toLocaleString()} more Influence to ${next.label}.`}
-          </span>
+          <strong>{influenceTier(influence).label}</strong>
+          <span>{townFavorLine(influence)}</span>
         </p>
       )}
       {storeTab === "livestock" && (

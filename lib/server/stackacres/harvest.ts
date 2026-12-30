@@ -5,6 +5,7 @@ import "server-only";
  */
 
 import {
+  isLivestock,
   isMarketLivestock,
   isStackAcresCrop,
   STACKACRES_CATALOGUE,
@@ -26,7 +27,7 @@ import {
   type StackAcresHarvestEntry,
   type StoredStackAcresUnit,
 } from "../stackacres-store";
-import { batchFor, isStackAcresUnitHungry, isStackAcresUnitReady, toStackAcresUnitSnapshots } from "@/lib/stackacres/units";
+import { batchFor, isStackAcresUnitHungry, isStackAcresUnitReady, restartedFedAt, toStackAcresUnitSnapshots } from "@/lib/stackacres/units";
 import { readStackAcresRevision } from "../stackacres-revision-store";
 import {
   MARKET_ANIMAL_NOT_COLLECTED,
@@ -100,7 +101,7 @@ export async function harvestStackAcres(
 ): Promise<StackAcresView & { harvest: StackAcresHarvestResult }> {
   const profile = await ensureProfile(token);
   // The Feed Silo settles first, so an animal it would have fed on time is
-  // collected on time rather than refused as hungry.
+  // collected on time rather than losing the time it stood hungry.
   await runFeedSilo(profile.id, now);
   const [rows, comfort, day, tool] = await Promise.all([
     rowsWithLives(profile.id),
@@ -183,6 +184,7 @@ export async function harvestStackAcres(
               (restartCrop ? restartCrop.growDays * STACKACRES_DAY_MS : STACKACRES_CATALOGUE[row.stock].durationMs),
           ),
           wateredAt: irrigated.has(row.id) ? now : null,
+          fedAt: restartedFedAt(row.stock, row.lastFedAt, now, comfort),
           crop: restartCrop,
         }
       : null;
@@ -317,6 +319,12 @@ export async function harvestStackAcres(
     grantSkillXp(profile.id, "farming", SKILL_XP.harvest * (settled.length - animalsCollected)),
     grantSkillXp(profile.id, "husbandry", SKILL_XP.collect * animalsCollected),
   ]);
+  // A kept animal collected late starts its next batch owing a meal (`restartedFedAt`). The goods are already in.
+  if (settled.some((row) => row.permanent && isLivestock(row.stock))) {
+    await runFeedSilo(profile.id, now).catch((error: unknown) =>
+      console.error("stackacres.silo_after_collect_failed", { profileId: profile.id, error }),
+    );
+  }
 
   return {
     ...(await view(profile, now)),

@@ -209,6 +209,14 @@ export function inDoorway(door: { x: number; y: number; w: number; h: number }, 
   return at.x >= left && at.x < right && at.y >= door.y && at.y < door.y + door.h;
 }
 
+/** How far into the room the mat in front of an indoor door reaches. */
+const MAT_DEPTH = 24;
+
+/** The door whose mat was tapped. People tap the mat to leave, and it lies just short of the door itself. */
+export function doorBehindMat<T extends { x: number; y: number; w: number; h: number }>(doors: readonly T[], tap: Point): T | undefined {
+  return doors.find((door) => tap.x >= door.x && tap.x < door.x + door.w && tap.y >= door.y - MAT_DEPTH && tap.y < door.y + door.h);
+}
+
 export const FOOT = { halfWidth: 5, halfHeight: 3 };
 
 const STICK_DEAD_ZONE = 0.2;

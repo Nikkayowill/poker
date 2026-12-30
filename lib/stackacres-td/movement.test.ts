@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FOOT, approachFootprint, approachSpot, footprintOf, findPath, footClear, lineClear, steer, steppedClear, tileKey, type Grid } from "./movement";
+import { FOOT, approachFootprint, approachSpot, doorBehindMat, footprintOf, findPath, footClear, lineClear, steer, steppedClear, tileKey, type Grid } from "./movement";
 
 function grid(rows: string[]): Grid {
   const blocked = new Set<string>();
@@ -157,5 +157,14 @@ describe("walking somewhere that can't be reached", () => {
   it("walks back on from just off the edge, and stays put from far outside", () => {
     expect(findPath(grid, middleOf(-1, 2), middleOf(1, 2)).at(-1)).toEqual(middleOf(1, 2));
     expect(findPath(grid, middleOf(-4, 2), middleOf(1, 2))).toEqual([]);
+  });
+});
+
+describe("the mat in front of a door", () => {
+  const door = { x: 100, y: 200, w: 32, h: 16 };
+  it("counts as the door, and the floor past it does not", () => {
+    expect(doorBehindMat([door], { x: 116, y: 185 })).toBe(door);
+    expect(doorBehindMat([door], { x: 116, y: 160 })).toBeUndefined();
+    expect(doorBehindMat([door], { x: 90, y: 205 })).toBeUndefined();
   });
 });

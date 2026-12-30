@@ -1,9 +1,11 @@
 import type { Point } from "@/lib/stackacres-td/movement";
+import { GOAL_NOTE_ID } from "@/lib/stackacres/goal";
 
 const SEEN_KEY = "stackacres.gates-seen";
 const INSET = { left: 62, right: 10, top: 72, bottom: 112 } as const;
 const NEAR_VIEW = 0.15;
 const LIFT = 30;
+const NOTE_GAP = 6;
 
 export interface GateTarget {
   to: string;
@@ -14,6 +16,7 @@ export interface GateTarget {
 
 interface Pointer {
   el: HTMLButtonElement;
+  text: HTMLSpanElement;
   arrow: HTMLSpanElement;
 }
 
@@ -52,8 +55,9 @@ export class GatePointers {
     this.drop(to);
   }
 
-  update(targets: readonly GateTarget[], show: boolean): void {
-    const wanted = show ? targets.filter((t) => !this.seen.has(t.to)) : [];
+  /** `goal` is the gate the player's next step is through: shown from anywhere on the farm, seen before or not. */
+  update(targets: readonly GateTarget[], show: boolean, goal: string | null = null): void {
+    const wanted = show ? targets.filter((t) => t.to === goal || !this.seen.has(t.to)) : [];
     for (const to of [...this.pointers.keys()]) {
       if (!wanted.some((t) => t.to === to)) this.drop(to);
     }
@@ -62,14 +66,21 @@ export class GatePointers {
     const height = this.host.clientHeight;
     if (width === 0 || height === 0) return;
     const reach = Math.max(width, height) * NEAR_VIEW;
+    const note = document.getElementById(GOAL_NOTE_ID)?.getBoundingClientRect();
+    const hostAt = note && this.host.getBoundingClientRect();
     for (const target of wanted) {
       const at = this.toCss(target.at);
       const outside = Math.hypot(Math.max(0, -at.x, at.x - width), Math.max(0, -at.y, at.y - height));
-      if (outside > reach) {
+      if (outside > reach && target.to !== goal) {
         this.drop(target.to);
         continue;
       }
       const pointer = this.pointers.get(target.to) ?? this.make(target);
+      // The road off the farm goes by the town's name while town is where the next step is.
+      if (pointer.text.textContent !== target.label) {
+        pointer.text.textContent = target.label;
+        pointer.el.setAttribute("aria-label", `Walk to ${target.label}`);
+      }
       const halfW = pointer.el.offsetWidth / 2;
       const halfH = pointer.el.offsetHeight / 2;
       const cx = width / 2;
@@ -80,9 +91,15 @@ export class GatePointers {
       const roomY = Math.max(1, (dy < 0 ? cy - INSET.top : height - INSET.bottom - cy) - halfH);
       const t = Math.min(roomX / Math.max(1, Math.abs(dx)), roomY / Math.max(1, Math.abs(dy)), 1);
       const over = t === 1;
-      pointer.el.style.left = `${Math.round(cx + dx * t)}px`;
+      const left = cx + dx * t;
+      pointer.el.style.left = `${Math.round(left)}px`;
       const lifted = cy + dy * t - (over ? LIFT : 0);
-      pointer.el.style.top = `${Math.round(over ? Math.max(lifted, INSET.top + halfH) : lifted)}px`;
+      let top = over ? Math.max(lifted, INSET.top + halfH) : lifted;
+      // The open note is about this same step, so its sign waits just below rather than underneath.
+      if (note && hostAt && left + halfW > note.left - hostAt.left && left - halfW < note.right - hostAt.left) {
+        top = Math.max(top, note.bottom - hostAt.top + NOTE_GAP + halfH);
+      }
+      pointer.el.style.top = `${Math.round(top)}px`;
       const angle = over ? Math.atan2(target.out.y, target.out.x) : Math.atan2(dy, dx);
       pointer.arrow.style.transform = `rotate(${angle}rad)`;
     }
@@ -124,7 +141,8 @@ export class GatePointers {
       boxShadow: "0 2px 0 rgba(20, 12, 28, 0.35)",
       cursor: "pointer",
       touchAction: "manipulation",
-      zIndex: "4",
+      // Under the top bar and the note that drops from it.
+      zIndex: "1",
     } satisfies Partial<CSSStyleDeclaration>);
     const text = document.createElement("span");
     text.textContent = target.label;
@@ -152,7 +170,7 @@ export class GatePointers {
       }));
     }
     this.host.appendChild(el);
-    const pointer = { el, arrow };
+    const pointer = { el, text, arrow };
     this.pointers.set(target.to, pointer);
     return pointer;
   }

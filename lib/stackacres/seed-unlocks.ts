@@ -30,6 +30,11 @@ export function isSeedUnlocked(crop: StackAcresCrop, built: ReadonlySet<MachineK
   return missingForSeed(crop, built).length === 0;
 }
 
+/** Whether the crop waited on a building, so having its seed is news. */
+export function openedByBuilding(crop: StackAcresCrop): boolean {
+  return SEED_UNLOCKS[crop].length > 0;
+}
+
 export function seedLockLine(crop: StackAcresCrop, built: ReadonlySet<MachineKind>): string | null {
   const missing = missingForSeed(crop, built);
   if (missing.length === 0) return null;

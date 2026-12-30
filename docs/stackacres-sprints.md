@@ -292,6 +292,18 @@ Requested gameplay exception to the launch freeze; baking only. [Research, behav
 
 Follow-up on the same bakery branch: distinct bread/biscuit/cake/pie dough work with server scoring, seven cosmetic glazes, freely placed finishing touches, and recipe mastery with a saved best-bake portrait. These replace the earlier assumption that recipe selection and routing alone were enough. Prices and reward rates remain unchanged.
 
+## The first thirty minutes · feat/stackacres-first-30-minutes
+
+[Report, evidence and playtest plan](stackacres-first-30-minutes.md). No prices or tables changed. One gameplay exception, asked for by Kayo on 30 December: a new farm can sleep from noon once.
+
+- [x] Ray's tag beside the Map button names the next step until the first loaf, and the gate signs and map lead to it, including to a player-built Workshop.
+- [x] A double tap on Sell no longer sells the next item, the Supply Truck no longer holds the farmer at the west gate, and doormats work as doors.
+- [x] The letter turns its pages, and the Workshop is first in the build list.
+- [x] Iris marks the first sale, the tag offers the day's jobs while the Wheat grows, Ray speaks the morning after the first loaf, and the night summary names what was built.
+- [x] A sign leads to the first weed, which was off the screen, and the tag only offers jobs the farm can do that day.
+- [ ] Five first-time players on their own phones. Only emulated so far.
+- [ ] For the map: rows 45 and 46, columns 16 to 35, look bare but refuse beds and buildings.
+
 ## Agricultural defects, audit and expansion · `feat/stackacres-agricultural-depth`
 
 Rented animals no longer breed or age, the herd stays inside fences, the Feed Silo runs when the player returns, three sowing problems are fixed and the barn sheet says why an animal can't eat. Approved on 2026-12-30 and built: name tags, a family tree, a visiting sire, a farm fair with ribbons, and a guard dog that learns. The sire and fair are Gold sinks and pay nothing.

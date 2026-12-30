@@ -3,9 +3,10 @@
 import type { Point } from "@/lib/stackacres-td/movement";
 import type { Action } from "./farm-actions";
 import { STARTER_SEED_COUNT } from "./starter-seeds";
-import { GENERAL_STORE_LOCATION } from "./town-buyers";
+import { GENERAL_STORE_LOCATION, townBuyerFor } from "./town-buyers";
 import type { RayMood } from "./ray-portrait";
-import { isStackAcresCrop } from "./catalogue";
+import { STACKACRES_CROPS, isStackAcresCrop, type StackAcresCrop } from "./catalogue";
+import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import type { StackAcresUnitSnapshot } from "./units";
 
 export const HOMESTEAD_PORCH: Point = { x: 300, y: 380 };
@@ -32,7 +33,7 @@ interface FirstDaysItem {
 
 export const FIRST_DAYS_ITEMS: readonly FirstDaysItem[] = [
   { id: "letter", label: "Read Ray's letter", hint: "It's on the step by the front door." },
-  { id: "clear", label: "Pull the weeds", hint: "Tap a weed in the grass west of the house." },
+  { id: "clear", label: "Pull the weeds", hint: "They're the green tufts in the grass west of the house. Tap one." },
   { id: "dig", label: "Dig a bed", hint: "Find clear soil or grass in the yard, then tap the square in front of you." },
   { id: "plant", label: "Plant some seed", hint: "Tap a bed to use one seed. Check the pouch for how many are left." },
   { id: "water", label: "Water it", hint: "Tap the bed. The can comes out on its own. The well fills it." },
@@ -44,6 +45,10 @@ export interface FirstDaysState {
   readonly done: readonly FirstDaysTask[];
   readonly hidden: boolean;
   readonly soldVegetable?: true;
+  /** Ray has spoken about the first loaf. */
+  readonly loafPraised?: true;
+  /** And about the first stew. */
+  readonly stewPraised?: true;
 }
 
 export function firstDaysStart(newFarm: boolean): FirstDaysState {
@@ -82,6 +87,21 @@ export function firstDaysComplete(state: FirstDaysState): boolean {
 
 export function firstDaysNext(state: FirstDaysState): FirstDaysItem | null {
   return FIRST_DAYS_ITEMS.find((item) => !state.done.includes(item.id)) ?? null;
+}
+
+/** Town and back takes most of an afternoon, so after this the bed is the better idea. */
+const LAST_TOWN_TRIP_HOUR = 16;
+
+export function timeForTown(hour: number): boolean {
+  return hour >= 6 && hour < LAST_TOWN_TRIP_HOUR;
+}
+
+/** A crop to take to town. Ray leaves carrots so there is something to sell while the first seeds grow, and
+ * once a crop has been picked the hour no longer matters. */
+export function sellBeforeNight(state: FirstDaysState, inventory: StackAcresInventory, hour: number): StackAcresCrop | null {
+  if (firstDaysDone(state, "sell")) return null;
+  if (!firstDaysDone(state, "pick") && !timeForTown(hour)) return null;
+  return STACKACRES_CROPS.find((crop) => inventoryQuantity(inventory, crop) > 0 && townBuyerFor(crop)) ?? null;
 }
 
 /** Ray's words for the next step while a new player is still finding the yard. After that his usual tips know more. */
@@ -125,6 +145,19 @@ export function rayAfterList(nextStep: string): string {
   return `That's my list done. Fancy baking bread? ${nextStep}`;
 }
 
+/** The morning after the first loaf: what it meant to him, and the next thing worth wanting. */
+export const RAY_ON_BREAD =
+  "I could smell that bread from my porch. First loaf off this land in years. A Stew Pot next, and you could feed a whole table.";
+
+/** The morning after the first stew, on a farm with no hens yet. */
+export const RAY_ON_STEW =
+  "Now that's a supper. You know what this yard's missing? Hens. They'll want a coop first, so start putting some Gold by.";
+
+/** Iris, over the first thing a new farmer ever sells her. */
+export function irisFirstSale(item: string): string {
+  return `${item}, from Ray's old farm? I haven't had a delivery from out there in years. These are going right in the window.`;
+}
+
 export function firstDaysStorageKey(profileId: string): string {
   return `stackacres-first-days:${profileId}`;
 }
@@ -139,7 +172,7 @@ export function parseFirstDays(raw: string | null): FirstDaysState | null {
     const { done, hidden } = value as Record<string, unknown>;
     if (!Array.isArray(done) || typeof hidden !== "boolean") return null;
     const tasks = done.filter((task): task is FirstDaysTask => typeof task === "string" && TASKS.has(task));
-    return { done: [...new Set(tasks)], hidden, ...("soldVegetable" in value && value.soldVegetable === true && { soldVegetable: true }) };
+    return { done: [...new Set(tasks)], hidden, ...("soldVegetable" in value && value.soldVegetable === true && { soldVegetable: true }), ...("loafPraised" in value && value.loafPraised === true && { loafPraised: true }), ...("stewPraised" in value && value.stewPraised === true && { stewPraised: true }) };
   } catch {
     return null;
   }

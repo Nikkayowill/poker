@@ -25,11 +25,16 @@ import {
   type MarketAnimalRow,
   type StackAcresShipment,
 } from "@/lib/stackacres/sale-barn";
+import { FEED_SHORT, shelfFeedFor } from "@/lib/stackacres/feeding";
+import { shiftGuard } from "@/lib/stackacres/shift-guard";
+import { irisFirstSale } from "@/lib/stackacres/first-days";
+import { goldSound } from "@/lib/audio/stackacres-sfx";
 import { STOCK_ICON } from "./stock-icon";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import type { WorkshopActionResult } from "./workshop-action-result";
+import { FirstSale } from "./first-sale";
 import { ActionNote, type ActionNoteText } from "./action-note";
 
 interface SaleBarnProps {
@@ -37,6 +42,8 @@ interface SaleBarnProps {
   capacity: Readonly<Partial<Record<StackAcresStock, number>>>;
   hasBarn: boolean;
   gold: number;
+  feed: number;
+  inventory: StackAcresInventory;
   onBuyFeeder: (stock: StackAcresMarketLivestock) => Promise<{ ok: true } | { ok: false; message: string }>;
   onShip: () => Promise<{ ok: true; shipped?: StackAcresShipment } | { ok: false; message: string }>;
 }
@@ -45,6 +52,7 @@ export function TownBuyerSheet({
   market,
   buyer,
   soldVegetable,
+  firstSale,
   inventory,
   flour,
   isPending,
@@ -57,6 +65,8 @@ export function TownBuyerSheet({
   market: { profile: string; day: number };
   buyer: TownBuyerId;
   soldVegetable?: boolean;
+  /** Nothing has been sold off this new farm yet. */
+  firstSale?: boolean;
   inventory: StackAcresInventory;
   flour: FlourChoices;
   isPending: (intent: string) => boolean;
@@ -66,14 +76,25 @@ export function TownBuyerSheet({
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
   const [note, setNote] = useState<ActionNoteText | null>(null);
+  const [welcome, setWelcome] = useState<{ line: string; gold: number } | null>(null);
   const [shelf, setShelf] = useState<StoreTab | null>(null);
   const tabs = STORE_TABS.filter(tab => buyer === "sale-barn" ? tab.id === "livestock" : buyer === "general-store" && tab.id !== "livestock");
   const def = TOWN_BUYERS[buyer];
   const takes = itemsBoughtBy(buyer);
   const held = takes.filter((item) => inventoryQuantity(inventory, item) > 0);
 
+  const [guard] = useState(shiftGuard);
   const sell = async (item: MachineItemId, quantity: number) => {
+    if (guard.settling()) return;
+    // Selling the last of something takes its card away and moves the rest up: now, and again if the server refuses.
+    const lastOfIt = quantity >= inventoryQuantity(inventory, item);
+    if (lastOfIt) guard.moved();
     const result = await onSell(buyer, item, quantity);
+    if (lastOfIt) guard.moved();
+    if (result.ok && result.sold && firstSale && buyer === "general-store") {
+      setWelcome({ line: irisFirstSale(machineItemNoun(result.sold.item, 2)), gold: result.sold.net });
+      goldSound();
+    }
     if (!result.ok) setNote({ tone: "refused", text: result.message });
     else if (result.sold)
       setNote({
@@ -119,12 +140,10 @@ export function TownBuyerSheet({
           <div key={shelf} className="sa-store-panel" role="tabpanel">{renderStock(shelf)}</div>
         ) : (
           <div className="sa-store-panel" role={tabs.length ? "tabpanel" : undefined}>
-            <p className="sa-sheet-note">
-              {def.greeting}
-            </p>
+            {welcome ? <FirstSale {...welcome} /> : <p className="sa-sheet-note">{def.greeting}</p>}
             <ActionNote note={note} />
             {saleBarn && <SaleBarnPanel {...saleBarn} isPending={isPending} onNote={setNote} />}
-            {takes.length > 0 && held.length === 0 && (
+            {takes.length > 0 && held.length === 0 && !welcome && (
               <p className="sa-stock-terms">Nothing on hand that {def.place} buys.</p>
             )}
             {held.length > 0 && (
@@ -193,6 +212,8 @@ function SaleBarnPanel({
   capacity,
   hasBarn,
   gold,
+  feed,
+  inventory,
   onBuyFeeder,
   onShip,
   isPending,
@@ -224,7 +245,7 @@ function SaleBarnPanel({
     const result = await onBuyFeeder(stock);
     onNote(
       result.ok
-        ? { tone: "paid", text: `Your ${label.toLowerCase()} is on its way home. Set it down in the yard.` }
+        ? { tone: "paid", text: `Your ${label.toLowerCase()} is on its way home. ${feed + shelfFeedFor(stock, inventory) < 1 ? FEED_SHORT : "Set it down in the yard."}` }
         : { tone: "refused", text: result.message },
     );
   };
@@ -260,15 +281,14 @@ function SaleBarnPanel({
               <h3>
                 <StackAcresIcon name={STOCK_ICON[offer.stock]} size={20} />
                 {offer.label}
-              </h3>
-              <p className="sa-stock-yield">
-                <span className="sa-store-cost">
+                <span className="sa-store-cost sa-stock-price">
                   <StackAcresPixelIcon name="coin" />
                   {offer.price.toLocaleString()}
                 </span>
-              </p>
+              </h3>
               <p className="sa-stock-terms">{offer.blurb}</p>
-              {pen && (
+              {offer.eats && <p className="sa-stock-terms">{offer.eats}</p>}
+              {pen && pen.owned > 0 && (
                 <p className="sa-stock-terms">
                   You have {pen.owned} of {pen.cap} {stackacresStockNoun(offer.stock, pen.cap)}.
                 </p>

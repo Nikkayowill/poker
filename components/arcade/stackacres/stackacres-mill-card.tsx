@@ -89,7 +89,7 @@ export function StackAcresMillCard({
             </>
           )}
 
-          <button type="button" className="sa-cta" onClick={onOpenWorkshop}>
+          <button type="button" className="sa-cta is-ghost" onClick={onOpenWorkshop}>
             Open the Workshop
           </button>
         </div>

@@ -3,6 +3,7 @@ import {
   AUTO_START_MACHINES,
   canStartMachine,
   isMachineDone,
+  withMachineClock,
 } from "./machines";
 import { RECIPE_CATALOGUE } from "./recipes";
 
@@ -57,3 +58,11 @@ describe("isMachineDone", () => {
   });
 });
 
+describe("withMachineClock", () => {
+  it("finishes a machine when its time comes, whatever the last answer from the server said", () => {
+    const mill = { id: "m", status: "working" as const, startedAt: "2026-09-21T12:00:00.000Z", readyAt: "2026-09-21T12:02:00.000Z", done: false };
+    const at = (time: string) => withMachineClock([mill], new Date(`2026-09-21T${time}.000Z`))[0];
+    expect(at("12:01:00")).toMatchObject({ id: "m", done: false, progress: 0.5 });
+    expect(at("12:02:00")).toMatchObject({ done: true, progress: 1 });
+  });
+});

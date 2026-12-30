@@ -34,7 +34,7 @@ import {
 import {
   crossedInfluenceTier,
   influenceTier,
-  nextInfluenceTier,
+  townFavorLine,
   type InfluenceTierDef,
 } from "@/lib/stackacres/influence-tiers";
 import { townFavorSound } from "@/lib/audio/stackacres-sfx";
@@ -496,22 +496,10 @@ export function TownContractsModal({
           <span>Town Influence earned</span>
         </p>
 
-        {(() => {
-          const tier = influenceTier(influence);
-          const next = nextInfluenceTier(influence);
-          return (
-            <p className="sa-contracts-standing sa-town-favor">
-              <strong>{tier.label}</strong>
-              <span>
-                {tier.discountBps > 0
-                  ? `${tier.discountBps / 100}% off tools, cutters and feed.`
-                  : "No discount yet."}
-                {next &&
-                  ` ${(next.threshold - influence).toLocaleString()} more Influence to ${next.label}.`}
-              </span>
-            </p>
-          );
-        })()}
+        <p className="sa-contracts-standing sa-town-favor">
+          <strong>{influenceTier(influence).label}</strong>
+          <span>{townFavorLine(influence)}</span>
+        </p>
 
         <p className="sa-sheet-note">
           A delivery pays in Gold and earns Town Influence, which lowers Ray&apos;s prices on tools,

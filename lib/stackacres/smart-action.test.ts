@@ -106,6 +106,10 @@ describe("resolveSmartAction priority", () => {
     expect(plan({ world: { kind: "pickaxe" }, soil: offField })).toMatchObject({ kind: "pickaxe", tier: 3, world: true, word: "Mine" });
   });
 
+  it("a garden weed is pulled, as Ray's list says, and still goes before the hoe", () => {
+    expect(plan({ world: { kind: "axe", weed: true }, soil: grass })).toMatchObject({ kind: "axe", word: "Pull", icon: "hand" });
+  });
+
   it("a rock in front of grass is mined, not dug", () => {
     expect(plan({ world: { kind: "pickaxe" }, soil: grass }).kind).toBe("pickaxe");
   });

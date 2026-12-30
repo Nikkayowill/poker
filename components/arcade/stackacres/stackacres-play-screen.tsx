@@ -355,7 +355,7 @@ function StackAcresSaveSlotsPanel({
               const deleting = deletingSlot === slot.slot;
               return (
                 <div key={slot.slot} className="sa-save-confirm" role="group" aria-label={`Delete farm ${slot.slot}`}>
-                  <strong>Delete Farm {slot.slot}?</strong>
+                  <strong>Delete {slot.name ?? `Farm ${slot.slot}`}?</strong>
                   <span>Its land, animals, items and progress are erased for good. Your chips and account stay.</span>
                   <div className="sa-save-confirm-actions">
                     <button type="button" className="sa-save-delete" disabled={busyAny} onClick={() => void onDelete(slot.slot).then(() => setConfirming(null))}>

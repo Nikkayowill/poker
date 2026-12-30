@@ -41,13 +41,10 @@ describe("the Feed Silo's plan", () => {
     expect(plan.shelfUsed).toEqual({ cattle_feed: 1 });
   });
 
-  it("repeats while the animal would have gone hungry again before now", () => {
-    const plan = planWithSilo([unit("c", "cattle")], { straw: 3 }, 10, 48, at(CATTLE.durationMs + 30 * cattleHunger));
-    const [feeding] = plan.feedings;
-    expect(feeding.fedAts.slice(0, 2)).toEqual([iso(cattleHunger), iso(2 * cattleHunger)]);
-    expect(feeding.fedAts).toHaveLength(3);
-    expect(Date.parse(feeding.fedAts[2])).toBe(at(CATTLE.durationMs + 30 * cattleHunger).getTime());
-    expect(plan.feedUsed).toBe(3);
+  it("feeds it each time it goes hungry, and stops once its batch is finished", () => {
+    const plan = planWithSilo([unit("c", "cattle")], { straw: 9 }, 10, 48, at(CATTLE.durationMs + 30 * cattleHunger));
+    expect(plan.feedings[0].fedAts).toEqual([iso(cattleHunger), iso(2 * cattleHunger)]);
+    expect(plan.feedUsed).toBe(2);
   });
 
   it("leaves hogs and steers to be hand-fed, so their weight can land", () => {

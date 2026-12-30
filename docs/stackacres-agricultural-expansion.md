@@ -19,7 +19,7 @@ Both new prices are sinks. Nothing here pays Gold.
 
 | Thing | Price | Constant |
 | --- | --- | --- |
-| Visiting sire | What buying one of that kind costs: hen 1,750, sheep 8,500, cow 33,500 | `studPrice` in `lib/stackacres/stud-and-fair.ts` |
+| Visiting sire | What buying one of that kind costs: hen 1,250, sheep 8,500, cow 33,500 | `studPrice` in `lib/stackacres/stud-and-fair.ts` |
 | Fair entry | 150 | `FAIR_ENTRY_FEE` |
 
 A sire's traits are rolled like a bought animal's (0 or 1), so he is never a short cut to a bigger batch.

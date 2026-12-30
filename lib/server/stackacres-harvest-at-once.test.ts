@@ -14,7 +14,7 @@ const plans: HarvestUnitPlan[] = [
   {
     unit: unit("c", "wheat"),
     muckFee: null,
-    restart: { readyAt: new Date("2027-01-02T12:00:00Z"), wateredAt: NOW, crop: { growDays: 3, daysGrown: 0, settledDay: 9, wateredDay: null } },
+    restart: { readyAt: new Date("2027-01-02T12:00:00Z"), wateredAt: NOW, fedAt: "2026-12-30T11:55:00.000Z", crop: { growDays: 3, daysGrown: 0, settledDay: 9, wateredDay: null } },
     credits: [{ item: "wheat", quantity: 2 }],
     enrichSlot: 7,
   },
@@ -47,6 +47,7 @@ describe("harvestStackAcresUnitsAtOnce", () => {
     expect(sent.p_units[2]).toMatchObject({
       ready_at: "2027-01-02T12:00:00.000Z",
       last_watered_at: NOW.toISOString(),
+      fed_at: "2026-12-30T11:55:00.000Z",
       crop: { grow_days: 3, days_grown: 0, settled_day: 9, watered_day: null },
       enrich_slot: 7,
     });

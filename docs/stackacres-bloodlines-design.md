@@ -14,7 +14,7 @@ Pairing costs 40% of buying one outright. Pairing is slower than buying, needs t
 
 | | Buying one today | Pairing |
 |---|---|---|
-| Hen | 1,750 | 700 |
+| Hen | 1,250 | 500 |
 | Sheep | 8,500 | 3,400 |
 | Cow | 33,500 | 13,400 |
 

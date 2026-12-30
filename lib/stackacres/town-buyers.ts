@@ -40,7 +40,7 @@ export const TOWN_BUYERS: Readonly<Record<TownBuyerId, TownBuyerDef>> = {
     name: "Hank",
     place: "the sale barn",
     title: "Sale Barn",
-    greeting: "Feeder pigs and calves are sold here. Raise them fat and the barn buys them back by weight.",
+    greeting: "Buy one young, raise it fat, and sell it back here by weight.",
     buys: "hogs and steers",
   },
 };

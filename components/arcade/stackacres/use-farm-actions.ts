@@ -10,7 +10,7 @@ import { createsStackAcresUnit, type FarmPredictContext, isOptimisticUnitId, pre
 import { queuedSwingIntent, queuedSwingTarget } from "@/lib/stackacres/swing-queue";
 import { swingFloatText } from "@/lib/stackacres/swing-preview";
 import { type ClaimKey, type FarmFields, guessClaims, GuessClaims, isClaimOnUnit, type LayMode } from "@/lib/stackacres/pending-guesses";
-import { actionToSend, canResend, type SentAction, throttleSettlesAction } from "@/lib/stackacres/sent-actions";
+import { actionToSend, canResend, isResend, type SentAction, throttleSettlesAction } from "@/lib/stackacres/sent-actions";
 import { sendActionWithRetry } from "@/lib/stackacres/action-retry";
 import { cacheStackAcresView, type StackAcresResponse } from "./farm-response";
 import { collectSound, goldSound, panelSound, refusedSound, tendSound } from "@/lib/audio/stackacres-sfx";
@@ -211,8 +211,7 @@ export function useFarmActions({
         }
         return { ok: false, message };
       }
-      // Everything the press changes on screen happens before the first await; only the request waits for a sowing or
-      // a bed still in the air.
+      // Show the guess before the first await. Only the request waits for a sowing or a bed still in the air.
       const provisional = unitIdsIn(requested).some(isOptimisticUnitId);
       // Swings at one target queue rather than drop (lib/stackacres/swing-queue.ts).
       const swingTarget = options?.replay ? null : queuedSwingTarget(requested);
@@ -231,7 +230,11 @@ export function useFarmActions({
       // Assume the server says yes. The guess is held until this action lets go in `finally`, which also undoes it on
       // a refusal.
       const guessedFrom = buildPredictContext();
-      const patch = predictStackAcresAction(requested, guessedFrom);
+      // A refresh may already include the goods and debit. Never preview them again on replay.
+      const purchaseCue = purchaseCueText(requested);
+      const previous = options?.replay?.sent ?? uncertainActionsRef.current.get(pressIntent);
+      const repeatPurchase = purchaseCue && previous && isResend(previous, requested, Date.now());
+      const patch = repeatPurchase ? null : predictStackAcresAction(requested, guessedFrom);
       const optimisticApplied = patch !== null;
       if (swingAhead && !patch) {
         tapAnchorRef.current = null;
@@ -265,8 +268,6 @@ export function useFarmActions({
       );
       heldGuessesRef.current.claim(ownClaims);
       if (patch) layFarm(patch, { base: "prev", keys: new Set(guessed) });
-      const purchaseCue = purchaseCueText(requested);
-      if (purchaseCue) toast(purchaseCue);
       const createGate = createsStackAcresUnit(requested) ? settleable() : null;
       if (createGate) pendingUnitCreatesRef.current.add(createGate.promise);
       let body: Action = requested;
@@ -332,7 +333,6 @@ export function useFarmActions({
         );
         if (response.status === 429) {
           answered = throttleSettlesAction(sent, options?.replay?.sent ?? held, attempts);
-          if (purchaseCue) setLastCollect(null);
           if (waits || (!answered && !options?.replay)) window.setTimeout(() => void refresh(), 0);
           const header = Number(response.headers.get("Retry-After"));
           const seconds = Number.isFinite(header) && header > 0 ? header : DEFAULT_RETRY_AFTER_SECONDS;
@@ -349,7 +349,6 @@ export function useFarmActions({
         // press asks after it again instead of buying a second one.
         if (response.ok && data.stillSaving) {
           applyResponse(data, ownClaims);
-          if (purchaseCue) setLastCollect(null);
           window.setTimeout(() => void refresh(), STILL_SAVING_REFRESH_MS);
           if (mountedRef.current) setError(STILL_SAVING);
           return { ok: false, message: STILL_SAVING };
@@ -366,7 +365,6 @@ export function useFarmActions({
             },
             ownClaims,
           );
-          if (purchaseCue) setLastCollect(null);
           if (!data.round) {
             setError(data.error ?? "That did not go through.");
           } else if (body.action === "collect") {
@@ -380,6 +378,8 @@ export function useFarmActions({
           // A banner already says it when the refusal came without a farm to paint.
           return { ok: false, message: data.error ?? "That did not go through.", unsaid: Boolean(data.round && data.error) };
         }
+        // Only a confirmed purchase gets a receipt, including when its first reply was lost.
+        if (purchaseCue) toast(purchaseCue);
         const levelUps = data.skills && skillXpSeenRef.current ? levelUpsBetween(skillXpSeenRef.current, data.skills) : [];
         const confirmedBefore = confirmedFarmRef.current.units ?? [];
         const goldBefore = confirmedFarmRef.current.profile?.goldBalance;

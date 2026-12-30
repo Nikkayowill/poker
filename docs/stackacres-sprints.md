@@ -40,6 +40,7 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 ## Purchase retries · `codex/astra-night-retry`
 
 - A first 429 refuses a new purchase. After a lost reply or `stillSaving`, a 429 keeps the original key for Buy and for retries before leaving. The save-drain browser checks cover one Wheat seed and one Gold debit.
+- Purchase receipts wait for confirmation. Retrying a Feed Sack after a refresh no longer previews a second debit or doubles the servings. The browser check follows the purchase through lost replies, a throttled retry, confirmation and reload.
 
 ## Save and payment reliability · `claude/inspiring-cannon-zs4v70`
 

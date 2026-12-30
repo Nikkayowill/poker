@@ -1,6 +1,6 @@
 import { expect, test, type Page, type BrowserContext } from "./fixtures";
-import { admitGuest, grassRun, openSave, standAt, tapSeedStall, tapWorld } from "./farm";
-import { STACKACRES_CATALOGUE } from "@/lib/stackacres/catalogue";
+import { admitGuest, grassRun, openSave, pickSaveOne, standAt, tapCounter, tapSeedStall, tapWorld } from "./farm";
+import { STACKACRES_CATALOGUE, STACKACRES_FEED } from "@/lib/stackacres/catalogue";
 import type { UseSquare } from "@/components/arcade/stackacres/world-contract";
 
 const view = async (context: BrowserContext) => (await (await context.request.get("/api/stackacres")).json());
@@ -238,6 +238,86 @@ for (const retry of ["Buy", "leave"] as const) {
     expect(await balance()).toEqual(paid);
   });
 }
+
+test("a feed purchase confirms once after exhausted retries, a throttled drain and a successful replay", async ({ page, context }) => {
+  await admitGuest(context);
+  await openSave(page);
+  const store = page.getByRole("dialog", { name: "General Store" });
+  const openFeed = async () => {
+    await tapCounter(page, "generalstore", "generalstore-counter");
+    await store.getByRole("tab", { name: "Feed" }).click();
+  };
+  await openFeed();
+  const buy = store.locator(".sa-stock-card", { hasText: "Feed Sack" }).getByRole("button", { name: /^Buy 1,/ });
+  const before = await view(context);
+  const sack = STACKACRES_FEED.feed_sack;
+  const gold = before.profile.goldBalance - sack.cost;
+  const feed = before.feed + sack.servings;
+  const wallet = page.locator('[data-tour="sa-gold-balance"] strong');
+  const servings = store.locator(".sa-sheet-note strong");
+  // Track even short-lived delivery notices during failed attempts.
+  const receipts = await page.evaluateHandle(() => {
+    const seen: string[] = [];
+    new MutationObserver((changes) => {
+      for (const change of changes) {
+        for (const node of change.addedNodes) {
+          if (node instanceof Element && node.matches(".sa-toast") && node.textContent === "Feed delivered!") {
+            seen.push(node.textContent);
+          }
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+    return seen;
+  });
+  const keys: string[] = [];
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/stackacres/actions", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body.action !== "buy-feed") return route.continue();
+    keys.push(body.key);
+    // Commit once and lose the reply, then exhaust the remaining attempts offline.
+    if (keys.length === 1) expect((await route.fetch()).ok()).toBe(true);
+    if (keys.length <= 3) return route.abort("failed");
+    if (keys.length === 4) return route.fulfill({ json: { ...before, stillSaving: true } });
+    if (keys.length === 5) return route.fulfill(throttled);
+    await wait;
+    await route.continue();
+  });
+  const resume = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await buy.click();
+  await expect(page.getByText("Could not reach the farm. Check your connection.")).toBeVisible();
+  expect(keys).toHaveLength(3);
+  await expect(servings).toHaveText(String(feed));
+  await expect(wallet).toHaveText(gold.toLocaleString("en-US"));
+  await resume();
+  await expect(page.getByText("Still saving that one. Give it a moment.")).toBeVisible();
+  expect(keys).toHaveLength(5);
+  await resume();
+  try {
+    await expect.poll(() => keys.length).toBe(6);
+    await expect(buy).toBeDisabled();
+    // A refresh already showed the purchase. A replay must not preview another one.
+    expect(await servings.textContent()).toBe(String(feed));
+    expect(await wallet.textContent()).toBe(gold.toLocaleString("en-US"));
+    expect(await receipts.jsonValue()).toEqual([]);
+  } finally {
+    release();
+  }
+  await expect(buy).toBeEnabled();
+  await expect(page.getByText("Feed delivered!", { exact: true })).toBeVisible();
+  expect(await receipts.jsonValue()).toEqual(["Feed delivered!"]);
+  await page.reload();
+  await pickSaveOne(page);
+  await page.waitForFunction(() => "__stackacres" in window);
+  await openFeed();
+  await expect(servings).toHaveText(String(feed));
+  await expect(wallet).toHaveText(gold.toLocaleString("en-US"));
+  await expect(page.getByText("Feed delivered!")).toHaveCount(0);
+  expect(keys[0]).toBeTruthy();
+  expect(keys).toEqual(Array(6).fill(keys[0]));
+  expect(await view(context)).toMatchObject({ feed, profile: { goldBalance: gold } });
+});
 
 test("pagehide flushes a sowing stroke before its batching timer can fire", async ({ page, context }) => {
   const point = await prepare(page, context);

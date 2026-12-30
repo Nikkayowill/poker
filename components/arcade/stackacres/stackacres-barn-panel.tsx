@@ -10,6 +10,7 @@ import { herdAwayLine } from "@/lib/stackacres/herd-risk";
 import { marketWeightOf, maxMarketWeight } from "@/lib/stackacres/sale-barn";
 import {
   BARN_STATUS_LABELS,
+  animalRoom,
   MOOD_LABELS,
   animalMoodFor,
   barnStatusFor,
@@ -21,6 +22,7 @@ import {
 } from "@/lib/stackacres/barn";
 import { TEMPER_LINES, temperOf } from "@/lib/stackacres/herd-mind";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
+import type { StackAcresStock } from "@/lib/stackacres/catalogue";
 import { KIND_WORDS, STAGE_WORDS, isKeptAnimal, stageOf, type HerdBook } from "@/lib/stackacres/bloodlines";
 import { AnimalPage, Remembered, type AnimalPageProps } from "./animal-page";
 import { StackAcresIcon } from "./stackacres-icon";
@@ -116,6 +118,8 @@ interface StackAcresBarnPanelProps extends Pick<AnimalPageProps, "growDay" | "go
   today: string;
   busy: boolean;
   hasBarn: boolean;
+  /** Extra pen places bought, by kind. */
+  capacity: Partial<Record<StackAcresStock, number>>;
   onTend: (unitId: string) => void;
   onBuyCat: (() => void) | null;
   onBuyDog: (() => void) | null;
@@ -152,6 +156,7 @@ export function StackAcresBarnPanel({
   today,
   busy,
   hasBarn,
+  capacity,
   onTend,
   onBuyCat,
   onBuyDog,
@@ -221,6 +226,7 @@ export function StackAcresBarnPanel({
         {open && book ? (
           <AnimalPage
             key={open.id} unit={open} book={book} units={units} growDay={growDay} today={today} gold={gold} busy={busy}
+            penFull={units.filter((unit) => unit.stock === open.stock).length >= animalRoom(capacity[open.stock] ?? 0, hasBarn)}
             onName={onName} onPair={onPair} onWelcome={onWelcome} onGoodbye={(id) => { setOpenId(null); onGoodbye(id); }} onBack={() => setOpenId(null)}
           />
         ) : (<>

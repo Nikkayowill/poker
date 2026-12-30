@@ -314,6 +314,8 @@ export interface MatchWhen {
   readonly growDay: number;
   /** Whether each has had the player's time today. */
   readonly tended: (unitId: string) => boolean;
+  /** Whether it goes back with its batch. A rented one has no life here and no young to leave behind. */
+  readonly rented: (unitId: string) => boolean;
   /** For messages: what each is called. */
   readonly nameOf: (record: HerdRecord) => string;
 }
@@ -322,6 +324,7 @@ export interface MatchWhen {
 export function soloProblem(a: HerdRecord, when: MatchWhen): string | null {
   if (!isKeptAnimal(a.stock)) return "Hogs and steers are raised for the sale barn.";
   const name = when.nameOf(a);
+  if (when.rented(a.unitId)) return `${name} is rented, so it can't have young.`;
   const stage = stageOf(a, when.days);
   if (stage === "young") return `${name} is still growing up.`;
   if (stage !== "prime") return `${name} is past having young.`;

@@ -3167,6 +3167,7 @@ function StackAcresFarmScreen({
           today={barnToday}
           busy={["care", "pair-animals", "welcome-young", "retire"].some(pendingByPrefix)}
           hasBarn={hasBarn}
+          capacity={capacity}
           onTend={onTendAnimal}
           onBuyCat={onHomesteadMap && !ownsCat ? () => { ask({ action: "buy-cat" }); } : null}
           catPurchaseDisabled={isPending("buy-cat")}

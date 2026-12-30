@@ -26,6 +26,8 @@ export interface AnimalPageProps {
   today: string;
   gold: number;
   busy: boolean;
+  /** No free place in the pen for one of its kind, so a young one would have to wait. */
+  penFull: boolean;
   onName: (unitId: string, name: string) => void;
   onPair: (unitId: string, withId: string) => void;
   onWelcome: (unitId: string) => void;
@@ -33,12 +35,14 @@ export interface AnimalPageProps {
   onBack: () => void;
 }
 
-export function AnimalPage({ unit, book, units, growDay, today, gold, busy, onName, onPair, onWelcome, onGoodbye, onBack }: AnimalPageProps) {
+export function AnimalPage({ unit, book, units, growDay, today, gold, busy, penFull, onName, onPair, onWelcome, onGoodbye, onBack }: AnimalPageProps) {
   const [naming, setNaming] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const record = book.animals.find((animal) => animal.unitId === unit.id);
   const name = unitName(unit);
   const kind = isKeptAnimal(unit.stock) ? unit.stock : null;
+  // A rented one has a page only for its name. A young one already on the way still has to be met.
+  const lives = kind !== null && record !== undefined && (unit.permanent || record.expecting !== null);
 
   return (
     <article className="sa-animal">
@@ -58,13 +62,13 @@ export function AnimalPage({ unit, book, units, growDay, today, gold, busy, onNa
           </h3>
         )}
       </header>
-      {record && kind && (
+      {lives && record && (
         <>
           <Life record={record} days={book.days} />
           <Blood record={record} />
           <Family record={record} book={book} units={units} />
           <Match
-            record={record} book={book} units={units} growDay={growDay} today={today} gold={gold} busy={busy}
+            record={record} book={book} units={units} growDay={growDay} today={today} gold={gold} busy={busy} penFull={penFull}
             onPair={(withId) => onPair(unit.id, withId)} onWelcome={() => onWelcome(unit.id)}
           />
           {stageOf(record, book.days) === "resting" && (
@@ -83,7 +87,7 @@ export function AnimalPage({ unit, book, units, growDay, today, gold, busy, onNa
           )}
         </>
       )}
-      {!record && <p className="sa-animal-part">Hogs, steers and rented animals go with their batch, so they have no page in the herd book. A name still sticks while they&apos;re here.</p>}
+      {!lives && <p className="sa-animal-part">Hogs, steers and rented animals go with their batch, so they have no page in the herd book. A name still sticks while they&apos;re here.</p>}
     </article>
   );
 }
@@ -171,8 +175,8 @@ function Family({ record, book, units }: { record: HerdRecord; book: HerdBook; u
   );
 }
 
-function Match({ record, book, units, growDay, today, gold, busy, onPair, onWelcome }: {
-  record: HerdRecord; book: HerdBook; units: readonly StackAcresUnitSnapshot[]; growDay: number; today: string; gold: number; busy: boolean;
+function Match({ record, book, units, growDay, today, gold, busy, penFull, onPair, onWelcome }: {
+  record: HerdRecord; book: HerdBook; units: readonly StackAcresUnitSnapshot[]; growDay: number; today: string; gold: number; busy: boolean; penFull: boolean;
   onPair: (withId: string) => void; onWelcome: () => void;
 }) {
   const [chosen, setChosen] = useState<string | null>(null);
@@ -182,19 +186,20 @@ function Match({ record, book, units, growDay, today, gold, busy, onPair, onWelc
   const when: MatchWhen = {
     days: book.days, growDay, nameOf: (animal) => nameOf(animal.unitId),
     tended: (id) => units.find((unit) => unit.id === id)?.caredOn === today,
+    rented: (id) => units.find((unit) => unit.id === id)?.permanent !== true,
   };
   if (record.expecting) {
     const left = record.expecting.dueOn - book.days;
     return (
       <section className="sa-animal-part">
         <h4>{left > 0 ? "Expecting" : `A ${words.young} is here!`}</h4>
-        <p>With {nameOf(record.expecting.withId)}. {left > 0 ? `The ${words.young} comes in ${left} farm ${left === 1 ? "day" : "days"}.` : "It needs a place in the pen."}</p>
+        <p>With {nameOf(record.expecting.withId)}. {left > 0 ? `The ${words.young} comes in ${left} farm ${left === 1 ? "day" : "days"}.` : "It needs a place in the pen."}{penFull && " The pen is full, so make a space. Nothing is lost by waiting."}</p>
         {left <= 0 && <button type="button" className="sa-cta" disabled={busy} onClick={onWelcome}>Meet the {words.young}</button>}
       </section>
     );
   }
   const alone = soloProblem(record, when);
-  const others = book.animals.filter((animal) => animal.stock === record.stock && animal.unitId !== record.unitId);
+  const others = book.animals.filter((animal) => animal.stock === record.stock && animal.unitId !== record.unitId && !when.rented(animal.unitId));
   const price = pairingPrice(record.stock);
   const partner = others.find((animal) => animal.unitId === chosen);
   return (
@@ -217,6 +222,7 @@ function Match({ record, book, units, growDay, today, gold, busy, onPair, onWelc
           </ul>
           {partner && (
             <>
+              {penFull && <p>The pen is full. The {words.young} will wait until you make a space.</p>}
               <p>Each trait follows one parent, with about a {Math.round(betterChance(record.traits, partner.traits, false) * 100)}% chance to come out better.</p>
               <button type="button" className="sa-cta" disabled={busy || gold < price} onClick={() => onPair(partner.unitId)}>
                 Pair them, {price.toLocaleString()} Gold

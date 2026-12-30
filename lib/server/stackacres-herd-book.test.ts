@@ -225,3 +225,34 @@ it("writes in everyone who has turned up on the back of any action", async () =>
   expect(herd?.lastDay).toBe(growDayAt(AUTUMN.getTime(), 0));
   expect(herd?.animals.map((animal) => animal.unitId)).toEqual(units.map((unit) => unit.id));
 });
+
+describe("rented animals", () => {
+  const rented = (id: string) =>
+    createStackAcresUnit(id, {
+      stock: "pig", stake: 170, yieldQuantity: 4, startedAt: AUTUMN, readyAt: new Date(AUTUMN.getTime() + 60_000), lastFedAt: AUTUMN, lastWateredAt: null, permanent: false,
+    });
+
+  it("can't have young, so a rental never turns into a bought animal", async () => {
+    const { token, id, gold } = await farm();
+    const [a, b] = [await rented(id), await rented(id)];
+    for (const unit of [a, b]) {
+      await nameStackAcresAnimalFor(token, { unitId: unit.id, name: "Loan" }, AUTUMN);
+      await careForStackAcresAnimal(token, unit.id, AUTUMN);
+    }
+    const before = await gold();
+    await expect(pairStackAcresAnimalsFor(token, { unitId: a.id, withId: b.id }, AUTUMN)).rejects.toThrow(/rented/);
+    expect(await gold()).toBe(before);
+    const [owned] = await sheep(id, 1);
+    await careForStackAcresAnimal(token, owned.id, AUTUMN);
+    await expect(pairStackAcresAnimalsFor(token, { unitId: owned.id, withId: a.id }, AUTUMN)).rejects.toThrow(/rented/);
+  });
+
+  it("keeps its name but never grows old, which would leave it in the pen for good", async () => {
+    const { token, id } = await farm();
+    const unit = await rented(id);
+    await nameStackAcresAnimalFor(token, { unitId: unit.id, name: "Loan" }, AUTUMN);
+    __ageStackAcresHerdForTest(id, lifeSpan("pig", 5));
+    const view = await readStackAcres(token, AUTUMN);
+    expect(view.units.find((u) => u.id === unit.id)?.life).toEqual({ name: "Loan", idle: null, grown: 1, bonus: 0, coat: "plain" });
+  });
+});

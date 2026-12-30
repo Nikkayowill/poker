@@ -199,7 +199,13 @@ export async function pairStackAcresAnimalsFor(
   }
   const rowOf = new Map(rows.map((row) => [row.id, row]));
   const nameOf = (record: HerdRecord) => record.name ?? unitName({ id: record.unitId, stock: rowOf.get(record.unitId)!.stock });
-  const problem = matchProblem(a, b, { days: herd.days, growDay, tended: (id) => rowOf.get(id)?.caredOn === today, nameOf });
+  const problem = matchProblem(a, b, {
+    days: herd.days,
+    growDay,
+    tended: (id) => rowOf.get(id)?.caredOn === today,
+    rented: (id) => !rowOf.get(id)?.permanent,
+    nameOf,
+  });
   if (problem) throw new StackAcresRequestError(problem, 409, { round: await snapshots(profile.id, now) });
 
   const price = pairingPrice(a.stock);

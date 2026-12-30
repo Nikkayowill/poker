@@ -14,7 +14,7 @@ const record = (over: Partial<HerdRecord> = {}): HerdRecord => ({
 });
 /** An autumn day, when sheep pair up. */
 const AUTUMN = 28;
-const when = (over: Partial<MatchWhen> = {}): MatchWhen => ({ days: 60, growDay: AUTUMN, tended: () => true, nameOf: (r) => r.name ?? r.unitId, ...over });
+const when = (over: Partial<MatchWhen> = {}): MatchWhen => ({ days: 60, growDay: AUTUMN, tended: () => true, rented: () => false, nameOf: (r) => r.name ?? r.unitId, ...over });
 
 describe("names", () => {
   it("keeps an ordinary name and tidies its spaces", () => {

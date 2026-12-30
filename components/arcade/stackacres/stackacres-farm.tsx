@@ -269,7 +269,7 @@ import { stackacresStockNoun } from "@/lib/stackacres/catalogue";
 import { herdAwayLine } from "@/lib/stackacres/herd-risk";
 import { unitName } from "@/lib/stackacres/barn";
 import { calendar, regions } from "@/lib/stackacres/regional";
-import { skyKey, skyOf } from "@/lib/stackacres-td/sky";
+import { skyKey, skyOf, sunHour } from "@/lib/stackacres-td/sky";
 import { SKY_WORDS, SkyIcon } from "./sky-icon";
 import type { GroceryView } from "@/lib/stackacres/grocery";
 import type { Venue } from "@/lib/stackacres/restaurant-menu";
@@ -2507,7 +2507,7 @@ function StackAcresFarmScreen({
         </div>
         <div className="sa-hud">
           <button type="button" className="sa-clock" popoverTarget="sa-forecast" title={`${SKY_WORDS[todaySky]} today. Farm time and regional forecast`}>
-            <SkyIcon sky={todaySky} night={isNightHour(clockHour)} />
+            <SkyIcon sky={todaySky} night={isNightHour(sunHour(clockHour, calendar(growDay).season))} />
             <strong>{clockLabel(clockHour)}</strong>
           </button>
           <section popover="auto" id="sa-forecast" className="sa-forecast" aria-label="Regional forecast">

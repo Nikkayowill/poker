@@ -31,7 +31,7 @@ unit snapshots the map draws, so the panel and the world cannot disagree.
 **Moods.** Presentation only. Nothing reads a mood to decide anything, which is why it is allowed to
 be softer than the status and to mention the streak.
 
-**The Feed Silo** also runs once when the player comes back to hungry animals (`run-silo`), so meals owed while they were away are served first. It does not run before a meal by hand, which may be a bonus crop.
+**The Feed Silo** also runs once when the player comes back to hungry animals (`run-silo`), so meals owed while they were away are served first. It also runs as it is built, for animals already hungry then; they lose the time spent hungry before it, as they would by hand. It does not run before a meal by hand, which may be a bonus crop.
 
 **The daily tend.** One per animal per UTC day (`stackacresExchangeDay`, the boundary devotion,
 friendship and the Feed Silo already share). It moves no clock at all — not `ready_at`, not

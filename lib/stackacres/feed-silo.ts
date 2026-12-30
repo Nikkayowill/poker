@@ -1,5 +1,6 @@
 /**
  * The Feed Silo feeds a hungry animal from the barn as of the moment it went hungry, so its clock loses no time.
+ * One already hungry when the Silo was built is fed as of the build, and loses the time before it as by hand.
  * The server runs it only inside a write, and off the stored row, not `effectiveStackAcresCycle`.
  */
 
@@ -14,7 +15,7 @@ import {
   type ShelfFeedItem,
 } from "./feeding";
 import type { StackAcresInventory } from "./inventory";
-import { hungerWindowMs } from "./units";
+import { effectiveStackAcresCycle, hungerWindowMs } from "./units";
 
 /** Kept in step by hand with the `homestead_machines_auto_feeds_check` constraint. */
 export const FEED_SILO_DAILY_FEEDS = 48;
@@ -41,6 +42,7 @@ export interface SiloUnit {
   stock: StackAcresStock;
   status: string;
   lastFedAt: string | null;
+  startedAt: string;
   readyAt: string;
 }
 
@@ -48,6 +50,8 @@ interface SiloFeeding {
   unitId: string;
   sources: ServingSource[];
   fedAts: string[];
+  /** Only for an animal hungry before the Silo was built. `startedAt` is null unless spoiled cycles were skipped. */
+  clock?: { startedAt: string | null; readyAt: string };
 }
 
 interface SiloPlan {
@@ -71,6 +75,7 @@ interface PlanState {
   lastFedMs: number;
   sources: ServingSource[];
   fedAts: string[];
+  clock?: SiloFeeding["clock"];
   stopped: boolean;
 }
 
@@ -101,7 +106,19 @@ export function planSiloFeeding(
     const lastFedMs = Date.parse(unit.lastFedAt);
     const readyMs = Date.parse(unit.readyAt);
     if (!Number.isFinite(lastFedMs) || !Number.isFinite(readyMs)) continue;
-    states.push({ unit, hungerMs, readyMs, lastFedMs, sources: [], fedAts: [], stopped: false });
+    const state: PlanState = { unit, hungerMs, readyMs, lastFedMs, sources: [], fedAts: [], stopped: false };
+    if (lastFedMs + hungerMs < builtMs) {
+      const cycle = effectiveStackAcresCycle(unit, builtAt, comfort);
+      const cycleFedMs = Date.parse(cycle.lastFedAt ?? unit.lastFedAt);
+      const starvedMs = Math.max(0, builtMs - (cycleFedMs + hungerMs));
+      state.lastFedMs = cycleFedMs + starvedMs;
+      state.readyMs = Date.parse(cycle.readyAt) + starvedMs;
+      state.clock = {
+        startedAt: cycle.startedAt === unit.startedAt ? null : cycle.startedAt,
+        readyAt: new Date(state.readyMs).toISOString(),
+      };
+    }
+    states.push(state);
   }
 
   let servings = 0;
@@ -119,11 +136,6 @@ export function planSiloFeeding(
       }
     }
     if (!next) break;
-    if (nextMs < builtMs) {
-      next.stopped = true;
-      continue;
-    }
-
     const needsBedding = requiresBedding(next.unit.stock);
     if (needsBedding && beddingLeft === 0) {
       next.stopped = true;
@@ -154,7 +166,7 @@ export function planSiloFeeding(
   return {
     feedings: states
       .filter((state) => state.sources.length > 0)
-      .map((state) => ({ unitId: state.unit.id, sources: state.sources, fedAts: state.fedAts })),
+      .map((state) => ({ unitId: state.unit.id, sources: state.sources, fedAts: state.fedAts, ...(state.clock ? { clock: state.clock } : {}) })),
     servings,
     shelfUsed,
     feedUsed: Math.max(0, feed) - feedLeft,

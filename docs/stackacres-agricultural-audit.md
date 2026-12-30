@@ -56,6 +56,7 @@ What holds it back:
 | Seed stall did not say which crops need water, and told wheat growers to water | Wrong advice | Stated per crop |
 | Barn sheet did not show feed, Straw, pen room, rentals or why a hungry animal could not eat | Guesswork | Shown |
 | Two animals could arrive with the same name | Two hens both called Clover | A new one takes a name nobody here has |
+| A new Feed Silo skipped animals that were already hungry | It looked broken until each was fed once by hand | Fed from the player's stores as it is built, losing the hungry time as by hand (Kayo, 2026-12-30) |
 
 No price, yield, rate or timer changed. The [expansion](stackacres-agricultural-expansion.md) adds one migration.
 
@@ -82,7 +83,6 @@ can still be welcomed, since the pairing was paid for.
 | Rain on days the farm was closed is not credited | Kayo | Design choice |
 | Permanent crops keep the grow time they were bought with | Economy | |
 | Feed Grinder starts flour from 3 Wheat on any Collect | Kayo | Deliberate and tested, with no setting; it can take wheat meant for hens |
-| An animal already hungry when a Feed Silo is built is skipped until it is fed once by hand | Kayo | Deliberate and tested, but nothing tells the player. Seen in the browser |
 | Since #1050 a farm with no Log Shelter must build the Workshop (500 Gold, 24 Wood, 12 Stone) to reach its machines | Kayo | Merged while this was in progress; please confirm it is intended. Not tried in play |
 | Buildings and yard pieces can still be set down on an animal's square; the animal steps out | Buildings | |
 | Grandparent and grandchild may pair | Kayo | Only parent/child and siblings are barred |

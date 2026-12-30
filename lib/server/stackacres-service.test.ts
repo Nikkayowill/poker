@@ -3769,6 +3769,23 @@ describe("Chapter 4a: feed crops and the first automation", () => {
     expect((await cattleOf(id))[0].readyAt).toBe(stocked.readyAt);
   });
 
+  it("feeds animals already hungry as it is built, with the same clock as a meal by hand", async () => {
+    const built = new Date(T0.getTime() + cattleHungerMs + 3 * HOUR);
+    const clocks: string[] = [];
+    for (const silo of [true, false]) {
+      const { token, id } = await funded();
+      await stockStackAcres(token, { stock: "cattle" }, T0);
+      await adjustStackAcresInventory(id, "cattle_feed", 2);
+      const [cow] = await cattleOf(id);
+      const view = silo ? await placeStackAcresMachine(token, "feed_silo", built) : await feedStackAcres(token, cow.id, built);
+      expect(unitOf(view, "cattle").state).toBe("working");
+      expect(view.inventory.cattle_feed).toBe(1);
+      const [fed] = await cattleOf(id);
+      clocks.push(`${fed.startedAt} ${fed.lastFedAt} ${fed.readyAt}`);
+    }
+    expect(clocks[0]).toBe(clocks[1]);
+  });
+
   it("leaves a meal by hand to the player, so the bonus crop can still be given", async () => {
     const { token, id } = await funded();
     await placeStackAcresMachine(token, "feed_silo", T0);

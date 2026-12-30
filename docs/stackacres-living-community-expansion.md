@@ -50,7 +50,7 @@ The first two matter most. Everything else is better once people can remember.
 
 ## B. Personal storylines
 
-**Built so far.** All eighteen who take gifts, four scenes each. A new one is a file in `lib/stackacres/talk/scenes` and a line in `lib/stackacres/story-chapters.ts`. All were written from or checked against Kayo's persona list. **They need playing and Kayo's ear.** Elsie's and Jonah's change where they spend the day. Still to build from this section: the same for the other sixteen, and any keepsake. What follows is the full plan.
+**Built so far.** All eighteen who take gifts, four scenes each. A new one is a file in `lib/stackacres/talk/scenes` and a line in `lib/stackacres/story-chapters.ts`. All were written from or checked against Kayo's persona list. **They need playing and Kayo's ear.** Four change the person's day: Elsie, Jonah, Pablo and Mateo. Still to build from this section: the same for the other fourteen, and any keepsake. What follows is the full plan.
 
 **What the player gets.** Four or five scenes per person that move their life forward, at friendship steps that already exist.
 

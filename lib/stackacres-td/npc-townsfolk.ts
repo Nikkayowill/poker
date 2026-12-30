@@ -133,11 +133,15 @@ const PEOPLE: Record<string, Person> = {
   maya: {
     speed: 42,
     day: [[6, "bakery"], [10, "table", ["stalls"], "crate"], [12.5, "bench"], [15, "bakery", ["grocery"]], [18, "cross"], [20, "home"]],
+    // He has given up the first bake, so he is in later, and out in the square at noon with his eyes open.
+    settled: { chapter: 4, day: [[7.5, "bakery"], [10, "table", ["stalls"], "crate"], [12, "cross", ["well"]], [13, "bench"], [15, "bakery", ["grocery"]], [18, "cross"], [20, "home"]] },
     temperament: { react: [220, 400], attention: [4500, 8000], fidget: [3000, 6500], chatty: 0.75, tempo: 1 },
   },
   pablo: {
     speed: 40,
     day: [[7, "road"], [10, "tailor", ["board"], "crate"], [12.5, "inn"], [14.5, "southbank", ["green"]], [17, "bench", ["cross"]], [19.5, "inn"], [22, "home"]],
+    // Gemma's deliveries, run to a schedule: a crate on every leg of the round.
+    settled: { chapter: 4, day: [[7, "road"], [9.5, "tailor", undefined, "crate"], [11, "stalls", undefined, "crate"], [12.5, "inn"], [14, "tailor", undefined, "crate"], [15.5, "grocery", undefined, "crate"], [17, "bench", ["cross"]], [19.5, "inn"], [22, "home"]] },
     temperament: { react: [260, 480], attention: [3000, 5500], fidget: [3500, 7500], chatty: 0.5, tempo: 1 },
   },
   quinn: {

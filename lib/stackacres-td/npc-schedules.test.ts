@@ -217,6 +217,27 @@ describe("the townsfolk's routines", () => {
     expect(stepsFor(routine, 2, false, undefined, 3).some((step) => step.station === "jonah-farm")).toBe(false);
   });
 
+  it("walks everyone whose story has changed their day through the new one, ending where they always sleep", () => {
+    const changed = Object.entries(NPC_ROUTINES).filter(([, routine]) => routine.settled);
+    expect(changed.map(([name]) => name).sort()).toEqual(["elsie", "jonah", "maya", "pablo"]);
+    for (const [name, routine] of changed) {
+      const plan = planDay(routine, OWN.get(name)!, areas, STACKACRES_HOUR_MS, daySeed(name, 2), 2, false, undefined, routine.settled!.chapter);
+      let previous = poseAt(plan, 0);
+      for (let s = 0; s < 24 * 3600; s += 20) {
+        const pose = poseAt(plan, s / 3600);
+        const when = `${name} in ${pose.area} at ${(s / 3600).toFixed(3)}h`;
+        if (pose.area === previous.area) expect(Math.hypot(pose.x - previous.x, pose.y - previous.y), when).toBeLessThanOrEqual((routine.speed * 1.2 * 20 * 3_600_000) / STACKACRES_HOUR_MS + 0.5);
+        expect([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => openAt(pose.area, pose.x + dx, pose.y + dy)), when).toBe(true);
+        previous = pose;
+      }
+      const last = (steps: readonly { hour: number; station: string }[]) => [...steps].sort((x, y) => x.hour - y.hour).at(-1)!.station;
+      expect(last(routine.settled!.steps), name).toBe(last(routine.steps));
+    }
+    // Pablo carries on more of his round than he did.
+    const carries = (steps: readonly { carry?: string }[]) => steps.filter((step) => step.carry).length;
+    expect(carries(NPC_ROUTINES.pablo.settled!.steps)).toBeGreaterThan(carries(NPC_ROUTINES.pablo.steps));
+  });
+
   it("ends every weekday variant at the station the everyday routine ends at", () => {
     const last = (steps: readonly { hour: number; station: string }[]) => [...steps].sort((a, b) => a.hour - b.hour).at(-1)!.station;
     for (const [name, routine] of Object.entries(NPC_ROUTINES)) {

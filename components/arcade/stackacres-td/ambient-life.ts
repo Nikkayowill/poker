@@ -10,9 +10,11 @@ import {
   fireflyAlpha,
   fishFrame,
   leafFall,
+  mistAt,
   nearbyTile,
   tileId,
   type Tile,
+  wispAlpha,
 } from "@/lib/stackacres-td/ambient";
 import { footClear, wildlifeStep, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import { gustAt } from "@/lib/stackacres-td/wind";
@@ -41,6 +43,15 @@ const BUTTERFLY_FRAMES = 4;
 const BIRD_FRAMES = 6;
 const LEAF_FRAMES = 15;
 const MAX_LEAVES = 6;
+const MIST = "mist-wisp";
+const MIST_WISPS = 9;
+const MIST_W = 72;
+const MIST_H = 14;
+const MIST_ALPHA = 0.5;
+/** With no water in view a wisp looks again this soon, and does not lie out a whole life somewhere unseen. */
+const MIST_RETRY_MS = 600;
+const MIST_DRIFT = 5;
+const MIST_LIFE_MS = [9_000, 15_000] as const;
 /** The fish shadows in the water: how big, and how many swim together. */
 const SHOALS = [
   { size: 0.55, count: 3 },
@@ -96,6 +107,7 @@ export class AmbientLife {
   private nextLeaf = 0;
   private shoals: { swimmer: Wanderer; dx: number; dy: number }[][] = [];
   private wildlife: Wildlife[] = [];
+  private mist: { image: Phaser.GameObjects.Image; x: number; y: number; born: number; life: number }[] = [];
   private wildlifeShown = true;
   private lastTime = 0;
 
@@ -118,6 +130,7 @@ export class AmbientLife {
     this.shoals = [];
     this.leaves = [];
     this.wildlife = [];
+    this.mist = [];
   }
 
   /** The passing animals keep out of the way of a hunt, so the band is the only one about. */
@@ -137,6 +150,7 @@ export class AmbientLife {
     this.updateFish(time, active.has("fish"));
     this.updateShoals(time, delta, !reducedMotion, view);
     this.updateLeaves(time, active.has("leaves"), view);
+    this.updateMist(time, delta, reducedMotion ? 0 : mistAt(hour, rainy), view);
     if (field) this.updateWildlife(time, delta, reducedMotion, field);
   }
 
@@ -311,6 +325,59 @@ export class AmbientLife {
       f.image.setAlpha(fireflyAlpha(time + f.seed * 1000, f.on, f.off));
       this.place(f.image, f.x, f.y + Math.round(Math.sin(time / 700 + f.seed) * 2) - 8);
     }
+  }
+
+  /** Wisps lying on the pond at first light. Each swells and thins where it is, then starts again somewhere in view. */
+  private updateMist(time: number, delta: number, thick: number, view: Phaser.Geom.Rectangle): void {
+    if (thick <= 0 || this.pondTiles.length === 0) {
+      for (const wisp of this.mist) wisp.image.setVisible(false);
+      return;
+    }
+    if (this.mist.length === 0) {
+      this.ensureMistTexture();
+      for (let i = 0; i < MIST_WISPS; i++) {
+        const image = this.keep(this.scene.add.image(0, 0, MIST).setAlpha(0));
+        // Spread through their lives, so they do not all swell together.
+        this.mist.push({ image, x: 0, y: 0, born: time - 1, life: (i + 1) / (MIST_WISPS + 1) });
+      }
+    }
+    for (const wisp of this.mist) {
+      if (time - wisp.born >= wisp.life) {
+        const fresh = wisp.life <= 1;
+        [wisp.x, wisp.y] = this.tileNear(this.pondTiles, view, false);
+        const seen = wisp.x >= view.x && wisp.x <= view.right && wisp.y >= view.y && wisp.y <= view.bottom;
+        wisp.life = seen ? between(MIST_LIFE_MS, Math.random) : MIST_RETRY_MS;
+        wisp.born = fresh && seen ? time - wisp.life * Math.random() : time;
+        wisp.image.setFlipX(Math.random() < 0.5).setDepth(wisp.y + TILE);
+      }
+      wisp.x += (MIST_DRIFT * delta) / 1000;
+      wisp.image
+        .setVisible(true)
+        .setPosition(Math.round(wisp.x), Math.round(wisp.y))
+        .setAlpha(MIST_ALPHA * thick * wispAlpha(time - wisp.born, wisp.life));
+    }
+  }
+
+  private ensureMistTexture(): void {
+    if (this.scene.textures.exists(MIST)) return;
+    const canvas = this.scene.textures.createCanvas(MIST, MIST_W, MIST_H);
+    if (!canvas) return;
+    const ctx = canvas.getContext();
+    const image = ctx.createImageData(MIST_W, MIST_H);
+    for (let y = 0; y < MIST_H; y += 1) {
+      for (let x = 0; x < MIST_W; x += 1) {
+        const far = Math.hypot((x + 0.5) / (MIST_W / 2) - 1, (y + 0.5) / (MIST_H / 2) - 1);
+        // Three flat bands, like the cloud shade: pixel art, not a blur.
+        const band = Math.ceil(Math.max(0, 1 - far) * 3) / 3;
+        const p = (y * MIST_W + x) * 4;
+        image.data[p] = 232;
+        image.data[p + 1] = 240;
+        image.data[p + 2] = 255;
+        image.data[p + 3] = Math.round(band * 255);
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+    canvas.refresh();
   }
 
   private updateBird(time: number, delta: number, on: boolean, view: Phaser.Geom.Rectangle): void {

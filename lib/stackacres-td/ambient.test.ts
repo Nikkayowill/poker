@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeCritters, MOTH_REACH, mothAt, mothsOut } from "./ambient";
+import { activeCritters, mistAt, MOTH_REACH, mothAt, mothsOut, wispAlpha } from "./ambient";
 
 describe("who is out", () => {
   it("sends everything with wings to cover in the rain, and leaves the fish rising", () => {
@@ -27,5 +27,23 @@ describe("moths at a lamp", () => {
     expect(mothsOut(1, false)).toBe(true);
     expect(mothsOut(0.4, false)).toBe(false);
     expect(mothsOut(1, true)).toBe(false);
+  });
+});
+
+describe("morning mist on the water", () => {
+  it("lies thickest at sunrise and is gone by day, by night and in the rain", () => {
+    expect(mistAt(6)).toBe(1);
+    expect(mistAt(4.75)).toBeGreaterThan(0);
+    expect(mistAt(4.75)).toBeLessThan(1);
+    expect(mistAt(7.5)).toBeLessThan(mistAt(7));
+    for (const hour of [0, 3, 8, 12, 18, 23]) expect(mistAt(hour)).toBe(0);
+    expect(mistAt(6, true)).toBe(0);
+  });
+
+  it("has each wisp swell and thin away, so none is seen to arrive", () => {
+    expect(wispAlpha(0, 10_000)).toBe(0);
+    expect(wispAlpha(10_000, 10_000)).toBe(0);
+    expect(wispAlpha(5_000, 10_000)).toBeCloseTo(1);
+    expect(wispAlpha(2_000, 10_000)).toBeLessThan(wispAlpha(4_000, 10_000));
   });
 });

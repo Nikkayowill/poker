@@ -86,3 +86,24 @@ export function mothAt(seed: number, timeMs: number): { dx: number; dy: number }
 export function mothsOut(lamps: number, rainy: boolean): boolean {
   return !rainy && lamps >= 0.7;
 }
+
+/**
+ * How thick the morning mist lies on the water, from none to 1: it gathers before first light, is thickest as the sun
+ * comes up and has burned off by breakfast. Rain beats it flat.
+ */
+export function mistAt(hour: number, rainy = false): number {
+  if (rainy) return 0;
+  const h = ((hour % 24) + 24) % 24;
+  if (h < MIST.gathers || h >= MIST.gone) return 0;
+  if (h < MIST.thick) return (h - MIST.gathers) / (MIST.thick - MIST.gathers);
+  if (h < MIST.lifts) return 1;
+  return 1 - (h - MIST.lifts) / (MIST.gone - MIST.lifts);
+}
+
+const MIST = { gathers: 4.25, thick: 5.25, lifts: 6.75, gone: 8 };
+
+/** One wisp's share of that through its own life, so it swells and thins away and is never seen to appear or jump. */
+export function wispAlpha(age: number, life: number): number {
+  if (age <= 0 || age >= life) return 0;
+  return Math.sin((Math.PI * age) / life);
+}

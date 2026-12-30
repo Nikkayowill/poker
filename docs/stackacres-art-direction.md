@@ -26,6 +26,8 @@ How the farm should look and move. Sources and export steps are in [the art pipe
 - Ambient motion is small, slow and out of step: seed phases from position, not one shared timer.
 - Pools are bounded and belong to the area. Rebuild on entry, destroy on exit.
 - Weather changes what is out: no butterflies, birds or fireflies in rain.
+- Soft shapes (mist, cloud shade, ground light) are stepped into flat bands. No smooth gradients.
+- Anything that appears fades in and out where it is. Nothing pops or jumps (`wispAlpha` in `ambient.ts`).
 - Nothing ambient takes input or competes with a tap target.
 
 ## Characters and animals

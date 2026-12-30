@@ -67,6 +67,7 @@ What holds it back:
 | Beans enriching a bed was told only by a faint green tint | A bonus few would find | Said as they are picked, with which crops it helps |
 | Six Greenhouse beds took up to 18 taps a round, each sowing waiting on the last | Tedious, and slowest on a poor connection | One tap waters, collects or sows every bed. The server counts beds and seed |
 | The farm fair gave a place and no reason, and old ribbons showed only on the animal that won them | 150 Gold spent blind | The page shows the judges' marks, the place it would take and what would raise it. Ribbons are listed by season, and Ray mentions a likely first or second as the season closes |
+| An animal at the end of its working life stopped giving without a word | Produce fell away and a place in the pen stayed taken | Its page counts the days left, Ray says when it rests, and warns a week ahead if none of its kind is younger |
 | Earl left a bed bare when its seed ran out, and never said | Empty beds while his wage went on | He says which seed is gone |
 | Feed Silo ran only inside another action | A returning player saw hungry animals the Silo owed | Runs once when the player comes back |
 | Enriched soil spent on a crop it could not speed up | The bonus was wasted on 1 and 2 day crops | Kept for a crop it helps |

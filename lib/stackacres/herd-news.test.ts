@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FARM_YEAR, LIVES, inSeason, type HerdBook, type HerdRecord } from "./bloodlines";
+import { FARM_YEAR, LIVES, inSeason, lifeSpan, stageOf, type HerdBook, type HerdRecord } from "./bloodlines";
 import { herdNews } from "./herd-news";
 import { fairSeasonOf } from "./stud-and-fair";
 import type { StackAcresUnitSnapshot } from "./units";
@@ -38,6 +38,23 @@ describe("news from the herd", () => {
     quiet([record("a"), record("b", { bornOn: DAYS })]);
     quiet([record("a"), record("b")], [flock[0], unit("b", "Bea", false)]);
     expect(herdNews(null, flock, autumn)).toEqual([]);
+  });
+
+  it("says when one stops giving, for a few days only", () => {
+    const span = lifeSpan("pig", 0);
+    const aged = (left: number) => record("a", { bornOn: DAYS - span + left });
+    const said = (animals: HerdRecord[], units = flock) => herdNews(book(animals), units, autumn + 7).find((news) => news.kind === "rest")?.line;
+    expect(stageOf(aged(0), DAYS)).toBe("resting");
+    expect(said([aged(0), record("b")])).toBe("Ada has earned a rest and won't give any more. Open Animals and tap Ada to keep it company or free its place.");
+    expect(said([aged(-2), record("b")])).toContain("earned a rest");
+    expect(said([aged(-3), record("b")])).toBeUndefined();
+    // Before then only a herd with nobody to follow on hears of it.
+    expect(said([aged(5)])).toBe("Ada has 5 days of work left, and you have no younger sheep. It's a good time to buy another sheep.");
+    expect(said([aged(1)])).toContain("has a day of work left");
+    expect(said([aged(8)])).toBeUndefined();
+    expect(said([aged(5), record("b")])).toBeUndefined();
+    expect(said([{ ...aged(5), expecting: { withId: "z", dueOn: DAYS + 20 } }])).toBeUndefined();
+    expect(said([aged(5), record("b", { stock: "hen" })])).toContain("5 days");
   });
 
   it("points out one worth showing as the fair closes, until its kind has stood", () => {

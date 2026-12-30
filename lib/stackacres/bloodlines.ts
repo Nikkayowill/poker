@@ -291,6 +291,11 @@ export function stageOf(record: Pick<HerdRecord, "stock" | "bornOn" | "traits">,
   return age >= span * (1 - OLD_AGE_SHARE) ? "old" : "prime";
 }
 
+/** Days on the farm before it stops giving: 0 or less once it has. */
+export function workingDaysLeft(record: Pick<HerdRecord, "stock" | "bornOn" | "traits">, days: number): number {
+  return isKeptAnimal(record.stock) ? lifeSpan(record.stock, record.traits.hardy) - ageOf(record, days) : Infinity;
+}
+
 /** How much of its full size it has reached, 0 at birth to 1 grown. */
 export function grownShare(record: Pick<HerdRecord, "stock" | "bornOn">, days: number): number {
   return isKeptAnimal(record.stock) ? Math.min(1, ageOf(record, days) / LIVES[record.stock].growDays) : 1;

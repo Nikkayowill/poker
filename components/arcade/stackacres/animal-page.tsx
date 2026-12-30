@@ -145,7 +145,7 @@ function Life({ record, days }: { record: HerdRecord; days: number }) {
       <p className="sa-animal-quiet">
         {stage === "young" && `Grown in ${LIVES[record.stock].growDays - age} farm days.`}
         {stage === "prime" && (left > 0 ? `About ${left} more ${seasonName(record.stock).toLowerCase()}${left === 1 ? "" : "s"} to have young in.` : "The last of its best days.")}
-        {stage === "old" && "Gives one less in every batch now."}
+        {stage === "old" && `Gives one less in every batch now, and rests in ${span - age} ${span - age === 1 ? "day" : "days"}.`}
         {" "}Only days you spend on the farm count.
       </p>
     </section>

@@ -72,7 +72,7 @@ const HOMES: Spot[] = [
 ];
 
 /** The chapter that ends everyone's story. */
-const LAST_CHAPTER = 4;
+export const LAST_CHAPTER = 4;
 
 type Plan = [hour: number, place: string, or?: string[], carry?: string];
 

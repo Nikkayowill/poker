@@ -3,7 +3,7 @@
 import { greenhousePoint, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import type { Temperament } from "./npc-mind";
 import type { Routine, Spot, Station } from "./npc-routine";
-import { TOWNSFOLK_ROUTINES, TOWNSFOLK_STATIONS, TOWNSFOLK_TEMPERAMENTS, withGatherings, withTownWeek } from "./npc-townsfolk";
+import { LAST_CHAPTER, TOWNSFOLK_ROUTINES, TOWNSFOLK_STATIONS, TOWNSFOLK_TEMPERAMENTS, withGatherings, withTownWeek } from "./npc-townsfolk";
 
 const spot = (x: number, y: number, facing: Spot["facing"], chore: Spot["chore"], ms: number, seat?: Spot["seat"]): Spot => ({ x, y, facing, chore, ms, ...(seat ? { seat } : {}) });
 
@@ -40,6 +40,7 @@ const FOUNDING_STATIONS: Record<string, Station> = {
   "ivy-rest": { area: "homestead", spots: [spot(470, 440, "down", "idle", 60_000)] },
 
   "pierre-market": { area: "city", spots: [spot(963, 728, "up", "idle", 9000), spot(1013, 728, "up", "idle", 9000)] },
+  "pierre-hall": { area: "city", spots: [spot(1099, 575, "up", "idle", 14_000), spot(1149, 575, "down", "idle", 9000)] },
   "pierre-bakery": { area: "city", spots: [spot(1741, 689, "up", "idle", 12_000)] },
   "ivy-market": { area: "city", spots: [spot(772, 590, "up", "idle", 9000), spot(738, 660, "left", "idle", 7000)] },
   "ivy-allotments": { area: "city", spots: [spot(926, 1128, "up", "idle", 9000), spot(852, 1128, "up", "idle", 9000)] },
@@ -154,9 +155,14 @@ function greenhouseStations(site: GreenhouseSite): Record<string, Station> {
   };
 }
 
+/** When Ray calls the animals in, once he has taught the farmer how. */
+export const RAY_CALLS_FROM = 18;
+
 const FOUNDING_ROUTINES: Record<string, Routine> = {
   ray: {
     speed: 34,
+    // He brings the animals in with his father's call before he sits down.
+    settled: { chapter: LAST_CHAPTER, from: RAY_CALLS_FROM, to: 20.5, steps: [{ hour: RAY_CALLS_FROM, station: "ray-hens" }, { hour: 19.5, station: "ray-porch" }] },
     steps: [
       { hour: 6, station: "ray-well" },
       { hour: 7, station: "ray-greenhouse" },
@@ -196,6 +202,8 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
   },
   pierre: {
     speed: 38,
+    // He cooks the midday meal for the people who stay in town.
+    settled: { chapter: LAST_CHAPTER, from: 10, to: 17, steps: [{ hour: 10, station: "pierre-hall" }, { hour: 14, station: "pierre-yard" }] },
     steps: [
       { hour: 7, station: "pierre-yard" },
       { hour: 12, station: "ray-porch" },
@@ -224,6 +232,8 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
   },
   ivy: {
     speed: 38,
+    // Her channel at the allotments held. She still goes and looks at it.
+    settled: { chapter: LAST_CHAPTER, from: 9.5, to: 12, steps: [{ hour: 9.5, station: "ivy-allotments" }] },
     steps: [
       { hour: 7, station: "ivy-greenhouse" },
       { hour: 12, station: "ray-berries" },

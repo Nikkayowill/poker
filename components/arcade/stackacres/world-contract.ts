@@ -322,6 +322,8 @@ export interface StackAcresWorldCallbacks {
   onTownBuyerTap: (buyer: TownBuyerId) => void;
   onMarketOwnerTap: () => void;
   onTownTalk: (talk: TownTalk) => void;
+  /** The gift card is open, so nobody else should call out over it. */
+  giving: () => boolean;
   onTownChoices: (open: TownTalkChoices | null) => void;
   onHomeTap?: (home: import("@/lib/stackacres/housing").CityHome) => void;
   onRevivalTap: (institution: InstitutionId) => void;

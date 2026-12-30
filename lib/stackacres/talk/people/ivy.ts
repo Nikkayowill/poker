@@ -10,6 +10,7 @@ export const IVY: Persona = {
     away: ["You're back! I've drawn three diagrams since you left.", "Hi! I nearly redesigned your whole irrigation while you were gone. Nearly."],
   },
   general: [
+    { say: "I walk down to the allotments every morning to look at my drain. It's just a ditch. It's the best ditch in the valley.", when: heard("ivy", 4) },
     { say: "I said no to the city. My professor sighed for a full minute. I timed it.", when: heard("ivy", 4) },
     "I fixed the coop hinge. You're welcome!",
     "Got a puzzle for me? Or a biscuit? Either works.",

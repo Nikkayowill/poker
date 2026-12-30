@@ -50,7 +50,7 @@ The first two matter most. Everything else is better once people can remember.
 
 ## B. Personal storylines
 
-**Built so far.** All eighteen who take gifts, four scenes each. A new one is a file in `lib/stackacres/talk/scenes` and a line in `lib/stackacres/story-chapters.ts`. All were written from or checked against Kayo's persona list. **They need playing and Kayo's ear.** All fifteen who live in town have their day changed by the last chapter. Still to build from this section: the same for Ray, Beara and Pierre, and any keepsake. What follows is the full plan.
+**Built so far.** All eighteen who take gifts, four scenes each. A new one is a file in `lib/stackacres/talk/scenes` and a line in `lib/stackacres/story-chapters.ts`. All were written from or checked against Kayo's persona list. **They need playing and Kayo's ear.** All eighteen have their day changed by the last chapter. Still to build from this section: any keepsake. What follows is the full plan.
 
 **What the player gets.** Four or five scenes per person that move their life forward, at friendship steps that already exist.
 
@@ -232,7 +232,6 @@ Each is worth having without the next. Kayo prefers fewer, larger pull requests,
 Each could be its own small pull request.
 
 - **Small talk remembered on the server.** Which everyday lines you have heard lives on the device. It needs a table of its own, since eleven neighbours and four shopkeepers are not in the friendship table.
-- **A changed day for Ray, Beara and Pierre,** who keep hand-written days on the farm.
 - **Two people arriving together on purpose.** Pairs meet where their days already cross.
 - **A sound for each repair stage.**
 - **Toy boats on river day,** and anything to do at a gathering beyond being welcomed.

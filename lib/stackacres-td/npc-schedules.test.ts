@@ -222,7 +222,7 @@ describe("the townsfolk's routines", () => {
 
   it("walks everyone whose story has changed their day through the new one, ending where they always sleep", () => {
     const changed = Object.entries(NPC_ROUTINES).filter(([, routine]) => routine.settled);
-    expect(changed.map(([name]) => name).sort()).toEqual(["ada", "bruno", "dev", "elsie", "gemma", "jonah", "kiko", "luis", "maya", "pablo", "quinn", "rhea", "uma", "vince", "yusuf"]);
+    expect(changed.map(([name]) => name).sort()).toEqual(["ada", "bruno", "dev", "elsie", "gemma", "ivy", "jonah", "kiko", "luis", "maya", "pablo", "pierre", "quinn", "ray", "rhea", "uma", "vince", "yusuf"]);
     for (const [name, routine] of changed) {
       const plan = planDay(routine, OWN.get(name)!, areas, STACKACRES_HOUR_MS, daySeed(name, 2), 2, false, undefined, routine.settled!.chapter);
       let previous = poseAt(plan, 0);

@@ -10,7 +10,8 @@ import { SCENES } from "@/lib/stackacres/talk/scenes";
 import { visitCall } from "@/lib/stackacres/talk/gifts";
 import { gatheringNow, type GatheringId } from "@/lib/stackacres/gatherings";
 import { DRESSING, dressedFor, dressingTiles, gatheringHeart } from "@/lib/stackacres-td/gathering-dressing";
-import { FARM_GATE } from "@/lib/stackacres-td/npc-townsfolk";
+import { FARM_GATE, LAST_CHAPTER } from "@/lib/stackacres-td/npc-townsfolk";
+import { RAY_CALLS_FROM } from "@/lib/stackacres-td/npc-schedules";
 import type { Reply } from "@/lib/stackacres/talk/types";
 import Phaser from "phaser";
 import { FRIEND_FROM } from "@/lib/stackacres/closeness";
@@ -266,6 +267,13 @@ import { ACTIONS, ANIMAL_ARMS_LENGTH, ANIMAL_REACH, ANIMAL_WAIT_MS, AREAS, AREA_
 
 /** How near the gate a visitor must be before they call, and how long before a sheet that failed to load is asked for again. */
 const GATE_REACH = 44;
+
+/** Ray's father's call: the yard he gives it from, how near he and the farmer must be, and how many animals answer. */
+const RAY_CALL = "Hooo-up... hooo-UP?";
+const RAY_CALL_SPOT = { x: 400, y: 470 };
+const RAY_CALL_REACH = 130;
+const RAY_HEARD_WITHIN = 420;
+const RAY_CALL_ANSWERS = 12;
 /** How near the middle of a gathering the farmer comes before they are welcomed, and how far the welcome spreads. */
 const GATHERING_JOIN_REACH = 72;
 const GATHERING_GREET_REACH = 150;
@@ -730,6 +738,7 @@ export class TopdownScene extends Phaser.Scene {
     this.updateTownChoices(time);
     this.drawArrivals(time);
     this.announceVisitor(time);
+    this.callAnimalsIn(time);
     if (this.areaName === "city" && time - this.dressCheckedAt > 1000) {
       this.dressCheckedAt = time;
       if (this.dressSquare()) this.applyGates();
@@ -5885,8 +5894,8 @@ export class TopdownScene extends Phaser.Scene {
     // The host calls the farmer in, so the host has to have got here.
     const there = this.npcSprites.get(host);
     if (!there?.sprite.visible || Math.hypot(there.sprite.x - heart.x, there.sprite.y - heart.y) > GATHERING_GREET_REACH) return;
+    if (!this.callOut(host, line, 3500 + line.length * 55)) return;
     this.welcomedOn = day;
-    this.callbacks.onTownTalk({ name: host, text: line, ms: 3500 + line.length * 55 });
     const near = [...this.npcSprites.entries()]
       .filter(([, node]) => node.sprite.visible)
       .map(([name, node]) => ({ name, far: Math.hypot(node.sprite.x - this.pos.x, node.sprite.y - this.pos.y) }))
@@ -5931,8 +5940,39 @@ export class TopdownScene extends Phaser.Scene {
     if (!sprite?.visible || Math.hypot(sprite.x - FARM_GATE.x, sprite.y - FARM_GATE.y) > GATE_REACH) return;
     const text = visitCall(name);
     if (!text) return;
-    this.visitorAnnouncedOn = day;
-    this.callbacks.onTownTalk({ name, text, ms: 4000 + text.length * 55 });
+    if (this.callOut(name, text, 4000 + text.length * 55)) this.visitorAnnouncedOn = day;
+  }
+
+  /** Somebody calls out to the farmer unasked. It waits while the farmer is talking to anyone: false, to try again. */
+  private callOut(name: string, text: string, ms: number): boolean {
+    if (this.choices.name !== null || this.callbacks.giving()) return false;
+    this.callbacks.onTownTalk({ name, text, ms });
+    return true;
+  }
+
+  private callCheckedAt = 0;
+  private calledInOn = -1;
+
+  /** Of an evening, once he has taught the farmer how, Ray calls the animals in and they look up, nearest first. */
+  private callAnimalsIn(time: number): void {
+    if (this.areaName !== "homestead" || time - this.callCheckedAt < 1000) return;
+    this.callCheckedAt = time;
+    const day = Math.floor(this.routineDay());
+    const hour = this.routineHour();
+    if (this.calledInOn === day || hour < RAY_CALLS_FROM || hour > RAY_CALLS_FROM + 1.5) return;
+    if (this.callbacks.storyChapters("ray") < LAST_CHAPTER) return;
+    const sprite = this.npcSprites.get("ray")?.sprite;
+    // He has to be out by the hens, and near enough to be heard.
+    if (!sprite?.visible || Math.hypot(sprite.x - RAY_CALL_SPOT.x, sprite.y - RAY_CALL_SPOT.y) > RAY_CALL_REACH) return;
+    if (Math.hypot(sprite.x - this.pos.x, sprite.y - this.pos.y) > RAY_HEARD_WITHIN) return;
+    if (!this.callOut("ray", RAY_CALL, 4500)) return;
+    this.calledInOn = day;
+    this.livestock.within(sprite).slice(0, RAY_CALL_ANSWERS).forEach((id, i) => {
+      this.time.delayedCall(700 + i * 220, () => {
+        if (this.areaName !== "homestead" || !this.livestock.hop(id)) return;
+        this.livestock.say(id, "love");
+      });
+    });
   }
 
   private isCloseTo(name: string): boolean {

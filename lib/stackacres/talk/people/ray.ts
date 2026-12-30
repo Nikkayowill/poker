@@ -9,6 +9,7 @@ export const RAY: Persona = {
     away: ["Been a few days. Farm noticed.", "Mm. Thought you'd got lost."],
   },
   general: [
+    { say: "I bring them in of an evening with the call. Six o'clock, by the hens. You're welcome to join in. The hens aren't fussed about talent.", when: heard("ray", 4) },
     "{born} was born on this ground. First in a long while. My father would have stood at the fence an hour.",
     "You named one {yours}. My father never named stock. I always did, behind his back.",
     { say: "Umar wrote down that the tenor was flat. Decent of him to admit it.", when: heard("uma", 4) },

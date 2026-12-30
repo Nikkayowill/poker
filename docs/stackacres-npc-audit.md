@@ -136,6 +136,8 @@ A gathering moves nobody on any other day. Building them turned up one bug worth
 
 **The town knows your farm.** Hank asks after an animal by its name. Ray notices one born on his old ground, and one you named yourself. Mabel and Winnie say a word for one you have lost. Jonah has heard how long your biggest fish was. Elsie's cat knows about yours, Vince approves of your dog, and Dev can tell your farming has come on. Fourteen people have lines like these, and the animals, ribbons and catches go in Umar's book. Every name and number is read from the save: a line that needs something the farm doesn't have is never said, and a test holds each one to that.
 
+**Nobody talks over a conversation.** A visitor's call, the gathering welcome and Ray's call wait until you have finished talking or giving a gift.
+
 **Customers mention what you sold.** Sell something at the general store or the grain elevator, and thirteen people may bring it up by name that farm day or the next: Mabel had it for supper, Gemma got to the wool first. Reloading the game clears it.
 
 **There is a People page.** The farm menu had nowhere to see a friendship. It now lists all eighteen, closest first: where they stand with you, how far to the next step, where to find them, the last thing you brought that they loved, and how much of their story is told. A dot on the tab says someone has more to tell you, and out in the world that person shows an exclamation mark when you walk up.
@@ -212,7 +214,7 @@ The totals add up every person over about 34 minutes of town time. Two other fix
 - **Ray, Beara and Pierre carry nothing.** Their sheets have no hands-out walk.
 - **A carried thing is not set down** where it was taken. It is simply no longer in their hands.
 - **A visitor stays by the gate.** They do not walk up to a crop or a building, because players can put those anywhere.
-- **A finished story changes the day of all fifteen who live in town.** Elsie works beside the bakery door, Jonah comes up to the farm of a morning, Ada helps with the children's class, Rhea looks in on the lad at the Market. It holds on market day, church day, at gatherings and in the rain, and beside whatever a repair changed. Ray, Beara and Pierre live on the farm, and theirs change what they say.
+- **A finished story changes the day of everyone who has one.** Elsie works beside the bakery door, Jonah comes up to the farm of a morning, Ada helps with the children's class, Rhea looks in on the lad at the Market. It holds on market day, church day, at gatherings and in the rain, and beside whatever a repair changed. On the farm, Ray calls the animals in by the hens at six and they look up, Beara walks down to see her drain, and Pierre cooks at the hall at noon. Those three keep their own fixed days on Sundays, market days and in the rain.
 - **Rain no longer undoes a repair.** Anyone who works market day used to get their first-day routine back whenever it rained, so Yusuf left the station you paid for.
 - **The eleven neighbours and four shopkeepers have no story.**
 - **Seventeen friendships have no keepsake.** That is a design decision for Kayo.

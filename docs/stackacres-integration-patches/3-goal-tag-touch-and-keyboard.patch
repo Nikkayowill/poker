@@ -1,9 +1,9 @@
 diff --git a/components/arcade/stackacres-td/desktop-controls.tsx b/components/arcade/stackacres-td/desktop-controls.tsx
-index eaafc3f5..e334a556 100644
+index cd60ea3f..94b1d403 100644
 --- a/components/arcade/stackacres-td/desktop-controls.tsx
 +++ b/components/arcade/stackacres-td/desktop-controls.tsx
-@@ -6,7 +6,7 @@ import { inputBlocked, watchUi } from "./input-blocked";
- import { actionForKey, BINDINGS_CHANGED, isShortcut, movementForKeys, readBindings, toolSlotForKey, zoomForKey } from "@/lib/stackacres-td/keyboard-controls";
+@@ -7,7 +7,7 @@ import { TYPED_IN, inputBlocked, watchUi } from "./input-blocked";
+ import { actionForKey, BINDINGS_CHANGED, isShortcut, movementForKeys, readBindings, hudKeyForKey, toolSlotForKey, zoomForKey } from "@/lib/stackacres-td/keyboard-controls";
  
  /** The keys round the map that a mouse clicks between strokes of farm work. */
 -const CLICK_KEYS = ".sa-kit-key, .sa-belt-slot, .sa-fullscreen-toggle";
@@ -24,51 +24,3 @@ index 19a44a58..9792df92 100644
  const SLOP_PX = 12;
  /** Long enough for a browser that does send the click to have sent it. */
  const CLICK_WAIT_MS = 80;
-diff --git a/tests/e2e/stackacres-desktop-controls.spec.ts b/tests/e2e/stackacres-desktop-controls.spec.ts
-index de8f8276..0f3e3e46 100644
---- a/tests/e2e/stackacres-desktop-controls.spec.ts
-+++ b/tests/e2e/stackacres-desktop-controls.spec.ts
-@@ -246,3 +246,14 @@ test("the mouse wheel zooms the map a whole step at a time, and the page stays p
-   await expect.poll(async () => (await position(page)).y).toBeGreaterThan(before.y + 8);
-   await page.keyboard.up("ArrowDown");
- });
-+
-+test("a clicked next-step tag does not keep the keyboard, so Space goes back to farming", async ({ context, page }) => {
-+  await page.setViewportSize({ width: 1440, height: 900 });
-+  await admitGuest(context);
-+  await page.addInitScript(() => localStorage.setItem("sa-ray-welcomed", "1"));
-+  await page.goto("/games/stackacres");
-+  await pickSaveOne(page);
-+  const tag = page.locator("[data-goal] button").first();
-+  await tag.click();
-+  await expect(tag).not.toBeFocused();
-+});
-diff --git a/tests/e2e/stackacres-mobile.spec.ts b/tests/e2e/stackacres-mobile.spec.ts
-index 19b5ca29..cb8f73c2 100644
---- a/tests/e2e/stackacres-mobile.spec.ts
-+++ b/tests/e2e/stackacres-mobile.spec.ts
-@@ -141,6 +141,24 @@ test("a second finger presses a key, and a screen that comes up takes the stick
-   await context.close();
- });
- 
-+test("a second finger opens and shuts the next-step tag while the farmer walks", async ({ browser }) => {
-+  const context = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true });
-+  const page = await openPhoneFarm(context);
-+  // A new farm shows the tag once its first-days list has loaded.
-+  const tag = page.getByTestId("farm-goal").getByRole("button", { name: /^Next:/ });
-+  await expect(tag).toBeVisible();
-+  // Shut it first: the note folds away by itself in time, but only a press opens it.
-+  if ((await tag.getAttribute("aria-expanded")) === "true") await tag.tap();
-+  await expect(tag).toHaveAttribute("aria-expanded", "false");
-+  const { hand, thumb } = await pushStick(page);
-+  const other = { id: 2, ...(await middleOf(page, '[data-testid="farm-goal"] > button')) };
-+  await hand.send("touchStart", [thumb, other]);
-+  await hand.send("touchEnd", [other]);
-+  await expect(tag).toHaveAttribute("aria-expanded", "true", { timeout: 3_000 });
-+  await hand.send("touchEnd", []);
-+  await context.close();
-+});
-+
- test("turning the phone under a held stick stops him, and the farm comes back the right size", async ({ browser }) => {
-   const context = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true });
-   const page = await openPhoneFarm(context);

@@ -266,3 +266,6 @@ Rented animals no longer breed or age, the herd stays inside fences, the Feed Si
 patches are in the [integration review](stackacres-integration-review.md), the order in the
 [release plan](stackacres-release-plan.md). Nothing was merged or deployed. Owner decisions are still open there, and the
 review covers only the heads it lists.
+
+Three fixes to `main` came out of it, each with a test: stopped music no longer starts when its download finishes,
+deleting a farm clears its browser storage, and a fish landed before a failed read can't be landed again.

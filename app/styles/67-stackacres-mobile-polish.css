@@ -73,7 +73,7 @@
   touch-action: pan-x pan-y;
 }
 
-/* The stick moved to the right thumb (use-handedness.ts): the keys, and what opens from them, cross to the left. */
+/* The stick moved to the right thumb (use-stick-side.ts): the keys, and what opens from them, cross to the left. */
 [data-sa-input="touch"][data-sa-stick="right"] .sa-shell .sa-joystick { left: auto; right: var(--hud-right); }
 [data-sa-input="touch"][data-sa-stick="right"] .sa-shell .sa-use-key { right: auto; left: var(--hud-left); }
 [data-sa-input="touch"][data-sa-stick="right"] .sa-shell .sa-kit-key { right: auto; left: calc(var(--hud-left) + var(--kit-key) + 8px); }

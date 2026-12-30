@@ -26,7 +26,7 @@ import { StackAcresUseKey } from "./use-key";
 import { StackAcresIcon } from "../stackacres/stackacres-icon";
 import { useInputMode } from "./use-input-mode";
 import { useSecondFingerTap } from "./use-second-finger-tap";
-import { useStickSideOnPage } from "./use-handedness";
+import { useStickSideOnPage } from "./use-stick-side";
 import { cityResolution } from "./city-view";
 import type { TopdownScene } from "./scene";
 

@@ -157,6 +157,22 @@ The price was lowered to 1,000 Gold afterwards, with Kayo's approval. The figure
 
 That trip also showed the "Sell all" key squeezed to 36 pixels, caused by this branch's own fix to Cora's Buy key. Both keys now fit at 667, 844 and 1366 pixels wide.
 
+**From the first loaf to the first stew.** The tag used to vanish with the first Bread, in the middle of day five, with the Flour unsold and days of saving ahead. It now stays until the first stew, which Ray asks for next. The steps are the ones it already had: pay, beds, town, the day's job, bare beds, fishing, then the pot, its seed and the bowl. Hiding the list still hides it.
+
+A script then did only what the tag said, from day four on, through the game's own actions, with the farm page reopened before each step. The farm had ten beds and the two daily jobs were already paid.
+
+| Farm day | What the tag led to | Gold |
+|---|---|---|
+| 4 | Carrots, bare beds, fishing | 309 |
+| 5 | Wheat, the first Bread by mid-morning, spare Wheat sold for 94, fishing | 399 |
+| 6 | Carrots and two afternoons of fish sold | 792 |
+| 7 | Carrots sold, fishing | 888 |
+| 8 | Fish sold for 307, the Stew Pot at 9:10 AM, Potato and Onion planted | 189 |
+| 11 | The first stew at 7:20 AM | 787 |
+
+- The pot came four farm days after day four, which fits the 3.8 estimated for a steady player at 1,000 Gold. The script landed every fish and fished until worn out, some days past 6 PM, so most players will be slower. Day six was lost to a mistake in the script, which never refilled its watering can.
+- Faults it found, all fixed: the load for town left out the fish (it said 93 Gold and paid 399), Cora needed two trips on the day of the pot, nothing said to keep Carrots back for the stew, and each new bed of Carrots put the promised morning back. The last three fixes are covered by unit tests, not by a second run.
+
 ## Checks
 
 - More than 5,360 unit tests, the save, access and payment tests (`pnpm test:acres`), the 17 save-integrity browser tests, type check, lint and production build all pass.
@@ -169,7 +185,7 @@ That trip also showed the "Sell all" key squeezed to 36 pixels, caused by this b
 
 - Everything above was tested by emulation and scripts. Nobody has yet shown that it is fun or clear.
 - A phone held upright still gets "Turn your phone sideways", by design.
-- The tag covers the first days only. After the first loaf the farm menu is the guide.
+- The tag ends with the first stew. After that the farm menu is the guide. The tag does not cover animals.
 
 ## Playtests to run
 

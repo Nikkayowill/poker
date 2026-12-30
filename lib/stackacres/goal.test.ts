@@ -165,6 +165,54 @@ it("offers the early bedtime from noon, never before", () => {
   expect(at({ ...day, units: beds.slice(0, 3), hour: 14 })?.id).toBe("seed");
 });
 
+describe("from the first loaf to the first stew", () => {
+  const pot = (gold: number) => [
+    { ...buildCost("stew_pot", gold, {}), built: false, opens: seedsOpenedLine("stew_pot") },
+    { ...buildCost("counter", gold, {}), built: false, opens: null },
+  ];
+  const plant = (stock: string, daysGrown = 0, state = "working") => ({ stock, state, isWatered: true, growDays: stock === "carrot" ? 2 : 3, daysGrown }) as FarmGoalInput["units"][number];
+  const saving = { state: all, seedStock: {}, stewAhead: true, kitchen: pot(300), hour: 10, day: 0 };
+  const cooking = { ...saving, kitchen: [], openSeeds: ["potato", "onion", "carrot", "wheat"] as const };
+
+  it("saves for the pot Ray asked for, not whatever is cheapest", () => {
+    expect(at({ ...saving, canFish: true })).toMatchObject({ id: "kitchen:stew_pot", label: "Save for the Stew Pot", hint: expect.stringMatching(/^700 Gold to go\. .*all you grow\.$/), place: { tag: DOCK_GOAL } });
+    expect(at({ ...saving, kitchen: pot(1_000), inventory: { flour: 5 } })).toMatchObject({ label: "Build the Stew Pot", place: { tag: HOUSE_GOAL } });
+    expect(at({ ...saving, stewAhead: false })).toBeNull();
+    expect(at({ ...saving, state: { ...all, hidden: true } })).toBeNull();
+  });
+
+  it("keeps the farm's day going: pay, beds, town, the day's job, then bare beds", () => {
+    expect(at({ ...saving, units: [plant("carrot", 0, "dry")], jobs: [job({ claimable: true })] })?.id).toBe("paid:easy_fish_1");
+    expect(at({ ...saving, units: [plant("carrot", 0, "dry")], seedStock: { carrot: 2 } })?.id).toBe("dry");
+    expect(at({ ...saving, seedStock: { carrot: 2 } })?.id).toBe("sow");
+    expect(at({ ...saving, jobs: [job()] })).toMatchObject({ id: "job:easy_fish_1", hint: "Today's job pays 60 Gold." });
+    expect(at({ ...saving, bareBeds: 4, openSeeds: ["carrot", "wheat"] })?.hint, "wheat is worth growing again").toMatch(/^Cora sells Carrot and Wheat seed\./);
+    expect(at({ ...saving, hour: 19, jobs: [job()] })?.id).toBe("sleep");
+  });
+
+  it("takes the better load to town, and says what it is worth", () => {
+    expect(at({ ...saving, inventory: { flour: 5, carrot: 3 } })).toMatchObject({ id: "sell:grain-elevator", label: "Sell your Flour in town", hint: expect.stringMatching(/^Your load is worth 120 Gold at the Grain Elevator\./), place: { tag: "elevator" } });
+    expect(at({ ...saving, inventory: { flour: 1, carrot: 6 } })).toMatchObject({ label: "Sell your Carrots in town", place: { tag: "generalstore" } });
+    expect(at({ ...saving, inventory: { bread: 9, radish: 9, lettuce: 2 } })?.id, "bread is for eating, radishes are bait").toBe("kitchen:stew_pot");
+    const caught = { flour: 1, carrot: 3, trout: 6 };
+    expect(at({ ...saving, inventory: caught, canFish: true }), "yesterday's catch goes too").toMatchObject({ label: "Sell your fish in town", hint: expect.stringContaining("worth 69 Gold at the General Store") });
+    expect(at({ ...saving, inventory: caught, canFish: true, hour: 14 })?.hint, "still fishing").toContain("worth 24 Gold at the Grain Elevator");
+    expect(at({ ...saving, inventory: { flour: 5 }, hour: 17 })?.id, "too late for town").toBe("kitchen:stew_pot");
+  });
+
+  it("goes from the pot to the bowl", () => {
+    expect(at({ ...cooking, inventory: { carrot: 3 } })).toMatchObject({ id: "stew-seed", label: "Buy Potato and Onion seed", hint: "Your first stew needs 2 Potatoes and 1 Onion. Cora sells the seed.", place: { tag: "stall:2" } });
+    expect(at({ ...cooking, inventory: { carrot: 3 }, bareBeds: 6 })?.hint, "one trip to Cora").toMatch(/Get Carrot and Wheat for your other beds while you're at Cora's\.$/);
+    expect(at({ ...cooking, inventory: { carrot: 3, trout: 4 } })?.hint, "not sold by mistake").toBe("Your load is worth 41 Gold at the General Store. Keep 2 Carrots for your stew.");
+    const planted = [plant("potato", 1), plant("onion", 1)];
+    expect(at({ ...cooking, inventory: { carrot: 3 }, units: planted })).toMatchObject({ id: "stew", hint: expect.stringContaining("It's all ripe in 2 mornings.") });
+    const later = [...planted, plant("carrot", 1), plant("carrot", 0), plant("potato", 0)];
+    expect(at({ ...cooking, units: later })?.hint, "a later bed does not put it back").toContain("It's all ripe in 2 mornings.");
+    expect(at({ ...cooking, inventory: { carrot: 2, potato: 3, onion: 1 } })).toMatchObject({ id: "stew-cook", place: { tag: HOUSE_GOAL } });
+    expect(at({ ...cooking, inventory: { carrot: 4 }, units: planted })?.id, "two are for the stew and two are not worth the walk").toBe("stew");
+  });
+});
+
 describe("the next step", () => {
   it("is the letter first, and nothing for a farm without the list or with it hidden", () => {
     expect(at({})?.id).toBe("letter");

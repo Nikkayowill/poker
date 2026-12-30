@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { STACKACRES_CATALOGUE, STACKACRES_MARKET_ANIMALS } from "./catalogue";
-import { servingBonus, servingBonusWeight } from "./feeding";
+import { barnComfort } from "./barn";
+import { mealsToGrow, servingBonus, servingBonusWeight } from "./feeding";
 import { siloFeedOrder } from "./feed-silo";
 import { yieldValue } from "./items";
 import {
-  barnWeightLine,
   feederOffers,
-  grownWeight,
   maxMarketWeight,
   shippedLine,
 } from "./sale-barn";
@@ -41,30 +40,15 @@ describe("what the sale barn pays", () => {
   });
 });
 
-describe("what the Bigger Barn does to animals raised for sale", () => {
-  const hour = 3_600_000;
-  // Feeds it the moment it is hungry until it is grown, as the server does.
-  const fedUntilGrown = (stock: "hog" | "steer", comfort: number) => {
-    const { durationMs, hungerMs } = STACKACRES_CATALOGUE[stock];
-    let meals = 0;
-    for (let hungryAt = hungerMs! * comfort; hungryAt <= durationMs; hungryAt += hungerMs! * comfort) meals += 1;
-    return meals;
-  };
-
-  it("says the weight a grown one can really reach, with and without it", () => {
+describe("a hog or a steer in the Bigger Barn", () => {
+  it("still eats enough before it is grown to reach its full weight", () => {
     for (const stock of ["hog", "steer"] as const) {
+      const { baseWeight } = STACKACRES_MARKET_ANIMALS[stock];
       for (const hasBarn of [false, true]) {
-        const meals = Math.min(4, fedUntilGrown(stock, hasBarn ? 1.5 : 1));
-        expect(grownWeight(stock, hasBarn)).toBe(STACKACRES_MARKET_ANIMALS[stock].baseWeight + meals);
+        expect(baseWeight + mealsToGrow(stock, barnComfort(hasBarn)), stock).toBeGreaterThanOrEqual(maxMarketWeight(stock));
       }
     }
-    expect(STACKACRES_CATALOGUE.hog.durationMs).toBe(2 * hour);
-  });
-
-  it("warns before it is built, and on the feeder cards after", () => {
-    expect(barnWeightLine()).toBe("Hogs and steers grow up lighter, worth up to 800 and 3,000 Gold, not 1,000 and 3,400. Keep one longer and it catches up.");
-    expect(feederOffers(false)[0].blurb).toBe("Ready to sell in 2 real hours. Worth 600 Gold, up to 1,000 if you feed it corn or cattle feed.");
-    expect(feederOffers(true)[0].blurb).toContain("up to 800 if you feed it corn or cattle feed. In your Barn it eats less often, so keep it longer for up to 1,000.");
+    expect(feederOffers()[0].blurb).toBe("Ready to sell in 2 real hours. Worth 600 Gold, up to 1,000 if you feed it corn or cattle feed.");
   });
 });
 

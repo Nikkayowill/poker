@@ -16,7 +16,7 @@ import {
 import { STACKACRES_DAY_MS } from "./clock";
 import { GREENHOUSE_GROWTH_MULTIPLIER } from "./greenhouse";
 import { enrichedGrowthMultiplier } from "./soil-enrich";
-import { applyCare, CARE_BONUS_CAP, freshAnimalCare } from "./barn";
+import { applyCare, CARE_BONUS_CAP, freshAnimalCare, hungerWindowMs } from "./barn";
 import type { Coat } from "./bloodlines";
 import type { HerdAway } from "./herd-risk";
 
@@ -124,16 +124,11 @@ export function hungryAtFor(
   row: Pick<StackAcresUnitRow, "stock" | "lastFedAt">,
   comfort = 1,
 ): string | null {
-  const def = STACKACRES_CATALOGUE[row.stock];
-  if (def.hungerMs === null || !row.lastFedAt) return null;
+  const window = hungerWindowMs(row.stock, comfort);
+  if (window === null || !row.lastFedAt) return null;
   const fed = Date.parse(row.lastFedAt);
   if (!Number.isFinite(fed)) return null;
-  return new Date(fed + hungerWindowMs(def.hungerMs, comfort)).toISOString();
-}
-
-export function hungerWindowMs(catalogueHungerMs: number, comfort: number): number {
-  if (!Number.isFinite(comfort) || comfort <= 1) return catalogueHungerMs;
-  return Math.round(catalogueHungerMs * comfort);
+  return new Date(fed + window).toISOString();
 }
 
 export function isUnwateredSeedRow(row: Pick<StackAcresUnitRow, "stock" | "lastWateredAt">): boolean {
@@ -167,7 +162,8 @@ export function effectiveStackAcresCycle(
 ): { startedAt: string; readyAt: string; lastFedAt: string | null } {
   const unchanged = { startedAt: row.startedAt, readyAt: row.readyAt, lastFedAt: row.lastFedAt };
   const def = STACKACRES_CATALOGUE[row.stock];
-  if (!def.spoils || def.hungerMs === null) return unchanged;
+  const window = hungerWindowMs(row.stock, comfort);
+  if (!def.spoils || window === null) return unchanged;
 
   const readyAtMs = Date.parse(row.readyAt);
   const nowMs = now.getTime();
@@ -178,7 +174,7 @@ export function effectiveStackAcresCycle(
   if (!Number.isFinite(hungryAtMs) || hungryAtMs > readyAtMs || nowMs < readyAtMs) return unchanged;
 
   // Asked of the Barn-widened window, not the catalogue's: comfort can buy a farm out of repeat spoiling.
-  if (hungerWindowMs(def.hungerMs, comfort) > def.durationMs) {
+  if (window > def.durationMs) {
     return {
       startedAt: row.readyAt,
       readyAt: new Date(readyAtMs + def.durationMs).toISOString(),
@@ -378,14 +374,14 @@ export function optimisticallyFedUnit(
   const starvedMs = Number.isFinite(hungrySince) ? Math.max(0, nowMs - hungrySince) : 0;
   const readyAt = Date.parse(unit.readyAt);
   const pushed = (Number.isFinite(readyAt) ? readyAt : nowMs) + starvedMs;
-  const hungerMs = STACKACRES_CATALOGUE[unit.stock].hungerMs;
+  const window = hungerWindowMs(unit.stock, comfort);
   return {
     ...unit,
     readyAt: new Date(pushed).toISOString(),
     hungryAt:
-      hungerMs === null
+      window === null
         ? null
-        : new Date(nowMs + hungerWindowMs(hungerMs, comfort)).toISOString(),
+        : new Date(nowMs + window).toISOString(),
   };
 }
 

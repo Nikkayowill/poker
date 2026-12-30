@@ -19,6 +19,7 @@ import * as store from "./stackacres-store";
 import {
   __resetStackAcresForTest,
   adjustStackAcresInventory,
+  createStackAcresMachine,
   feedStackAcresUnit,
   getStackAcresUnit,
   listStackAcresUnits,
@@ -136,6 +137,19 @@ describe("feeding a hog", () => {
     const row = await getStackAcresUnit(id, unitId);
     expect(row?.feedBonus).toBe(STACKACRES_MARKET_ANIMALS.hog.maxFeedWeight);
     expect((await readStackAcres(token, T0)).units.find((unit) => unit.id === unitId)?.feedBonus).toBe(4);
+  });
+});
+
+describe("a hog raised in the Bigger Barn", () => {
+  it("is fed as often as without one, and sells at full weight the moment it is grown", async () => {
+    const { token, id } = await funded();
+    await createStackAcresMachine(id, "barn", T0);
+    await adjustStackAcresInventory(id, "corn", 20);
+    const unitId = await buyHog(token);
+    const hunger = HOG.hungerMs ?? 0;
+    for (let n = 1; n <= 4; n += 1) await feedStackAcres(token, unitId, new Date(T0.getTime() + n * hunger));
+    const { shipped } = await shipStackAcresLivestock(token, new Date(T0.getTime() + HOG.durationMs));
+    expect(shipped.animals).toEqual([{ unitId, stock: "hog", weight: 10, gold: 1_000 }]);
   });
 });
 

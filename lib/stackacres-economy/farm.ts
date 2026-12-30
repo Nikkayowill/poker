@@ -13,7 +13,7 @@ import {
 } from "@/lib/stackacres/catalogue";
 import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import { effectiveGrowDays } from "@/lib/stackacres/crop-days";
-import { shelfFeedOrder, requiresBedding } from "@/lib/stackacres/feeding";
+import { mealsToGrow, shelfFeedOrder, requiresBedding } from "@/lib/stackacres/feeding";
 import { GREENHOUSE_GROWTH_MULTIPLIER } from "@/lib/stackacres/greenhouse";
 import { baseYieldQuantity, yieldItemOf } from "@/lib/stackacres/items";
 import { RECIPE_CATALOGUE, type RecipeId } from "@/lib/stackacres/recipes";
@@ -157,7 +157,7 @@ export function animalRows(prices: Prices, comfort = 1): AnimalRow[] {
   for (const animal of ["hog", "steer"] as const) {
     const def = STACKACRES_CATALOGUE[animal];
     const market = STACKACRES_MARKET_ANIMALS[animal];
-    const feeds = feedsPerCycle(def.durationMs, def.hungerMs, comfort);
+    const feeds = mealsToGrow(animal, comfort);
     // Each feed of a fattening food adds one weight, up to the cap. The food is the grown item, at its sale value.
     const fattening = Math.min(feeds, market.maxFeedWeight);
     const food = market.fattensOn[0];

@@ -353,8 +353,8 @@ export function StackAcresBarnPanel({
 
         <p className="sa-sheet-note">
           {hasBarn
-            ? "Your Bigger Barn keeps everyone comfortable, so they stay fed for longer."
-            : "Build the Bigger Barn in the Workshop and they will stay fed for longer, with room for more."}
+            ? "Your Bigger Barn keeps hens, sheep and cows fed for longer."
+            : "Build the Bigger Barn in the Workshop and hens, sheep and cows will stay fed for longer, with room for more of every animal."}
           {" Tending costs nothing. Come back every real day and hens, sheep and cows give more, up to a point."}
           {book && " Tap a name to see its life and family."}
         </p>

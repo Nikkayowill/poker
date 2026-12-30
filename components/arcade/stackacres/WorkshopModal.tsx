@@ -40,7 +40,6 @@ import { seedsOpenedLine } from "@/lib/stackacres/seed-unlocks";
 import { recipeWorthLine } from "@/lib/stackacres/recipe-uses";
 import { RECIPE_CATALOGUE, RECIPE_VERB, batchesAvailable, isInstantRecipe, recipesForMachine, type RecipeId } from "@/lib/stackacres/recipes";
 import { FEED_SILO_DAILY_FEEDS } from "@/lib/stackacres/feed-silo";
-import { barnWeightLine } from "@/lib/stackacres/sale-barn";
 import { BARN_CAPACITY_BONUS } from "@/lib/stackacres/barn";
 import { STACKACRES_WORKSHOP_SHELF_ITEMS, isActiveMachine } from "@/lib/stackacres/scope";
 import { machineOfKind, workDue } from "@/lib/stackacres/workshop";
@@ -215,7 +214,7 @@ const MACHINE_JOB: Partial<Record<MachineKind, string>> = {
   dairy: "Skims your Milk to make Cheese.",
   loom: "Weaves Fleeces into Cloth, and Cloth into a Wool Blanket.",
   feed_silo: SILO_LINE,
-  barn: `Room for ${BARN_CAPACITY_BONUS} more of each animal, and they all go half as long again between meals. ${barnWeightLine()}`,
+  barn: `Room for ${BARN_CAPACITY_BONUS} more of each animal, and they all go half as long again between meals. Hogs and steers keep their usual meal times.`,
 };
 
 const ITEM_SOURCE: Partial<Record<MachineItemId, string>> = {

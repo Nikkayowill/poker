@@ -1,6 +1,6 @@
 /** Hank's sale barn: where hogs and steers are bought young and sold fat. */
 
-import { animalRoom, barnComfort } from "./barn";
+import { animalRoom } from "./barn";
 import {
   STACKACRES_CATALOGUE,
   STACKACRES_MARKET_ANIMALS,
@@ -11,7 +11,6 @@ import {
   type StackAcresMarketLivestock,
   type StackAcresStock,
 } from "./catalogue";
-import { mealsToGrow } from "./feeding";
 
 export const MARKET_ANIMAL_NOT_COLLECTED = "Hogs and steers aren't collected. Sell them at the sale barn in town.";
 
@@ -71,25 +70,11 @@ function hoursLabel(ms: number): string {
   return hours === 1 ? "1 real hour" : `${hours} real hours`;
 }
 
-/** The most it can weigh the moment it is grown. A Barn spaces its meals out, and each meal adds one. */
-export function grownWeight(stock: StackAcresMarketLivestock, hasBarn: boolean): number {
-  const def = STACKACRES_MARKET_ANIMALS[stock];
-  return def.baseWeight + Math.min(def.maxFeedWeight, mealsToGrow(stock, barnComfort(hasBarn)));
-}
-
-/** What the Bigger Barn does to the animals raised for sale, said before it is built. */
-export function barnWeightLine(): string {
-  const worth = (hasBarn: boolean) => STACKACRES_MARKET_LIVESTOCK.map((stock) => marketAnimalPrice(stock, grownWeight(stock, hasBarn)).toLocaleString()).join(" and ");
-  const [without, withIt] = [worth(false), worth(true)];
-  return without === withIt ? "" : `Hogs and steers grow up lighter, worth up to ${withIt} Gold, not ${without}. Keep one longer and it catches up.`;
-}
-
-export function feederOffers(hasBarn = false): FeederOffer[] {
+export function feederOffers(): FeederOffer[] {
   return STACKACRES_MARKET_LIVESTOCK.map((stock) => {
     const def = STACKACRES_MARKET_ANIMALS[stock];
     const catalogue = STACKACRES_CATALOGUE[stock];
     const low = marketAnimalPrice(stock, def.baseWeight);
-    const grown = marketAnimalPrice(stock, grownWeight(stock, hasBarn));
     const high = marketAnimalPrice(stock, maxMarketWeight(stock));
     const food = def.fattensOn.includes("corn") ? "corn or cattle feed" : "cattle feed";
     return {
@@ -98,8 +83,7 @@ export function feederOffers(hasBarn = false): FeederOffer[] {
       price: catalogue.seedCost,
       blurb:
         `Ready to sell in ${hoursLabel(catalogue.durationMs)}. Worth ${low.toLocaleString()} Gold, ` +
-        `up to ${grown.toLocaleString()} if you feed it ${food}.` +
-        (grown < high ? ` In your Barn it eats less often, so keep it longer for up to ${high.toLocaleString()}.` : ""),
+        `up to ${high.toLocaleString()} if you feed it ${food}.`,
     };
   });
 }

@@ -4,7 +4,7 @@
  * The server runs it only inside a write, and off the stored row, not `effectiveStackAcresCycle`.
  */
 
-import { STACKACRES_CATALOGUE, isMarketLivestock, type StackAcresStock } from "./catalogue";
+import { isMarketLivestock, type StackAcresStock } from "./catalogue";
 import {
   requiresBedding,
   servingBonusEggs,
@@ -15,7 +15,8 @@ import {
   type ShelfFeedItem,
 } from "./feeding";
 import type { StackAcresInventory } from "./inventory";
-import { effectiveStackAcresCycle, hungerWindowMs } from "./units";
+import { hungerWindowMs } from "./barn";
+import { effectiveStackAcresCycle } from "./units";
 
 /** Kept in step by hand with the `homestead_machines_auto_feeds_check` constraint. */
 export const FEED_SILO_DAILY_FEEDS = 48;
@@ -100,8 +101,7 @@ export function planSiloFeeding(
   const states: PlanState[] = [];
   for (const unit of units) {
     if (isMarketLivestock(unit.stock)) continue;
-    const catalogueHungerMs = STACKACRES_CATALOGUE[unit.stock].hungerMs;
-    const hungerMs = catalogueHungerMs === null ? null : hungerWindowMs(catalogueHungerMs, comfort);
+    const hungerMs = hungerWindowMs(unit.stock, comfort);
     if (unit.status !== "working" || hungerMs === null || hungerMs <= 0 || !unit.lastFedAt) continue;
     const lastFedMs = Date.parse(unit.lastFedAt);
     const readyMs = Date.parse(unit.readyAt);

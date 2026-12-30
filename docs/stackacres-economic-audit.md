@@ -158,7 +158,7 @@ Gifts, time with animals, new job applicants and Lounge snacks also turn over on
 - Kitchens run on farm time, so sleeping skips wages and the till ahead too. The desk says so.
 - The Influence discount covers shovels and feed, not hoes, cans or axes.
 - Tending a hog or steer showed a bonus that is never paid, and "Tend (+2)" showed when the batch was already full.
-- The Bigger Barn lowers what a hog or steer weighs when grown. Its card and the sale barn say so.
+- The Bigger Barn made a hog or steer lighter when grown. Kayo approved leaving their meal times alone, so it no longer does.
 - The Feed Silo card says which animals it feeds and its daily limit before it is built.
 - The Greenhouse promised 30% on every crop. Days are whole, so it is a day or two, and nothing on a one-day crop.
 - Pairing and the visiting sire say how long the wait is and the 10% chance of a worse trait.

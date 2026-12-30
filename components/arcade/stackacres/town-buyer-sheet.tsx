@@ -25,6 +25,7 @@ import {
   type MarketAnimalRow,
   type StackAcresShipment,
 } from "@/lib/stackacres/sale-barn";
+import { shiftGuard } from "@/lib/stackacres/shift-guard";
 import { STOCK_ICON } from "./stock-icon";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
@@ -72,8 +73,14 @@ export function TownBuyerSheet({
   const takes = itemsBoughtBy(buyer);
   const held = takes.filter((item) => inventoryQuantity(inventory, item) > 0);
 
+  const [guard] = useState(shiftGuard);
   const sell = async (item: MachineItemId, quantity: number) => {
+    if (guard.settling()) return;
+    // Selling the last of something takes its card away and moves the rest up: now, and again if the server refuses.
+    const lastOfIt = quantity >= inventoryQuantity(inventory, item);
+    if (lastOfIt) guard.moved();
     const result = await onSell(buyer, item, quantity);
+    if (lastOfIt) guard.moved();
     if (!result.ok) setNote({ tone: "refused", text: result.message });
     else if (result.sold)
       setNote({

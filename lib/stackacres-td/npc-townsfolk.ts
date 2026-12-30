@@ -69,7 +69,7 @@ const HOMES: Spot[] = [
   spot(879, 375, "up", "idle", 60_000),
 ];
 
-type Plan = [hour: number, place: string, or?: string[]];
+type Plan = [hour: number, place: string, or?: string[], carry?: string];
 
 interface Person {
   speed: number;
@@ -112,7 +112,7 @@ const PEOPLE: Record<string, Person> = {
   },
   jonah: {
     speed: 38,
-    day: [[5.5, "quay"], [8, "bridge", ["quay"]], [11, "quay"], [13, "bench", ["table"]], [15, "quay", ["bridge"]], [18.5, "inn"], [21.5, "home"]],
+    day: [[5.5, "quay"], [8, "bridge", ["quay"]], [11, "quay"], [13, "bench", ["table"]], [15, "quay", ["bridge"]], [18.5, "inn", undefined, "bucket"], [21.5, "home"]],
     temperament: { react: [320, 600], attention: [3000, 5500], fidget: [4500, 9000], chatty: 0.35, tempo: 0.92 },
   },
   kiko: {
@@ -123,17 +123,17 @@ const PEOPLE: Record<string, Person> = {
   },
   luis: {
     speed: 40,
-    day: [[6, "allotments"], [9, "beds", ["allotments"]], [12, "grocery"], [14, "beds", ["allotments"]], [17, "stalls"], [19.5, "inn"], [22, "home"]],
+    day: [[6, "allotments"], [9, "beds", ["allotments"]], [12, "grocery", undefined, "crate"], [14, "beds", ["allotments"]], [17, "stalls"], [19.5, "inn"], [22, "home"]],
     temperament: { react: [280, 520], attention: [3500, 6500], fidget: [3500, 7500], chatty: 0.5, tempo: 0.98 },
   },
   maya: {
     speed: 42,
-    day: [[6, "bakery"], [10, "table", ["stalls"]], [12.5, "bench"], [15, "bakery", ["grocery"]], [18, "cross"], [20, "home"]],
+    day: [[6, "bakery"], [10, "table", ["stalls"], "crate"], [12.5, "bench"], [15, "bakery", ["grocery"]], [18, "cross"], [20, "home"]],
     temperament: { react: [220, 400], attention: [4500, 8000], fidget: [3000, 6500], chatty: 0.75, tempo: 1 },
   },
   pablo: {
     speed: 40,
-    day: [[7, "road"], [10, "tailor", ["board"]], [12.5, "inn"], [14.5, "southbank", ["green"]], [17, "bench", ["cross"]], [19.5, "inn"], [22, "home"]],
+    day: [[7, "road"], [10, "tailor", ["board"], "crate"], [12.5, "inn"], [14.5, "southbank", ["green"]], [17, "bench", ["cross"]], [19.5, "inn"], [22, "home"]],
     temperament: { react: [260, 480], attention: [3000, 5500], fidget: [3500, 7500], chatty: 0.5, tempo: 1 },
   },
   quinn: {
@@ -149,7 +149,7 @@ const PEOPLE: Record<string, Person> = {
   },
   uma: {
     speed: 38,
-    day: [[7, "yard"], [9.5, "beds", ["allotments"]], [12, "church", ["bench"]], [14.5, "well", ["cross"]], [17, "yard"], [19.5, "home"]],
+    day: [[7, "yard"], [9.5, "beds", ["allotments"], "watering-can"], [12, "church", ["bench"]], [14.5, "well", ["cross"]], [17, "yard"], [19.5, "home"]],
     revived: [{ institution: "shelter", atLeast: 2, day: [[7, "yard"], [9.5, "beds", ["allotments"]], [11.5, "shelter"], [14.5, "well", ["cross"]], [17, "shelter"], [19.5, "home"]] }],
     temperament: { react: [320, 600], attention: [4500, 8000], fidget: [4000, 8000], chatty: 0.55, tempo: 0.9 },
   },
@@ -192,9 +192,9 @@ function build(): { stations: Record<string, Station>; routines: Record<string, 
       return key;
     };
     const stepsOf = (plans: Plan[]) =>
-      plans.map(([hour, place, or]) => {
+      plans.map(([hour, place, or, carry]) => {
         const station = stationAt(place);
-        return or ? { hour, station, or: or.map(stationAt) } : { hour, station };
+        return { hour, station, ...(or ? { or: or.map(stationAt) } : {}), ...(carry ? { carry } : {}) };
       });
     routines[name] = { speed, steps: stepsOf(day) };
     const revived = PEOPLE[name].revived;

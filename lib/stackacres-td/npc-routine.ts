@@ -30,6 +30,8 @@ interface RoutineStep {
   hour: number;
   station: string;
   or?: string[];
+  /** Something carried in both hands on the walk there: a piece from the yard-decor sheet. */
+  carry?: string;
 }
 
 export interface Routine {
@@ -84,6 +86,8 @@ export interface Pose extends Point {
   speed: number;
   indoors?: boolean;
   seat?: Point;
+  /** What they have in their hands on this walk. */
+  carrying?: string;
 }
 
 interface Leg {
@@ -104,6 +108,7 @@ interface StepPlan {
   travelMs: number;
   loop: LoopPart[];
   loopMs: number;
+  carry?: string;
 }
 
 export interface DayPlan {
@@ -285,7 +290,7 @@ function stepPose(step: StepPlan, ms: number): Pose {
   const elapsed = ms - step.startMs;
   if (elapsed < step.travelMs) {
     const pose = travelPose(step.travel, (elapsed / 1000) * step.speed, step.speed);
-    if (pose) return pose;
+    if (pose) return step.carry ? { ...pose, carrying: step.carry } : pose;
   }
   return loopPose(step, elapsed - step.travelMs);
 }
@@ -322,7 +327,7 @@ export function planDay(routine: Routine, stations: Record<string, Station>, are
     const travel = travelLegs(areas, from.area, from, station.area, station.spots[0]);
     const travelMs = (travel.reduce((sum, leg) => sum + leg.length, 0) / speed) * 1000;
     const loop = stationLoop(areas, station, speed, random);
-    const plan: StepPlan = { name: keptNames[i], station, speed, startMs, endMs, travel, travelMs, loop, loopMs: loop.reduce((sum, part) => sum + part.ms, 0) };
+    const plan: StepPlan = { name: keptNames[i], station, speed, startMs, endMs, travel, travelMs, loop, loopMs: loop.reduce((sum, part) => sum + part.ms, 0), ...(steps[i].carry ? { carry: steps[i].carry } : {}) };
     plans.push(plan);
     from = stepPose(plan, endMs);
   }

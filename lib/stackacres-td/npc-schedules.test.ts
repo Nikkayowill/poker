@@ -175,6 +175,30 @@ describe("the townsfolk's routines", () => {
     for (const [key, station] of Object.entries(NPC_STATIONS)) expect(Boolean(station.on), key).toBe(key.includes("-gathering-"));
   });
 
+  it("has people carry things on the walks where they are taking something somewhere", () => {
+    const carried = new Map<string, Set<string>>();
+    for (const [name, routine] of Object.entries(NPC_ROUTINES)) for (const step of routine.steps) if (step.carry) carried.set(name, new Set([...(carried.get(name) ?? []), step.carry]));
+    expect(Object.fromEntries([...carried].map(([name, kinds]) => [name, [...kinds].sort()]))).toEqual({
+      felix: ["bucket", "crate"],
+      jonah: ["bucket"],
+      luis: ["crate"],
+      maya: ["crate"],
+      pablo: ["crate"],
+      uma: ["watering-can"],
+      winnie: ["flower-bucket"],
+    });
+    for (const kinds of carried.values()) for (const kind of kinds) expect(YARD_DECOR[kind as keyof typeof YARD_DECOR], kind).toBeDefined();
+
+    // Luis takes a crate from the beds to the Market at noon: in his hands on the way, and set down once he is there.
+    const plan = planDay(NPC_ROUTINES.luis, OWN.get("luis")!, areas, STACKACRES_HOUR_MS);
+    const poses = Array.from({ length: 600 }, (_, i) => poseAt(plan, 9 + i / 100));
+    const walkingWithIt = poses.filter((pose) => pose.carrying === "crate");
+    expect(walkingWithIt.length).toBeGreaterThan(3);
+    expect(walkingWithIt.every((pose) => pose.doing === "walk")).toBe(true);
+    expect(poseAt(plan, 13.5).carrying).toBeUndefined();
+    expect(poseAt(plan, 10).carrying).toBeUndefined();
+  });
+
   it("ends every weekday variant at the station the everyday routine ends at", () => {
     const last = (steps: readonly { hour: number; station: string }[]) => [...steps].sort((a, b) => a.hour - b.hour).at(-1)!.station;
     for (const [name, routine] of Object.entries(NPC_ROUTINES)) {

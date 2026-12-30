@@ -129,6 +129,10 @@ Measured over two hours of the harvest supper: 33 people in town, 1 rapid turn, 
 
 A gathering moves nobody on any other day. Building them turned up one bug worth naming: the river gathering's spot for Sam was called `sam-river`, the name of the place he fishes, and replaced it. Gathering spots now have names nothing else can have, and a test checks that everyday spots are exactly where they were.
 
+**People carry things where they are taking something.** Luis walks a crate from the beds to the Market at noon. Mateo takes one to the stalls, Pablo hauls one to the tailor, Felix runs a crate and a bucket about, Jonah brings a bucket up from the quay, Umar carries a watering can to the beds and Winnie a bucket of flowers to the church. They walk with both hands out, the walk the sheets already had for pushing a cart, with a piece from the yard-decor sheet drawn in their hands.
+
+![Luis carrying a crate](screenshots/stackacres-living-community/carrying.webp)
+
 **Passers-by keep up.** Once you have filled an order or paid for a repair you are "our farmer", and they credit the repairs that really happened.
 
 **Friends show a heart** when you walk up. Before, only Ray did.
@@ -175,6 +179,8 @@ The totals add up every person over about 34 minutes of town time. Two other fix
 - **The pairs' exchanges** have passed their automated checks and have not been listened to in a browser.
 - **River day has no boats**, though people talk about racing them. It is held on the paving beside the river.
 - **There is nothing to do at a gathering** but be there and talk.
+- **Ray, Beara and Pierre carry nothing.** Their sheets have no hands-out walk.
+- **A carried thing is not set down** where it was taken. It is simply no longer in their hands.
 - **A visitor stays by the gate.** They do not walk up to a crop or a building, because players can put those anywhere.
 - **Only Elsie's story changes where someone stands.** The other seventeen change what is said.
 - **The eleven neighbours and four shopkeepers have no story.**

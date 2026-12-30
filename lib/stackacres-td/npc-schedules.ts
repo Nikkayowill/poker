@@ -352,8 +352,8 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
     steps: [
       { hour: 7, station: "felix-stalls" },
       { hour: 9, station: "felix-bridge" },
-      { hour: 12, station: "felix-bakery", or: ["olive-table"] },
-      { hour: 14, station: "felix-beds" },
+      { hour: 12, station: "felix-bakery", or: ["olive-table"], carry: "crate" },
+      { hour: 14, station: "felix-beds", carry: "bucket" },
       { hour: 17, station: "felix-cross", or: ["mabel-cross"] },
       { hour: 20, station: "felix-home" },
     ],
@@ -395,7 +395,7 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
     speed: 34,
     steps: [
       { hour: 6, station: "winnie-yard" },
-      { hour: 9, station: "winnie-church" },
+      { hour: 9, station: "winnie-church", carry: "flower-bucket" },
       { hour: 12, station: "winnie-yard-2", or: ["winnie-church"] },
       { hour: 14, station: "winnie-beds" },
       { hour: 17, station: "winnie-yard-3" },

@@ -27,6 +27,8 @@ import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { mulberry32 } from "@/lib/seeded-random";
 
 const WALK_TIMED_FOR = 40;
+/** Where the hands are, from the feet, for each way someone can face. */
+const HANDS: Record<Dir, Point> = { down: { x: 0, y: -6 }, up: { x: 0, y: -13 }, left: { x: -8, y: -8 }, right: { x: 8, y: -8 } };
 const CHAT_CHECK_MS = 1000;
 const GREET_COOLDOWN_MS = 90_000;
 const PASSING_REACH = 40;
@@ -225,6 +227,8 @@ export class NpcWalkers {
 
   clear(): void {
     for (const mind of this.minds.values()) mind.reset();
+    for (const image of this.carried.values()) if (image.active) image.destroy();
+    this.carried.clear();
     this.keys.clear();
     this.conversations = [];
     this.talk = null;
@@ -324,6 +328,7 @@ export class NpcWalkers {
 
     const shown: { name: string; x: number; y: number; mind: Mind; doing: string }[] = [];
     const fishing: Fisher[] = [];
+    const carrying = new Set<string>();
     for (const name of this.names()) {
       const node = nodes.get(name);
       if (!node) continue;
@@ -413,7 +418,14 @@ export class NpcWalkers {
 
       // Town sheets lack the farmer's chore clips, and retrying a missing clip every frame floods the WebView
       // console.
-      const requested = `${look.anim}_${look.facing}`;
+      // Both hands out, as for a shopping cart, with the thing drawn in them. Sheets without that walk just walk.
+      const hands = `basket_${look.facing}`;
+      const inHands = (look.anim === "walk" || look.anim === "idle") && node.sprite.anims.exists(hands) ? seen.carrying : undefined;
+      if (inHands) {
+        carrying.add(name);
+        this.holdOut(name, node, inHands, look.facing);
+      }
+      const requested = inHands && look.anim === "walk" ? hands : `${look.anim}_${look.facing}`;
       const reach = `reach_${look.facing}`;
       const key = !cityView || node.sprite.anims.exists(requested) ? requested
         : look.anim !== "sit" && node.sprite.anims.exists(reach) ? reach : `idle_${look.facing}`;
@@ -422,12 +434,12 @@ export class NpcWalkers {
       if (!this.hooked.has(node.sprite)) {
         this.hooked.add(node.sprite);
         node.sprite.on(Phaser.Animations.Events.ANIMATION_REPEAT, (anim: Phaser.Animations.Animation) => {
-          if (!anim.key.startsWith("walk_") && !anim.key.startsWith("idle_") && !anim.key.startsWith("sit_")) node.sprite.anims.repeatDelay = this.mind(name).choreRest();
+          if (!anim.key.startsWith("walk_") && !anim.key.startsWith("basket_") && !anim.key.startsWith("idle_") && !anim.key.startsWith("sit_")) node.sprite.anims.repeatDelay = this.mind(name).choreRest();
         });
       }
       if (key !== this.keys.get(name) || !node.sprite.anims.isPlaying) {
         const current = node.sprite.anims.currentAnim;
-        const localFrame = current?.key.startsWith("walk_") && node.sprite.anims.currentFrame
+        const localFrame = (current?.key.startsWith("walk_") || current?.key.startsWith("basket_")) && node.sprite.anims.currentFrame
           ? current.frames.indexOf(node.sprite.anims.currentFrame)
           : -1;
         const turning = look.anim === "walk" && localFrame >= 0;
@@ -446,6 +458,7 @@ export class NpcWalkers {
       }
     }
 
+    for (const [name, image] of this.carried) if (!carrying.has(name) && image.active) image.setVisible(false);
     this.fishing = fishing;
     this.lastShown = shown.map(({ name, x, y, doing }) => ({ name, x, y, doing }));
     if (!reducedMotion && !night && now >= this.nextChatCheck) {
@@ -570,6 +583,20 @@ export class NpcWalkers {
     const next = { x: now.x + dx * k, y: now.y + dy * k };
     this.lifts.set(node, next);
     return next;
+  }
+
+  private carried = new Map<string, Phaser.GameObjects.Image>();
+
+  /** Draws what someone is carrying at their hands: in front of them, or behind when they walk away. */
+  private holdOut(name: string, node: WalkerNode, kind: string, facing: Dir): void {
+    let image = this.carried.get(name);
+    if (!image?.active) {
+      image = node.sprite.scene.add.image(0, 0, "yard-decor", kind).setOrigin(0.5, 1).setScale(0.75);
+      this.carried.set(name, image);
+    }
+    if (image.frame.name !== kind) image.setFrame(kind);
+    const at = HANDS[facing];
+    image.setPosition(node.sprite.x + at.x, node.sprite.y + at.y).setDepth(node.sprite.depth + (facing === "up" ? -0.5 : 0.5)).setVisible(true);
   }
 
   private place(node: WalkerNode, x: number, y: number, lift: Point = { x: 0, y: 0 }): void {

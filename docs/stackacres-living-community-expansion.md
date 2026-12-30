@@ -101,6 +101,8 @@ The arcs for all eighteen are in Kayo's persona list. Write each story from it.
 
 ## D. Purposeful routines
 
+**Built so far.** A step in someone's day can say what they carry there (`carry` in `lib/stackacres-td/npc-routine.ts`), and seven people do. Not built: two people arriving together on purpose.
+
 **What the player gets.** People do things you can read from across the square. Felix carries Olive's loaves to the shelter. Vince checks doors at dusk.
 
 **Already there.** Daily plans, weekly church and market days, rainy days, versions after repairs, chores with animations.
@@ -218,10 +220,10 @@ Each is worth having without the next. Kayo prefers fewer, larger pull requests,
 1. Done in #1053: remembered gifts, with a line for everyone.
 2. Done in #1053: all eighteen stories. **Play them.**
 3. Done in #1053: thanks for each repair, and tenants who know their landlord.
-4. Shelter and Market: what each stage looks and sounds like.
+4. Shelter and Market: what each stage sounds like. Each stage already changes how its building looks, and has lines of its own since #1053.
 5. Done in #1053: farm visitors, as far as the gate.
 6. Done in #1053: owner's welcome in the three businesses.
-7. Done in #1053: ten pairs of friends, and one new meeting (Dev and Elsie at the well). Not done: carrying things, which needs art.
+7. Done in #1053: ten pairs of friends, one new meeting (Dev and Elsie at the well), and seven people who carry things, drawn with art the game already had.
 8. Done in #1053: the town book, read aloud by Umar.
 9. Done in #1053: all four gatherings, with the square dressed for each from art the game already had.
 

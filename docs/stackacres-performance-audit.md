@@ -217,6 +217,24 @@ water forgot it without destroying it, so it was never reused and a new one was 
 **Result.** One move between places in the town round, 403 ms to 243 ms; in and out of the house, 221 ms to
 156 ms. Those include the smaller sheets and reflection picture as well.
 
+### 8. A dead shader program stayed behind for every trip to town
+
+**Seen.** Two heap snapshots fourteen laps apart: 42 more `WebGLProgram` objects and 924 more uniform handles.
+
+**Cause.** A fault in Phaser 3.90. Destroying a `Shader` object is meant to let go of its uniform handles, but the
+code walks the uniforms as a list when they are kept by name, so it lets go of none. The renderer keeps every
+handle, and each handle keeps its compiled program.
+
+**Change.** `water-film.ts` lets the handles go by hand when one of its shaders is destroyed.
+
+**Result.** Live programs over eight town rounds: 33, 35, 37, 39, 41 before; 32 throughout after.
+
+**Checked.** A second test in `stackacres-leaving-frees-the-map.spec.ts`: the count of live programs after one trip
+to town equals the count after four. The lifecycle probe now reports live programs each reading.
+
+The same snapshots explain the heap creep of the long session. Most of what grew was the debugger's own record of
+network requests, which exists only because the probe attaches it; a player's browser does not keep it.
+
 ## Tried and dropped
 
 **Reusing rain's splash images.** Rain lands about 230 splashes a second, each an image made and destroyed.
@@ -294,9 +312,9 @@ spot with the weather set.
 - **It does not slow down.** Frame times and the time to move between places are the same at the end as at the
   start. The two faster readings fell at night in the game, when sunlight is off.
 - **Pictures, objects, timers, canvases and scene listeners do not grow.**
-- **The heap crept up 6.4 MB**, quickly at first and about 0.15 MB a minute by the end. It is in line with the
-  60 to 220 KB a round the lifecycle rounds left, and it was not traced further. At that rate it is not a danger
-  in a session of hours, but it is not zero and it is not explained.
+- **The heap crept up 6.4 MB**, quickly at first and about 0.15 MB a minute by the end. Traced afterwards (finding
+  8): most of it is the debugger's record of network requests, which a player's browser does not keep, and the rest
+  the shader handles now let go.
 - No console errors and no failed requests in 31 minutes. API calls ran at two to four a minute, counting the
   ones each return from the home screen makes.
 

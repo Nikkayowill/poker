@@ -11,7 +11,7 @@ import { writeFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { test } from "./fixtures";
 import { enterFarm, grantAccess, pickSaveOne, unlockAdmin } from "./farm";
-import { goTo, pageCounts, patrol, sceneCounts, startFrames, stopFrames, type FrameStats, type PageCounts, type SceneCounts } from "./perf";
+import { aliveCount, goTo, pageCounts, patrol, sceneCounts, startFrames, stopFrames, type FrameStats, type PageCounts, type SceneCounts } from "./perf";
 
 test.use({ viewport: { width: 932, height: 430 } });
 
@@ -23,6 +23,8 @@ const ROUNDS: Record<string, string[]> = {
 
 interface Reading extends PageCounts {
   after: number;
+  /** Compiled shader programs still alive. Each place's water compiles one; it should go when the place does. */
+  glPrograms: number;
   objects: number;
   textures: number;
   textureMb: number;
@@ -75,7 +77,7 @@ test("walk the same rounds and count what is left behind", async ({ context, pag
     const counts = await pageCounts(cdp, true);
     const scene: SceneCounts = await sceneCounts(page);
     return {
-      after, ...counts, objects: scene.objects, textures: scene.textures, textureMb: scene.textureMb, canvases: scene.canvases,
+      after, ...counts, glPrograms: await aliveCount(cdp, "WebGLProgram.prototype"), objects: scene.objects, textures: scene.textures, textureMb: scene.textureMb, canvases: scene.canvases,
       tweens: scene.tweens, timers: scene.timers, sceneListeners: scene.sceneListeners, animations: scene.animations, moveMs: middle(moves),
     };
   };
@@ -114,6 +116,7 @@ test("walk the same rounds and count what is left behind", async ({ context, pag
       jsHeapKb: Math.round(((last.jsHeapMb - first.jsHeapMb) * 1024) / cycles),
       domNodes: (last.domNodes - first.domNodes) / cycles,
       listeners: (last.listeners - first.listeners) / cycles,
+      glPrograms: (last.glPrograms - first.glPrograms) / cycles,
       textures: (last.textures - first.textures) / cycles,
       textureMb: Math.round(((last.textureMb - first.textureMb) / cycles) * 100) / 100,
       objects: (last.objects - first.objects) / cycles,

@@ -168,6 +168,22 @@ export async function patrol(page: Page, ms: number, area: string): Promise<void
   await page.keyboard.up(WALK_KEYS[key]);
 }
 
+/** How many objects of one kind are alive, counted by the browser's debugger after a forced clean-up.
+ *  `prototype` is an expression for the kind's prototype, such as `WebGLProgram.prototype`. */
+export async function aliveCount(cdp: CDPSession, prototype: string): Promise<number> {
+  await cdp.send("HeapProfiler.collectGarbage");
+  const { result } = await cdp.send("Runtime.evaluate", { expression: prototype });
+  if (!result.objectId) return -1;
+  const { objects } = await cdp.send("Runtime.queryObjects", { prototypeObjectId: result.objectId });
+  const { result: length } = await cdp.send("Runtime.callFunctionOn", {
+    objectId: objects.objectId!, functionDeclaration: "function () { return this.length; }", returnByValue: true,
+  });
+  // The list holds what it found; let it go or the next count finds the same objects again.
+  await cdp.send("Runtime.releaseObject", { objectId: objects.objectId! });
+  await cdp.send("Runtime.releaseObject", { objectId: result.objectId });
+  return length.value as number;
+}
+
 export interface PageCounts {
   jsHeapMb: number;
   domNodes: number;

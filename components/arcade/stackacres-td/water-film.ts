@@ -254,7 +254,7 @@ export class WaterFilm {
   }
 
   private quad(base: Phaser.Display.BaseShader, water: WaterSpec, y: number): Phaser.GameObjects.Shader {
-    return this.scene.add
+    const made = this.scene.add
       .shader(base, water.x, y, water.w, water.h, [this.maskKey, "water-film", this.groundKey, `${this.maskKey}:reflect`], {
         minFilter: "nearest",
         magFilter: "nearest",
@@ -262,6 +262,20 @@ export class WaterFilm {
         wrapT: "clamp_to_edge",
       })
       .setOrigin(0, 0);
+    // Phaser 3.90 means to let go of a shader's uniform handles when the shader is destroyed, but walks its
+    // uniforms as a list when they are kept by name, so it lets go of none. The renderer keeps every handle, and
+    // each handle keeps its compiled program: three dead programs stayed behind for every trip through town and
+    // the Far Field. Done here by hand, after Phaser's own clean-up.
+    const renderer = this.scene.sys.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
+    made.once(Phaser.GameObjects.Events.DESTROY, () => {
+      const uniforms = made.uniforms as Record<string, { uniformLocation?: Phaser.Renderer.WebGL.Wrappers.WebGLUniformLocationWrapper | null }>;
+      for (const uniform of Object.values(uniforms)) {
+        if (!uniform.uniformLocation) continue;
+        renderer.deleteUniformLocation(uniform.uniformLocation);
+        uniform.uniformLocation = null;
+      }
+    });
+    return made;
   }
 
   update(timeMs: number, reducedMotion: boolean, view?: CityView): void {

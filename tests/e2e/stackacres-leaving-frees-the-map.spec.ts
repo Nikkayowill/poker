@@ -1,24 +1,11 @@
 // Leaving for the home screen must let go of the map: the Phaser game, its scene and its WebGL context. Once, a
 // removed "walk to" pointer whose arrow was still animating kept all of it alive, and every return to the farm left
 // another whole game behind. Counts live objects through the browser's own debugger, after a forced clean-up.
-import type { CDPSession } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { admitGuest, enterFarm, pickSaveOne } from "./farm";
+import { aliveCount as alive, goTo } from "./perf";
 
 test.use({ viewport: { width: 932, height: 430 } });
-
-async function alive(cdp: CDPSession, prototype: string): Promise<number> {
-  await cdp.send("HeapProfiler.collectGarbage");
-  const { result } = await cdp.send("Runtime.evaluate", { expression: prototype });
-  const { objects } = await cdp.send("Runtime.queryObjects", { prototypeObjectId: result.objectId! });
-  const { result: length } = await cdp.send("Runtime.callFunctionOn", {
-    objectId: objects.objectId!, functionDeclaration: "function () { return this.length; }", returnByValue: true,
-  });
-  // The list itself holds what it found; let it go or the next count finds the same objects again.
-  await cdp.send("Runtime.releaseObject", { objectId: objects.objectId! });
-  await cdp.send("Runtime.releaseObject", { objectId: result.objectId! });
-  return length.value as number;
-}
 
 test("leaving for the home screen and coming back leaves no old map behind", async ({ context, page }) => {
   test.setTimeout(240_000);
@@ -44,4 +31,25 @@ test("leaving for the home screen and coming back leaves no old map behind", asy
   expect(await alive(cdp, "window.__stackacres.game.constructor.prototype"), "Phaser games alive").toBe(1);
   expect(await alive(cdp, "window.__stackacres.scene.constructor.prototype"), "map scenes alive").toBe(1);
   expect(await alive(cdp, "WebGLRenderingContext.prototype"), "WebGL contexts alive").toBe(1);
+});
+
+test("a trip to town and back leaves no compiled shader behind", async ({ context, page }) => {
+  test.setTimeout(240_000);
+  await admitGuest(context);
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () => Promise.resolve();
+    window.localStorage.setItem("sa-ray-welcomed", "1");
+  });
+  await enterFarm(page);
+  const cdp = await context.newCDPSession(page);
+  // Town's river compiles a shader of its own. Phaser 3.90 destroys it with the town but leaves its uniform handles
+  // with the renderer, and each handle keeps the program; water-film.ts lets them go by hand.
+  const round = async () => {
+    await goTo(page, "city");
+    await goTo(page, "homestead");
+  };
+  await round();
+  const settled = await alive(cdp, "WebGLProgram.prototype");
+  for (let trip = 0; trip < 3; trip++) await round();
+  expect(await alive(cdp, "WebGLProgram.prototype"), "compiled shader programs alive").toBe(settled);
 });

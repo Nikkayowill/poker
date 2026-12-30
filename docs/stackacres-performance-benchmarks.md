@@ -148,7 +148,8 @@ STACKACRES_BROWSER=1 pnpm exec playwright test stackacres-leaving-frees-the-map 
 ```
 
 It leaves for the home screen and comes back three times and requires exactly one game, one scene and one WebGL
-context to be alive.
+context to be alive, and goes to town and back four times and requires no more compiled shader programs than after
+the first trip.
 
 ## A change that claims to be faster
 

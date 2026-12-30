@@ -54,7 +54,7 @@ None of these was seen to lose Gold or goods. All come from reading the code and
 | Closing the page sends what is ready to send. A swing or sowing still waiting on an earlier request is not sent | That press is lost; nothing is charged | Reliability |
 | With more than 500 receipts owed, one that keeps failing stops the pass after the first page | Later receipts wait for the failing one | Reliability |
 | Deleting a farm with a payment owed says only "Could not delete that farm." | The player isn't told why | UI |
-| Deleting Farm 1 clears its once-only reward records, so a replacement can earn them again (5 new farms a day) | An economy question, not a save fault | Economy |
+| What a remade farm should inherit from the deleted one has not been reviewed | An economy question, not a save fault | Economy |
 
 One browser test, "a confirmed refusal settles the queue", failed once waiting for its planting to be sent and
 passed in every later run. The cause was not found.

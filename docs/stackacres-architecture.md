@@ -131,6 +131,11 @@ Measure before and after; do not guess.
   `STACKACRES_BROWSER=1 PERF_OUT=/tmp/perf.json pnpm exec playwright test stackacres-perf-probe --trace off`.
   Use the same dev server settings and area list for both runs. Rerun baselines made before the December 30 fix.
   Older reports counted an extra animation callback per frame for every previous CPU profile.
+  - For comparable outdoor profiles, add `PERF_AREAS=homestead,city,empire PERF_WEATHER=dry` to both runs.
+    Use `PERF_WEATHER=rain` to include rain in both. The fixture selects a local guest with that weather
+    and begins the day before loading the page. Without the flag the probe uses a fresh guest as before.
+    CPU, call and depth-sort samples record `raining` and reject a weather mismatch. Compare load sizes
+    only between runs with the same setup.
   - `frames / seconds` measures browser animation callbacks per second during that sample. CPU load uses
     the profiler's elapsed time (`profileSeconds`). Call rates use `coverageSeconds` in `calls-<mode>-<area>-sample`.
     Depth sorts use their own elapsed `seconds`. The existing call and component lists keep their format.

@@ -4,18 +4,27 @@
 // texture uploads and pixel reads), and how often each farm function and component runs a second. Run it before and
 // after a change meant to make the farm faster, and compare. Numbers come from the dev build, so compare, don't quote.
 import { writeFileSync } from "node:fs";
-import { test, type Response } from "./fixtures";
+import { admitWithWeather, test, type Response } from "./fixtures";
 import { contentLength, sampleFrames, summarizeLoad } from "./stackacres-perf-sampling";
 import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 
 test.use({ viewport: { width: 932, height: 430 } });
 
-test("measure the farm", async ({ context, page }) => {
+test("measure the farm", async ({ context, page, request }) => {
   test.skip(!process.env.PERF_OUT, "Set PERF_OUT to run the probe.");
   test.setTimeout(300_000);
-  const { profile } = (await (await context.request.post("/api/profile")).json()) as { profile: { id: string } };
-  await unlockAdmin(context.request);
-  await grantAccess(context.request, profile.id);
+  const weather = process.env.PERF_WEATHER;
+  if (weather !== undefined && weather !== "dry" && weather !== "rain") throw new Error("PERF_WEATHER must be dry or rain");
+  const expectedRain = weather === undefined ? undefined : weather === "rain";
+  if (expectedRain === undefined) {
+    const { profile } = (await (await context.request.post("/api/profile")).json()) as { profile: { id: string } };
+    await unlockAdmin(context.request);
+    await grantAccess(context.request, profile.id);
+  } else {
+    // Selecting a guest clears the browser cookies. Keep the admin session separate.
+    await unlockAdmin(request);
+    await admitWithWeather(context, request, ({ today }) => today === expectedRain);
+  }
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = () => Promise.resolve();
     window.localStorage.setItem("sa-ray-welcomed", "1");
@@ -34,7 +43,7 @@ test("measure the farm", async ({ context, page }) => {
     let sample, cpu, apiCallsDuring;
     try {
       const before = requests.length;
-      sample = await page.evaluate(sampleFrames, { area, walking, ms });
+      sample = await page.evaluate(sampleFrames, { area, walking, ms, expectedRain });
       apiCallsDuring = requests.slice(before).filter((r) => r.url.startsWith("/api/")).map((r) => r.url);
     } finally {
       cpu = (await cdp.send("Profiler.stop")).profile;
@@ -88,7 +97,7 @@ test("measure the farm", async ({ context, page }) => {
     let coverage, seconds;
     try {
       const start = await cdp.send("Profiler.takePreciseCoverage");
-      const sample = await page.evaluate(sampleFrames, { area, walking, ms });
+      const sample = await page.evaluate(sampleFrames, { area, walking, ms, expectedRain });
       coverage = await cdp.send("Profiler.takePreciseCoverage");
       seconds = coverage.timestamp - start.timestamp;
       if (!(seconds > 0)) throw new Error(`Missing coverage timing for ${label}`);
@@ -128,10 +137,13 @@ test("measure the farm", async ({ context, page }) => {
     await profileFor(area, true, 6_000);
     await countCalls(area, true, 4_000);
     // Who asks the engine to re-sort everything by depth, and how often the sort really runs.
-    out[`depth-sorts-${area}`] = await page.evaluate(async () => {
+    out[`depth-sorts-${area}`] = await page.evaluate(async (expectedRain) => {
       const scene = (window as unknown as { __stackacres: { scene: {
+        isRaining: boolean;
         children: { queueDepthSort: () => void; depthSort: () => void; sortChildrenFlag: boolean };
       } } }).__stackacres.scene;
+      const raining = scene.isRaining;
+      if (expectedRain !== undefined && raining !== expectedRain) throw new Error("Unexpected weather before depth sorts");
       const list = scene.children;
       const askers = new Map<string, number>();
       let sorts = 0;
@@ -152,7 +164,9 @@ test("measure the farm", async ({ context, page }) => {
       try {
         await new Promise((done) => setTimeout(done, 4000));
         const seconds = (performance.now() - start) / 1000;
+        if (scene.isRaining !== raining) throw new Error("Weather changed during depth sorts");
         return {
+          raining,
           seconds,
           sortsPerSecond: sorts / seconds,
           askers: [...askers].sort((x, y) => y[1] - x[1]).slice(0, 12).map(([k, n]) => `${(n / seconds).toFixed(0)}/s ${k}`),
@@ -161,7 +175,7 @@ test("measure the farm", async ({ context, page }) => {
         list.queueDepthSort = queue;
         list.depthSort = sort;
       }
-    });
+    }, expectedRain);
     // Anything skipped as off screen whose real outline (origin and rotation counted) is on screen. Should be none.
     out[`wrongly-skipped-${area}`] = await page.evaluate(() => {
       const scene = (window as unknown as { __stackacres: { scene: {

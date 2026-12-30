@@ -176,6 +176,8 @@ Types, lint, 5,000 unit tests, a build and `pnpm test:acres:integrity` pass. Not
 
 **30 December · `codex/astra-night-perf`** — The [performance probe](stackacres-architecture.md#making-it-faster) now stops each frame loop, measures elapsed time, checks the farmer actually moves and marks missing download sizes as unknown. Rerun old baselines before comparing frame counts.
 
+Rain affected depth sorting in one local profile. Use `PERF_WEATHER=dry` or `PERF_WEATHER=rain` to keep weather consistent across areas and runs. A controlled-clock check covers mismatched and changing weather.
+
 Measured first, with the opt-in probe `tests/e2e/stackacres-perf-probe.spec.ts` and the live database's own statistics; `docs/stackacres-architecture.md` ("Making it faster") says how to repeat it. One real hotspot was found and fixed: butterflies with no meadow near the view rescanned every meadow tile on every frame. The database had nothing slow, so the server is unchanged.
 
 The city and the Far Field were measured the same way. Off-screen scenery is now skipped on the Far Field too, the check is cheaper, and it no longer skips tree crowns that are still in view (a bug on main: crowns are anchored at the trunk). Standing still, the city's load fell about a third and the Far Field's about a quarter. The new town square (#1025) was measured read-only and not touched; it shares this code and gets the same fixes when both are on main.

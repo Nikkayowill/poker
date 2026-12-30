@@ -1,13 +1,20 @@
 type Point = { x: number; y: number };
 type Scene = {
   areaName: string;
+  isRaining: boolean;
   farmerPoint(): Point;
   setStick(direction: Point | null): void;
 };
 
 // Passed directly to page.evaluate. Each window owns its clock, counters and one pending frame.
-export async function sampleFrames({ area, walking, ms }: { area: string; walking: boolean; ms: number }) {
+export async function sampleFrames({ area, walking, ms, expectedRain }: {
+  area: string; walking: boolean; ms: number; expectedRain?: boolean;
+}) {
   const { scene } = (window as unknown as { __stackacres: { scene: Scene } }).__stackacres;
+  const raining = scene.isRaining;
+  if (expectedRain !== undefined && raining !== expectedRain) {
+    throw new Error(`${area}: expected ${expectedRain ? "rain" : "dry weather"} before sampling`);
+  }
   let previous = scene.farmerPoint();
   const startX = previous.x;
   let direction = 1;
@@ -23,6 +30,7 @@ export async function sampleFrames({ area, walking, ms }: { area: string; walkin
       const tick = () => {
         try {
           if (scene.areaName !== area) throw new Error(`Expected ${area}, found ${scene.areaName}`);
+          if (scene.isRaining !== raining) throw new Error(`${area}: weather changed during sampling`);
           const point = scene.farmerPoint();
           const step = Math.hypot(point.x - previous.x, point.y - previous.y);
           frames++;
@@ -46,7 +54,7 @@ export async function sampleFrames({ area, walking, ms }: { area: string; walkin
     if (!frames || (walking ? movingFrames <= frames / 2 : movingFrames > 0)) {
       throw new Error(`${area} ${walking ? "walking" : "idle"}: farmer moved on ${movingFrames}/${frames} frames (${distancePx.toFixed(1)}px)`);
     }
-    return { seconds, frames, movingFrames, distancePx };
+    return { seconds, frames, movingFrames, distancePx, raining };
   } finally {
     if (frame !== undefined) cancelAnimationFrame(frame);
     clearTimeout(timer);

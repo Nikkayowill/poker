@@ -8,6 +8,7 @@ test("each phase owns one frame loop and releases it and the stick even when blo
     const state = { reads: 0, direction: 0, x: 0, blocked: false };
     const scene = {
       areaName: "homestead",
+      isRaining: false,
       farmerPoint() {
         state.reads++;
         if (!state.blocked) state.x += state.direction * 36;
@@ -40,6 +41,7 @@ test("each phase owns one frame loop and releases it and the stick even when blo
     const before = await read();
     const sample = await run(walking);
     expect(sample.seconds).toBeCloseTo(0.128, 4);
+    expect(sample.raining).toBe(false);
     expect(sample.frames).toBeGreaterThan(0);
     expect(sample.movingFrames).toBe(walking ? sample.frames : 0);
     expect(sample.distancePx).toBe(36 * sample.movingFrames);
@@ -53,6 +55,35 @@ test("each phase owns one frame loop and releases it and the stick even when blo
   expect(stopped.direction).toBe(0);
   await page.clock.runFor(64);
   expect(await read()).toEqual(stopped);
+});
+
+test("weather selection rejects the wrong farm and rain starting mid-sample", async ({ page }) => {
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
+  const scene = await page.evaluateHandle(() => {
+    const scene = {
+      areaName: "city",
+      isRaining: true,
+      reads: 0,
+      farmerPoint() {
+        this.reads++;
+        return { x: 0, y: 0 };
+      },
+    };
+    Object.assign(window, { __stackacres: { scene } });
+    return scene;
+  });
+  const dry = () => page.evaluate(sampleFrames, { area: "city", walking: false, ms: 100, expectedRain: false });
+  await expect(dry()).rejects.toThrow("expected dry weather");
+  await scene.evaluate((s) => { s.isRaining = false; });
+  const result = expect(dry()).rejects.toThrow("weather changed during sampling");
+  await expect.poll(() => scene.evaluate((s) => s.reads)).toBe(1);
+  await page.clock.runFor(32);
+  await scene.evaluate((s) => { s.isRaining = true; });
+  await page.clock.runFor(32);
+  await scene.evaluate((s) => { s.isRaining = false; });
+  await page.clock.runFor(64);
+  await result;
 });
 
 test("incomplete download totals stay unknown and only known lengths enter the ranking", () => {

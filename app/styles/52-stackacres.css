@@ -1040,6 +1040,18 @@
   gap: 4px;
 }
 
+.sa-gift-dialogue-terms {
+  margin: 0 0 10px;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.sa-gift-dialogue-terms p {
+  margin: 0;
+}
+
 .sa-gift-dialogue-actions {
   display: flex;
   gap: 8px;

@@ -1,5 +1,6 @@
 /** The tool belt: which tool is in hand, and what using it on a square does. */
 
+import { CARE_BONUS_CAP } from "./barn";
 import { STACKACRES_CATALOGUE, isLivestock, type StackAcresCrop } from "./catalogue";
 import { tapActionFor } from "./tap-action";
 import type { StackAcresUnitSnapshot } from "./units";
@@ -55,7 +56,7 @@ export const BELT_TOOL_DEFS: Readonly<Record<BeltTool, BeltToolDef>> = {
   },
   can: {
     label: "Watering can",
-    hint: "Water a thirsty crop. Fill it at the well.",
+    hint: `Water a thirsty crop. Each time adds one to its harvest, up to ${CARE_BONUS_CAP}. Fill it at the well.`,
     icon: "ico-watering-can",
   },
   seeds: {
@@ -70,7 +71,7 @@ export const BELT_TOOL_DEFS: Readonly<Record<BeltTool, BeltToolDef>> = {
   },
   sprinkler: {
     label: "Sprinkler",
-    hint: "Put up a sprinkler on clear ground. It waters the beds round it all day. Use it on a sprinkler to pick it up and get the materials back. Tap the slot again to change the kind.",
+    hint: "Put up a sprinkler on clear ground. It waters the beds round it all day, but only watering by hand makes them grow extra. Use it on a sprinkler to pick it up and get the materials back. Tap the slot again to change the kind.",
     icon: "ico-fence",
   },
   path: {

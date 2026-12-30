@@ -12,6 +12,7 @@ import { calendar, outdoorDays, plantingWindow, regions } from "@/lib/stackacres
 import { cropPurpose, STACKACRES_CATALOGUE, STACKACRES_SEED_BAGS_PER_PURCHASE, type SeedStock, type StackAcresCrop } from "@/lib/stackacres/catalogue";
 import { marketQuote, npcLine } from "@/lib/stackacres/regional-supply";
 import { STACKACRES_YIELDS } from "@/lib/stackacres/items";
+import { handWaterExtra } from "@/lib/stackacres/water-can";
 import { wantedForLine } from "@/lib/stackacres/recipe-uses";
 import { BuyQuantityControls, StoreCost } from "./shop-parts";
 import { type Dispatch, type SetStateAction } from "react";
@@ -90,6 +91,7 @@ export function SeedSellerSheet({
           const future = marketQuote(farmId, crop, growDay + days);
           const risk = STACKACRES_YIELDS[crop].quantity > 1 && cropStress(farmId, crop, growDay, days) >= 4;
           const expected = STACKACRES_YIELDS[crop].quantity - Number(risk);
+          const extra = handWaterExtra(crop, days);
           const { stock, next } = npcLine(farmId, crop, growDay);
           const pending = isPending(`buy-seed:${crop}`);
           const wantedFor = wantedForLine(STACKACRES_YIELDS[crop].item);
@@ -103,9 +105,9 @@ export function SeedSellerSheet({
                 <StoreCost amount={def.seedCost} />
               </div>
               <p className="sa-seed-facts">
-                Ready in {days} {days === 1 ? "day" : "days"} · {inSeason(crop, growDay) ? "In season" : "Out of season"} · {def.needsWater ? "Water daily" : "No watering"}
+                Ready in {days} farm {days === 1 ? "day" : "days"} · {inSeason(crop, growDay) ? "In season" : "Out of season"} · {def.needsWater ? "Water daily" : "No watering"}
               </p>
-              <p className="sa-seed-facts">Sells for about {(expected * future.price).toLocaleString()} Gold{expected > 1 ? ` (${expected} at ${future.price.toLocaleString()} each)` : ""}</p>
+              <p className="sa-seed-facts">Sells for about {(expected * future.price).toLocaleString()} Gold{expected > 1 ? ` (${expected} at ${future.price.toLocaleString()} each)` : ""}{extra > 0 ? `. Water it by hand for ${extra > 1 ? "up to " : ""}${extra} more.` : ""}</p>
               <BuyQuantityControls
                 noun="seed"
                 unitPrice={def.seedCost}

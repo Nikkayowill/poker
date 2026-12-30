@@ -66,7 +66,7 @@ async function waterByHand(
  *
  * The mirror of `feedStackAcres` on the crop track, and the same guarantee:
  * ready_at moves forward by however long the soil stood dry, so neglected
- * time is never credited as work, and the yield is untouched.
+ * time is never credited as work. Each one also adds a produce (`manualWaterCareBonus`).
  *
  * The water is tipped out before the write it pays for and poured back if
  * that write fails, the same order feed keeps. Sprinklers water for free and

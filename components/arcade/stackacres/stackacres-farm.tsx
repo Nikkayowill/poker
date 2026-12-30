@@ -246,6 +246,8 @@ import {
   HIRED_HAND_CHORES_EVERY_MS,
   HIRED_HAND_DAILY_WAGE,
   HIRED_HAND_NAME,
+  HIRED_HAND_WAGE_LABEL,
+  hiredHandTerms,
   type HiredHandView,
 } from "@/lib/stackacres/hired-hand";
 import {
@@ -2847,7 +2849,7 @@ function StackAcresFarmScreen({
           <StackAcresDialogDock
             cards={dockCards}
             rayChoice={handAvailable && !handBusy ? {
-              label: hand ? `Let ${HIRED_HAND_NAME} go` : `Hire ${HIRED_HAND_NAME} · ${HIRED_HAND_DAILY_WAGE} G/day`,
+              label: hand ? `Let ${HIRED_HAND_NAME} go` : `Hire ${HIRED_HAND_NAME} · ${HIRED_HAND_WAGE_LABEL}`,
               pick: hand ? dismissHand : hireHand,
             } : undefined}
           >
@@ -2862,7 +2864,8 @@ function StackAcresFarmScreen({
                 hand={giftDialogue.npc === "ray" && handAvailable ? {
                   hired: hand !== null,
                   name: HIRED_HAND_NAME,
-                  wage: HIRED_HAND_DAILY_WAGE,
+                  wage: HIRED_HAND_WAGE_LABEL,
+                  terms: hiredHandTerms(units),
                   busy: handBusy,
                   onHire: hireHand,
                   onDismiss: dismissHand,

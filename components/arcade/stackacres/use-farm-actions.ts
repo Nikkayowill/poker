@@ -446,14 +446,14 @@ export function useFarmActions({
         }
         if (body.action === "hire-hand" && data.hiredHand) {
           goldSound();
-          toast(`${HIRED_HAND_NAME} is on the farm. He waters, picks and sows your beds.`);
+          toast(`${HIRED_HAND_NAME} is on the farm. He waters, picks and replants your beds while your farm is open.`);
         }
         if (body.action === "hand-chores" && data.handChores) {
           const chores = data.handChores;
           daySummaryRef.current.watered += chores.watered.length;
           if (chores.quit) toast(HIRED_HAND_QUIT);
           else if (chores.wagePaid > 0) {
-            toast(`Paid ${HIRED_HAND_NAME} ${chores.wagePaid} Gold for the day`);
+            toast(`Paid ${HIRED_HAND_NAME} ${chores.wagePaid} Gold for this farm day`);
           }
           worldRef.current?.handChores([
             ...chores.watered.map((unitId) => ({ unitId, kind: "water" as const })),

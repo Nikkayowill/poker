@@ -33,7 +33,7 @@ interface StackAcresFriendshipDialogueProps {
         grantedKeepsake: KeepsakeId | null;
       };
   busy: boolean;
-  hand?: { hired: boolean; name: string; wage: number; busy: boolean; onHire: () => void; onDismiss: () => void };
+  hand?: { hired: boolean; name: string; wage: string; terms: readonly string[]; busy: boolean; onHire: () => void; onDismiss: () => void };
   onGift: (item: MachineItemId) => void;
   onClose: () => void;
 }
@@ -116,6 +116,11 @@ export function StackAcresFriendshipDialogue({
             </>
           )}
           {hand && (
+            <div className="sa-gift-dialogue-terms">
+              {hand.terms.map((line) => <p key={line}>{line}</p>)}
+            </div>
+          )}
+          {hand && (
             <div className="sa-gift-dialogue-actions" data-testid="sa-hire-hand">
               {hand.hired ? (
                 <button type="button" className="sa-gift-dialogue-no" disabled={hand.busy} onClick={hand.onDismiss}>
@@ -123,7 +128,7 @@ export function StackAcresFriendshipDialogue({
                 </button>
               ) : (
                 <button type="button" className="sa-gift-dialogue-greet" disabled={hand.busy} onClick={hand.onHire}>
-                  Hire a hand ({hand.wage} Gold a day)
+                  Hire {hand.name} · {hand.wage}
                 </button>
               )}
             </div>

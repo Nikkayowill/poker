@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  bedsEarnPerFarmDay,
   HIRED_HAND_BEDS_PER_PASS,
+  HIRED_HAND_BEDS_TO_HIRE,
+  HIRED_HAND_DAILY_WAGE,
+  hiredHandTerms,
   HIRED_HAND_CHORES_EVERY_MS,
   hiredHandChoresDue,
   hiredHandWageDue,
@@ -83,5 +87,26 @@ describe("pickHiredHandChores", () => {
       row("piped", { daysGrown: 0, lastWateredAt: null, startedAt: ago(MIN) }),
     ];
     expect(pickHiredHandChores(rows, DAY, new Set(["piped"]))).toEqual({ water: [], harvest: [] });
+  });
+});
+
+describe("what he costs, said before he is hired", () => {
+  const carrots = (count: number, permanent = false) =>
+    Array.from({ length: count }, () => ({ stock: "carrot" as StackAcresStock, yieldQuantity: 3, growDays: 2, permanent }));
+
+  it("counts what a bed brings in a farm day, less its seed", () => {
+    // 3 carrots at 5, less a 1 Gold seed, over 2 farm days.
+    expect(bedsEarnPerFarmDay(carrots(10))).toBe(70);
+    expect(bedsEarnPerFarmDay(carrots(10, true))).toBe(75);
+    expect(bedsEarnPerFarmDay([{ stock: "hen", yieldQuantity: 4, growDays: null, permanent: true }])).toBe(0);
+  });
+  it("says so when the fewest beds he signs on for earn less than his wage", () => {
+    expect(bedsEarnPerFarmDay(carrots(HIRED_HAND_BEDS_TO_HIRE))).toBeLessThan(HIRED_HAND_DAILY_WAGE);
+    expect(hiredHandTerms(carrots(HIRED_HAND_BEDS_TO_HIRE)).join(" ")).toContain("about 42 a farm day, sold as they are. That is less than he costs.");
+    expect(hiredHandTerms(carrots(12)).join(" ")).not.toContain("less than he costs");
+    expect(hiredHandTerms([]).join(" ")).toContain("Nothing is growing");
+  });
+  it("names the farm day, never a bare day", () => {
+    expect(hiredHandTerms([]).join(" ")).toContain("45 Gold a farm day, about 15 real minutes.");
   });
 });

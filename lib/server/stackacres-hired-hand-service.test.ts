@@ -23,6 +23,7 @@ import {
   readStackAcres,
   runStackAcresHiredHand,
   stockStackAcres,
+  waterStackAcres,
 } from "./stackacres-service";
 import { __resetStackAcresSoilTilesForTest, placeStackAcresSoilTile } from "./stackacres-soil-store";
 import {
@@ -172,6 +173,19 @@ describe("Earl's chores", () => {
     expect(pass.handChores.watered).toHaveLength(1);
     expect(pass.units.find((unit) => unit.id === pass.handChores.watered[0])?.isWatered).toBe(true);
     expect(await readStackAcresWater(profileId)).toBe(can);
+  });
+
+  it("earns no hand-watering bonus for the beds he waters, as the hiring card says", async () => {
+    const { token, tiles } = await farm(1_000);
+    await stockStackAcres(token, { stock: "carrot", tile: tiles[0] }, T0);
+    await stockStackAcres(token, { stock: "carrot", tile: tiles[1] }, T0);
+    const [mine] = (await readStackAcres(token, T0)).units;
+    await waterStackAcres(token, mine.id, T0);
+    await hireStackAcresHand(token, T0);
+    const { units, handChores } = await runStackAcresHiredHand(token, at(PASS));
+    const bonus = (id: string) => units.find((unit) => unit.id === id)?.careBonus ?? 0;
+    expect(handChores.watered).toHaveLength(1);
+    expect([bonus(mine.id), bonus(handChores.watered[0])]).toEqual([1, 0]);
   });
 
   it("brings in ripe wheat to the shelf", async () => {

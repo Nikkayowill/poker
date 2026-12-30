@@ -309,6 +309,7 @@ import { useFarmRefresh } from "./use-farm-refresh";
 
 const NOTICE_MS = 3200;
 const RAIN_RETRY_MS = 20_000;
+const SILO_RETRY_MS = 30_000;
 
 function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: number): StackAcresUnitSnapshot[] {
   return units.map((unit) => withLocalClockUnit(unit, nowMs, day));
@@ -2048,7 +2049,7 @@ function StackAcresFarmScreen({
     sellSound();
     return act({ action: "ship-livestock" });
   }, [act]);
-  const { onUseCharge, smart, belt, workPreview, placement, onUseSquare, live } = useFieldWork({ act, pendingSoilPlacementsRef: pendingSoilPlacements, ask, flushSowRef, soilMapForTiles, armedLift, fencedSquares, sprinklerAt, pathAt, pathKind, built, greenhouse, landObstacles, ownedAcres, water, feed, processing, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday, front, liveUnits, pinned, nearWater, equipment, worldRef: world, setArmedLift, tapAnchorRef: tapAnchor, acreDeed, tapBatched, inFlightRef: inFlight, triggerCascade, lastHarvestsRef: lastHarvests, setError, feedPen, onTendAnimal, onSowTile });
+  const { onUseCharge, smart, belt, workPreview, placement, onUseSquare, live } = useFieldWork({ act, pendingSoilPlacementsRef: pendingSoilPlacements, ask, flushSowRef, soilMapForTiles, armedLift, fencedSquares, sprinklerAt, pathAt, pathKind, built, greenhouse, landObstacles, ownedAcres, water, feed, processing, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday, front, liveUnits, guardDogs, pinned, nearWater, equipment, worldRef: world, setArmedLift, tapAnchorRef: tapAnchor, acreDeed, tapBatched, inFlightRef: inFlight, triggerCascade, lastHarvestsRef: lastHarvests, setError, feedPen, onTendAnimal, onSowTile });
 
   const districtUnits = useMemo(
     () => liveUnits.filter((unit) => stockZone(unit.stock) === place),
@@ -2118,6 +2119,22 @@ function StackAcresFarmScreen({
     if (!hasStarted || offline || sleepingFrom.current !== null) return;
     if (weatherDay.current !== null && weatherDay.current !== growDay) void refresh();
   }, [growDay, hasStarted, offline, refresh]);
+  /** Looked at once, as the farm opens: what the Feed Silo owes from the time away. Not for hunger that comes on
+   *  during the visit, or it would get to every hen before a bonus crop could. */
+  const siloLooked = useRef(false);
+  useEffect(() => {
+    if (siloLooked.current || !hasStarted || offline || liveUnits.length === 0) return;
+    siloLooked.current = true;
+    if (!processing.machines.some((machine) => machine.kind === "feed_silo")) return;
+    if (!liveUnits.some((unit) => unit.state === "hungry" && !isOptimisticUnitId(unit.id))) return;
+    void act({ action: "run-silo" }).then((result) => {
+      if (result.ok) return;
+      // Looked at again later, not on the next clock tick: the units change every second.
+      window.setTimeout(() => {
+        siloLooked.current = false;
+      }, SILO_RETRY_MS);
+    });
+  }, [processing.machines, liveUnits, hasStarted, offline, act]);
   const rainAskedFor = useRef<string | null>(null);
   useEffect(() => {
     if (!rainy || !hasStarted || offline || sleepingFrom.current !== null) return;
@@ -3196,12 +3213,17 @@ function StackAcresFarmScreen({
           gold={gold}
           onName={(unitId, name) => { panelSound(); ask({ action: "name-animal", unitId, name }); }}
           onPair={(unitId, withId) => { ask({ action: "pair-animals", unitId, withId }); }}
+          onVisitStud={(unitId) => { ask({ action: "visit-stud", unitId }); }}
+          onEnterFair={(unitId) => { ask({ action: "enter-fair", unitId }); }}
           onWelcome={(unitId) => { ask({ action: "welcome-young", unitId }); }}
           onGoodbye={(unitId) => { panelSound(); ask({ action: "retire", unitId }); }}
           now={new Date(nowMs)}
           today={barnToday}
-          busy={["care", "pair-animals", "welcome-young", "retire"].some(pendingByPrefix)}
+          busy={["care", "pair-animals", "visit-stud", "enter-fair", "welcome-young", "retire"].some(pendingByPrefix)}
           hasBarn={hasBarn}
+          capacity={capacity}
+          feed={feed}
+          inventory={processing.inventory}
           onTend={onTendAnimal}
           onBuyCat={onHomesteadMap && !ownsCat ? () => { ask({ action: "buy-cat" }); } : null}
           catPurchaseDisabled={isPending("buy-cat")}

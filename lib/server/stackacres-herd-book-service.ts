@@ -81,7 +81,10 @@ export function recordsOf(herd: StoredHerd, rows: readonly StoredStackAcresUnit[
   ];
 }
 
-function lifeOf(record: HerdRecord, days: number): UnitLife {
+function lifeOf(record: HerdRecord, days: number, rented: boolean): UnitLife {
+  // A rented one can be named, and that is all the book does for it: it goes back with its batch, so it does not
+  // grow old here, and an old one could never be said goodbye to.
+  if (rented) return { name: record.name, idle: null, grown: 1, bonus: 0, coat: "plain" };
   const stage = stageOf(record, days);
   return { name: record.name, idle: stage === "young" || stage === "resting" ? stage : null, grown: grownShare(record, days), bonus: lineBonus(record, days), coat: coatOf(record.coat) };
 }
@@ -89,10 +92,10 @@ function lifeOf(record: HerdRecord, days: number): UnitLife {
 /** The rows with what the book says of each laid over them. */
 export function withLives(rows: readonly StoredStackAcresUnit[], herd: StoredHerd | null): StoredStackAcresUnit[] {
   if (!herd) return [...rows];
-  const lives = new Map(recordsOf(herd, rows).map((record) => [record.unitId, lifeOf(record, herd.days)]));
+  const records = new Map(recordsOf(herd, rows).map((record) => [record.unitId, record]));
   return rows.map((row) => {
-    const life = lives.get(row.id);
-    return life ? { ...row, life } : row;
+    const record = records.get(row.id);
+    return record ? { ...row, life: lifeOf(record, herd.days, !row.permanent) } : row;
   });
 }
 
@@ -108,6 +111,9 @@ export function herdBookView(herd: StoredHerd | null, rows: readonly StoredStack
       years: Math.floor(ageOf(animal, animal.leftOn ?? herd.days) / FARM_YEAR),
       young: animal.young,
       generation: animal.generation,
+      parents: animal.parents,
     })),
+    ribbons: herd.ribbons,
+    coats: herd.coats,
   };
 }

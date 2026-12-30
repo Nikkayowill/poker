@@ -46,6 +46,8 @@ export {
   nameStackAcresAnimalFor,
   pairStackAcresAnimalsFor,
   welcomeStackAcresYoungFor,
+  visitStackAcresStudFor,
+  enterStackAcresFairFor,
 } from "./stackacres/animals";
 export {
   waterStackAcres,
@@ -66,6 +68,7 @@ export {
 export {
   sleepStackAcres,
   settleStackAcresRain,
+  runStackAcresSiloFor,
   beginStackAcresDay,
 } from "./stackacres/day";
 export {

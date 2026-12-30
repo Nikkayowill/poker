@@ -59,6 +59,8 @@ export type Action =
   | { action: "name-animal"; unitId: string; name: string }
   | { action: "pair-animals"; unitId: string; withId: string }
   | { action: "welcome-young"; unitId: string }
+  | { action: "visit-stud"; unitId: string }
+  | { action: "enter-fair"; unitId: string }
   // Feeds the hungry animals in one pen, a serving each, as far as the feed
   // goes. What dropping the feed scoop on a trough sends.
   | { action: "feed-pen"; zone: ZoneId }
@@ -168,6 +170,7 @@ export type Action =
   | { action: "sleep" }
   | { action: "begin-day" }
   | { action: "settle-rain" }
+  | { action: "run-silo" }
   | { action: "give-gift"; npc: NpcId; item: MachineItemId }
   | { action: "hear-story"; npc: NpcId; chapter: number }
   | { action: "reach-quest-place"; placeId: QuestPlaceId };

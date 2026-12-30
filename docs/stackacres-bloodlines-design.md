@@ -2,6 +2,8 @@
 
 Kayo asked on 27 December 2026: "make sure u can name ur animals", "and that they have life spans, match it with breeding seasons". This is one system that does all three.
 
+Rented animals (the ones that go back with their batch) are not in the breeding system: they cannot pair and show no age, traits or family.
+
 ## Kayo's choices
 
 Kayo settled two of these on 27 December 2026: an old animal rests, and pairing costs 40% of buying. The life spans and seasons stand as proposed unless Kayo changes them. The numbers sit together at the top of `lib/stackacres/bloodlines.ts`, so changing one is a one-line edit.
@@ -95,3 +97,10 @@ A name is up to 16 characters. The server cleans it the way it cleans player nam
 
 - The fair, where a fine line wins ribbons, is the next stage in the [roadmap](stackacres-living-world-roadmap.md).
 - Dogs and cats have no names or ages yet.
+
+## The visiting sire and the fair
+
+`lib/stackacres/stud-and-fair.ts`. A sire is a different one each farm year. He is never a row in the herd book:
+only his id is kept, as a young one's other parent, so he takes no pen place and his daughters can't be paired
+with him. The fair takes one of each kind a farm season and pays a ribbon. Prices and points are in
+[the expansion notes](stackacres-agricultural-expansion.md).

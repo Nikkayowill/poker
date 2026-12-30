@@ -72,6 +72,8 @@ export type StackAcresActionResult = StackAcresView & {
   paired?: { unitId: string; withId: string; names: [string, string]; days: number };
   /** Set by `welcomeStackAcresYoungFor`: the new arrival. */
   born?: { unitId: string; parentId: string };
+  /** Only on `enter-fair`: how the entry placed. */
+  shown?: { name: string; place: number };
   /** Set by `settleStackAcresHerd`: who was settled, how many of them that was today's visit for, and Ray's gift if it earned one. */
   herdSettled?: { unitIds: string[]; tended: number; gift: { servings: number; line: string } | null };
   /** Set by `startStackAcresHunt` to the animal the woods turned up. The

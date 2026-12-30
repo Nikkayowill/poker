@@ -7,11 +7,12 @@ import { FARM_YEAR, LIVES, lifeSpan, pairingPrice } from "@/lib/stackacres/blood
 import { STACKACRES_DAY_MS, growDayAt } from "@/lib/stackacres/clock";
 import { __setTrowelCritChanceForTest } from "@/lib/stackacres/equipment";
 import { calendar } from "@/lib/stackacres/regional";
+import { FAIR_ENTRY_FEE, conditionOf, fairPlace, fairScore, studById, studPrice, studProblem, visitingStud } from "@/lib/stackacres/stud-and-fair";
 import { adjustGold, ensureProfile } from "./profile-store";
 import { __ageStackAcresHerdForTest, __resetStackAcresHerdsForTest, readStackAcresHerd } from "./stackacres-herd-book-store";
 import {
   careForStackAcresAnimal, feedStackAcres, runStackAcresAction, harvestStackAcres, nameStackAcresAnimalFor, pairStackAcresAnimalsFor, readStackAcres, retireStackAcresStock,
-  welcomeStackAcresYoungFor,
+  welcomeStackAcresYoungFor, visitStackAcresStudFor, enterStackAcresFairFor,
 } from "./stackacres-service";
 import { adjustStackAcresInventory, createStackAcresUnit, listStackAcresUnits, recordStackAcresSectorCleared, setStackAcresUnitPosition } from "./stackacres-store";
 import { SECTOR_LADDER } from "@/lib/stackacres/sectors";
@@ -224,4 +225,93 @@ it("writes in everyone who has turned up on the back of any action", async () =>
   const herd = await readStackAcresHerd(id);
   expect(herd?.lastDay).toBe(growDayAt(AUTUMN.getTime(), 0));
   expect(herd?.animals.map((animal) => animal.unitId)).toEqual(units.map((unit) => unit.id));
+});
+
+describe("rented animals", () => {
+  const rented = (id: string) =>
+    createStackAcresUnit(id, {
+      stock: "pig", stake: 170, yieldQuantity: 4, startedAt: AUTUMN, readyAt: new Date(AUTUMN.getTime() + 60_000), lastFedAt: AUTUMN, lastWateredAt: null, permanent: false,
+    });
+
+  it("can't have young, so a rental never turns into a bought animal", async () => {
+    const { token, id, gold } = await farm();
+    const [a, b] = [await rented(id), await rented(id)];
+    for (const unit of [a, b]) {
+      await nameStackAcresAnimalFor(token, { unitId: unit.id, name: "Loan" }, AUTUMN);
+      await careForStackAcresAnimal(token, unit.id, AUTUMN);
+    }
+    const before = await gold();
+    await expect(pairStackAcresAnimalsFor(token, { unitId: a.id, withId: b.id }, AUTUMN)).rejects.toThrow(/rented/);
+    expect(await gold()).toBe(before);
+    const [owned] = await sheep(id, 1);
+    await careForStackAcresAnimal(token, owned.id, AUTUMN);
+    await expect(pairStackAcresAnimalsFor(token, { unitId: owned.id, withId: a.id }, AUTUMN)).rejects.toThrow(/rented/);
+  });
+
+  it("keeps its name but never grows old, which would leave it in the pen for good", async () => {
+    const { token, id } = await farm();
+    const unit = await rented(id);
+    await nameStackAcresAnimalFor(token, { unitId: unit.id, name: "Loan" }, AUTUMN);
+    __ageStackAcresHerdForTest(id, lifeSpan("pig", 5));
+    const view = await readStackAcres(token, AUTUMN);
+    expect(view.units.find((u) => u.id === unit.id)?.life).toEqual({ name: "Loan", idle: null, grown: 1, bonus: 0, coat: "plain" });
+  });
+});
+
+describe("the visiting sire", () => {
+  it("gives one animal young with no relation here, for what buying one costs, once", async () => {
+    const f = await flock(1);
+    const [ewe] = f.units;
+    const price = studPrice("pig");
+    const before = await f.gold();
+    const sent = await visitStackAcresStudFor(f.token, { unitId: ewe.id }, AUTUMN);
+    const stud = visitingStud("pig", growDayAt(AUTUMN.getTime(), 0));
+    expect(await f.gold()).toBe(before - price);
+    expect(sent.paired).toMatchObject({ withId: stud.unitId, names: ["Ada", stud.name] });
+    await expect(visitStackAcresStudFor(f.token, { unitId: ewe.id }, AUTUMN)).rejects.toThrow("already expecting");
+    expect(await f.gold()).toBe(before - price);
+
+    __ageStackAcresHerdForTest(f.id, LIVES.pig.carryDays);
+    const born = await welcomeStackAcresYoungFor(f.token, { unitId: ewe.id }, later(AUTUMN, 1));
+    const lamb = born.herd!.animals.find((animal) => animal.unitId === born.born!.unitId)!;
+    expect(lamb.parents).toEqual([ewe.id, stud.unitId]);
+    expect(lamb.generation).toBe(2);
+    expect(studById(stud.unitId)).toEqual(stud);
+    // His daughter is his family: he can't be had for her.
+    expect(studProblem({ ...lamb, bornOn: -100 }, { days: 0, growDay: growDayAt(AUTUMN.getTime(), 0), tended: () => true, rented: () => false, nameOf: () => "Bo" })).toContain("own family");
+  });
+
+  it("takes no Gold when the season is wrong", async () => {
+    const f = await farm();
+    const [hen] = await sheep(f.id, 1, "hen");
+    await careForStackAcresAnimal(f.token, hen.id, AUTUMN);
+    const before = await f.gold();
+    await expect(visitStackAcresStudFor(f.token, { unitId: hen.id }, AUTUMN)).rejects.toThrow("pair up in spring");
+    expect(await f.gold()).toBe(before);
+  });
+});
+
+describe("the farm fair", () => {
+  it("judges one of each kind a season, takes the fee once and pays nothing", async () => {
+    const f = await flock(2);
+    const [ada, other] = f.units;
+    const before = await f.gold();
+    const shown = await enterStackAcresFairFor(f.token, { unitId: ada.id }, AUTUMN);
+    expect(shown.shown).toMatchObject({ name: "Ada", stock: "pig" });
+    expect(await f.gold()).toBe(before - FAIR_ENTRY_FEE);
+    expect(shown.herd!.ribbons).toEqual([expect.objectContaining({ unitId: ada.id, place: shown.shown!.place })]);
+    await expect(enterStackAcresFairFor(f.token, { unitId: other.id }, AUTUMN)).rejects.toThrow("already stood");
+    expect(await f.gold()).toBe(before - FAIR_ENTRY_FEE);
+    // The next season takes another.
+    await enterStackAcresFairFor(f.token, { unitId: other.id }, later(AUTUMN, 14));
+    expect(await f.gold()).toBe(before - 2 * FAIR_ENTRY_FEE);
+  });
+
+  it("places better for care and blood", () => {
+    const record = { unitId: "a", stock: "pig", name: null, bornOn: -20, traits: { giving: 0, hardy: 0, gentle: 0 }, coat: "pp", parents: null, generation: 1, expecting: null, bredYear: null, young: 0 };
+    expect(fairPlace(fairScore(record, 0, 0))).toBe(4);
+    expect(fairPlace(fairScore(record, 0, 14))).toBe(3);
+    expect(fairPlace(fairScore({ ...record, traits: { giving: 3, hardy: 3, gentle: 3 } }, 0, 14))).toBe(1);
+    expect([conditionOf(0), conditionOf(3), conditionOf(7), conditionOf(14)]).toEqual(["plain", "good", "fine", "prize"]);
+  });
 });

@@ -561,7 +561,7 @@ export function journalView(input: JournalInput): JournalView {
   return {
     now: journalCue(input, step),
     milestoneStep: step?.where && step.where !== "The Homestead" && (step.kind === "build" || step.kind === "make")
-      ? `Head to the ${step.where}. ${step.line}`
+      ? `Head to the ${step.where === "House" ? "stove in your house" : step.where}. ${step.line}`
       : step?.line ?? null,
     milestoneAt: step?.where ?? null,
     newFarm: input.newFarm === true,

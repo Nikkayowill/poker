@@ -264,6 +264,9 @@ describe("the one line", () => {
     const view = journalView(farm({ units: [unit("ready")], gold: 200, inventory: holding("wood", 15) }));
     expect(view.now.kind).toBe("harvest");
     expect(view.milestoneStep).toMatch(/Workshop.*Feed Grinder/);
+    // The kitchen is built and used at the stove, which "the House" does not say.
+    const kitchen = farm({ built: new Set(["mill"] as const), gold: 500 });
+    expect(journalView(kitchen).milestoneStep).toMatch(/^Head to the stove in your house\. .*Oven/);
     const finished = { built: new Set(CHAPTERS.flatMap((chapter) => chapter.steps)), made: new Set(["bread", "stew"] as const) };
     expect(journalView(farm(finished)).milestoneStep).toBeNull();
   });

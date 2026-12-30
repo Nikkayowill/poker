@@ -50,4 +50,14 @@ describe("creditStackAcresHarvest in memory", () => {
     expect(await readStackAcresInventory(profile)).toEqual({ wheat: 24, carrot: 36 });
     expect(await readStackAcresRevision(profile)).toBe(12);
   });
+
+  it("shelves a keyed credit once, however often it is tried", async () => {
+    const first = await creditStackAcresHarvest(profile, harvest, "retry-key-1");
+    expect(await creditStackAcresHarvest(profile, harvest, "retry-key-1")).toBe(first);
+    expect(await readStackAcresInventory(profile)).toMatchObject({ wheat: 2, carrot: 3 });
+    expect(await readStackAcresRevision(profile)).toBe(first);
+
+    await creditStackAcresHarvest(profile, harvest, "retry-key-2");
+    expect(await readStackAcresInventory(profile)).toMatchObject({ wheat: 4, carrot: 6 });
+  });
 });

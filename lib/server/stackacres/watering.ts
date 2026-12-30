@@ -12,27 +12,33 @@ import {
   readStackAcresWater,
   type StoredStackAcresUnit,
   waterStackAcresUnit,
+  waterStackAcresUnitsAtOnce,
 } from "../stackacres-store";
 import { isStackAcresCrop, STACKACRES_CATALOGUE } from "@/lib/stackacres/catalogue";
 import { CARE_BONUS_CAP } from "@/lib/stackacres/barn";
 import { isStackAcresUnitDry } from "@/lib/stackacres/units";
+import type { PlayerProfile } from "@/lib/profile/types";
 import { ensureProfile } from "../profile-store";
 import { readStackAcresEquipment } from "../stackacres-equipment-store";
 import { waterCapacity } from "@/lib/stackacres/water-can";
 import { SKILL_XP } from "@/lib/stackacres/skills";
 import {
+  adoptCommittedRevision,
   farmGrowDay,
   grantSkillXp,
   irrigatedUnitIdsFor,
   parseUnitId,
   recordFarmEvents,
   refusal,
+  StackAcresRequestError,
   type StackAcresView,
   view,
   waterClockFor,
   lost,
 } from "./core";
-import { sideBySide } from "./payments";
+import { savedAtOnce, sideBySide } from "./payments";
+
+const CAN_IS_EMPTY = "Your watering can is empty. Fill it at the well.";
 
 /**
  * A hand-watering adds one produce to this cycle, up to the cap. Automatic watering passes the stored value
@@ -56,9 +62,48 @@ async function waterByHand(
   const watered = await water(unit);
   if (watered) return watered;
   const fresh = await getStackAcresUnit(profileId, unit.id);
-  return fresh && fresh.status === "working" && STACKACRES_CATALOGUE[fresh.stock].needsWater && isStackAcresUnitDry(fresh, day, irrigated.has(fresh.id))
-    ? water(fresh)
-    : null;
+  return fresh && canWater(fresh, day, irrigated) ? water(fresh) : null;
+}
+
+/**
+ * Waters beds and tips out what they took in one save, with the XP, and says how many. "apart" when this database
+ * can't, and then nothing was written. A bed that changed since it was read is read and tried once more.
+ */
+async function waterAtOnce(
+  profileId: string,
+  dry: readonly StoredStackAcresUnit[],
+  now: Date,
+  day: number,
+  irrigated: ReadonlySet<string>,
+  capacity: number,
+): Promise<number | "empty" | "apart"> {
+  const pour = async (rows: readonly StoredStackAcresUnit[]) => {
+    const beds = rows.map((unit) => ({ unit, crop: waterClockFor(unit, day), careBonus: manualWaterCareBonus(unit) }));
+    const tried = await savedAtOnce("watering", { profileId, beds: beds.length }, (key) =>
+      waterStackAcresUnitsAtOnce(profileId, now, capacity, beds, SKILL_XP.water, key),
+    );
+    if (tried && tried.saved && tried.saved !== "empty") adoptCommittedRevision(tried.saved.revision);
+    return tried;
+  };
+  const first = await pour(dry);
+  if (!first) throw new StackAcresRequestError("Couldn't confirm that watering. Try again.", 503);
+  if (!first.saved) return "apart";
+  if (first.saved === "empty") return "empty";
+  const { watered } = first.saved;
+  if (watered.size === dry.length) return watered.size;
+
+  // Beds the can didn't reach are as they were read. Only the ones that changed are worth another try.
+  const passedOver = new Map(dry.filter(({ id }) => !watered.has(id)).map(({ id, version }) => [id, version]));
+  const changed = (await listStackAcresUnits(profileId)).filter(
+    (row) => passedOver.has(row.id) && passedOver.get(row.id) !== row.version && canWater(row, day, irrigated),
+  );
+  if (changed.length === 0) return watered.size;
+  const second = await pour(changed);
+  return watered.size + (second?.saved && second.saved !== "empty" ? second.saved.watered.size : 0);
+}
+
+function canWater(row: StoredStackAcresUnit, day: number, irrigated: ReadonlySet<string>): boolean {
+  return row.status === "working" && STACKACRES_CATALOGUE[row.stock].needsWater && isStackAcresUnitDry(row, day, irrigated.has(row.id));
 }
 
 /**
@@ -103,24 +148,35 @@ export async function waterStackAcres(
   const irrigated = await irrigatedUnitIdsFor(profile.id, rows);
   if (!isStackAcresUnitDry(unit, day, irrigated.has(unit.id))) return view(profile, now);
 
+  const together = await waterAtOnce(profile.id, [unit], now, day, irrigated, capacity);
+  if (together !== "apart") return watered(profile, together, now);
+
   const remaining = await adjustStackAcresWater(profile.id, -1, capacity);
   if (remaining === null) {
-    throw await refusal(profile.id, now, "Your watering can is empty. Fill it at the well.", 400);
+    throw await refusal(profile.id, now, CAN_IS_EMPTY, 400);
   }
 
-  let watered: StoredStackAcresUnit | null;
+  let bed: StoredStackAcresUnit | null;
   try {
-    watered = await waterByHand(profile.id, unit, now, day, irrigated);
+    bed = await waterByHand(profile.id, unit, now, day, irrigated);
   } catch (error) {
     await adjustStackAcresWater(profile.id, 1, capacity).catch(lost("water"));
     throw error;
   }
-  if (!watered) {
+  if (!bed) {
     await adjustStackAcresWater(profile.id, 1, capacity).catch(lost("water"));
     throw await refusal(profile.id, now, "That moved on.");
   }
 
   await Promise.all([recordFarmEvents(profile.id, [{ kind: "watered", count: 1 }], now), grantSkillXp(profile.id, "farming", SKILL_XP.water)]);
+  return view(profile, now);
+}
+
+/** The answer to a watering saved in one go, whose XP came with it. */
+async function watered(profile: PlayerProfile, count: number | "empty", now: Date): Promise<StackAcresView> {
+  if (count === "empty") throw await refusal(profile.id, now, CAN_IS_EMPTY, 400);
+  if (count === 0) throw await refusal(profile.id, now, "That moved on.");
+  await recordFarmEvents(profile.id, [{ kind: "watered", count }], now);
   return view(profile, now);
 }
 
@@ -140,20 +196,17 @@ export async function waterStackAcresGroup(
   ]);
   const capacity = waterCapacity(equipment);
   const irrigated = await irrigatedUnitIdsFor(profile.id, rows);
-  const dry = rows.filter(
-    (row) =>
-      named.has(row.id) &&
-      row.status === "working" &&
-      STACKACRES_CATALOGUE[row.stock].needsWater &&
-      isStackAcresUnitDry(row, day, irrigated.has(row.id)),
-  );
+  const dry = rows.filter((row) => named.has(row.id) && canWater(row, day, irrigated));
   if (dry.length === 0) {
     throw await refusal(profile.id, now, "Nothing here to water.", 404);
   }
 
+  const together = await waterAtOnce(profile.id, dry, now, day, irrigated, capacity);
+  if (together !== "apart") return watered(profile, together, now);
+
   const poured = await pourWater(profile.id, dry.length, capacity);
   if (poured === 0) {
-    throw await refusal(profile.id, now, "Your watering can is empty. Fill it at the well.", 400);
+    throw await refusal(profile.id, now, CAN_IS_EMPTY, 400);
   }
   let wateredCount = 0;
   try {

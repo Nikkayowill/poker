@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { STACKACRES_DAY_MS as DAY, STACKACRES_HOUR_MS as HOUR } from "@/lib/stackacres/clock";
 import { applicantsFor, hiringFee } from "@/lib/stackacres/grocery-crew";
 import { energyAt } from "@/lib/stackacres/energy";
-import { servingOrder } from "@/lib/stackacres/feeding";
 import { LAND_OBSTACLES } from "@/lib/stackacres/land-clearing";
 import { MENU_RULES } from "@/lib/stackacres/restaurant-menu";
 import { SECTOR_LADDER } from "@/lib/stackacres/sectors";
@@ -368,6 +367,17 @@ describe("goods whose bed or machine is already used up", () => {
     expect((await readStackAcresInventory(id)).cattle_feed).toBe(4);
   });
 
+  it("shelves what a machine made once when the first try landed without an answer", async () => {
+    const { token, id } = await ready(nothing);
+    await farm.placeStackAcresMachine(token, "mill", NOON);
+    await adjustStackAcresInventory(id, "corn", 1);
+    await farm.processStackAcresRecipeAction(token, "cattle_feed", NOON);
+    Object.assign(broken, { write: "creditStackAcresHarvest", lands: true });
+    await farm.workStackAcres(token, new Date(NOON.getTime() + HOUR));
+    expect(broken.write).toBeNull();
+    expect((await readStackAcresInventory(id)).cattle_feed).toBe(4);
+  });
+
   it("starts a machine once and keeps its ingredients when the answer is lost", async () => {
     const { token, id } = await ready(nothing);
     await farm.placeStackAcresMachine(token, "mill", NOON);
@@ -418,8 +428,18 @@ describe("goods whose bed or machine is already used up", () => {
       const { token, id } = await ready(nothing);
       const sheep = await hungrySheep(token, id);
       await adjustStackAcresFeed(id, -1);
-      // Taking the straw and looking on every shelf go through; putting the straw back fails.
-      Object.assign(broken, { write: "adjustStackAcresInventory", lands: false, after: servingOrder("pig").length });
+      // Putting the straw back fails the first time.
+      Object.assign(broken, { write: "creditStackAcresHarvest", lands: false });
+      await expect(farm.feedStackAcres(token, sheep, NOON)).rejects.toThrow("out of feed");
+      expect(broken.write).toBeNull();
+      expect(await stores(id)).toEqual([1, 0]);
+    });
+
+    it("puts the straw back once when the first try landed without an answer", async () => {
+      const { token, id } = await ready(nothing);
+      const sheep = await hungrySheep(token, id);
+      await adjustStackAcresFeed(id, -1);
+      Object.assign(broken, { write: "creditStackAcresHarvest", lands: true });
       await expect(farm.feedStackAcres(token, sheep, NOON)).rejects.toThrow("out of feed");
       expect(broken.write).toBeNull();
       expect(await stores(id)).toEqual([1, 0]);

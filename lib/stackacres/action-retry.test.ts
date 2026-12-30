@@ -55,4 +55,21 @@ describe("sendActionWithRetry", () => {
     await expect(sendActionWithRetry(send, { sleep: noSleep })).rejects.toThrow("network");
     expect(send).toHaveBeenCalledTimes(3);
   });
+
+  it("asks again while the first request is still saving", async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce(json({ stillSaving: true }))
+      .mockResolvedValueOnce(json({ ok: 4 }));
+    const result = await sendActionWithRetry<{ ok: number }>(send, { sleep: noSleep });
+    expect(result.data).toEqual({ ok: 4 });
+    expect(result.attempts).toBe(2);
+  });
+
+  it("hands back the still-saving answer once the tries run out", async () => {
+    const send = vi.fn(async () => json({ stillSaving: true }));
+    const result = await sendActionWithRetry<{ stillSaving?: boolean }>(send, { sleep: noSleep });
+    expect(result.data.stillSaving).toBe(true);
+    expect(send).toHaveBeenCalledTimes(3);
+  });
 });

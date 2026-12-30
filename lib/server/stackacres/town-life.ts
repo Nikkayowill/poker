@@ -140,7 +140,7 @@ export async function repairStackAcresInstitution(token: string, institutionInpu
   if (!next) throw await refusal(profile.id, now, `The ${label} is fully restored.`);
 
   const { gold, materials } = next.stage.cost;
-  const { refund: refundMaterials } = await spendStackAcresMaterials(
+  const held = await spendStackAcresMaterials(
     profile.id,
     materials,
     now,
@@ -156,7 +156,7 @@ export async function repairStackAcresInstitution(token: string, institutionInpu
       }
     },
     landed: () => confirmRevivalStage(profile.id, institution, next.number),
-    giveBack: refundMaterials,
+    held,
   });
   return viewAfresh(token, now);
 }

@@ -1080,15 +1080,23 @@ export async function reconcileOrphanedGoldDebits(
   }[];
 
   let refunded = 0;
+  let failed = 0;
   for (const orphan of orphans) {
-    const result = await creditGoldByProfileLedgered(
-      orphan.profile_id,
-      orphan.amount,
-      orphan.correlation_id,
-      `reconciliation_refund:${orphan.reason}`,
-    );
-    if (result.success && !result.alreadyApplied) refunded += 1;
+    // One refund that can't be made must not leave the players after it unpaid.
+    try {
+      const result = await creditGoldByProfileLedgered(
+        orphan.profile_id,
+        orphan.amount,
+        orphan.correlation_id,
+        `reconciliation_refund:${orphan.reason}`,
+      );
+      if (result.success && !result.alreadyApplied) refunded += 1;
+    } catch (error) {
+      failed += 1;
+      console.error("gold.orphan_refund_failed", { correlationId: orphan.correlation_id, error });
+    }
   }
+  if (failed) throw new Error(`${failed} of ${orphans.length} orphaned Gold debits could not be refunded.`);
   return { found: orphans.length, refunded };
 }
 

@@ -217,7 +217,7 @@ export async function expandStackAcresCapacity(
   }
 
   const price = stackacresCapacityPrice(stock);
-  const { refund: refundMaterials } = await spendStackAcresMaterials(
+  const held = await spendStackAcresMaterials(
     profile.id,
     stackacresCapacityMaterials(stock),
     now,
@@ -236,7 +236,7 @@ export async function expandStackAcresCapacity(
       }
     },
     landed: async () => ((await readStackAcresCapacity(profile.id))[stock] ?? 0) > extraSlots,
-    giveBack: refundMaterials,
+    held,
   });
 
   return viewAfresh(token, now);
@@ -299,7 +299,7 @@ export async function upgradeStackAcresAxe(
   };
   const landed = async () => (await readStackAcresAxeLevel(profile.id)) === next;
   if (pay === "materials") {
-    const { refund } = await spendStackAcresMaterials(
+    const held = await spendStackAcresMaterials(
       profile.id,
       def.materials,
       now,
@@ -309,10 +309,11 @@ export async function upgradeStackAcresAxe(
       await change();
     } catch (error) {
       if (error instanceof StackAcresRequestError || !(await landed().catch(() => false))) {
-        await refund();
+        await held.refund();
         throw await withRound(profile.id, now, error);
       }
     }
+    await held.used();
   } else {
     await payForChange(profile.id, now, {
       gold: def.gold,

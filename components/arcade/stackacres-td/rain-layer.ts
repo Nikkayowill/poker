@@ -269,7 +269,16 @@ export class RainLayer {
 
   /** Whether this spot is standing water just now: a boot that lands here splashes. */
   inPuddle(x: number, y: number): boolean {
-    if (this.standing < 0.5 || this.lying !== "puddle") return false;
+    return this.lying === "puddle" && this.liesAt(x, y);
+  }
+
+  /** Whether this spot is lying snow just now: a boot that lands here kicks some up. */
+  inDrift(x: number, y: number): boolean {
+    return this.lying === "drift" && this.liesAt(x, y);
+  }
+
+  private liesAt(x: number, y: number): boolean {
+    if (this.standing < 0.5) return false;
     const image = this.puddles.get(`${Math.floor(x / this.tile)},${Math.floor(y / this.tile)}`);
     return !!image && x >= image.x && x < image.x + image.width && y >= image.y && y < image.y + image.height;
   }

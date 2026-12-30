@@ -265,6 +265,8 @@ import { ACTIONS, AREA_RAYS, ANIMAL_ARMS_LENGTH, ANIMAL_REACH, ANIMAL_WAIT_MS, A
 
 /** Dry earth, lifted: the path's own colours, a shade paler. */
 const STEP_DUST = [0xf7e8c8, 0xecd6ac, 0xfff2d6] as const;
+/** Snow kicked out of a drift. */
+const STEP_SNOW = [0xffffff, 0xe6eefa, 0xf4f8ff] as const;
 
 export class TopdownScene extends Phaser.Scene {
   private readonly callbacks: TopdownCallbacks;
@@ -1559,7 +1561,8 @@ export class TopdownScene extends Phaser.Scene {
         footstepSound(surface, step++);
         if (this.rain.inPuddle(sprite.x, sprite.y)) puddleStepSound();
         if (!this.reducedMotion) this.rain.step(sprite.x, sprite.y, this.time.now);
-        if (surface === "dirt" && !this.area.indoor && groundIsDusty(this.sky)) this.stepDust({ x: sprite.x, y: sprite.y });
+        if (surface === "dirt" && !this.area.indoor && groundIsDusty(this.sky)) this.stepDust({ x: sprite.x, y: sprite.y }, STEP_DUST);
+        else if (this.rain.inDrift(sprite.x, sprite.y)) this.stepDust({ x: sprite.x, y: sprite.y }, STEP_SNOW);
         return;
       }
       if (!sprite.visible) return;
@@ -3388,11 +3391,12 @@ export class TopdownScene extends Phaser.Scene {
     });
   }
 
-  /** The puff a boot raises from baked earth: three specks that lift a little and are gone. */
-  private stepDust(at: Point): void {
+  /** The puff a boot raises from baked earth, or kicks out of a snow drift: three specks that lift a little and are
+   *  gone. */
+  private stepDust(at: Point, colours: readonly number[]): void {
     if (this.reducedMotion) return;
     for (let i = 0; i < 3; i++) {
-      const speck = this.keep(this.add.rectangle(at.x + (i - 1) * 3, at.y, 2, 2, STEP_DUST[i % STEP_DUST.length]).setDepth(at.y - 0.5).setAlpha(0.85));
+      const speck = this.keep(this.add.rectangle(at.x + (i - 1) * 3, at.y, 2, 2, colours[i % colours.length]).setDepth(at.y - 0.5).setAlpha(0.85));
       this.tweens.add({
         targets: speck,
         x: speck.x + (i - 1) * 3,

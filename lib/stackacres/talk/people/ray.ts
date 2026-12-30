@@ -1,4 +1,4 @@
-import { below, delivered, has, heard, morning, stage, type Persona } from "../types";
+import { evening, below, delivered, has, heard, morning, stage, type Persona } from "../types";
 
 export const RAY: Persona = {
   asks: { general: "How's the farm, Ray?", story: "Tell me about Preston" },
@@ -9,6 +9,7 @@ export const RAY: Persona = {
     away: ["Been a few days. Farm noticed.", "Mm. Thought you'd got lost."],
   },
   general: [
+    { say: "Shelter's finished, I hear. Mm. That's the farm doing what it was for.", when: stage("shelter", 3) },
     { say: "Vince told me a thing he'd been carrying. Took him long enough. He's all right.", when: heard("vince", 3) },
     "Hay's in. Good week.",
     "Always one more job.",
@@ -35,9 +36,9 @@ export const RAY: Persona = {
   gift: ["Hm. For me? Let's have a look.", "You didn't have to. Mm. Show me."],
   friend: {
     hello: ["Mm. There's a face I like seeing.", "Come sit. The work will keep a minute."],
-    close: ["Kettle's on. I poured two."],
+    close: ["Kettle's on. I poured two.", { say: "Chores are done. This is when I get silly. You've been warned.", when: evening }],
     home: ["Mm. You're home. That's all I wanted to know."],
-    story: ["My father would have liked you. He didn't like many."],
+    story: ["My father would have liked you. He didn't like many.", "I do a rooster impression. The hens hate it. The choir has banned it.", "Sunday I sing bass beside Umar. The rest of the week I sing to the cows. They don't mind the wrong notes."],
   },
   thanks: {
     loved: ["Mm. Now that's what I like. Thank you.", "Reminds me of my mother's table. That's high praise."],

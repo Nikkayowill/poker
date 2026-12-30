@@ -37,7 +37,7 @@ export const GEMMA: Persona = {
     hello: ["There's my favourite pair of muddy boots.", "Come here. Loose thread. There. Now, hello."],
     close: ["Sit by me while I hem. I like the company, when it's yours."],
     home: ["There you are! Let me look at you. Yes. Still our farmer."],
-    story: ["I keep a drawer of cloth for people I like. There's a piece in there with your name on it."],
+    story: ["I keep a drawer of cloth for people I like. There's a piece in there with your name on it.", "The factory let me go with one sewing machine to my name. It's still the best thing I own.", "Every shelter coat gets a hidden pocket. Don't tell. That's the point of hidden."],
   },
   thanks: {
     loved: ["Feel that. That's quality. You've an eye, you know.", "Oh, this is lovely. Someone's going to be warm this winter."],

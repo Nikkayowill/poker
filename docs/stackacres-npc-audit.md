@@ -12,24 +12,24 @@ Where someone stands changes when a repair opens a place for them. Where they ta
 
 | Person | Role | Where they are | Voice | Tied to | Loves (gifts) |
 |---|---|---|---|---|---|
-| Ray | Homestead elder, old owner of the land | Homestead: well, greenhouse, hens, porch. Church on Sundays | Gruff, few words, proud | Umar (choir), Dev, Vince | Stew, meat pie, venison stew, chowder, milk |
-| Beara (`ivy`) | Civil engineering student, farmhand | Homestead greenhouse and hens. Town on market day | Eager, quick, draws everything | Elsie, Pierre, Vince | Cake, biscuits |
-| Pierre | Cook between kitchens | Homestead yard. Town on market day | Proud, wounded, blunt about food | Yusuf (spice), Bruno, Gemma | Tomato, bell pepper, prime venison, trout, cheese |
-| Jonah | Fisherman who lost the family farm | Quay, bridge, inn | Loud, warm, unsure of himself | Ray, Yusuf, Bruno | Fish fry, chowder, meat pie, venison stew, biscuits |
-| Ada | Seventeen, on her own | Hall, then the shelter once repaired | Prickly, watchful, kind in secret | Rhea, Kito, Mateo, Gemma, Umar | Pot pie, biscuits, cake, stew, wool blanket |
-| Bruno | Left a wealthy family for a slow life | Bakery, bridge, inn | Relaxed, honest | Pablo (cards), Mateo, Pierre | Cake, biscuits, bread, fish fry, chowder |
-| Dev | Old soldier and farmer | Bridge, playground, allotments | Drill sergeant, soft underneath | Ray, Luis, Vince, Elsie | Pot pie, stew, potato, corn, wool blanket |
-| Elsie | Baker in waiting | Churchyard, church, well | Precise, literal, quiet | Mateo, Dev, Biscuit the cat | Cake, biscuits, bread |
-| Gemma | Tailor for the shelter's coats | Stalls, tailor, inn | Bossy and tender | Pablo, Ada, Pierre, Ned | Cloth, wool blanket, cured pelt, wool |
-| Kito (`kiko`) | Trainer waiting on the gym | Green, playground, then the gym | Formal, generous, never mocks | Bruno, Ada | Venison, trout, fish fry, spinach, broccoli, bell pepper |
-| Rhea | Police officer on foot | Bridge, stalls, quay, then the station | Calm listener | Vince, Ada, Mateo | Biscuits, bread, cake, stew |
-| Vince | Firefighter | Road, inn, then the firehall | Worrier who hides it as teasing | Ray, Dev, Beara | Meat pie, venison stew, pot pie, milk |
+| Ray | Ageing homestead farmer and mentor, from Preston, Nova Scotia | Homestead: well, greenhouse, hens, porch. Church on Sundays | Few words at work, silly once the chores are done | Umar (choir), Dev, Vince | Stew, meat pie, venison stew, chowder, milk |
+| Beara (`ivy`) | Civil engineering student, farmhand | Homestead greenhouse and hens. Town on market day | Kindest person in town, lights up at puzzles and how things are built | Elsie, Pierre, Vince | Cake, biscuits |
+| Pierre | Old-school Italian chef, rebuilding after his restaurant failed | Homestead yard. Town on market day | Proud, wounded, blunt about food | Yusuf (spice), Bruno, Gemma | Tomato, bell pepper, prime venison, trout, cheese |
+| Jonah | Country fisherman whose family lost their farm | Quay, bridge, inn | Loud, warm, unsure of himself | Ray, Yusuf, Bruno | Fish fry, chowder, meat pie, venison stew, biscuits |
+| Ada | Seventeen, on her own since childhood, grieving | Hall, then the shelter once repaired | Prickly, watchful, kind in secret | Rhea, Kito, Mateo, Gemma, Umar | Pot pie, biscuits, cake, stew, wool blanket |
+| Bruno | Left a wealthy family and office life for a slow one | Bakery, bridge, inn | Relaxed, honest | Pablo (cards), Mateo, Pierre | Cake, biscuits, bread, fish fry, chowder |
+| Dev | Veteran and former farmer. Some days a fog comes over him | Bridge, playground, allotments | Drill sergeant, soft underneath | Ray, Luis, Vince, Elsie | Pot pie, stew, potato, corn, wool blanket |
+| Elsie | Baker with a diploma, shy and literal, sits with Dev on his hard days | Churchyard, church, well | Precise, literal, quiet | Mateo, Dev, Biscuit the cat | Cake, biscuits, bread |
+| Gemma | Tailor since a factory layoff, makes the shelter's coats | Stalls, tailor, inn | Bossy and tender | Pablo, Ada, Pierre, Ned | Cloth, wool blanket, cured pelt, wool |
+| Kito (`kiko`) | Trainer starting over, who once ran a well-known gym back home | Green, playground, then the gym | Formal, generous, never mocks | Bruno, Ada | Venison, trout, fish fry, spinach, broccoli, bell pepper |
+| Rhea | Beat officer who grew up here and protects people sleeping rough | Bridge, stalls, quay, then the station | Calm listener | Vince, Ada, Mateo | Biscuits, bread, cake, stew |
+| Vince | Volunteer firefighter and safety inspector who lost his family home to a fire | Road, inn, then the firehall | Worrier who hides it as teasing | Ray, Dev, Beara | Meat pie, venison stew, pot pie, milk |
 | Yusuf | Medic who cooks fish | Stalls, bridge, then the firehall | Gentle, always checking | Pierre, Jonah, Rhea, Vince | Fish fry, chowder, trout, peppers |
-| Luis | Gardener, once a migrant picker | Allotments, Market, inn | Slow, tender with plants | Umar, Dev, Ray | Tomato, broccoli, green bean, celery, eggplant, salad |
+| Luis | Community garden coordinator, once a seasonal farm worker | Allotments, Market, inn | Slow, tender with plants | Umar, Dev, Ray | Tomato, broccoli, green bean, celery, eggplant, salad |
 | Pablo | Out-of-work freight dispatcher | Road, tailor, inn | Talks in odds, lonely under it | Bruno, Gemma, Jonah | Meat pie, biscuits, cheese |
-| Quinn | Runs the Market floor | Notice board, hall, Market | Clipped, fair, no waste | The whole supply side | Tomato, bell pepper, broccoli, corn, eggs, cheese |
-| Mateo (`maya`) | Town baker | Bakery, bench | Loud, loving, sleepless | Elsie, Lena, Olive | Flour, eggs, milk |
-| Umar (`uma`) | Church caretaker, history teacher | Churchyard, beds, well | Soft, unhurried | Ray, Luis, Elsie, Winnie | Spinach, lettuce, radish, bread |
+| Quinn | Runs the Market, after quitting a supermarket that wasted food | Notice board, hall, Market | Clipped, fair, no waste | The whole supply side | Tomato, bell pepper, broccoli, corn, eggs, cheese |
+| Mateo (`maya`) | Town baker, up at four, mentor to Elsie | Bakery, bench | Loud, loving, sleepless | Elsie, Lena, Olive | Flour, eggs, milk |
+| Umar (`uma`) | Church caretaker, retired history teacher, widower | Churchyard, beds, well | Soft, unhurried | Ray, Luis, Elsie, Winnie | Spinach, lettuce, radish, bread |
 | Cora | Seed seller | Her stall, dawn to ten | Warm, funny about hope | Mabel, Luis | none |
 | Hank | Livestock dealer | Sale barn rail, inn | Fast talker who loves animals | Gus | none |
 | Iris | General Store keeper | Store, lunch, home | Curious, bright, tidy | Priya, Gemma, Hugo | none |
@@ -46,7 +46,7 @@ Where someone stands changes when a repair opens a place for them. Where they ta
 | Winnie | Tends the churchyard | Churchyard | Tender, widowed | Umar, Elsie | none |
 | Tilly | Miller | Mill | Bubbly, floury | Gus, Olive, Mateo | none |
 
-The eighteen who take gifts were first written from **Kayo's persona list**, a file on Kayo's computer that is not in this repository. This audit, the friendship lines and the first two stories were written from the lines already in the game, without that list. Where they differ, the list wins.
+The eighteen who take gifts come from **Kayo's persona list**, a private file that is not in this repository and must not be added to it. This page describes people only as far as the game itself does. The friendship lines and the first two stories were checked against it on 30 December and seasoned from it. Where anything differs, the list wins.
 
 Everyone talks about their own work, the needs of the town, their past and the news. "Tied to" lists people they mention by name. The four shopkeepers buy from or sell to the farm. Ray, Beara and Pierre live on the Homestead. The restored institutions each involve somebody: Ada and Umar the shelter, Quinn the Market, Kito the gym, Rhea, Vince and Yusuf the station.
 
@@ -56,6 +56,13 @@ Everyone talks about their own work, the needs of the town, their past and the n
 - **The eleven neighbours** (Mabel to Tilly) had a full voice, but nothing they said changed with the town.
 - **Pierre** speaks Italian on the Homestead porch ("Sì", "My nonna") and said "A bientot" in conversation. He is Italian in Kayo's persona list, so the French goodbye is gone.
 - **Mateo, Olive and Elsie** all bake. They stay apart by trade: cakes, loaves, and a baker who is not ready to say she is one.
+
+### From the persona list, and not in the game
+
+- **The hardest parts of people's pasts are implied, never named.** Ada, for one, says only that she lost someone. This follows the earlier choice to keep the game right for younger players. It is Kayo's call. The list itself is private and stays out of this repository.
+- **Dev's foggy days.** He and Elsie now talk about them, on good days. He is never shown confused. That needs its own design, and care.
+- **Hiring Pierre** as Personal Chef and then Head Chef, **Gemma's wardrobe**, **Kito's training perks** and **Jonah helping Ray with the animals** are arcs in the list with no gameplay yet.
+- **Gifts the game has no item for:** coffee, tea, berries, flowers, puzzles, herbs and cat trinkets.
 
 ## How friendship works
 
@@ -79,7 +86,8 @@ How often you have talked is kept on the device, not on the server. Clearing the
 | 10 | Nobody noticed that you had bought the Market, the restaurant or the bakery | Read | Fixed |
 | 11 | Tapping Hank after ten at night did nothing | Seen | Fixed |
 | 12 | The Supply Board was "between your house and your barn", and players can now move the Barn | Read | Fixed |
-| 13 | Repairs changed a few people's lines and nobody else's | Read | Improved |
+| 13 | With someone standing below the Market door, tapping the door did not let the farmer in. Five people stood there on ordinary days | Seen | Fixed |
+| 14 | Nobody noticed the later repairs. Not one line marked the Market's third stage or the station's second and third, each costing up to 20,000 Gold | Read, counted | Fixed |
 
 ## What changed
 
@@ -93,11 +101,13 @@ How often you have talked is kept on the device, not on the server. Clearing the
 
 **The shopkeepers are people.** Cora, Hank, Iris and Gus each have a voice, a past and opinions of each other. Cora's card still opens with **Buy seed**. Their lines name no building that players can move.
 
+**Every repair is noticed.** Each of the twelve repair stages now has at least two new things said about it, by the people it matters to. A test keeps it so.
+
 **Passers-by keep up.** Once you have filled an order or paid for a repair you are "our farmer", and they credit the repairs that really happened.
 
 **Friends show a heart** when you walk up. Before, only Ray did.
 
-**They remember what you gave them.** The server keeps the first gift and the latest one they loved. Each of the eighteen brings up a loved gift once, on a later day, and the first one a week on. A friendship from before this has no first gift on record, so nobody mentions one.
+**They remember what you gave them.** The server keeps the first gift and the latest one they loved. Each of the eighteen brings up a loved gift once, in the week after it, and the first one between one week and three. A friendship from before this has no first gift on record, so nobody mentions one.
 
 **Elsie and Vince have a story.** Four short scenes each, at 9, 24, 45 and 75 points, at most one a day. Elsie finds her own way to bake for the town. Vince says why he checks every smoke alarm. There is no keepsake, Gold or friendship for hearing one. The day after Elsie's last scene she works beside the bakery door, and Mateo, Dev and Lena talk about it. Ray, Rhea and Mabel notice the change in Vince.
 
@@ -126,16 +136,18 @@ The same twelve stretches of town life, 4.5 game hours each, across nine differe
 
 The totals add up every person over about 34 minutes of town time. Two other fixes were tried and dropped because people hid each other more. Routes, schedules and the time spent planning them are untouched. The fix is a few sums per person per frame.
 
-Nobody blocked a doorway for long except Tomas and Bruno, whose spot outside the Market is near its door for up to 47 seconds. Players walk round them. It was left alone.
+**The Market door.** At 11:24 with Priya at her usual spot, a tap on the door left the farmer standing outside for the six seconds watched. With the spots moved a few steps along the wall, the same tap at the same hour gets in after 1.1 seconds, the same as with nobody about. A test now fails if anyone's spot is squarely below any door. Ray's porch has two spots beside his door. Walking in took about a second with him at the farther one. He was never at the nearer one while watched, so that one is unconfirmed.
 
 ## Still open
 
 - **Tight squeezes are calmer, not gone.** Three people in a gap one person wide can still shuffle a little.
+- **A remembered gift can come up a second time** on a new phone, but only while it is recent: a week for a loved gift, three for the first.
+- **Elsie changes place at midnight UTC**, the day after her last scene, which can be mid-morning in the game.
 - **Small talk is remembered on the device.** Friendship, gifts and stories survive a new phone. Which everyday lines you have heard does not.
 - **Only gifts are remembered.** They know the shelter is repaired, but not the day you paid for it.
 - **Sixteen people have no story yet.**
 - **Seventeen friendships have no keepsake.** That is a design decision for Kayo.
 - **The eleven neighbours and four shopkeepers take no gifts.**
 - **Only Ray, Cora, Marlowe, Beara and Pierre have portraits.**
-- **Restoration looks** were checked by handing the scene the repair stages, not by earning them in play.
+- **Earned for real:** Elsie's whole story, over 75 days of gifts through the server, and the first-gift memory. **Set by hand for the check:** friend greetings, Vince's later scenes and the repair stages.
 - **Rain, crowds and night** were seen on desktop. Nobody has tried this on a real phone.

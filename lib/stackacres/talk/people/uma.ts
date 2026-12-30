@@ -10,6 +10,7 @@ export const UMA: Persona = {
     away: ["Ah, you've been away. I kept your bench warm.", "A few days! The beds noticed. And so did I."],
   },
   general: [
+    { say: "The shelter is finished. I have read a great deal of history. Very little of it ends this well.", when: stage("shelter", 3) },
     "This well was dug before the church. Most people don't know that.",
     "I keep pressed leaves in my notebook. A whole year of autumns.",
     "Luis grows the peppers. I grow patience.",
@@ -39,7 +40,7 @@ export const UMA: Persona = {
     hello: ["Ah, my friend. The bench has been waiting for you.", "Good, it is you. I have a story I was saving."],
     close: ["Sit. We do not even need to talk. That is the best kind of friend."],
     home: ["You are home. I kept the lamp by the gate lit a little longer."],
-    story: ["I taught hundreds of students. A few became friends. It is good to find another so late."],
+    story: ["I taught hundreds of students. A few became friends. It is good to find another so late.", "My wife kept a garden like this one. I talk to her while I weed. She would have liked you.", "I know how everyone in town takes their tea. It is in the notebook, next to the birthdays."],
   },
   thanks: {
     loved: ["How lovely. This is just what my little kitchen was missing.", "Ah. You chose this with care. I can tell. Thank you."],

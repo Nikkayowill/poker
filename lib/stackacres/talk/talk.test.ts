@@ -50,6 +50,17 @@ describe("what people say about the repairs", () => {
         .map(text),
     );
 
+  it("has someone notice every stage of every repair, the last as much as the first", () => {
+    const heardAt = (revival: TalkContext["revival"]) => new Set([...said({ revival }), ...TOWN_NEWS.filter((line) => typeof line === "string" || !line.when || line.when(ctx({ revival }))).map(text)]);
+    for (const id of ["shelter", "grocery", "gym", "safety"] as const) {
+      for (const stage of [1, 2, 3]) {
+        const before = heardAt({ ...FRESH_REVIVAL, [id]: stage - 1 });
+        const fresh = [...heardAt({ ...FRESH_REVIVAL, [id]: stage })].filter((line) => !before.has(line));
+        expect(fresh.length, `${id} stage ${stage}`).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
+
   it("stops asking for a repair once it is done", () => {
     const community = { shelter: 999, grocery: 999 };
     for (const id of ["shelter", "grocery", "gym"] as const) {
@@ -247,6 +258,7 @@ describe("remembering a gift", () => {
     const line = opened({ loved });
     expect(line).toBe("Still thinking about the hearty meat pie, kid. Best shift I ever worked.");
     expect(opened({ loved: { ...loved, daysAgo: 0 } })).not.toContain("meat pie, kid");
+    expect(opened({ loved: { ...loved, daysAgo: 8 } })).not.toContain("meat pie, kid");
     expect(opened({ loved }, [line])).not.toBe(line);
     expect(opened({ loved: { item: "milk", daysAgo: 1 } }, [line])).toContain("the milk");
   });
@@ -255,6 +267,7 @@ describe("remembering a gift", () => {
     const opened = (daysAgo: number) => convo("ray", { points: 3, talks: 2, lastDay: 4, firstGift: { item: "eggs", daysAgo } }).open().line;
     expect(opened(6)).not.toContain("First thing you ever brought me");
     expect(opened(7)).toContain("First thing you ever brought me");
+    expect(opened(22)).not.toContain("First thing you ever brought me");
   });
 
   it("reads as a sentence for every gift anyone might love", () => {

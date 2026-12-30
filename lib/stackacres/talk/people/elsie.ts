@@ -42,7 +42,7 @@ export const ELSIE: Persona = {
     hello: ["Oh, good. It's you. You're on my list of easy people.", "Hi. Biscuit moved over so you can sit."],
     close: ["Hi. I was hoping it would be you, and it is."],
     home: ["You came back. I kept a list of things to tell you. There are nine."],
-    story: ["I practise conversations sometimes. I don't have to practise ours."],
+    story: ["I practise conversations sometimes. I don't have to practise ours.", "Some days Dev thinks I'm someone he used to know. He calls me honey. I don't correct him. I sit with him until he's back.", "I had a credit card once. It got bigger than me. I pay a little back every month. I have a chart.", "Beara and Pierre are my friends. She explains bridges. He explains salt. I explain yeast. It works."],
   },
   thanks: {
     loved: ["This is one of my favourite things. You remembered exactly.", "Oh. Oh, this is very good. I'm going to eat it slowly."],

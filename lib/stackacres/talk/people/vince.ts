@@ -9,6 +9,8 @@ export const VINCE: Persona = {
     away: ["Been a few days. Hope nothing's on fire.", "There you are. I was about to come check on you."],
   },
   general: [
+    { say: "Second round's done at the station. Proper racks for the hoses. I may have teared up. Don't tell Dev.", when: stage("safety", 2) },
+    { say: "Station's finished, kid. Top to bottom. First time in my life there's nothing on my repair list.", when: stage("safety", 3) },
     "Check your smoke alarms. Monthly. I'll know.",
     "Ray and I talk engines. Mostly we just nod.",
     "Dev knows his tools. Good man.",

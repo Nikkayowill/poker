@@ -9,6 +9,8 @@ export const QUINN: Persona = {
     away: ["Haven't seen you in days. Shelves have. Greens are gone.", "There you are. I've been checking the board for you."],
   },
   general: [
+    { say: "Second round of work on the Market is done. More shelf, more people, same fair prices.", when: stage("grocery", 2) },
+    { say: "The Market's finished. All three rounds. I walked every aisle twice and found nothing to write down.", when: stage("grocery", 3) },
     "Every shopper gets the same smile. Coins or vouchers.",
     "Nothing rots in my store. Nothing.",
     "I'll hire anyone who shows up on time.",
@@ -37,7 +39,7 @@ export const QUINN: Persona = {
     hello: ["Oh good, it's you. For you I've got three minutes.", "Hey. Put the clipboard down, Quinn. There. Hello."],
     close: ["You're the only person I stop counting for."],
     home: ["You're back. I didn't say I was worried. The clipboard did."],
-    story: ["I don't make friends easily. I make lists. You're on a very short one."],
+    story: ["I don't make friends easily. I make lists. You're on a very short one.", "I managed a big supermarket once. We threw good food out every night. I quit over a skip full of bread."],
   },
   thanks: {
     loved: ["That's top shelf. I'm taking this one home.", "Fresh. Properly fresh. You know how to talk to me."],

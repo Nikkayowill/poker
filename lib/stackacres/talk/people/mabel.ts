@@ -9,6 +9,7 @@ export const MABEL: Persona = {
     away: ["Oh, you've been away, dear. The stalls felt quiet.", "There you are! I was starting to worry."],
   },
   general: [
+    { say: "Forty years I've shopped here, and the Market has never looked like this. You did that, dear.", when: stage("grocery", 3) },
     { say: "Vince came to test my alarm. I kept him for tea. He needed it more than the alarm did.", when: heard("vince", 4) },
     "My knees aren't what they were. The long way round suits me fine.",
     "I take the long way to the stalls just to be out.",

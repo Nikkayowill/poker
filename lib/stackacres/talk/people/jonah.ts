@@ -37,9 +37,9 @@ export const JONAH: Persona = {
   gift: ["For me?! Well I'll be! Lemme see!", "Aw, shucks. You shouldn't have! ...Lemme look."],
   friend: {
     hello: ["Hey, it's my buddy! I saved ya a spot on the dock.", "Partner! I told the river you'd be by."],
-    close: ["There's my best pal! Fish can wait a minute."],
+    close: ["There's my best pal! Fish can wait a minute.", "I, uh. Hang on. Words are comin'. There. You're my best friend. Got it out."],
     home: ["You're home! I told 'em you'd come back. I told everybody."],
-    story: ["Never had a fishin' buddy before. Not one that came back the next day."],
+    story: ["Never had a fishin' buddy before. Not one that came back the next day.", "Takes me a second to get my words lined up. You always wait. Most folks finish 'em for me."],
   },
   thanks: {
     loved: ["Aw, that's my favourite! How'd ya know?!", "Well I'll be! I'm eatin' this right here on the dock!"],

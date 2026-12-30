@@ -35,9 +35,9 @@ export const PIERRE: Persona = {
   gift: ["For me? Hm. Let us see if it is worthy.", "Ah. A gift. Show me. Slowly."],
   friend: {
     hello: ["Ah, my friend. Come, taste this. Be honest.", "You. Good. I was about to salt something and I need a witness."],
-    close: ["For you, the kitchen is always open. Even when it is closed."],
+    close: ["For you, the kitchen is always open. Even when it is closed.", "Siediti. Sit. For a friend I cook without being asked."],
     home: ["You are back. Sit. You will eat first, then you will explain."],
-    story: ["When you put something good in my hands, I remember why I started."],
+    story: ["When you put something good in my hands, I remember why I started.", "After my restaurant closed I gambled, I smoked, I hid. Now I count tomatoes, not cards. It is better arithmetic.", "My nonna said never trust a thin sauce or a quiet kitchen. I was both, for a while."],
   },
   thanks: {
     loved: ["Look at this. Look at it! Tonight I cook properly.", "Ah. You chose well. This I will not hide under a sauce."],

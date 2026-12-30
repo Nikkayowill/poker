@@ -28,8 +28,11 @@ const AWAY_DAYS = 4;
 const LONG_AWAY_DAYS = 96;
 /** How often a friend greets the farmer as one, rather than the way they greet everybody. */
 const FRIENDLY = 0.6;
-/** Days before a first gift is far enough back to bring up. */
-const LOOKING_BACK_DAYS = 7;
+/** A loved gift is brought up in the week after it, and the first gift of all between one week and three. Past that
+ *  it is old news, which also keeps a new phone from bringing up every gift there ever was. */
+const LOVED_DAYS = [1, 7] as const;
+const FIRST_DAYS = [7, 21] as const;
+const within = (days: number, [from, to]: readonly [number, number]) => days >= from && days <= to;
 
 const text = (line: Line) => (typeof line === "string" ? line : line.say);
 
@@ -98,8 +101,8 @@ export class Conversation {
     if (!recalls || lastDay === day) return null;
     if (lastDay !== null && day - lastDay >= LONG_AWAY_DAYS) return null;
     const lines = [
-      loved && loved.daysAgo >= 1 ? recalls.loved.replace("{gift}", giftWords(loved.item)) : null,
-      firstGift && firstGift.daysAgo >= LOOKING_BACK_DAYS ? recalls.first.replace("{gift}", giftWords(firstGift.item)) : null,
+      loved && within(loved.daysAgo, LOVED_DAYS) ? recalls.loved.replace("{gift}", giftWords(loved.item)) : null,
+      firstGift && within(firstGift.daysAgo, FIRST_DAYS) ? recalls.first.replace("{gift}", giftWords(firstGift.item)) : null,
     ];
     return lines.find((line) => line !== null && !this.seen.includes(line)) ?? null;
   }

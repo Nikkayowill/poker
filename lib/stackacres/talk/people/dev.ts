@@ -9,6 +9,7 @@ export const DEV: Persona = {
     away: ["Gone a few days. Hope the beds didn't dry out.", "There you are. Thought you'd deserted."],
   },
   general: [
+    { say: "Kito's got weights in now. I showed him an army push-up. He was polite about it.", when: stage("gym", 3) },
     "Knees remember every year on that tractor.",
     "Ray knows soil. Best man for it in the county.",
     "Luis plants too close. I keep telling him.",
@@ -40,7 +41,7 @@ export const DEV: Persona = {
     hello: ["There's my best recruit.", "Farmer. Pull up a crate. That's an order."],
     close: ["Good. You're here. Now it's a proper day."],
     home: ["You're back. All accounted for, then. Good."],
-    story: ["I don't call many people a friend. Takes me years. You were quicker."],
+    story: ["I don't call many people a friend. Takes me years. You were quicker.", "Some days the fog rolls in and I can't hold a thought. Elsie sits with me till it lifts. No arguing. Best medicine I've got.", "If I'm ever sharp with you on a bad day, that's the fog talking. Not me. Noted in advance."],
   },
   thanks: {
     loved: ["Now that's proper kit. You did your homework.", "Hm. Haven't had one that good in years. Thank you."],

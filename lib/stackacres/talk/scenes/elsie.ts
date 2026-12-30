@@ -28,7 +28,7 @@ export const ELSIE_SCENES: readonly Scene[] = [
           { label: "What did you do?", answer: "I went outside and counted bricks. Forty-one. Then I was fine." },
         ],
       },
-      { say: "Mateo said there's a job for me. He said it in front of people. I said no very fast.", replies: [{ label: "Did you mean no?" }] },
+      { say: "Mateo asked me about a job. Quietly, by the flour sacks, so nobody heard. He's careful like that. I said no very fast anyway.", replies: [{ label: "Did you mean no?" }] },
       { say: "I meant not at eight o'clock. I didn't know you could say that part.", replies: [{ label: "You could tell him" }] },
       { say: "Maybe. I'll practise. You be Mateo. No. You're not loud enough. That's good. Stay you." },
     ],
@@ -53,7 +53,7 @@ export const ELSIE_SCENES: readonly Scene[] = [
     opens: "Don't look yet. Okay. Look. No, wait. Okay.",
     ask: "What am I looking at?",
     beats: [
-      { say: "A card. It says Elsie's. With the little mark in the right place. I checked four times.", replies: [{ label: "For the bakery?" }] },
+      { say: "A card. It says Elsie's. Beara measured where it hangs. I checked the little mark four times.", replies: [{ label: "For the bakery?" }] },
       {
         say: "For my spot outside it. I start tomorrow. Mateo says I can go home whenever it gets loud. I don't think I will.",
         replies: [
@@ -61,7 +61,7 @@ export const ELSIE_SCENES: readonly Scene[] = [
           { label: "What about the drawer?", answer: "The diploma is on the wall now. It's a bit crooked. I like it crooked." },
         ],
       },
-      { say: "You ate the first one, so there were more. That's how it happened. I wanted you to know." },
+      { say: "Pierre tried one. He only complained once. You ate the first one, so there were more. That's how it happened. I wanted you to know." },
     ],
   },
 ];

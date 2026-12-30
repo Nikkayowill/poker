@@ -9,6 +9,7 @@ export const YUSUF: Persona = {
     away: ["A few days away. Hope nothing's bruised.", "There you are. I was starting to wonder."],
   },
   general: [
+    { say: "I keep my kit at the station now. A real shelf for it, with a door that shuts.", when: stage("safety", 2) },
     "First aid is mostly just paying attention.",
     "Pierre and I argue about spice. He's wrong.",
     "Jonah brings the catfish. I bring the heat.",
@@ -35,7 +36,7 @@ export const YUSUF: Persona = {
     hello: ["My friend. You look well. I checked.", "Ah, good. I kept the warm seat by the grill for you."],
     close: ["You don't need to be hurt to visit. But you know that by now."],
     home: ["You're home, and in one piece. Sit. Eat. Then talk."],
-    story: ["In the city I knew a thousand names and nobody's supper. I know yours, more or less."],
+    story: ["In the city I knew a thousand names and nobody's supper. I know yours, more or less.", "Pierre wants my pepper fish recipe. I want his sauce. Neither of us will blink first."],
   },
   thanks: {
     loved: ["Ah, wonderful! This goes on the grill right now.", "This is perfect. You have a good heart. I mean medically, too."],

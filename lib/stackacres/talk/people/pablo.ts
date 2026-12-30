@@ -37,7 +37,7 @@ export const PABLO: Persona = {
     hello: ["My favourite sure thing. How are you?", "Told the lounge you'd turn up. Somebody owes me a coin."],
     close: ["You're the one person I don't bet against."],
     home: ["You're back. I had long odds on that. Glad I took them."],
-    story: ["I used to know a hundred drivers by voice. Not one ever asked how I was. You do."],
+    story: ["I used to know a hundred drivers by voice. Not one ever asked how I was. You do.", "I play cards sharp and I leave early. The leaving is the skill. Most people only learn the cards."],
   },
   thanks: {
     loved: ["Now that's a winning hand. Thank you, farmer.", "Jackpot. I'm not sharing this with Bruno."],

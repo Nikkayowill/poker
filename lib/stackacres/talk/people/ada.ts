@@ -9,6 +9,8 @@ export const ADA: Persona = {
     away: ["Thought you'd quit on this town. Everyone does.", "Oh. You're alive. Cool."],
   },
   general: [
+    { say: "The shelter's done. All of it. It doesn't feel like a place you end up any more. Whatever. It's nice.", when: stage("shelter", 3) },
+    { say: "Kito put me on the treadmill. I hate it. I went back twice.", when: stage("gym", 2) },
     "I'm fine. Really. Stop looking at me like that.",
     "Hall's got the good radiator. I got here first.",
     "Gemma made me try on a coat. It's actually warm. Don't tell her.",
@@ -40,7 +42,7 @@ export const ADA: Persona = {
     hello: ["Oh, it's you. Good. I mean, whatever.", "Saved you half a biscuit. Don't make it weird."],
     close: ["There you are. I was about to be bored."],
     home: ["You came back. People say they will. You did."],
-    story: ["I put your name on my form. Emergency contact. It's just a form."],
+    story: ["I put your name on my form. Emergency contact. It's just a form.", "I lost someone last year. I'm still mad at him. I still miss him. Both. Don't say anything.", "Rhea listens, and she doesn't write it down. First badge that ever did that."],
   },
   thanks: {
     loved: ["This is actually my favourite. How'd you know? Never mind. Thanks.", "Okay. That's really good. There's something in my eye. Shut up."],

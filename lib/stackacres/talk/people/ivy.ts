@@ -39,7 +39,7 @@ export const IVY: Persona = {
     hello: ["It's you! I saved the good pencil for this.", "Hey, friend! I named a bracket after you. It's a very strong bracket."],
     close: ["My favourite person! Sit, I need your opinion on a truss."],
     home: ["You're home! I have so much to show you. Sit down first."],
-    story: ["I used to work late on my own. It's better with someone to show things to."],
+    story: ["I used to work late on my own. It's better with someone to show things to.", "Ray keeps trying to pay me. I keep saying no. I'm here because I want to be.", "Brainteaser for you. Three goats, one bridge, one lantern. No, wait. I have to draw it."],
   },
   thanks: {
     loved: ["You remembered! This is getting eaten before I finish my sketch.", "Oh, this is perfect. Structurally and also in every other way."],

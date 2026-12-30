@@ -9,6 +9,7 @@ export const LUIS: Persona = {
     away: ["There you are. The beds here missed you. So did I, a little.", "A few days! Tell me everything. How are your plants?"],
   },
   general: [
+    { say: "The Market takes every box the garden sends now. Nothing wilts in the back any more.", when: stage("grocery", 3) },
     "Tomatoes like to be talked to. I'm serious.",
     "Umar and I trade seeds. His beans, my peppers.",
     "Dev says I plant too close. He might be right.",
@@ -37,7 +38,7 @@ export const LUIS: Persona = {
     hello: ["Ah, my friend. Come, I want to show you something growing.", "There you are. I was just telling the beans about you."],
     close: ["Mi amigo. Sit in the dirt with me a minute."],
     home: ["You're home. Everything grows better with you around. I'm serious."],
-    story: ["In all those years on the road I never kept a friend past one season. Look at us."],
+    story: ["In all those years on the road I never kept a friend past one season. Look at us.", "Ten minutes. That's all it takes to teach someone to plant. I've timed it."],
   },
   thanks: {
     loved: ["Look at the colour on that. Somebody was patient with it. Gracias.", "Ah, this is beautiful. You can taste good soil. Gracias."],

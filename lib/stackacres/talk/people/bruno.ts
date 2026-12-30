@@ -9,6 +9,7 @@ export const BRUNO: Persona = {
     away: ["There you are. Thought you'd moved to the city.", "Hey stranger. Missed having someone to talk to."],
   },
   general: [
+    { say: "The Market's busier since the second fix-up. I go a bit sooner now. Still slow. Just sooner.", when: stage("grocery", 2) },
     "Turns out I don't need much. Bread, a walk, a bench.",
     "I work from the bench sometimes. Best office I've had.",
     "Mateo's biscuits ruin every other biscuit.",
@@ -37,7 +38,7 @@ export const BRUNO: Persona = {
     hello: ["Hey, you. I was hoping you'd walk by.", "There's my friend. Bench has room."],
     close: ["Best part of my walk is running into you."],
     home: ["Hey. You're back. The bench wasn't the same."],
-    story: ["I used to have a full calendar and nobody to talk to. Now it's the other way round."],
+    story: ["I used to have a full calendar and nobody to talk to. Now it's the other way round.", "We had a pool, growing up. I had a lot of friends every summer. Funny how that works.", "Offices make the walls close in on me. Out here they don't. It took a doctor to tell me that's allowed."],
   },
   thanks: {
     loved: ["Oh, this is my favourite. You really pay attention.", "Okay, that's the whole day made. Split it with me?"],

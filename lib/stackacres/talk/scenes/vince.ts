@@ -13,7 +13,7 @@ export const VINCE_SCENES: readonly Scene[] = [
           { label: "Why do you ask?", answer: "I ask everybody. That's not why, though." },
         ],
       },
-      { say: "Mine started behind the stove. The house. Eleven years back. A wire no thicker than a bootlace.", replies: [{ label: "Was anyone hurt?" }] },
+      { say: "Mine started behind the stove. My family's house. Eleven years back. A wire no thicker than a bootlace.", replies: [{ label: "Was anyone hurt?" }] },
       { say: "No. Everybody got out. People say that like it's the end of the story. Go on. Look behind your stove." },
     ],
   },
@@ -52,7 +52,7 @@ export const VINCE_SCENES: readonly Scene[] = [
     opens: "List's done, kid. Every line of it.",
     ask: "All forty homes?",
     beats: [
-      { say: "All forty. Every one tested. Mabel made me stay for tea. Three times.", replies: [{ label: "Who was the last one?" }] },
+      { say: "All forty. Beara came round with her clipboard for the last dozen. Mabel made me stay for tea. Three times.", replies: [{ label: "Who was the last one?" }] },
       {
         say: "Me. I never put one up after the fire. Every night I'd look at the empty hook and walk past it.",
         replies: [

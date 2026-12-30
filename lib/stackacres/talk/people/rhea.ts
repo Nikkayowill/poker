@@ -9,6 +9,8 @@ export const RHEA: Persona = {
     away: ["Haven't seen you in a few days. Doing okay?", "There you are. Been wondering."],
   },
   general: [
+    { say: "The station's better kitted since the second repair. Less time fixing my radio, more time walking.", when: stage("safety", 2) },
+    { say: "The station's fully restored. People knock on the door now. They used to cross the road.", when: stage("safety", 3) },
     { say: "Vince whistles on his rounds now. Eleven years I've known him. Never heard that.", when: heard("vince", 4) },
     "Quiet docks are happy docks.",
     "Vince checks the wiring. I check the people.",
@@ -38,7 +40,7 @@ export const RHEA: Persona = {
     hello: ["Hey, you. My round just got better.", "There's my friend. Walk with me a bit?"],
     close: ["I always check your road last. That way I end the day smiling."],
     home: ["You're home safe. Good. That's the news I like."],
-    story: ["People tell me their worries all day. You're one of the few who asks for mine."],
+    story: ["People tell me their worries all day. You're one of the few who asks for mine.", "I grew up three streets from here. I took the badge so nobody gets moved along who has nowhere to go."],
   },
   thanks: {
     loved: ["Oh, that's exactly what this shift needed. Thank you.", "You're looking after me now? I could get used to it."],

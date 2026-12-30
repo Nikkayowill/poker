@@ -45,7 +45,7 @@ export const KIKO: Persona = {
     hello: ["Ah, my good friend. My day is already better.", "There is my friend! Stand tall, let me see you."],
     close: ["You are family here. Family does not need to knock."],
     home: ["You are home! Good. Rest today. Tomorrow we begin again."],
-    story: ["I tell my nieces and nephews about you. The youngest thinks you are very tall."],
+    story: ["I tell my nieces and nephews about you. The youngest thinks you are very tall.", "Back home, my face was on the posters for my gym. Here I am only Kito. I find I prefer it.", "I arrived with five hundred dollars and good posture. One of these I still have."],
   },
   thanks: {
     loved: ["This is what strong people eat. You know me well!", "Beautiful. My body thanks you. So do I."],

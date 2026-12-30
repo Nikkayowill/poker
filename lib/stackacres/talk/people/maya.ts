@@ -41,7 +41,7 @@ export const MAYA: Persona = {
     hello: ["My favourite farmer! The kettle's on, sit!", "There they are! I put a loaf aside for you!"],
     close: ["You! In! Sit! You're family, you don't wait at the counter!"],
     home: ["You're home! Stop everything! Somebody cut the bread!"],
-    story: ["My grandmother would have fed you until you couldn't stand. I try to do her proud."],
+    story: ["My grandmother would have fed you until you couldn't stand. I try to do her proud.", { say: "Elsie told you about her diploma? Good. I saw it the first day. I don't push. Good dough, you leave alone.", when: heard("elsie", 1) }],
   },
   thanks: {
     loved: ["This is going straight in the morning dough! You're an angel!", "Look at this! Perfect! The ovens are going to sing!"],

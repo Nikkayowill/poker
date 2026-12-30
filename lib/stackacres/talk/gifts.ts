@@ -12,7 +12,7 @@ export function pleasedToSee(npc: NpcId, random: number): string {
   return text(lines[Math.min(lines.length - 1, Math.floor(random * lines.length))] ?? "");
 }
 
-/** `points` is their friendship after the gift. It moves with every gift, so two in a row never get the same words. */
+/** `points` is their friendship after the gift. It moves with every gift, so two loved gifts in a row get different words. */
 export function thanksFor(npc: NpcId, item: MachineItemId, points: number): string {
   const lines = PEOPLE[npc].thanks?.[giftPreference(npc, item)] ?? [];
   return lines[points % lines.length] ?? "";

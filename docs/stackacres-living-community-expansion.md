@@ -50,7 +50,7 @@ The first two matter most. Everything else is better once people can remember.
 
 ## B. Personal storylines
 
-**Built so far.** Elsie and Vince, four scenes each. A new one is a file in `lib/stackacres/talk/scenes` and a line in `lib/stackacres/story-chapters.ts`. **Check these two against Kayo's persona list, and play them, before writing the rest.** What follows is the full plan.
+**Built so far.** Elsie and Vince, four scenes each. A new one is a file in `lib/stackacres/talk/scenes` and a line in `lib/stackacres/story-chapters.ts`. Both were checked against Kayo's persona list. **Play them before writing the rest.** What follows is the full plan.
 
 **What the player gets.** Four or five scenes per person that move their life forward, at friendship steps that already exist.
 
@@ -58,10 +58,14 @@ The first two matter most. Everything else is better once people can remember.
 
 - **Elsie** is good enough for the bakery and won't say so. She practises on you. In the last scene she is behind the counter, and stays there.
 - **Ada** pretends not to live at the shelter. She lets you carry her box in. Later she shows a new arrival where the blankets are.
-- **Pierre** opens a kitchen again, for one night, at the shelter. He burns the first batch and serves the second.
+- **Pierre** cooks again, first as your Personal Chef at the farm kitchen, then as Head Chef once you own the restaurant. This is the arc in Kayo's persona list.
 - **Jonah** won't look at the old family farm. In the end he helps Ray with the calves.
 - **Vince** has never told anyone about the house he lost. He tells you while checking your stove.
 - **Ray** teaches you the one job he has never let anyone else do.
+- **Dev** has clear days and foggy ones. A scene where you learn to sit with him, the way Elsie does, and say nothing.
+- **Ada** lets Kito and Rhea help, slowly, and stops pretending she isn't staying.
+
+The arcs for all eighteen are in Kayo's persona list. Write each story from it.
 
 **Already there.** Dialogue card, choices, friendship points, routines with versions, map markers.
 

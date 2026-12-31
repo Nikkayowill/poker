@@ -33,9 +33,9 @@ export interface StoryProgress {
   storyToday: boolean;
 }
 
-/** The chapter that can be told now, counting from 1. One a day, so an old friend's story isn't all told at once. */
-export function chapterReady(npc: NpcId, { points, storyChapter, storyToday }: StoryProgress): number | null {
-  if (storyChapter === null || storyToday) return null;
+/** Offer one chapter a day. While saving, hide the scene without changing the last confirmed progress. */
+export function chapterReady(npc: NpcId, { points, storyChapter, storyToday }: StoryProgress, saving = false): number | null {
+  if (saving || storyChapter === null || storyToday) return null;
   const needed = STORY_CHAPTERS[npc]?.[storyChapter];
   return needed !== undefined && points >= needed ? storyChapter + 1 : null;
 }

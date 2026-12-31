@@ -21,6 +21,17 @@ describe("whose story comes next", () => {
     expect(chaptersSettled(at(75, null))).toBe(0);
   });
 
+  it.each(["elsie", "vince"] as const)("offers %s's chapter again after a refusal but not after a successful retry", (npc) => {
+    const before = at(75, 2);
+    expect(chapterReady(npc, before)).toBe(3);
+    expect(chapterReady(npc, before, true)).toBeNull();
+    expect(chapterReady(npc, before, false)).toBe(3);
+    const saved = at(75, 3, true);
+    expect(chapterReady(npc, saved, false)).toBeNull();
+    expect(chaptersSettled(saved)).toBe(2);
+    expect(chapterReady(npc, at(75, 3))).toBe(4);
+  });
+
   it("changes the town the day after", () => {
     expect(chaptersSettled(at(75, 4, true))).toBe(3);
     expect(chaptersSettled(at(75, 4))).toBe(4);

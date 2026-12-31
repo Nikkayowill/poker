@@ -1,9 +1,22 @@
 import { expect, test } from "./fixtures";
 import { admitGuest, openSave, standAt } from "./farm";
+import { VINCE_SCENES } from "@/lib/stackacres/talk/scenes/vince";
+import type { StackAcresWorldCallbacks } from "@/components/arcade/stackacres/world-contract";
 
 const DAY_MS = 86_400_000;
 
-test("a friend made over five days tells their story, and it is still told after a reload", async ({ context, page }) => {
+type Town = {
+  __stackacres: {
+    scene: {
+      npcSprites: Map<string, { sprite: { x: number; y: number; visible: boolean } }>;
+      startTalk: (name: string) => boolean;
+      callbacks: Pick<StackAcresWorldCallbacks, "storyChapters" | "talkSituation">;
+      walkers: { pose: (name: string, day: number, hour: number, rainy: boolean) => { x: number; y: number } | null };
+    };
+  };
+};
+
+test("Vince can tell a refused chapter again immediately and remembers the successful retry after reload", async ({ context, page }) => {
   test.setTimeout(150_000);
   const profileId = await admitGuest(context);
   const cookies = (await context.cookies()).filter((cookie) => cookie.path === "/api/admin");
@@ -17,38 +30,57 @@ test("a friend made over five days tells their story, and it is still told after
     expect((await context.request.post("/api/dev/chrono-delorean", { data: { op: "advance", deltaMs: DAY_MS } })).ok()).toBe(true);
   }
 
-  type Handle = { __stackacres: { scene: { npcSprites: Map<string, { sprite: { x: number; y: number } }>; startTalk: (name: string) => boolean } } };
   const meetVince = async () => {
     await standAt(page, "city", { x: 860, y: 648 });
     const { x, y } = await page.evaluate(() => {
-      const { sprite } = (window as unknown as Handle).__stackacres.scene.npcSprites.get("vince")!;
+      const { sprite } = (window as unknown as Town).__stackacres.scene.npcSprites.get("vince")!;
       return { x: sprite.x, y: sprite.y };
     });
     await standAt(page, "city", { x: x - 14, y: y + 8 });
-    await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.startTalk("vince"));
+    await page.evaluate(() => (window as unknown as Town).__stackacres.scene.startTalk("vince"));
   };
   const card = page.locator('[data-dock-card="town-vince"]');
   const said = card.locator(".sa-speech-line .sr-only");
   const pick = (name: string) => card.getByRole("button", { name }).click();
 
+  const chapter = VINCE_SCENES[0];
+  const hearChapter = async () => {
+    await meetVince();
+    await expect(said).toHaveText(chapter.opens);
+    await pick(chapter.ask);
+    await pick(chapter.beats[0].replies!.at(-1)!.label);
+    await expect(said).toContainText(chapter.beats[1].say);
+    await pick(chapter.beats[1].replies![0].label);
+    await expect(said).toContainText(chapter.beats[2].say);
+  };
+  const offered = () => page.evaluate(() => (window as unknown as Town).__stackacres.scene.callbacks.talkSituation("vince").chapter);
+
   await openSave(page, { hour: 11 });
-  await meetVince();
-  await expect(said).toHaveText("Kid. Quick question. When'd you last look behind your stove?");
-  await pick("Behind it?");
-  await pick("Why do you ask?");
-  await expect(said).toContainText("That's not why, though. Mine started behind the stove.");
+  const refusal = Promise.withResolvers<void>();
+  await page.route("**/api/stackacres/actions", async (route) => {
+    if (route.request().postDataJSON().action !== "hear-story") return route.continue();
+    await refusal.promise;
+    await route.fulfill({ status: 429, headers: { "Retry-After": "1" } });
+  });
+  const sent = page.waitForRequest((r) => r.url().endsWith("/api/stackacres/actions") && r.postDataJSON().action === "hear-story");
+  await hearChapter();
+  expect((await sent).postDataJSON()).toMatchObject({ npc: "vince", chapter: 1 });
+  await expect.poll(offered).toBeNull();
+  refusal.resolve();
+  await expect(page.getByText("Too many taps. Give it 1s.")).toBeVisible();
+  await expect.poll(offered).toBe(1);
+  await page.unroute("**/api/stackacres/actions");
+
   const saved = page.waitForResponse((response) => response.url().includes("/api/stackacres/actions") && (response.request().postData() ?? "").includes("hear-story"));
-  await pick("Was anyone hurt?");
-  await expect(said).toContainText("Everybody got out.");
+  await hearChapter();
   expect((await (await saved).json()).friendship.vince).toMatchObject({ points: 10, storyChapter: 1, storyToday: true });
+  await expect.poll(offered).toBeNull();
 
   await openSave(page, { hour: 11 });
   await meetVince();
   await expect(said).not.toHaveText("");
-  await expect(said).not.toContainText("Quick question");
+  await expect(said).not.toHaveText(chapter.opens);
 });
-
-type Town = { __stackacres: { scene: { npcSprites: Map<string, { sprite: { x: number; y: number; visible: boolean } }>; startTalk: (n: string) => boolean; callbacks: { storyChapters: (n: string) => number; talkSituation: (n: string) => { stories: Record<string, number> } }; walkers: { pose: (n: string, d: number, h: number, r: boolean) => { x: number; y: number } | null } } } };
 
 test("Elsie's whole story, earned a gift a day: each scene waits its turn, and her day changes the morning after", async ({ context, page }) => {
   test.setTimeout(240_000);

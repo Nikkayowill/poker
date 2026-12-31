@@ -561,7 +561,9 @@ export function useFarmActions({
         }
         if (body.action === "give-gift" && data.gift) {
           const { item } = body;
-          setGiftDialogue((prev) => (prev ? { phase: "result", item, ...data.gift! } : null));
+          const { gift } = data;
+          // The farmer may have closed this card and started talking to someone else.
+          setGiftDialogue((prev) => (prev?.npc === gift.npc ? { phase: "result", item, ...gift } : prev));
           if (data.gift.outcome === "gifted") {
             panelSound();
             if (anchor) worldRef.current?.floatAt(anchor, "🎁", "gain");

@@ -216,7 +216,7 @@ Inventory, measurements and what is left: [the audit](stackacres-npc-audit.md). 
 
 **Story save recovery · `codex/acres-wrap-friendship`**. A pending save pauses that neighbour’s story. If the farm refuses it, Elsie and Vince can repeat the chapter without a reload. Unit tests cover both. Local Chromium verified a refused chapter and retry after a 429.
 
-**Friendship follow-up · `codex/acres-wrap-friendship`**. Late replies leave another neighbour’s card open. A stale day cannot spend another gift or advance a chapter. Tested a midnight retry and reopening Farm 2. Migration `20261231003000_stackacres_friendship_days.sql` follows the production-recorded townspeople and talk-memory migrations and also records a first gift after legacy greetings. Verified on disposable PostgreSQL only.
+**Friendship follow-up · `codex/acres-wrap-friendship`**. Late replies leave another neighbour’s card open. A stale day cannot spend another gift or advance a chapter. Tested a midnight retry and reopening Farm 2. Migration `20261231004036_stackacres_friendship_days.sql` follows the production-recorded townspeople and talk-memory migrations and also records a first gift after legacy greetings. Verified on disposable PostgreSQL, then applied and checked on production.
 
 Adding someone to town: give them a file in `lib/stackacres/talk/people`. A test fails for anyone who keeps a routine and has nothing to say.
 

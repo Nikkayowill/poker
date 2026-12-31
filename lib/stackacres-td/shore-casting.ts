@@ -1,7 +1,4 @@
-/**
- * Casting from the water's edge on the Homestead: he does not have to be on the dock, any dry ground with water a
- * step away in any of the four directions will do.
- */
+/** Cast from dry ground with fishable water a step away in any of the four directions. */
 
 import { CAST_MIN_REACH, CAST_MAX_REACH, CAST_SIDES, FLOAT_DY, type CastSide } from "./fishing-cast";
 
@@ -26,6 +23,7 @@ const SIDE_VECTOR: Readonly<Record<CastSide, readonly [number, number]>> = {
 };
 
 export function shoreInDirection(isWater: (x: number, y: number) => boolean, at: Point, side: CastSide): Shore | null {
+  if (isWater(at.x, at.y)) return null;
   const [dx, dy] = SIDE_VECTOR[side];
   const y = at.y + FLOAT_DY;
   let near = -1;

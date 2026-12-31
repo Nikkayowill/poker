@@ -16,7 +16,7 @@ import {
 import { CONTRACT_RUNGS } from "./contracts";
 import { machineItemIcon } from "./machine-items";
 import { RECIPE_CATALOGUE, RECIPE_IDS } from "./recipes";
-import { FISH_SPECIES } from "./fishing";
+import { FISH, FISH_SPECIES } from "./fishing";
 import { DISH_IDS, INGREDIENTS } from "./restaurant-menu";
 import { GREENHOUSE_BUILD_COST } from "./greenhouse";
 import { groceryStockBin } from "./grocery-economy";
@@ -158,8 +158,17 @@ describe("where a town order's goods come from", () => {
     }
   });
 
-  it("sends a new farmer to the dock for Bluegill, to a bed for a crop and to the machine for a made good", () => {
-    expect(whereToGet("bluegill")).toBe("Fish off the dock at the Homestead lake.");
+  it("points each fish to its shore in both the guide and the Supply Board hint", () => {
+    for (const species of FISH_SPECIES) {
+      const hint = whereToGet(species);
+      expect(hint, species).toBe(`${resourceGuideEntry(species).sources[0].label}.`);
+      expect(hint, species).toMatch(FISH[species].water === "lake"
+        ? /from shore.*Homestead.*Far Field/
+        : /from shore.*City.*harbour/);
+    }
+  });
+
+  it("sends a new farmer to a bed for a crop and to the machine for a made good", () => {
     expect(whereToGet("tomato")).toBe("Grow it in a bed.");
     expect(whereToGet("stew")).toBe("Make it at the Stew Pot.");
   });

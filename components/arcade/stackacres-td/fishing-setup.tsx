@@ -3,11 +3,13 @@ import { BookOpen, CloudRain, Moon, Sailboat, Sun, X } from "lucide-react";
 import { clockLabel } from "@/lib/stackacres/clock";
 import type { CastSide } from "@/lib/stackacres-td/fishing-cast";
 import { kindsCaught } from "@/lib/stackacres/fish-log";
-import { BANKS, HEIRLOOM_UNLOCK, LEGENDS, LEGEND_UNLOCK, SIGNS, derbyLine, derbyOf, speciesHint, tagLine, waterCount, type Angler } from "@/lib/stackacres/fishing-trips";
+import { HEIRLOOM_UNLOCK, LEGENDS, LEGEND_UNLOCK, SIGNS, derbyLine, derbyOf, speciesHint, tagLine, waterCount, type Angler } from "@/lib/stackacres/fishing-trips";
 import { HarbourSkiff } from "./harbour-skiff";
 import { DEPTH_LABEL, FISHING_DEPTHS, isFishingNight, type FishingDepth } from "@/lib/stackacres/fishing";
 import type { FishingRun } from "@/lib/stackacres/fishing-score";
 import { WATER_TOOLS, BELT_TOOL_DEFS, type FishingGear } from "@/lib/stackacres/toolbelt";
+import { DailyFishingCard } from "../stackacres/daily-fishing";
+import { fishingBankLabel } from "../stackacres/fishing-bank-label";
 import { StackAcresIcon } from "../stackacres/stackacres-icon";
 import { StackAcresMuiIcon } from "../stackacres/stackacres-mui-icon";
 import type { CastOut } from "../stackacres/world-contract";
@@ -35,6 +37,7 @@ export function FishingSetup({ onHeight, onSide, onAbort, onCast, cast, angler, 
 }) {
   const night = isFishingNight(cast.hour);
   const { log, book, update } = angler;
+  const bank = fishingBankLabel(cast.bank, cast.water);
   const kit = useRef<HTMLDialogElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [skiff, setSkiff] = useState(false);
@@ -93,7 +96,7 @@ export function FishingSetup({ onHeight, onSide, onAbort, onCast, cast, angler, 
             if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) kit.current?.close();
           }}>
           <header>
-            <strong>{BANKS[cast.bank]}</strong>
+            <strong>{bank}</strong>
             <span><Weather size={15} aria-hidden />{clockLabel(cast.hour)}</span>
             <button type="button" onClick={() => kit.current?.close()}>Done</button>
           </header>
@@ -142,10 +145,11 @@ export function FishingSetup({ onHeight, onSide, onAbort, onCast, cast, angler, 
         {skiff ? <HarbourSkiff angler={angler} onBack={() => dialog.current?.close()} /> : (
           <>
             <div className="sa-trip-actions">
-              <h3>{BANKS[cast.bank]}</h3>
+              <h3>{bank}</h3>
               <button type="button" onClick={() => dialog.current?.close()}>Back to cast</button>
             </div>
             <p>Match the depth to the sign. Hold on the water and release in blue for a faster bite, a wider catch zone and 75 extra points before streak bonuses.</p>
+            <DailyFishingCard book={book} log={log} />
             <section>
               <h4>Three-cast derby · {rule.name}</h4>
               <p>Size and accuracy score. {rule.tip}. Escapes count as a cast.</p>
@@ -170,7 +174,7 @@ export function FishingSetup({ onHeight, onSide, onAbort, onCast, cast, angler, 
               <p>{heirloom ? "“My father cut this cane before I could walk. It bends a little further on a run.”" : "Land five kinds of fish to inherit a rod with a wider catch zone."}</p>
               <p>{book.chowders ? "“Good chowder. Next time save me the heel of the loaf.”" : "Bring two trout home for chowder. Check the trophy room for ingredients."}</p>
             </section>
-            <small>On this device · Best run {run.best} · Best derby {book.derbyBest}</small>
+            <small>Best run on this device {run.best} · Best derby {book.derbyBest}</small>
           </>
         )}
       </dialog>

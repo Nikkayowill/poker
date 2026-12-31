@@ -116,6 +116,7 @@ import { useFishingBook } from "./use-fishing-book";
 import { useTalkMemory } from "./use-talk-memory";
 import { EMPTY_FISH_LOG, type FishLog } from "@/lib/stackacres/fish-log";
 import { StackAcresCatchCard, type LandedFish } from "./stackacres-catch-card";
+import { DailyFishingResult } from "./daily-fishing";
 import {
   NO_SKILL_XP,
   levelForXp,
@@ -332,7 +333,7 @@ import { useFieldWork } from "./use-field-work";
 import { StackAcresPlacingStrip } from "./stackacres-placing-strip";
 import { useHouseArrange } from "./house-arrange";
 import { STARTING_HOUSE_LAYOUT, type HousePlacement } from "@/lib/stackacres/house-layout";
-import { useFishingCatch } from "./use-fishing-catch";
+import { useFishingCatch, type CatchCardState } from "./use-fishing-catch";
 import { useFarmActions } from "./use-farm-actions";
 import { useFarmRefresh } from "./use-farm-refresh";
 
@@ -836,7 +837,7 @@ function StackAcresFarmScreen({
   const { load: loadTalk, talked: onTalkRemembered } = useTalkMemory(farmFetch, currentSave);
   const angler = { book, log: fishLog, update: updateBook };
   const [fishingRun, setFishingRun] = useState(() => startFishingRun());
-  const [catchCard, setCatchCard] = useState<{ fish: LandedFish; tip: string | null } | null>(null);
+  const [catchCard, setCatchCard] = useState<CatchCardState | null>(null);
   /** What each solo collect's response said, by crop, for `triggerCascade` to read once `act` has resolved. */
   const lastHarvests = useRef(new Map<string, { crit: boolean; units: StackAcresUnitSnapshot[] }>());
   /** The idempotency key of each action whose fate is unknown (a dropped connection). Pressing again reuses it, so it
@@ -2604,7 +2605,18 @@ function StackAcresFarmScreen({
           {placeTag.name}
         </div>
       )}
-      {catchCard && <StackAcresCatchCard fish={catchCard.fish} tip={catchCard.tip} order={orderFor(catchCard.fish.species)} run={fishingRun} derby={book.derby} onDone={() => world.current?.dismissCatch()} onRecast={() => world.current?.castAgain()} />}
+      {catchCard && (
+        <StackAcresCatchCard
+          fish={catchCard.fish}
+          tip={catchCard.tip}
+          order={orderFor(catchCard.fish.species)}
+          run={fishingRun}
+          derby={book.derby}
+          dailyResult={book.daily?.day === catchCard.settlementDay && <DailyFishingResult book={book} fish={catchCard.fish} />}
+          onDone={() => world.current?.dismissCatch()}
+          onRecast={() => world.current?.castAgain()}
+        />
+      )}
       {huntGame.ui}
       {onEmpireMap && !build.buildMode && !huntGame.active && (
         <div className="sa-empire-hud" role="group" aria-label="Far Field">

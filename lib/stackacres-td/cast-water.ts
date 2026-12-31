@@ -1,3 +1,4 @@
+import { EMPIRE_MAP } from "@/lib/stackacres/empire-buildings";
 import type { FishingGear } from "@/lib/stackacres/toolbelt";
 import { shoreInDirection, shoreReach } from "./shore-casting";
 import { bankReach, type FishingBank } from "./city-fishing";
@@ -5,15 +6,36 @@ import { HOMESTEAD_DOCK } from "./field";
 import { BITE_DIP_PX, BOBBER_BOB_PX, CAST_MAX_REACH, CAST_MIN_REACH, CAST_SIDES, bobberSpot, castReach, castSideFor, clearOfBoats, type CastSide } from "./fishing-cast";
 import { tileKey, type Point } from "./movement";
 
-// The Homestead artwork lays the walkable dock on top of the lake. The City
-// map already cuts the pier out of its pond. Keep the ambient mask intact.
+// Count area, not width, so narrow creeks qualify. A 4x4 pond is enough.
+// The smallest shipped stretch between bridges has 35 open tiles.
+const MIN_WATER_TILES = 16;
+const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+
+// Flood-fill once at area load. The City cuts planks out of its pond already.
+// Homestead paints a dock over water and Far Field marks its two bridges
+// and pier as both pond and walkable. Keep the ambient mask intact.
 export function fishingWater(area: string, tile: number, pond: readonly (readonly number[])[]) {
-  const tiles = new Set<string>();
+  const remaining = new Set<string>();
   const dock = HOMESTEAD_DOCK;
   for (const [tx, ty] of pond) {
     if (area === "homestead" && tx * tile < dock.x + dock.width && (tx + 1) * tile > dock.x
       && ty * tile < dock.y + dock.height && (ty + 1) * tile > dock.y) continue;
-    tiles.add(tileKey(tx, ty));
+    const key = tileKey(tx, ty);
+    if (area === "empire" && !EMPIRE_MAP.blocked.has(key)) continue;
+    remaining.add(key);
+  }
+  const tiles = new Set<string>();
+  for (const [tx, ty] of pond) {
+    if (!remaining.delete(tileKey(tx, ty))) continue;
+    const body = [[tx, ty]];
+    for (const [x, y] of body) {
+      for (const [dx, dy] of NEIGHBOURS) {
+        if (remaining.delete(tileKey(x + dx, y + dy))) body.push([x + dx, y + dy]);
+      }
+    }
+    if (body.length >= MIN_WATER_TILES) {
+      for (const [x, y] of body) tiles.add(tileKey(x, y));
+    }
   }
   return { area, tile, tiles };
 }
@@ -99,7 +121,7 @@ export function castOptions(water: Water, at: Point, facing: CastSide, bank: Fis
     add(side === "left" ? "right" : "left");
   } else if (bank) {
     add(bank.side, bankReach(bank, CAST_MAX_REACH));
-  } else if (water.area === "homestead") {
+  } else if (water.tiles.size) {
     const wet = (x: number, y: number) => water.tiles.has(tileKey(Math.floor(x / water.tile), Math.floor(y / water.tile)));
     for (const side of [facing, ...CAST_SIDES.filter((s) => s !== facing)]) {
       const shore = shoreInDirection(wet, at, side);

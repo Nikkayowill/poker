@@ -17,6 +17,13 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - Point the chapter journal at ripe wheat, seed on hand, or the market. Keep the current first-days and animal guidance.
 - Exercise the first loaf across farm visits. Performance samples record the weather in each area and reject a walking sample with no movement.
 
+## Integration playtest follow-up · `codex/acres-wrap-review`
+
+- Keep a queued sow behind its bed when the page closes. Show a pending hunt save as pending, and retain its replay.
+- Let a focused checkbox or radio leave the controller active on an uncovered farm. Add the next-step tag to the existing mouse focus and second-finger handling.
+- Put off farm visits during rain. The current paired conversations already cycle with the farm clock, and a held controller press stays with the menu until release.
+- The older young-animal priority patch only moves a journal cue that the current journal no longer emits. The small-phone goal placement was integrated in #1069.
+
 ## Town Square interiors · `codex/premium-rooms`
 
 - Nine interiors refreshed. The restaurant and bakery share an area ID but have separate floors, counters and furniture. The inn opens the Lantern Lounge. The gym, grocery, post office, grain elevator, general store and sale barn complete the set. Existing saves keep their fixture locations.

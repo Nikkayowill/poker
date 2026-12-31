@@ -47,7 +47,9 @@ interface HerdRoundUp {
 }
 
 export function useHerdRoundUp({ active, busy, area, units, dogs, world, act }: HerdRoundUpProps): HerdRoundUp {
-  const [on, setOn] = useState(false);
+  /** The map it was started on. The gate between the two farm maps ends it too. */
+  const [startedOn, setStartedOn] = useState<"homestead" | "empire" | null>(null);
+  const on = startedOn !== null;
   const [count, setCount] = useState({ together: 0, total: 0 });
   const [notice, setNotice] = useState<string | null>(null);
   const [ringing, setRinging] = useState(false);
@@ -59,17 +61,17 @@ export function useHerdRoundUp({ active, busy, area, units, dogs, world, act }: 
 
   const stop = (settled: readonly string[]) => {
     world.current?.endRoundUp(settled);
-    setOn(false);
+    setStartedOn(null);
     setNotice(null);
   };
 
   // Leaving the map, or picking up something to place, lets them go.
-  const running = on && active && !busy;
+  const running = startedOn === area && active && !busy;
   useEffect(() => {
     if (!on || running) return;
     const timer = window.setTimeout(() => {
       world.current?.endRoundUp([]);
-      setOn(false);
+      setStartedOn(null);
       setNotice(null);
     }, 0);
     return () => window.clearTimeout(timer);
@@ -98,7 +100,7 @@ export function useHerdRoundUp({ active, busy, area, units, dogs, world, act }: 
     }
     setNotice(null);
     setCount({ together: 0, total });
-    setOn(true);
+    setStartedOn(area);
   };
 
   const ring = () => {

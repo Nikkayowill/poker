@@ -17,7 +17,7 @@ interface HerdPlaceProps {
   units: readonly (HerdUnit & { id: string })[];
   dogs: readonly GuardDog[];
   gold: number;
-  act: (action: Action) => Promise<FarmActionResult>;
+  act: (action: Action, options?: { after?: Promise<unknown> }) => Promise<FarmActionResult>;
 }
 
 interface HerdPlace {
@@ -50,6 +50,8 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
   const turn = useRef(0);
   const closes = useRef(0);
   const sending = useRef(new Set<string>());
+  /** The last request about each animal. The next one waits for it, or a slow lift could land after the setting down. */
+  const lastAsked = useRef(new Map<string, Promise<unknown>>());
   /** Animals still on their way to a square when Done was pressed. One refused and sent back does not reopen the bar. */
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
 
@@ -102,6 +104,19 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
     return map;
   }, [herd, dogs, area]);
 
+  const askAbout = useCallback(
+    (unitId: string, action: Action) => {
+      const asked = act(action, { after: lastAsked.current.get(unitId) });
+      lastAsked.current.set(unitId, asked);
+      const done = () => {
+        if (lastAsked.current.get(unitId) === asked) lastAsked.current.delete(unitId);
+      };
+      void asked.then(done, done);
+      return asked;
+    },
+    [act],
+  );
+
   const onBuildTap = useCallback(
     (tile: Tile) => {
       if (!open) return;
@@ -111,9 +126,14 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
       if (standing && (next === null || (next.kind !== "new-dog" && standing.id === next.id))) {
         const asked = ++turn.current;
         const opened = closes.current;
+        // A dog in hand still stands on its square until it is moved: tapping it again puts it back.
+        if (next?.kind === "dog") {
+          setCarrying(null);
+          return;
+        }
         setCarrying(standing);
         if (standing.kind === "animal") {
-          void act({ action: "pick-up-animal", unitId: standing.id }).then((result) => {
+          void askAbout(standing.id, { action: "pick-up-animal", unitId: standing.id }).then((result) => {
             if (result.ok || opened !== closes.current) return;
             if (asked === turn.current) setCarrying(null);
             setNotice(result.message);
@@ -132,14 +152,14 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
             ? { action: "move-dog", id: next.id, tx: tile.tx, ty: tile.ty }
             : { action: "buy-dog", tx: tile.tx, ty: tile.ty };
       if (next.kind === "animal") sending.current.add(next.id);
-      void act(request).then((result) => {
+      void (next.kind === "animal" ? askAbout(next.id, request) : act(request)).then((result) => {
         if (next.kind === "animal") sending.current.delete(next.id);
         if (result.ok || opened !== closes.current) return;
         if (asked === turn.current) setCarrying(next);
         setNotice(result.message);
       });
     },
-    [open, squares, carrying, waiting, act, area],
+    [open, squares, carrying, waiting, act, askAbout, area],
   );
 
   const inHand = carrying ?? (waiting[0] ? { kind: "animal" as const, id: waiting[0].id } : null);

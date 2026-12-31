@@ -399,3 +399,7 @@ review covers only the heads it lists.
 
 Three fixes to `main` came out of it, each with a test: stopped music no longer starts when its download finishes,
 deleting a farm clears its browser storage, and a fish landed before a failed read can't be landed again.
+
+## Family tree shows who has left · `claude/dec31-1`
+
+A relative no longer on the farm now reads "left the farm" in the family tree, so it can't be taken for one still in a pen. Display only. Unit tested and checked at 844×390 and 568×320 with injected family links. Not on a real phone.

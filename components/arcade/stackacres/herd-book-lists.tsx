@@ -19,6 +19,14 @@ export function nameIn(book: HerdBook, units: readonly StackAcresUnitSnapshot[])
   };
 }
 
+/**
+ * Whether one in a family has gone from the farm, so takes no place in a pen. The visiting sire never lived here and
+ * his name says so, and one the book has dropped is already "one long gone".
+ */
+export function goneFrom(book: HerdBook, units: readonly StackAcresUnitSnapshot[]): (unitId: string) => boolean {
+  return (unitId) => !units.some((unit) => unit.id === unitId) && book.remembered.some((animal) => animal.unitId === unitId);
+}
+
 function rememberedName(book: HerdBook, unitId: string): string | null {
   const gone = book.remembered.find((animal) => animal.unitId === unitId);
   return gone && isKeptAnimal(gone.stock) ? unitName({ id: gone.unitId, stock: gone.stock, life: { name: gone.name, idle: null, bonus: 0, grown: 1, coat: "plain" } }) : null;

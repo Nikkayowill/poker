@@ -15,7 +15,7 @@ import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import {
   CONDITION_WORDS, FAIR_ENTRY_FEE, PLACE_WORDS, SIRE_WORDS, conditionOf, daysToNextCondition, fairAdvice, fairMarks, fairPlace, fairProblem, fairSeasonOf, studPrice, studProblem, visitingStud,
 } from "@/lib/stackacres/stud-and-fair";
-import { nameIn } from "./herd-book-lists";
+import { goneFrom, nameIn } from "./herd-book-lists";
 import { PayKey } from "./shop-parts";
 
 /**
@@ -181,6 +181,7 @@ function Blood({ record }: { record: HerdRecord }) {
 
 function Family({ record, book, units }: { record: HerdRecord; book: HerdBook; units: readonly StackAcresUnitSnapshot[] }) {
   const nameOf = nameIn(book, units);
+  const hasGone = goneFrom(book, units);
   const parentsOf = (unitId: string) => [...book.animals, ...book.remembered].find((animal) => animal.unitId === unitId)?.parents ?? null;
   const young = [...book.animals, ...book.remembered].filter((animal) => animal.parents?.includes(record.unitId));
   if (!record.parents && record.young === 0) return null;
@@ -196,7 +197,7 @@ function Family({ record, book, units }: { record: HerdRecord; book: HerdBook; u
       {rows.map(([label, ids]) => ids.length > 0 && (
         <div key={label}>
           <span>{label}</span>
-          <ul>{ids.map((id, i) => <li key={`${id}:${i}`}>{nameOf(id)}</li>)}</ul>
+          <ul>{ids.map((id, i) => <li key={`${id}:${i}`}>{nameOf(id)}{hasGone(id) && <small> · left the farm</small>}</li>)}</ul>
         </div>
       ))}
       {record.young > young.length && <p className="sa-animal-quiet">{record.young} young in all.</p>}

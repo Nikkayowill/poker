@@ -10,6 +10,10 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Thumb stick release check · `claude/dec31-9`
+
+No fault reproduced, so the game is unchanged. A new browser check covers the stick at 844×390 and 568×320, with its centre fixed and following the thumb: turning while held, lifting far outside it, a second thumb on it, a cancelled touch, window blur, a hidden tab, the map opening over a drag, and turning the phone. Emulated Chromium only.
+
 ## Home cooking and playtest follow-up · `codex/acres-finish`
 
 - Spend one energy per home dish batch. Players can eat or rest and keep cooking without a daily limit. Practice is free and hand scores are for feedback only.

@@ -51,7 +51,7 @@ import type { PainterName } from "./stackacres-art";
 import { SheetScrim, contain, formatCountdown } from "./sheet-scrim";
 import { type WorkshopActionResult } from "./workshop-action-result";
 import { useServerNow } from "./use-server-now";
-import { ActionNote, type ActionNoteText } from "./action-note";
+import { HeaderActionNote, type ActionNoteText } from "./action-note";
 import { PayKey } from "./shop-parts";
 
 export interface WorkSummary {
@@ -396,11 +396,7 @@ export function WorkshopModal({
             </p>
             <h2 id="sa-workshop-title">The Workshop</h2>
           </div>
-          {/* In the header, because both stick to the top: below it, the note covers Done once the sheet scrolls.
-              The margin cancels the note's own top margin. */}
-          <div style={{ flex: "1 1 0", minWidth: 0, marginTop: -12 }}>
-            <ActionNote note={note} />
-          </div>
+          <HeaderActionNote note={note} />
           <button ref={closeButtonRef} type="button" className="sa-sheet-close" onClick={contain(closeAll)}>
             Done
           </button>

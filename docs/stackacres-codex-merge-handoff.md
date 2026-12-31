@@ -2,7 +2,9 @@
 
 ## Integration closeout
 
-This table supersedes the initial merge recommendations below. The original branch tips remain on GitHub as a reference. The PRs carry the reviewed versions against current main.
+This table supersedes the initial merge recommendations below. The overnight branches remain on GitHub for reference. The accepted changes and review fixes were merged into main through `a492f09e`.
+
+[PR #1077](https://github.com/Nikkayowill/poker/pull/1077) closes the final review items: slow hunt feedback, sowing order during page teardown, controller checkbox focus, next-step tag inputs and rainy visits. The small-phone tag and rotating paired conversations were already fixed. The old young-animal priority patch targeted a cue the current journal does not emit.
 
 | Overnight branch | Resolution |
 |---|---|

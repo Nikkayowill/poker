@@ -7,7 +7,7 @@ const order = (item: MachineItemId, quantity: number) => ({ item, quantity, stat
 
 describe("help with an order", () => {
   it("says where a fish lies and when it bites", () => {
-    expect(orderHelp(order("catfish", 2), {})).toBe("Need 2 more Catfish. Fish off the dock at the Homestead lake. Best near the bottom, day or night.");
+    expect(orderHelp(order("catfish", 2), {})).toBe("Need 2 more Catfish. Fish from shore at the Homestead lake or creek, or in the Far Field. Best near the bottom, day or night.");
   });
 
   it("counts what a dish is short of, for as many as are still to make", () => {

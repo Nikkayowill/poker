@@ -14,6 +14,10 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 - The order review names the third goal as the guest's request, and calls the order's figure a wage still to collect. The average shows the Gold it added. Scores, stars and pay are unchanged.
 
+## Night light past the map edge · `claude/dec31-10`
+
+- Zoomed out in the thicket, roadside or Far Field, the forest around the map stayed daylight-bright at night. The outdoor tint now reaches as far as that forest does; rooms are unchanged. A treetop’s sunlight now jumps with its tree under the axe, where it used to stay behind. Unit tested, and looked at at 844×390 and 568×320. Still open: the rain cloud in `rain-layer.ts` stops 160 px past the map too, which leaves a faint edge on wet days.
+
 ## Home cooking and playtest follow-up · `codex/acres-finish`
 
 - Spend one energy per home dish batch. Players can eat or rest and keep cooking without a daily limit. Practice is free and hand scores are for feedback only.

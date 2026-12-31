@@ -1,15 +1,24 @@
 import { sold } from "../sold";
-import { has, heard, landlord, morning, type Persona } from "../types";
+import { advised, evening, has, heard, landlord, late, morning, rainy, type Persona } from "../types";
 
 export const OLIVE: Persona = {
   asks: { general: "Been up long?", needs: "How's the baking?" },
   hello: {
     first: ["Oh, hello! I'm Olive. Up before the birds, and glad of it.", "Welcome! You smell the bread? That's me."],
-    regular: ["Hello, love. Loaf's just out.", "Oh, hello! Come in, it's warm.", { say: "Morning! You're up early. I like that.", when: morning }, "Hello, farmer. How's the soil?"],
-    again: ["Back again! Another loaf?", "Twice in a day. You're a regular."],
+    regular: [
+      "Hello, love. Loaf's just out.", "Oh, hello! Come in, it's warm.", { say: "Morning! You're up early. I like that.", when: morning }, "Hello, farmer. How's the soil?",
+      { say: "Can't sleep, love? I've been lying there working out how much flour I've got left.", when: late },
+    ],
+    again: [
+      "Back again! Another loaf?", "Twice in a day. You're a regular.",
+      { say: "Still up, love? I've got flour in my hair, haven't I?", when: late },
+    ],
     away: ["Oh, you've been away! The oven missed you.", "There you are, love. I was beginning to worry."],
   },
   general: [
+    { say: "Lena gets the heel of the loaf. Unless I get hungry first.", when: (c) => c.talks >= 20 },
+    { say: "That first tray goes in while the streetlights are still on.", when: (c) => c.talks >= 40 },
+    { say: "Mateo leaves a little thumbprint on one roll. I used to think I was doing that.", when: (c) => c.talks >= 60 },
     { say: "Gus says there's {sold} of yours in at the elevator. That'll be bread before the week's out.", when: sold("grain") },
     { say: "You own my little place now. I'll leave a loaf on the step, same as I did for the last one. Habit.", when: landlord },
     { say: "Mateo slept till six. We took the first bake. The bread was fine and so was he. Don't tell him it was easy.", when: heard("maya", 4) },
@@ -19,6 +28,11 @@ export const OLIVE: Persona = {
     "Up before the birds, and glad of it.",
     "A cold morning and a warm oven. Best arrangement there is.",
     "Lena eats half my samples. I let her.",
+    { say: "Since four, love. Had the first loaf out before the kettle boiled a second time.", when: morning },
+    { say: "Long enough to get soaked coming in. My stockings are drying by the oven.", when: rainy },
+    { say: "Since before dawn. I sat down after tea and woke up with my knitting on the floor.", when: evening },
+    { say: "Up early enough for Mum's loaf. I still picture Lena's hand when I measure the flour.", when: advised(0) },
+    { say: "I was up early copying my recipe onto clean paper. The honey stuck two pages together.", when: advised(1) },
   ],
   needs: [
     { say: "Flour! Eggs! Milk! Bring them in, bring them in.", when: has("flour", "eggs", "milk") },

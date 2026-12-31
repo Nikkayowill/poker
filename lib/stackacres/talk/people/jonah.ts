@@ -1,15 +1,24 @@
 import { sold } from "../sold";
-import { has, heard, keeps, landed, morning, news, not, stage, type Persona } from "../types";
+import { evening, has, heard, keeps, landed, late, morning, news, not, rainy, stage, type Persona } from "../types";
 
 export const JONAH: Persona = {
   asks: { general: "Catching anything?", needs: "Need a hand?" },
   hello: {
     first: ["Well hey there, partner! Name's Jonah. I fish. That's... that's about it!", "Howdy! You the new farmer? Ain't you a sight!"],
-    regular: ["Hey! Uh... hey! Good to see ya.", "Partner! Pull up a dock plank.", "Well hey there!", { say: "Mornin'! Fish are up early, and so am I!", when: morning }],
-    again: ["Back again! Ya miss me that bad?", "Well lookit that. Twice in a day!"],
+    regular: [
+      "Hey! Uh... hey! Good to see ya.", "Partner! Pull up a dock plank.", "Well hey there!", { say: "Mornin'! Fish are up early, and so am I!", when: morning },
+      { say: "Psst. Hear that splash? Been tryin' to get a look at him all night.", when: late },
+    ],
+    again: [
+      "Back again! Ya miss me that bad?", "Well lookit that. Twice in a day!",
+      { say: "There ya are. I was just windin' in.", when: late },
+    ],
     away: ["Where ya been, partner? River's been lonesome.", "There ya are! I was fixin' to send a search party. A real small one."],
   },
   general: [
+    { say: "You ever get a bite right when you've got both hands full of lunch?", when: (c) => c.talks >= 20 },
+    { say: "I tie better knots when nobody's looking. Mind turning round a second?", when: (c) => c.talks >= 40 },
+    { say: "I'd show you where I caught my biggest one. Truth is, it was right here.", when: (c) => c.talks >= 60 },
     { say: "Somebody's throwin' biscuits off the barges now! I caught one! Best fishin' I ever done!", when: news("tilly", 5, 0) },
     { say: "Seen your {sold} on ice at Iris's. Good clean catch. I told everybody I know ya.", when: sold("fish") },
     { say: "Ya got {hens} now? I like hens. They don't judge a fella.", when: keeps("hen") },
@@ -25,6 +34,10 @@ export const JONAH: Persona = {
     "Bruno swings by the quay. We don't say much. Best kind of company.",
     { say: "They serve my catfish at the shelter! At a real table and everything!", when: stage("shelter", 1) },
     { say: "Kito let me try the gym. I pulled somethin'. Worth it.", when: stage("gym", 1) },
+    { say: "Had a bite while I was peelin' my egg. Got yolk all over the reel.", when: morning },
+    { say: "Hard to tell a nibble in this rain. I keep a finger on the line.", when: rainy },
+    { say: "Just the one bluegill. I let it go. Had a belly full of eggs.", when: evening },
+    { say: "That calf I call Radish got hold of my shirt today. Had to walk backwards to the feed bin.", when: heard("jonah", 4) },
   ],
   needs: [
     { say: "Is that corn? Save me an ear. Save your radishes for bait.", when: has("corn") },
@@ -64,7 +77,10 @@ export const JONAH: Persona = {
   },
   visit: {
     call: "Hey! It's Jonah, at your gate! I come up the road to see ya! Took me a while. I looked at everything!",
-    hello: ["Smells like a real farm out here. I ain't smelled that in... a good while. It's a good smell.", { say: "Them your eggs? Laid right here? Well, I'll be. Hens know a good place.", when: has("eggs") }, "Is that {animal} over there? Can I say hi? I'm good with stock. Ask anybody."],
+    hello: [
+      "Smells like a real farm out here. I ain't smelled that in... a good while. It's a good smell.", { say: "Them your eggs? Laid right here? Well, I'll be. Hens know a good place.", when: has("eggs") }, "Is that {animal} over there? Can I say hi? I'm good with stock. Ask anybody.",
+      { say: "Reckon I got time to eat my lunch here? I like watchin' ya work.", when: (c) => c.hour >= 12 },
+    ],
   },
   gatherings: {
     planting: "Daddy always said plant when the frogs start up. They started! I heard 'em!",

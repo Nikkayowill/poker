@@ -1,15 +1,24 @@
 import { sold } from "../sold";
-import { has, heard, landlord, matterAt, morning, not, type Persona } from "../types";
+import { advised, evening, has, heard, landlord, late, matterAt, morning, not, rainy, type Persona } from "../types";
 
 export const LENA: Persona = {
   asks: { general: "Been to the bakery?", needs: "Need anything?" },
   hello: {
     first: ["Hi! I'm Lena. I can never walk past the bakery. It's a problem.", "Oh, a new face! Do you like bread? Say yes."],
-    regular: ["Hi! Smell that? Bakery. I can't resist.", "Hello! Have you eaten? I have, twice.", "Oh, hi! I was just going to the bakery. Come?", { say: "Morning! First loaf's out. I may have had some.", when: morning }],
-    again: ["Hi again! I went back to the bakery. Don't tell anyone.", "Oh. You again. I mean that happily."],
+    regular: [
+      "Hi! Smell that? Bakery. I can't resist.", "Hello! Have you eaten? I have, twice.", "Oh, hi! I was just going to the bakery. Come?", { say: "Morning! First loaf's out. I may have had some.", when: morning },
+      { say: "Oh, hi. I got up for a slice of toast. Now I'm wide awake.", when: late },
+    ],
+    again: [
+      "Hi again! I went back to the bakery. Don't tell anyone.", "Oh. You again. I mean that happily.",
+      { say: "Still up? I can smell toast on my sleeves.", when: late },
+    ],
     away: ["There you are! I've been surviving on bread.", "You've been gone ages! Mateo made something new. Come on."],
   },
   general: [
+    { say: "I like the end of the loaf. Olive saves it for me if I get there in time.", when: (c) => c.talks >= 20 },
+    { say: "I had a whole list when I left home. All I can remember is cinnamon.", when: (c) => c.talks >= 40 },
+    { say: "I got up early enough to see Olive start work once. Went straight back to bed.", when: (c) => c.talks >= 60 },
     { say: "Iris had your {sold} in! I bought some, then I went back and bought the rest!", when: sold("garden", "cooked") },
     { say: "You own my place! Does that mean you'll look at the oven? It only does bread. I'm not complaining.", when: landlord },
     { say: "Elsie has her own spot at the bakery now! I was first in line. I was the line.", when: heard("elsie", 4) },
@@ -19,6 +28,11 @@ export const LENA: Persona = {
     "Priya and I are the town's two official tasters. We just never told anyone.",
     "Hot bread beats everything. I will not be argued with.",
     "I can tell a good crust by the sound it makes.",
+    { say: "I got there just as Olive cut the first loaf. She knows I like the end.", when: morning },
+    { say: "Yes, and I tucked the loaf under my coat. It's still warm against my ribs.", when: rainy },
+    { say: "I was there at lunch. I've been picking crumbs out of my scarf ever since.", when: evening },
+    { say: "I still look to see who buys my loaf. I try to do it from across the street.", when: advised(0) },
+    { say: "On my days off I start my dough before breakfast. Elsie likes to see how far it's come.", when: advised(1) },
   ],
   needs: [
     { say: "Is that flour? The bakery will cry with joy.", when: has("flour", "eggs", "milk") },

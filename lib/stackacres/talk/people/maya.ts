@@ -1,16 +1,25 @@
 import { sold } from "../sold";
-import { delivered, has, heard, keeps, morning, news, not, owns, stage, type Persona } from "../types";
+import { delivered, evening, has, heard, keeps, late, morning, news, not, owns, rainy, stage, type Persona } from "../types";
 
 /** Mateo (stored as `maya`): town baker. */
 export const MAYA: Persona = {
   asks: { general: "How's the bakery?", needs: "What does the bakery need?" },
   hello: {
     first: ["Ah! A new face! I'm Mateo. Smell that? That's my whole personality.", "Welcome! Sit, sit! You look like someone who needs bread."],
-    regular: ["Ah! There they are!", "My friend! You smell that? That's victory.", "Farmer! Sit, sit. I've been up since four.", { say: "Morning! Ovens are on, my friend!", when: morning }],
-    again: ["Again! You can't stay away from the bread!", "Twice in a day. I'm flattered."],
+    regular: [
+      "Ah! There they are!", "My friend! You smell that? That's victory.", "Farmer! Sit, sit. I've been up since four.", { say: "Morning! Ovens are on, my friend!", when: morning },
+      { say: "Oh! Was I shouting? Sorry. I forget how quiet it gets this late.", when: late },
+    ],
+    again: [
+      "Again! You can't stay away from the bread!", "Twice in a day. I'm flattered.",
+      { say: "Back again! Shh. I'm trying to remember if I covered the dough.", when: late },
+    ],
     away: ["Where have you been?! The bread has been waiting!", "A few days! I almost burnt a tray with worry. Almost."],
   },
   general: [
+    { say: "I make a thumbprint in my own roll so I can find it later.", when: (c) => c.talks >= 20 },
+    { say: "Olive can tell when the oven's hot by how the flour smells. I'm still using the dial.", when: (c) => c.talks >= 40 },
+    { say: "There's a lad who comes in just to watch me braid dough. He does it with his shoelaces.", when: (c) => c.talks >= 60 },
     { say: "Lena's loaf SOLD! I clapped! The customer was frightened!", when: news("lena", 5, 0) },
     { say: "Olive has a secret recipe! She says I must wait until she's gone! I said take your time!", when: news("olive", 5, 1) },
     { say: "There is {sold} of yours at the elevator! I am going to run there! I am running!", when: sold("grain") },
@@ -26,6 +35,10 @@ export const MAYA: Persona = {
     "You rush the dough, you get a brick. Give people time to rise.",
     { say: "The shelter gets warm rolls and has a warm room to eat them in. That's you, my friend.", when: stage("shelter", 1) },
     { say: "The ovens are yours now. Treat them like family. Feed them, and don't slam the door.", when: owns("bakery") },
+    { say: "The first tray sold while I was getting the second one out! Who told everybody?", when: morning },
+    { say: "The windows are all steamed up. Elsie drew me in the steam. She got my nose just right!", when: rainy },
+    { say: "I just swept under the counter. Found my good spoon! I've been looking for weeks.", when: evening },
+    { say: "I woke up at four and heard Olive working. Rolled right over! Slept another hour!", when: heard("maya", 4) },
   ],
   needs: [
     { say: "Eggs! Beautiful. Fresh eggs make a crust sing.", when: has("eggs") },
@@ -64,7 +77,10 @@ export const MAYA: Persona = {
   },
   visit: {
     call: "HELLO! It's Mateo! At your gate! I closed the bakery for an hour! Don't tell anyone!",
-    hello: ["So THIS is where my flour is born! Look at it! I'm going to cry in your field!", { say: "Wheat! Yours! Do you know what this becomes? Everything! It becomes everything!", when: has("wheat") }, { say: "{hens}! The source of all eggs! I want to thank each one personally!", when: keeps("hen") }],
+    hello: [
+      "So THIS is where my flour is born! Look at it! I'm going to cry in your field!", { say: "Wheat! Yours! Do you know what this becomes? Everything! It becomes everything!", when: has("wheat") }, { say: "{hens}! The source of all eggs! I want to thank each one personally!", when: keeps("hen") },
+      { say: "It's lunchtime! Can we sit a minute? I usually eat standing up.", when: (c) => c.hour >= 12 },
+    ],
   },
   gatherings: {
     planting: "The first loaf of spring! Smell it! It smells like starting over!",

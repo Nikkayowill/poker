@@ -1,4 +1,4 @@
-import { has, heard, news, stage, type Persona } from "../types";
+import { has, heard, late, morning, news, rainy, stage, type Persona } from "../types";
 
 export const YUSUF: Persona = {
   asks: { general: "How's the grill?", needs: "Need anything?" },
@@ -9,6 +9,9 @@ export const YUSUF: Persona = {
     away: ["A few days away. Hope nothing's bruised.", "There you are. I was starting to wonder."],
   },
   general: [
+    { say: "I have to take my watch off to clean a fish. Otherwise I smell it all day.", when: (c) => c.talks >= 20 },
+    { say: "Pierre wants the lemon on at the end. I like a slice tucked inside.", when: (c) => c.talks >= 40 },
+    { say: "I'll tell you something. When it's just me eating I have the fish cold, over the sink.", when: (c) => c.talks >= 60 },
     { say: "I went to Priya's supper for one plate. I stayed to do the washing up. It was that sort of night.", when: news("priya", 4) },
     { say: "Late in the day I walk the quay, then the benches. Everybody is accounted for. Then I can eat.", when: heard("yusuf", 4) },
     { say: "Pierre cooked for the shelter. Twelve plates. He says it was nothing. I saw his hands.", when: heard("pierre", 4) },
@@ -19,6 +22,11 @@ export const YUSUF: Persona = {
     "Nobody gets a lecture from me. Just a bandage.",
     "Bell peppers are sweet, hot peppers are brave. You need both.",
     "A hot meal is medicine too.",
+    { say: "Cold fish on bread for breakfast. A squeeze of lemon if there's any left.", when: morning },
+    { say: "I'm cooking indoors today. I got soaked just going out for the pan.", when: rainy },
+    { say: "Grill's cool now. I'm soaking the grate till morning.", when: late },
+    { say: "That's a good thick bit of catfish. How do you like yours?", when: has("catfish"), minTalks: 10 },
+    { say: "Pierre slid the lemon over to my side of the counter. Didn't even look up.", when: heard("yusuf", 3), minTalks: 12 },
   ],
   needs: [
     { say: "Peppers! Bell peppers! Yes. Hand them over, the grill's hungry.", when: has("pepper", "bell_pepper") },
@@ -33,6 +41,8 @@ export const YUSUF: Persona = {
     { say: "Rhea and Vince keep the station running. I keep them fed.", when: stage("safety", 1) },
     { say: "I chose a small town on purpose. Fewer people fall through the cracks.", minTalks: 3 },
     { say: "I keep a first-aid kit at the shelter. Nobody there waits for a bandage.", minTalks: 6 },
+    { say: "My mother would eat the crisp bits of skin standing at the stove. I do that too.", minTalks: 10 },
+    { say: "In the city I used to ring home between calls. Some days all I heard was my mother chopping onions.", minTalks: 16 },
   ],
   gift: ["For me? How kind. Let me look.", "A gift. Thank you, friend. Show me."],
   friend: {

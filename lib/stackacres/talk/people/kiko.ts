@@ -1,15 +1,24 @@
-import { all, below, fitness, has, heard, news, not, practised, stage, type Persona } from "../types";
+import { all, below, evening, fitness, has, heard, late, morning, news, not, practised, rainy, stage, type Persona } from "../types";
 
 /** Kito (stored as `kiko`): trainer. */
 export const KIKO: Persona = {
   asks: { general: "How's training?", needs: "Can I help?" },
   hello: {
     first: ["Welcome, my friend. I am Kito. I train people. You look strong already.", "Ah, hello! Breathe first, then we talk."],
-    regular: ["My friend! How is the body today?", "Ah, good to see you. Stand tall.", "Welcome, welcome. You look strong today.", "Hello, farmer. Shoulders back."],
-    again: ["You are back! Good. Consistency is everything.", "Twice today! You are training already."],
+    regular: [
+      "My friend! How is the body today?", "Ah, good to see you. Stand tall.", "Welcome, welcome. You look strong today.", "Hello, farmer. Shoulders back.",
+      { say: "Still up, my friend? I had a cramp in my foot. I am walking it off.", when: late },
+    ],
+    again: [
+      "You are back! Good. Consistency is everything.", "Twice today! You are training already.",
+      { say: "Ah, good. Walk with me a little before bed.", when: late },
+    ],
     away: ["A few days away! The body forgets. Let us start easy.", "My friend! Where have you been? Come, stretch."],
   },
   general: [
+    { say: "I put a towel over the clock when I'm training on my own.", when: (c) => c.talks >= 20 },
+    { say: "Ada made me try my own warm-up after a day on my feet. I cut two sets.", when: (c) => c.talks >= 40 },
+    { say: "You know when I say one more? Sometimes I forget how many we've done.", when: (c) => c.talks >= 60 },
     { say: "Felix led me all the way to the bridge. Don't tell him how hard I had to run.", when: news("felix", 4, 0) },
     { say: "Felix nearly had me at the finish. I asked him for another race. I need it more than he does.", when: news("felix", 5, 1) },
     { say: "In the afternoon I teach the small ones. They do not listen. They are magnificent.", when: heard("kiko", 4) },
@@ -29,6 +38,10 @@ export const KIKO: Persona = {
     { say: "Have you noticed? Casting a line does not wear you like before. Training pays you back.", when: all(fitness(3), not(fitness(6))) },
     { say: "Have you noticed? The axe does not tire you like before. Training pays you back every day.", when: fitness(6) },
     { say: "I have nothing left to teach you. You are as strong as a person can be. Now go and show the farm.", when: fitness(10) },
+    { say: "I ran with Bruno for a bit. He picked the pace. We talked the whole way.", when: morning },
+    { say: "My shoes are full of newspaper. I hope they dry by tomorrow.", when: rainy },
+    { say: "My feet are sore tonight. I tied my shoes too tight again.", when: evening },
+    { say: "My niece wants to know how I get the children to line up. I was going to ask her.", when: heard("kiko", 4) },
   ],
   needs: [
     { say: "Spinach! Broccoli! Bell pepper! Now we are talking, those make a strong body.", when: has("spinach", "broccoli", "bell_pepper") },
@@ -67,7 +80,10 @@ export const KIKO: Persona = {
   },
   visit: {
     call: "My friend! It is Kito, at your gate. I walked out. The road is good training.",
-    hello: ["This is where your strength comes from. Earth, water, lifting. It is the oldest gym there is.", { say: "Spinach? From this ground? Now I understand everything about you.", when: has("spinach") }],
+    hello: [
+      "This is where your strength comes from. Earth, water, lifting. It is the oldest gym there is.", { say: "Spinach? From this ground? Now I understand everything about you.", when: has("spinach") },
+      { say: "Noon already? I meant to run back. I think I will walk.", when: (c) => c.hour >= 12 },
+    ],
   },
   gatherings: {
     planting: "A new season, my friend. The ground begins again, and so may we.",

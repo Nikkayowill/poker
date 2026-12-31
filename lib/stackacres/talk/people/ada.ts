@@ -9,6 +9,9 @@ export const ADA: Persona = {
     away: ["Thought you'd quit on this town. Everyone does.", "Oh. You're alive. Cool."],
   },
   general: [
+    { say: "Rhea waved at me from across the street. I waved back with a sandwich. It's all down my sleeve.", when: (c) => c.talks >= 20 },
+    { say: "You're okay to sit here. I was saving it for you, actually.", when: (c) => c.talks >= 40 },
+    { say: "I know I said I didn't want a fuss. A little cake would've been fine.", when: (c) => c.talks >= 60 },
     { say: "Ned sent a little coat over. It was gone in a day. He asked if it fit and pretended not to care.", when: news("ned", 4, 1) },
     { say: "I do afternoons at the playground now, with Kito's lot. I stand by the fence. Somebody always ends up standing next to me.", when: heard("ada", 4) },
     { say: "Gemma's coats have a secret pocket. I'm not telling you where. That's the whole point.", when: heard("gemma", 2) },
@@ -25,6 +28,9 @@ export const ADA: Persona = {
     "Everyone here talks too much. Except Umar.",
     "I don't do lectures. I do biscuits.",
     { say: "The gym smells like feet. I go every day.", when: stage("gym", 1) },
+    { say: "Some kid at the hall keeps drawing on my trainers. Just the white bits.", minTalks: 2 },
+    { say: "See the teeth on my left shoe? It's a shark. Looks better from down there.", minTalks: 4 },
+    { say: "I carry a pen now. There's a kid at the hall who wants to finish my other shoe.", minTalks: 7 },
   ],
   needs: [
     { say: "Is that stew? Don't wave it around if it's not for me.", when: has("stew", "pot_pie") },

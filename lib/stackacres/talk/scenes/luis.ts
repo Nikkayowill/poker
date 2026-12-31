@@ -28,8 +28,14 @@ export const LUIS_SCENES: readonly Scene[] = [
           { label: "Is it growing?", answer: "Four leaves. I have counted them more often than is dignified." },
         ],
       },
-      { say: "On the road you own what fits in one bag. A tree does not fit in a bag. That is exactly why I wanted one.", replies: [{ label: "It's a good reason" }] },
-      { say: "It is a foolish reason. The best ones are. Do not tell Dev it has a name." },
+      {
+        say: "On the road you own what fits in one bag. A tree does not fit in a bag. That is exactly why I wanted one.",
+        replies: [
+          { label: "Where does it sleep?", answer: "Beside my bed. I have to climb over it to get up." },
+          { label: "Can I hold it?", answer: "Yes. Both hands under the pot, please." },
+        ],
+      },
+      { say: "See that new leaf? I caught Dev measuring it yesterday. Do not tell him it has a name." },
     ],
   },
   {
@@ -58,8 +64,21 @@ export const LUIS_SCENES: readonly Scene[] = [
           { label: "Will there be a lemon?", answer: "Perhaps one. Small and sour. I will be unbearable about it." },
         ],
       },
-      { say: "You understand what it means. It means I was here to plant it, and I am still here to see it. I have never had both.", replies: [{ label: "You're home, Luis" }] },
-      { say: "Sí. I think that is the word. Mi casa has a few leaves, one flower, and a name I am not telling you." },
+      {
+        say: "You understand what it means. It means I was here to plant it, and I am still here to see it. I have never had both.",
+        replies: [
+          { label: "May I smell it?", answer: "Here. Come close. It smells just like the ones by my mother's door." },
+          { label: "Shall I get Dev?", answer: "In a minute. I would like a little longer with it." },
+        ],
+      },
+      {
+        say: "If we get a lemon, what shall we do with it?",
+        replies: [
+          { label: "Share it with Dev", answer: "He will want the seeds. I know him." },
+          { label: "How did your mum use it?", answer: "She grated the peel into the rice pudding." },
+        ],
+      },
+      { say: "I want the first slice. Even if it is sour." },
     ],
   },
 ];

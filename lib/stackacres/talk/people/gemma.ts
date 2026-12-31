@@ -10,6 +10,9 @@ export const GEMMA: Persona = {
     away: ["Where've you been? You look like you slept in a hedge.", "Gone a while. Your jacket missed me."],
   },
   general: [
+    { say: "Ned and I have the same scissors. His have a bit of red wool on the handle.", when: (c) => c.talks >= 20 },
+    { say: "I've got a drawer full of buttons off things the children grew out of.", when: (c) => c.talks >= 40 },
+    { say: "I still put a pocket in the lining, even when they don't ask. Where else do you keep a letter?", when: (c) => c.talks >= 60 },
     { say: "There's an odd button on Ned's cuff, and he won't hear a word about it. So I haven't said one. It's been hard.", when: news("ned", 5, 0) },
     { say: "I bought your {sold} off Iris before anyone else got near. There's half a sleeve in it already.", when: sold("cloth") },
     { say: "I carry the coats over to the hall myself now. I like to see who puts their hands in the pockets.", when: heard("gemma", 4) },
@@ -22,6 +25,9 @@ export const GEMMA: Persona = {
     "A good interview outfit is half the job.",
     "I can tell a lot about a person from their hems.",
     "Winter comes fast here. I sew like it's tomorrow.",
+    { say: "There's a little girl who comes by to sort my buttons. She does them by colour.", minTalks: 2 },
+    { say: "My little helper calls these buttons fish scales. See how the blue comes and goes?", minTalks: 4 },
+    { say: "I saved a pearl button for the girl who sorts them. She held it up to my ear. Now I need a pair.", minTalks: 7 },
   ],
   needs: [
     { say: "Is that wool? Bring it here. That's a coat waiting to happen.", when: has("wool") },

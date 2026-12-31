@@ -1,15 +1,24 @@
 import { sold } from "../sold";
-import { has, landlord, type Persona } from "../types";
+import { advised, evening, has, landlord, late, morning, rainy, type Persona } from "../types";
 
 export const NED: Persona = {
   asks: { general: "How's the mending?", needs: "Need thread?" },
   hello: {
     first: ["Hm. New farmer. Ned. I mend things. That sleeve could use me.", "Ah. A customer or a loiterer. Which?"],
-    regular: ["Hello. Hold still. That button's loose.", "Hm. Your hem's uneven.", "Ah. You. Good. I need an opinion on this stitch."],
-    again: ["Back? Let me see that cuff again.", "Twice today. You're keeping me honest."],
+    regular: [
+      "Hello. Hold still. That button's loose.", "Hm. Your hem's uneven.", "Ah. You. Good. I need an opinion on this stitch.",
+      { say: "Hm. Thought that was you. Can't tell navy from black in this light.", when: late },
+    ],
+    again: [
+      "Back? Let me see that cuff again.", "Twice today. You're keeping me honest.",
+      { say: "Hm. Back again. You'll have to show me that cuff in daylight.", when: late },
+    ],
     away: ["Hm. You've been away. Your coat misses me.", "Ah. A familiar face. And a worn-out collar."],
   },
   general: [
+    { say: "Gemma tied red wool on my good scissors. I thought she'd nicked them for a week.", when: (c) => c.talks >= 20 },
+    { say: "I can mend a pocket without turning the trousers inside out. Takes twice as long.", when: (c) => c.talks >= 40 },
+    { say: "I keep the old thimble on the windowsill. Doesn't fit any of my fingers now.", when: (c) => c.talks >= 60 },
     { say: "Iris has something of yours in from the flock. {sold}, she said. Lovely to the touch. A person could hem that with their eyes shut.", when: sold("cloth") },
     { say: "You own my house. I mended the curtains before you could see them. Professional pride.", when: landlord },
     "A good hem is an art. Nobody notices. That's the point.",
@@ -18,6 +27,11 @@ export const NED: Persona = {
     "Gemma has the style. I have the patience. We make a team.",
     "Felix tears a seam every week. I've stopped being surprised.",
     "Good thread is half the work. The other half is the other half.",
+    { say: "Three pairs of trousers before breakfast. All needed letting out.", when: morning },
+    { say: "Mostly wet cuffs today. I've got them pinned up to dry.", when: rainy },
+    { say: "Done for today. My thumb's got a little dent where the thimble sits.", when: evening },
+    { say: "Caught myself reaching for the scissors to cut this odd button off. Habit.", when: advised(0) },
+    { say: "Ada brought me the little lad's measurements. He's grown an inch already.", when: advised(1) },
   ],
   needs: [
     { say: "Cloth? Wool? Hand it over. I can mend or make with it.", when: has("cloth", "wool") },

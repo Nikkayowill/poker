@@ -694,3 +694,32 @@ describe("what they remember", () => {
   });
 });
 
+
+describe("three months of conversations", () => {
+  it("keeps everyday conversations varied after the first ten visits", () => {
+    for (const [name, who] of Object.entries(PEOPLE)) {
+      const random = mulberry32(129);
+      let memory = FRESH_MEMORY;
+      const replies = new Set<string>();
+      for (let day = 1; day <= 90; day++) {
+        const { talks, lastDay, matter, seen } = memory;
+        const talk = new Conversation(who, ctx({
+          day, hour: 7 + day % 14, rainy: day % 5 === 0, talks, lastDay, matter,
+        }), seen, random);
+        let turn = talk.open();
+        // Reach the everyday question through the visible choices, even when other topics come first.
+        for (let step = 0; step < 4 && !turn.replies.includes("general"); step++) {
+          const next = turn.replies.find((choice) => choice !== "bye" && choice !== "book");
+          if (!next) break;
+          turn = talk.ask(next);
+        }
+        if (turn.replies.includes("general")) {
+          const answer = talk.ask("general");
+          if (day > 10) replies.add(answer.line);
+        }
+        memory = afterTalk(memory, talk.said, day, talk.matter);
+      }
+      expect(replies.size, name).toBeGreaterThanOrEqual(10);
+    }
+  });
+});

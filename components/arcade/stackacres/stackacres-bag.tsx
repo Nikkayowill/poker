@@ -29,7 +29,7 @@ interface StackAcresBagProps {
 }
 
 function cost(wood: number, stone: number): string {
-  return [wood > 0 ? `${wood} Wood` : "", stone > 0 ? `${stone} Stone` : ""].filter(Boolean).join(" and ");
+  return [wood > 0 ? `${wood} Wood` : "", stone > 0 ? `${stone} Stone` : ""].filter(Boolean).join(" + ");
 }
 
 export function StackAcresBag({
@@ -48,115 +48,132 @@ export function StackAcresBag({
   onToggleBait,
   onClose,
 }: StackAcresBagProps) {
-  const firstRef = useRef<HTMLButtonElement | null>(null);
+  const bagRef = useRef<HTMLDivElement>(null);
+  const usingBait = baitOn && baitHeld > 0;
 
   useEffect(() => {
-    firstRef.current?.focus();
+    const bag = bagRef.current;
+    // Bait is a separate switch and can be on while a different tool is held.
+    const target = bag?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
+      ?? bag?.querySelector<HTMLButtonElement>(".sa-bag-row:enabled")
+      ?? bag?.querySelector<HTMLButtonElement>(".sa-bag-close");
+    target?.focus();
   }, []);
   useEscape(onClose);
 
   return (
-    <div className="sa-bag" role="group" aria-label="Bag">
+    <div ref={bagRef} className="sa-bag sa-bag-tools" role="group" aria-label="Bag">
       <button type="button" className="sa-bag-close" aria-label="Close" onClick={onClose}>
         ×
       </button>
-      {nearWater && (
-        <>
-          {WATER_TOOLS.map((gear) => (
-            <button
-              key={gear}
-              ref={gear === "rod" ? firstRef : undefined}
-              type="button"
-              className={clsx("sa-bag-row", { "is-held": held === gear })}
-              aria-pressed={held === gear}
-              onClick={() => onPickGear(gear)}
-            >
-              <StackAcresMuiIcon name={gear} />
-              <span className="sa-bag-text">
-                <strong>{BELT_TOOL_DEFS[gear].label}</strong>
-                <span>{BELT_TOOL_DEFS[gear].hint}</span>
-              </span>
-            </button>
-          ))}
-          <button
-            type="button"
-            className={clsx("sa-bag-row", { "is-held": baitOn && baitHeld > 0, "is-spent": baitHeld === 0 })}
-            role="switch"
-            aria-checked={baitOn && baitHeld > 0}
-            title={baitHeld > 0 ? `${baitHeld} left. Brings up rarer fish.` : "Grow Radishes to use as bait."}
-            disabled={baitHeld === 0}
-            onClick={onToggleBait}
-          >
-            <StackAcresIcon name="ico-radish" size={24} />
-            <span className="sa-bag-text">
-              <strong>Radish bait: {baitOn && baitHeld > 0 ? "on" : "off"}</strong>
-              <span>{baitHeld > 0 ? `${baitHeld} left. Brings up rarer fish.` : "Grow Radishes to use as bait."}</span>
-            </span>
-          </button>
-        </>
-      )}
-      {canBuild && (
-        <button type="button" ref={nearWater ? undefined : firstRef} className="sa-bag-row sa-bag-action" title="Place buildings, trees and yard pieces, or move them." onClick={onOpenBuild}>
-          <StackAcresMuiIcon name="build" />
-          <span className="sa-bag-text">
-            <strong>Build &amp; arrange</strong>
-            <span>Place buildings, trees and yard pieces, or move them.</span>
-          </span>
-        </button>
-      )}
-      {onHomestead && (
-        <>
-          <button
-            type="button"
-            className={clsx("sa-bag-row", { "is-held": held === "fence" })}
-            aria-pressed={held === "fence"}
-            title={`${FENCE_WOOD_COST} Wood a piece`}
-            onClick={onPickFence}
-          >
-            <StackAcresMuiIcon name="fence" />
-            <span className="sa-bag-text">
-              <strong>Fence</strong>
-              <span>{FENCE_WOOD_COST} Wood a piece</span>
-            </span>
-          </button>
-          {SPRINKLER_KINDS.map((kind) => {
-            const def = SPRINKLER_DEFS[kind];
-            const on = held === "sprinkler" && sprinklerKind === kind;
-            return (
+      <div className="sa-bag-list">
+        {nearWater && (
+          <div className="sa-bag-section" role="group" aria-label="Fishing">
+            <strong className="sa-bag-heading">Fishing</strong>
+            {WATER_TOOLS.map((gear) => (
               <button
-                key={kind}
+                key={gear}
                 type="button"
-                className={clsx("sa-bag-row", { "is-held": on })}
-                aria-pressed={on}
-                title={`${def.blurb} ${cost(def.wood, def.stone)}.`}
-                onClick={() => onPickSprinkler(kind)}
+                className={clsx("sa-bag-row", { "is-held": held === gear })}
+                aria-pressed={held === gear}
+                onClick={() => onPickGear(gear)}
               >
-                <StackAcresMuiIcon name="sprinkler" />
+                <StackAcresMuiIcon name={gear} />
                 <span className="sa-bag-text">
-                  <strong>{def.label}</strong>
-                  <span>{def.blurb} {cost(def.wood, def.stone)}.</span>
+                  <strong>{BELT_TOOL_DEFS[gear].label}</strong>
+                  <span>{BELT_TOOL_DEFS[gear].hint}</span>
                 </span>
               </button>
-            );
-          })}
-          <button
-            type="button"
-            className={clsx("sa-bag-row", { "is-held": held === "path" })}
-            aria-pressed={held === "path"}
-            title="Cobblestone, dirt, sand, planks and pavers."
-            onClick={onPickPath}
-          >
-            <StackAcresMuiIcon name="cobble" />
-            <span className="sa-bag-text">
-              <strong>Paths and floors</strong>
-              <span>Lay them outside. Cobblestone takes {PATH_STONE_COST} Stone a piece.</span>
-            </span>
-          </button>
-        </>
-      )}
-      {!onHomestead && !canBuild && !nearWater && (
-        <p className="sa-bag-empty">Fences, sprinklers and paths go down on the Homestead.</p>
-      )}
+            ))}
+            <button
+              type="button"
+              className={clsx("sa-bag-row", { "is-held": usingBait })}
+              role="switch"
+              aria-checked={usingBait}
+              disabled={baitHeld === 0}
+              onClick={onToggleBait}
+            >
+              <StackAcresIcon name="ico-radish" size={24} />
+              <span className="sa-bag-text">
+                <strong>Radish bait ×{baitHeld} <b aria-hidden="true">{usingBait ? "On" : "Off"}</b></strong>
+                <span>{baitHeld > 0 ? "Better odds of rare fish" : "Grow radishes for bait."}</span>
+              </span>
+            </button>
+          </div>
+        )}
+        {(canBuild || onHomestead) && (
+          <div className="sa-bag-section" role="group" aria-label="Building">
+            <strong className="sa-bag-heading">Building</strong>
+            {canBuild && (
+              <button type="button" className="sa-bag-row sa-bag-action" onClick={onOpenBuild}>
+                <StackAcresMuiIcon name="build" />
+                <span className="sa-bag-text">
+                  <strong>Build &amp; arrange</strong>
+                  <span>Place or move buildings, trees and yard pieces.</span>
+                </span>
+              </button>
+            )}
+            {onHomestead && (
+              <>
+                <button
+                  type="button"
+                  className={clsx("sa-bag-row", { "is-held": held === "fence" })}
+                  aria-pressed={held === "fence"}
+                  title={BELT_TOOL_DEFS.fence.hint}
+                  onClick={onPickFence}
+                >
+                  <StackAcresMuiIcon name="fence" />
+                  <span className="sa-bag-text">
+                    <strong>Fence</strong>
+                    <span>{FENCE_WOOD_COST} Wood per piece</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={clsx("sa-bag-row", { "is-held": held === "path" })}
+                  aria-pressed={held === "path"}
+                  title={BELT_TOOL_DEFS.path.hint}
+                  onClick={onPickPath}
+                >
+                  <StackAcresMuiIcon name="cobble" />
+                  <span className="sa-bag-text">
+                    <strong>Paths and floors</strong>
+                    <span>{PATH_STONE_COST} Stone per cobblestone tile</span>
+                  </span>
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {onHomestead && (
+          <div className="sa-bag-section" role="group" aria-label="Watering">
+            <strong className="sa-bag-heading">Watering</strong>
+            {SPRINKLER_KINDS.map((kind) => {
+              const def = SPRINKLER_DEFS[kind];
+              const on = held === "sprinkler" && sprinklerKind === kind;
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  className={clsx("sa-bag-row", { "is-held": on })}
+                  aria-pressed={on}
+                  title={def.blurb}
+                  onClick={() => onPickSprinkler(kind)}
+                >
+                  <StackAcresMuiIcon name="sprinkler" />
+                  <span className="sa-bag-text">
+                    <strong>{def.label}</strong>
+                    <span>{def.pattern.length} beds · {cost(def.wood, def.stone)}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {!onHomestead && !canBuild && !nearWater && (
+          <p className="sa-bag-empty">Stand near water for fishing gear. Use fences, sprinklers and paths on the Homestead.</p>
+        )}
+      </div>
     </div>
   );
 }

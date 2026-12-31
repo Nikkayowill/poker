@@ -737,3 +737,184 @@
   .sa-theme .sa-store-card .sa-stock-card .sa-stock-terms { margin-block: 0; line-height: 1.25; }
   .sa-theme .sa-store-card .sa-stock-cards .sa-stock-card:not(.sa-seed-plan) { row-gap: 3px; padding-block: 6px; }
 }
+
+/* StackAcres speech • keep the speaker, line and replies together between the thumb controls. */
+.sa-speech[data-typing] { cursor: pointer; }
+.sa-shell .sa-dock {
+  --talk-room: calc(100dvh - var(--hud-below-top) - var(--hud-bottom) - 8px);
+  gap: 6px;
+}
+.sa-dock > :is(.sa-dock-card, .sa-story-dialogue-card, .sa-gift-dialogue-card) {
+  --sa-px: 1px;
+  box-sizing: border-box;
+  display: block;
+  max-height: var(--talk-room);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 3px 6px 6px;
+  overflow-wrap: anywhere;
+}
+.sa-dock :is(.sa-dock-close, .sa-story-dialogue-close, .sa-gift-dialogue-close) {
+  top: 0;
+  right: 0;
+  opacity: 1;
+  color: #423552;
+  font-size: 21px;
+}
+
+/* Float just the portrait so a long line gets the full width back below the shoulders. */
+.sa-dock .sa-speech.is-bare {
+  --sa-px: 1px;
+  display: flow-root;
+  padding: 2px 0 5px;
+}
+.sa-dock .sa-speech::before {
+  content: "";
+  float: right;
+  width: 40px;
+  height: 40px;
+}
+.sa-dock .sa-speech-face {
+  position: relative;
+  float: left;
+  margin: 0 10px 4px 0;
+}
+@media (min-width: 960px) and (min-height: 600px) {
+  .sa-dock .sa-speech-face { --sa-px: 1.5px; }
+}
+.sa-dock .sa-speech-face::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  background: url("/stackacres-td/ui/mui/bracket-slot.png") center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+.sa-dock .sa-speech.is-bare .sa-speech-name {
+  position: static;
+  display: table;
+  margin-bottom: 4px;
+  padding: 0 7px;
+  white-space: normal;
+  font-size: 13px;
+  line-height: 17px;
+  color: #493553;
+}
+.sa-dock .sa-speech .sa-speech-line {
+  font-size: 15px;
+  line-height: 1.4;
+  white-space: pre-line;
+}
+
+.sa-dock .sa-dock-card .sa-dock-choices,
+.sa-dock .sa-story-dialogue-actions {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 5px;
+  margin: 3px 0 0;
+}
+.sa-dock :is(.sa-dock-choice, .sa-story-dialogue-actions button) {
+  flex: 1 1 8rem;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  font-size: 13px;
+  line-height: 1.25;
+  min-height: 44px;
+}
+.sa-dock .sa-dock-card .sa-dock-choice {
+  padding: 2px 4px;
+  border-width: 8px 8px 10px;
+  border-image: url("/stackacres-td/ui/mui/plate-slot.png") 10 10 12 fill / 8px 8px 10px stretch;
+  color: #3a3552;
+}
+.sa-dock .sa-dock-choice:not(:disabled):active {
+  border-image-source: url("/stackacres-td/ui/mui/plate-slot-down.png");
+}
+.sa-dock button:focus-visible {
+  outline: 3px solid #493553;
+  outline-offset: -4px;
+}
+@media (hover: hover) {
+  .sa-dock .sa-dock-choice:hover { filter: brightness(1.09); }
+}
+
+/* In portrait, move above the controls. Two narrow columns leave no room for a line. */
+@media (max-width: 540px) and (orientation: portrait) {
+  .sa-shell .sa-dock {
+    --talk-rise: calc(var(--hud-thumb) + var(--hud-gap));
+    --talk-room: calc(100dvh - var(--hud-below-top) - var(--hud-bottom) - var(--talk-rise) - 8px);
+    bottom: calc(var(--hud-bottom) + var(--talk-rise));
+    width: calc(100% - 2 * max(var(--hud-left), var(--hud-right)));
+  }
+}
+@media (max-width: 820px) {
+  .sa-shell .sa-dock:has(> :nth-child(2)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    max-height: var(--talk-room);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    pointer-events: auto;
+  }
+  .sa-shell .sa-dock:has(> :nth-child(2)) > * { max-height: none; }
+}
+@media (max-height: 520px) {
+  .sa-dock .sa-speech .sa-speech-line { font-size: 14px; line-height: 1.3; }
+}
+
+/* Cora's seeds and Ray's feed share the same quantity keys and order summary. */
+.sa-store-card .sa-shop-order { gap: 4px 6px; }
+.sa-store-card .sa-shop-order .sa-qty-stepper {
+  flex: 1 0 112px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.sa-store-card .sa-shop-order .sa-qty-btn {
+  padding: 0 0 2px;
+  border-image: url("/stackacres-td/ui/mui/plate-slot.png") 10 10 12 fill / 10px 10px 12px stretch;
+  image-rendering: pixelated;
+  color: var(--kit-ink, #3a3552);
+  font-size: 20px;
+}
+.sa-store-card .sa-shop-order .sa-qty-btn:not(:disabled):active {
+  border-image: url("/stackacres-td/ui/mui/plate-slot-down.png") 10 fill / 10px stretch;
+  padding: 2px 0 0;
+}
+.sa-store-card .sa-shop-order .sa-qty-stepper + .sa-cta {
+  flex: 3 1 98px;
+  min-height: 44px;
+  white-space: normal;
+  text-wrap: balance;
+}
+.sa-store-card .sa-shop-order .sa-cta .sa-store-cost { color: #6f4610; }
+.sa-shop-order .sa-shop-balance {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 6px;
+  font-size: 12px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  color: var(--sa-ink-soft);
+}
+.sa-shop-order .sa-shop-balance strong { color: #315d36; }
+.sa-shop-order .sa-shop-balance[data-short="true"] strong { color: #922f1d; }
+
+/* Let wrapped prices set the track height on narrow shop cards. */
+.sa-store-card .sa-buy-swipe .sa-swipe-label {
+  position: relative;
+  min-height: calc(var(--sa-swipe-thumb) + 2 * var(--sa-swipe-inset));
+  font-size: 14px;
+  padding-block: 4px;
+}
+.sa-store-card .sa-buy-swipe .sa-swipe.is-busy .sa-swipe-label {
+  padding-inline: 8px calc(var(--sa-swipe-thumb) + 2 * var(--sa-swipe-inset) + 4px);
+}
+.sa-store-card .sa-buy-swipe .sa-swipe-thumb {
+  top: calc(50% - var(--sa-swipe-thumb) / 2);
+}

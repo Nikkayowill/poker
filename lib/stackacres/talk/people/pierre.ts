@@ -1,15 +1,24 @@
 import { sold } from "../sold";
-import { has, heard, owns, stage, type Persona } from "../types";
+import { evening, has, heard, late, morning, owns, rainy, stage, type Persona } from "../types";
 
 export const PIERRE: Persona = {
   asks: { general: "How's the kitchen?", needs: "What do you need?" },
   hello: {
     first: ["Ah. You. The farmer. Pierre. I cook. Or I used to cook. Or I do. Let us see.", "Hm. A new face. Do you taste your food, or only eat it?"],
-    regular: ["Ah, you. Bring me something good?", "Taste first, talk later.", "My kitchen is open. Mostly.", "Hello. Don't touch the knives."],
-    again: ["Ah, again. Something wrong with the food?", "Twice today. You like trouble, or you like my cooking."],
+    regular: [
+      "Ah, you. Bring me something good?", "Taste first, talk later.", "My kitchen is open. Mostly.", "Hello. Don't touch the knives.",
+      { say: "You are up late. Have you eaten?", when: late },
+    ],
+    again: [
+      "Ah, again. Something wrong with the food?", "Twice today. You like trouble, or you like my cooking.",
+      { say: "Ah, you again. I was about to put the kettle on. Tea?", when: late },
+    ],
     away: ["Ah, you're alive. I was starting to wonder about the tomatoes.", "A few days gone. The kitchen noticed."],
   },
   general: [
+    { say: "I keep a little dish of salt by the stove. I want to feel how much goes in.", when: (c) => c.talks >= 20 },
+    { say: "Yusuf brought fish round. We spent half an hour arguing over a lemon.", when: (c) => c.talks >= 40 },
+    { say: "The first time I cooked for Ray he asked for ketchup. I keep a bottle for him now.", when: (c) => c.talks >= 60 },
     { say: "I cook at the hall at noon now. Twelve plates, sometimes more. Nobody sends one back. I check.", when: heard("pierre", 4) },
     { say: "I saw your {sold} at the general store. Good colour. I looked twice. You may be proud.", when: sold("garden") },
     { say: "Yusuf puts lemon in everything when I am not looking. I am always looking. I let him.", when: heard("yusuf", 3) },
@@ -22,6 +31,10 @@ export const PIERRE: Persona = {
     "Salt, fat, acid, heat. The rest is conversation.",
     { say: "The shelter has a proper kitchen now. I have opinions about the spoons.", when: stage("shelter", 2) },
     { say: "You have a restaurant now. People to feed. Do not waste it on bad soup.", when: owns("restaurant") },
+    { say: "I broke a yolk turning the eggs. That one was mine.", when: morning },
+    { say: "I want onion soup when it rains. With the bread almost burnt.", when: rainy },
+    { say: "I can still smell garlic on my fingers. I peeled a whole head for supper.", when: evening },
+    { say: "Ray likes the edges of his eggs crisp. He finally told me.", when: heard("pierre", 3) },
   ],
   needs: [
     { say: "Tomatoes. Bell peppers. Cheese. Trout. These I will cook. Bring them.", when: has("tomato", "bell_pepper", "cheese", "trout", "prime_venison") },

@@ -1,14 +1,23 @@
-import { has, heard, news, practised, stage, type Persona } from "../types";
+import { evening, has, heard, late, morning, news, practised, rainy, stage, type Persona } from "../types";
 
 export const LUIS: Persona = {
   asks: { general: "How's the garden?", needs: "What should I grow?" },
   hello: {
     first: ["Ah, hello. I'm Luis. Come, see the beds. Dirt on your boots? Good sign.", "Hola. New farmer? Welcome. Slow down a minute."],
-    regular: ["Ah, hello. Come, see the beds.", "Hey, farmer. Dirt under your nails too?", "Good to see you. The beans say hi.", "Hola. Slow down a minute."],
-    again: ["Back again? The tomatoes are glad.", "Twice today! They'll start expecting you."],
+    regular: [
+      "Ah, hello. Come, see the beds.", "Hey, farmer. Dirt under your nails too?", "Good to see you. The beans say hi.", "Hola. Slow down a minute.",
+      { say: "Hola. I could smell the tomato leaves on my hands in bed. Even after two washes.", when: late },
+    ],
+    again: [
+      "Back again? The tomatoes are glad.", "Twice today! They'll start expecting you.",
+      { say: "Still awake? Come smell this mint. Rub it a little.", when: late },
+    ],
     away: ["There you are. The beds here missed you. So did I, a little.", "A few days! Tell me everything. How are your plants?"],
   },
   general: [
+    { say: "I grow a little mint in an old teapot. Out the spout now, look.", when: (c) => c.talks >= 20 },
+    { say: "My mother could peel an apple in one long curl. I get about halfway.", when: (c) => c.talks >= 40 },
+    { say: "Umar comes over for mint tea. He always asks if he can pour.", when: (c) => c.talks >= 60 },
     { say: "Cora's seed came up. I look in on it every morning. A plant like that should have company.", when: news("cora", 4, 0) },
     { say: "Cora still has her mother's seed. She's right to wait. It isn't the seed that has to be ready.", when: news("cora", 5, 1) },
     { say: "I sit on the bench before supper now. I do nothing. I am learning it slowly, like English.", when: heard("luis", 4) },
@@ -24,6 +33,10 @@ export const LUIS: Persona = {
     "A salad from your own garden tastes different. Better.",
     "Straw keeps the soil warm. A free blanket for the beds.",
     { say: "The Market has a whole row for local vegetables. I walked past it four times.", when: stage("grocery", 1) },
+    { say: "I tied up the beans before breakfast. I had to go back for more string.", when: morning },
+    { say: "The water is running brown off my path. I will have to put that soil back.", when: rainy },
+    { say: "I ate a pepper on the way home. Still got the seeds in my teeth.", when: evening },
+    { say: "Dev caught me turning the lemon pot so the other side gets sun. He helped.", when: heard("luis", 2) },
   ],
   needs: [
     { say: "Tomatoes! Bring those to the Supply Board. Families need them.", when: has("tomato", "broccoli", "celery", "green_bean", "eggplant") },
@@ -62,7 +75,10 @@ export const LUIS: Persona = {
   },
   visit: {
     call: "Hola! Luis, at your gate. I came to see how your ground is doing.",
-    hello: ["Ah. Good soil. Dark. You've been feeding it. You can't hide that from me.", { say: "Those tomatoes are yours? Look at the colour. Somebody out here has patience.", when: has("tomato") }, "You keep animals as well. {animal}, is it? Good. Their muck is half of why your soil is dark."],
+    hello: [
+      "Ah. Good soil. Dark. You've been feeding it. You can't hide that from me.", { say: "Those tomatoes are yours? Look at the colour. Somebody out here has patience.", when: has("tomato") }, "You keep animals as well. {animal}, is it? Good. Their muck is half of why your soil is dark.",
+      { say: "Is it noon already? I came to look at your soil and here I am telling you about mine.", when: (c) => c.hour >= 12 },
+    ],
   },
   gatherings: {
     planting: "My favourite supper. Everything is still possible. Nothing has bolted yet.",

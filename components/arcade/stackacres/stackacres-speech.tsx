@@ -43,7 +43,7 @@ function useReducedMotion(): boolean {
 }
 
 export function StackAcresSpeech(props: StackAcresSpeechProps) {
-  return <SpeechBody key={props.line} {...props} />;
+  return <SpeechBody key={`${props.name}:${props.line}`} {...props} />;
 }
 
 interface Clock {
@@ -89,8 +89,11 @@ function SpeechBody({ who, name, line, gesture, bare, className }: StackAcresSpe
     : (clock.gesture && gestureFrame(clock.gesture.kind, clock.gesture.elapsed)) ?? talkFrame(line, elapsed);
 
   return (
-    <div className={["sa-speech", bare ? "is-bare" : "", className ?? ""].filter(Boolean).join(" ")}>
-      <span className="sa-speech-name">{name}</span>
+    <div
+      className={["sa-speech", bare ? "is-bare" : "", className ?? ""].filter(Boolean).join(" ")}
+      data-typing={shown < line.length || undefined}
+      onClick={shown < line.length ? () => setSkipped(true) : undefined}
+    >
       {who && (
         <div className="sa-speech-face" aria-hidden="true">
           <div
@@ -103,7 +106,8 @@ function SpeechBody({ who, name, line, gesture, bare, className }: StackAcresSpe
           />
         </div>
       )}
-      <p className="sa-speech-line" onClick={() => setSkipped(true)}>
+      <span className="sa-speech-name">{name}</span>
+      <p className="sa-speech-line">
         <span className="sr-only">{line}</span>
         <span aria-hidden="true">
           {line.slice(0, shown)}

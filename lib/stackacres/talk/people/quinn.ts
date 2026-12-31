@@ -1,4 +1,4 @@
-import { collecting, delivered, has, heard, owns, repairable, stage, type Persona } from "../types";
+import { collecting, delivered, has, heard, late, morning, owns, rainy, repairable, stage, type Persona } from "../types";
 
 export const QUINN: Persona = {
   asks: { general: "How's the store?", needs: "What's low?" },
@@ -9,6 +9,9 @@ export const QUINN: Persona = {
     away: ["Haven't seen you in days. Shelves have. Greens are gone.", "There you are. I've been checking the board for you."],
   },
   general: [
+    { say: "Mabel found three price tags on the same tin. She took the lowest. Fair enough.", when: (c) => c.talks >= 20 },
+    { say: "I used to count stock in my sleep. Apparently I got as far as peas.", when: (c) => c.talks >= 40 },
+    { say: "If you see a little pencil behind my ear, tell me. I go through six a week.", when: (c) => c.talks >= 60 },
     { say: "I take a break at three. Sitting down. In public. It's on the clipboard.", when: heard("quinn", 4) },
     { say: "Rhea sent me a lad to stack shelves. He counts everything twice. I've never been so happy.", when: heard("rhea", 4) },
     { say: "Bruno fixed my delivery sheets. They're adequate. They're excellent. Don't tell him I said excellent.", when: heard("bruno", 4) },
@@ -21,6 +24,11 @@ export const QUINN: Persona = {
     "The Supply Board is the town's grocery list.",
     "Thin margins, full shelves. That's the job.",
     { say: "So you're the boss now. The rule stands. Same smile for every shopper.", when: owns("market") },
+    { say: "Bread's in. Smells good all the way back to the cold room.", when: morning },
+    { say: "Wet paper bags again. I'm putting the eggs in boxes.", when: rainy },
+    { say: "Till came out right. I'm going home.", when: late },
+    { say: "The lad saved me the end of the cheese for my break. I must've mentioned it once.", when: heard("quinn", 4), minTalks: 10 },
+    { say: "Can you read the prices up top from there? I went over them in thick pen.", minTalks: 12 },
   ],
   needs: [
     { say: "Peppers, tomatoes, broccoli? Those go first. Hand them over.", when: has("tomato", "bell_pepper", "broccoli", "pepper", "green_bean", "celery", "eggplant") },
@@ -36,6 +44,8 @@ export const QUINN: Persona = {
     "Fair price for every shopper. That's the rule.",
     { say: "Used to manage a supermarket. Never felt useful. Now I do.", minTalks: 3 },
     { say: "You're the reason I've got stock. I don't say it often. Thanks.", when: delivered(10), minTalks: 6 },
+    { say: "I used to know the supermarket by aisle number. I still think of tea as seven.", minTalks: 10 },
+    { say: "I hated asking people what they wanted to put back. Especially with a queue behind them.", minTalks: 16 },
   ],
   gift: ["For me? Is it fresh? Okay, let me see.", "A gift. That's unnecessary. Show me anyway."],
   friend: {

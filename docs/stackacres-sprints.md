@@ -400,10 +400,14 @@ review covers only the heads it lists.
 Three fixes to `main` came out of it, each with a test: stopped music no longer starts when its download finishes,
 deleting a farm clears its browser storage, and a fish landed before a failed read can't be landed again.
 
-## Wardrobe try-on after a refused save · `claude/dec31-8`
+## Wardrobe accidental taps and short phones · `claude/dec31-8`
 
-When another farm or screen saves first, the Looking-Glass now drops the unsaved try-on and shows the confirmed clothes,
-as its message already said it did. Before, the old try-on stayed picked and a second tap saved it over the newer look.
-Closing with Escape or touch keeps nothing. Regression: `tests/e2e/stackacres-wardrobe-dec31-claude-8.spec.ts`.
+- When another farm or screen saves first, the Looking-Glass drops the unsaved try-on and shows the confirmed clothes, as
+  its message already said it did.
+- A saved outfit offers "Try on", not "Wear". Clearing or replacing one takes two presses, and a double tap on any
+  "Tap again" button, Buy included, no longer counts as both.
+- At 568×320 the footer no longer covers the turn arrows or the picker, and picking a locked piece brings its price into view.
 
-- [ ] At 568×320 the footer hint draws over the preview's turn arrows. Needs a change in `52-stackacres.css`.
+Regression: `tests/e2e/stackacres-wardrobe-dec31-claude-8.spec.ts`.
+
+- [ ] Try it on a real phone.

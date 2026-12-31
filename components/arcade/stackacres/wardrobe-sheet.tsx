@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight, Lock, Shirt, X } from "lucide-react";
-import { isWearable, itemsFor, sameLook, wardrobeItem, withColour, withItem } from "@/lib/stackacres/wardrobe/look";
+import { isWearable, itemsFor, lookKey, sameLook, wardrobeItem, withColour, withItem } from "@/lib/stackacres/wardrobe/look";
 import { EARNED_PIECES } from "@/lib/stackacres/wardrobe/earned";
 import { INSTITUTION_LABELS } from "@/lib/stackacres/institutions";
 import {
@@ -27,6 +27,12 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 const FACINGS = ["down", "left", "up", "right"] as const;
+
+/** What is left of the card's height for the farmer once its header, footer and turn arrows have theirs. */
+const FIGURE_ROOM = "calc(92dvh - 200px)";
+
+/** A second press sooner than this is the back half of a double tap, not an answer to "Tap again". */
+const CONFIRM_AFTER_MS = 400;
 
 interface WardrobeSheetProps {
   catalogue: WardrobeCatalogue;
@@ -76,7 +82,16 @@ function Preview({ look, facing, render }: { look: FarmerLook; facing: number; r
   }, [frames, facing]);
   return (
     <>
-      <canvas ref={ref} width={32} height={40} className="sa-wardrobe-figure" aria-label="Your farmer" role="img" />
+      <canvas
+        ref={ref}
+        width={32}
+        height={40}
+        className="sa-wardrobe-figure"
+        // Shrinks on a very short screen, so the turn arrows stay inside the card.
+        style={{ maxWidth: FIGURE_ROOM, maxHeight: FIGURE_ROOM }}
+        aria-label="Your farmer"
+        role="img"
+      />
       {failed && <p className="sa-wardrobe-hint">The preview did not load. The last picture is still showing.</p>}
     </>
   );
@@ -106,6 +121,40 @@ export function WardrobeSheet({
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState<string | null>(null);
 
+  // A save another farm or screen got to first brings back a newer confirmed look, so the try-on starts again from it.
+  const confirmed = lookKey(state.look);
+  const [seen, setSeen] = useState(confirmed);
+  if (seen !== confirmed) {
+    setSeen(confirmed);
+    setLook(state.look);
+    setArmed(null);
+  }
+
+  const armedAt = useRef(0);
+  /** Spending, replacing and clearing take two separate presses. True on the second. */
+  const pressedTwice = (key: string, at: number) => {
+    if (armed !== key) {
+      armedAt.current = at;
+      setArmed(key);
+      return false;
+    }
+    if (at - armedAt.current < CONFIRM_AFTER_MS) return false;
+    setArmed(null);
+    return true;
+  };
+
+  const slot: WardrobeSlot | null = tab === "body" || tab === "outfits" ? null : tab;
+  const items = slot ? itemsFor(catalogue, slot, look.body) : [];
+  const picked = slot ? look.picks[slot] : null;
+  const pickedItem = picked?.item ? wardrobeItem(catalogue, picked.item) : null;
+
+  // On a short phone the price of a locked piece starts below the fold of the panel, so picking one brings it up.
+  const lockedLine = useRef<HTMLDivElement>(null);
+  const lockedPick = pickedItem && !isWearable(pickedItem, owned) ? pickedItem.id : null;
+  useEffect(() => {
+    if (lockedPick) lockedLine.current?.scrollIntoView({ block: "nearest" });
+  }, [lockedPick]);
+
   useEscape(onClose, !first);
 
   const unowned = useMemo(
@@ -125,10 +174,9 @@ export function WardrobeSheet({
     else done?.();
   };
 
-  const slot: WardrobeSlot | null = tab === "body" || tab === "outfits" ? null : tab;
-  const items = slot ? itemsFor(catalogue, slot, look.body) : [];
-  const picked = slot ? look.picks[slot] : null;
-  const pickedItem = picked?.item ? wardrobeItem(catalogue, picked.item) : null;
+  // Said where the picking happens, and only for pieces whose own buy or earn line is not already on screen. In the
+  // footer it drew over the turn arrows on a small phone.
+  const elsewhere = unowned.filter((item) => item.id !== pickedItem?.id);
 
   const swatches = (target: WardrobeSlot) => {
     const item = look.picks[target].item ? wardrobeItem(catalogue, look.picks[target].item!) : null;
@@ -168,7 +216,8 @@ export function WardrobeSheet({
           )}
         </header>
 
-        <div className="sa-wardrobe-body">
+        {/* Without a bounded row the grid grows past the card on a short phone, and the footer covers what spills. */}
+        <div className="sa-wardrobe-body" style={{ gridTemplateRows: "minmax(0, 1fr)" }}>
           <div className="sa-wardrobe-stage">
             <Preview look={look} facing={facing} render={renderPreview} />
             <div className="sa-wardrobe-turn">
@@ -202,6 +251,10 @@ export function WardrobeSheet({
             </div>
 
             <div className="sa-store-panel sa-wardrobe-panel" role="tabpanel">
+              {elsewhere.length > 0 && (
+                <p className="sa-wardrobe-hint">Buy, earn or take off the {elsewhere.map((item) => item.label).join(" and ")} to keep this look.</p>
+              )}
+
               {tab === "body" && (
                 <>
                   <p className="sa-wardrobe-label">Skin</p>
@@ -246,14 +299,13 @@ export function WardrobeSheet({
                       </button>
                     ))}
                   </div>
-                  {swatches(slot)}
                   {pickedItem && !isWearable(pickedItem, owned) && pickedItem.earned && (
-                    <div className="sa-wardrobe-buy">
+                    <div ref={lockedLine} className="sa-wardrobe-buy">
                       <p>Trying it on is free. {earnedHint(pickedItem.id) ?? "It can't be bought."}</p>
                     </div>
                   )}
                   {pickedItem && !isWearable(pickedItem, owned) && !pickedItem.earned && (
-                    <div className="sa-wardrobe-buy">
+                    <div ref={lockedLine} className="sa-wardrobe-buy">
                       <p>
                         Trying it on is free. Buy the {pickedItem.label} for {pickedItem.price?.toLocaleString()} Gold to keep it.
                         {earnedHint(pickedItem.id) ? ` Or: ${earnedHint(pickedItem.id)}` : null}
@@ -262,13 +314,8 @@ export function WardrobeSheet({
                         type="button"
                         className="sa-cta"
                         disabled={busy || gold < (pickedItem.price ?? 0)}
-                        onClick={() => {
-                          if (armed !== pickedItem.id) {
-                            setArmed(pickedItem.id);
-                            return;
-                          }
-                          setArmed(null);
-                          void run(() => onBuy(pickedItem.id));
+                        onClick={(event) => {
+                          if (pressedTwice(pickedItem.id, event.timeStamp)) void run(() => onBuy(pickedItem.id));
                         }}
                       >
                         {gold < (pickedItem.price ?? 0)
@@ -279,6 +326,7 @@ export function WardrobeSheet({
                       </button>
                     </div>
                   )}
+                  {swatches(slot)}
                 </>
               )}
 
@@ -289,11 +337,26 @@ export function WardrobeSheet({
                       <strong>Outfit {index + 1}</strong>
                       {outfit ? (
                         <>
-                          <button type="button" className="sa-cta" disabled={busy} onClick={() => setLook(outfit)}>
-                            Wear
+                          <button
+                            type="button"
+                            className="sa-cta"
+                            disabled={busy}
+                            onClick={() => {
+                              setLook(outfit);
+                              setArmed(null);
+                            }}
+                          >
+                            Try on
                           </button>
-                          <button type="button" className="sa-wardrobe-link" disabled={busy} onClick={() => void run(() => onSaveOutfit(index, null))}>
-                            Clear
+                          <button
+                            type="button"
+                            className="sa-wardrobe-link"
+                            disabled={busy}
+                            onClick={(event) => {
+                              if (pressedTwice(`clear:${index}`, event.timeStamp)) void run(() => onSaveOutfit(index, null));
+                            }}
+                          >
+                            {armed === `clear:${index}` ? "Tap again to clear" : "Clear"}
                           </button>
                         </>
                       ) : (
@@ -303,9 +366,12 @@ export function WardrobeSheet({
                         type="button"
                         className="sa-wardrobe-link"
                         disabled={busy || unowned.length > 0 || (outfit !== null && sameLook(outfit, look))}
-                        onClick={() => void run(() => onSaveOutfit(index, look))}
+                        onClick={(event) => {
+                          // Only an outfit that would be lost asks twice.
+                          if (outfit === null || pressedTwice(`replace:${index}`, event.timeStamp)) void run(() => onSaveOutfit(index, look));
+                        }}
                       >
-                        Save this look here
+                        {armed === `replace:${index}` ? "Tap again to replace" : "Save this look here"}
                       </button>
                     </li>
                   ))}
@@ -331,9 +397,6 @@ export function WardrobeSheet({
             <button type="button" className="sa-wardrobe-link" onClick={onClose}>
               Skip for now
             </button>
-          )}
-          {unowned.length > 0 && (
-            <span className="sa-wardrobe-hint">Buy, earn or take off the {unowned.map((item) => item.label).join(" and ")} to keep this look.</span>
           )}
           <button
             type="button"

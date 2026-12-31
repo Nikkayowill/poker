@@ -416,3 +416,15 @@ The Till tab's advice had no shut state: with a full till it still said to hire 
 ## Bakery dough corrections · claude/dec31-3
 
 A dough stroke that works no mark now names the next one and what to do. A hit at a ring's edge no longer rounds outside it and costs score (about 1 dragged bread in 6 in a simulation). A second finger resting on the board no longer works marks or ends the stroke. A held key works one mark, and "Work next mark" stays in place when the marks run out, so an extra tap cannot finish the dough. When a station’s clock runs out, the bakery says which work was lost, what is kept and where to start again. Server scoring unchanged. Checked in Chromium touch emulation at 844 × 390 and 568 × 320; not on a physical phone.
+
+## Wardrobe accidental taps and short phones · `claude/dec31-8`
+
+- When another farm or screen saves first, the Looking-Glass drops the unsaved try-on and shows the confirmed clothes, as
+  its message already said it did.
+- A saved outfit offers "Try on", not "Wear". Clearing or replacing one takes two presses, and a double tap on any
+  "Tap again" button, Buy included, no longer counts as both.
+- At 568×320 the footer no longer covers the turn arrows or the picker, and picking a locked piece brings its price into view.
+
+Regression: `tests/e2e/stackacres-wardrobe-dec31-claude-8.spec.ts`.
+
+- [ ] Try it on a real phone.

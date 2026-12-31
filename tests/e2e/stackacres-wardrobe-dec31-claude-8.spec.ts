@@ -198,3 +198,30 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 568, height: 320 }
     });
   });
 }
+
+test.describe("first visit at 568x320", () => {
+  test.use({ viewport: { width: 568, height: 320 }, hasTouch: true });
+
+  test("a failed save leaves the arrows, Skip and Start all reachable", async ({ page }, info) => {
+    test.setTimeout(150_000);
+    await page.route("**/api/stackacres/wardrobe", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+    await page.goto("/games/stackacres?farmer=1");
+    await page.locator(".sa-play-go").click({ timeout: 30_000 });
+    await page.getByRole("button", { name: /Open farm save 1|Start a new farm in save slot 1/ }).click({ timeout: 30_000 });
+    const sheet = page.getByRole("dialog", { name: "Make your farmer" });
+    await expect(sheet).toBeVisible({ timeout: 30_000 });
+    await sheet.getByRole("tab", { name: "Hair" }).tap();
+    await sheet.getByRole("radio", { name: "Tuft" }).tap();
+    await sheet.getByRole("button", { name: "Start farming" }).tap();
+    await expect(sheet.getByRole("alert")).toBeVisible();
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: info.outputPath("first.png") });
+    for (const name of ["Turn left", "Turn right", "Undo changes", "Skip for now", "Start farming"]) {
+      const button = sheet.getByRole("button", { name });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      await button.tap({ trial: true });
+    }
+    await sheet.getByRole("button", { name: "Skip for now" }).tap();
+    await expect(sheet).toBeHidden();
+  });
+});

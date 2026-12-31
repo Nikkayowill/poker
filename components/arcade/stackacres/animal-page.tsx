@@ -6,7 +6,7 @@ import { Pencil } from "lucide-react";
 import { liveCareStreak, unitName } from "@/lib/stackacres/barn";
 import {
   AT_THE_END, FARM_YEAR, COAT_WORDS, KIND_WORDS, LIVES, NAME_MAX, STAGE_WORDS, TRAITS, TRAIT_MAX, TRAIT_WORDS,
-  ageLabel, ageOf, animalNameFrom, WORSE_PERCENT, betterChance, pairingTermsLine, coatOf, closeKin, isKeptAnimal, knownToCarry, lifeBatches, matchProblem, pairingPrice, seasonName, primeBatchesLeft, soloProblem, stageOf,
+  ageLabel, ageOf, animalNameFrom, WORSE_PERCENT, betterChance, pairingTermsLine, coatOf, closeKin, isKeptAnimal, knownToCarry, lifeBatches, matchProblem, pairingPrice, seasonName, primeBatchesLeft, soloProblem, stageOf, yearOf,
   type HerdBook, type HerdRecord, type MatchWhen,
 } from "@/lib/stackacres/bloodlines";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
@@ -273,12 +273,17 @@ function Match({ record, book, units, growDay, today, gold, busy, pen, onPair, o
     tended: (id) => units.find((unit) => unit.id === id)?.caredOn === today,
     rented: (id) => units.find((unit) => unit.id === id)?.permanent !== true,
   };
+  // The other parent of one still to come has nothing on its own record but the year, which reads as a birth.
+  const onTheWay = (one: HerdRecord) => {
+    const carrier = one.bredYear === yearOf(growDay) && stageOf(one, book.days) === "prime" && book.animals.find((animal) => animal.expecting?.withId === one.unitId);
+    return carrier ? `${nameOf(one.unitId)} has a ${words.young} on the way with ${nameOf(carrier.unitId)}.` : null;
+  };
   if (record.expecting) {
     const left = record.expecting.dueOn - book.days;
     return (
       <section className="sa-animal-part">
         <h4>{left > 0 ? "Expecting" : `A ${words.young} is here!`}</h4>
-        <p>With {nameOf(record.expecting.withId)}. {left > 0 ? `The ${words.young} comes in ${left} farm ${left === 1 ? "day" : "days"}.` : pen ? "" : "There's a place ready in the pen."}</p>
+        <p>With {nameOf(record.expecting.withId)}{goneFrom(book, units)(record.expecting.withId) && ", who has left the farm"}. {left > 0 ? `The ${words.young} comes in ${left} farm ${left === 1 ? "day" : "days"}.` : pen ? "" : "There's a place ready in the pen."}</p>
         {pen && <MakeRoom pen={pen} young={words.young} one={words.one} gold={gold} busy={busy} onMakeRoom={onMakeRoom} />}
         {left <= 0 && <button type="button" className="sa-cta" disabled={busy || pen !== null} onClick={onWelcome}>Meet the {words.young}</button>}
       </section>
@@ -287,22 +292,24 @@ function Match({ record, book, units, growDay, today, gold, busy, pen, onPair, o
   const alone = soloProblem(record, when);
   const others = book.animals.filter((animal) => animal.stock === record.stock && animal.unitId !== record.unitId && !when.rented(animal.unitId));
   const price = pairingPrice(record.stock);
-  const partner = others.find((animal) => animal.unitId === chosen);
+  // One picked and then no longer free, say after midnight, can't be paid for.
+  const partner = others.find((animal) => animal.unitId === chosen && matchProblem(record, animal, when) === null);
   const stud = book.ribbons ? visitingStud(record.stock, growDay) : null;
   const noStud = stud ? studProblem(record, when) : null;
   const allKin = others.length > 0 && others.every((animal) => closeKin(record, animal));
   return (
     <section className="sa-animal-part">
       <h4>Have a {words.young}</h4>
-      {alone ? <p>{alone}</p> : others.length === 0 ? <p>It takes two. Bring home another {words.one}{stud && !noStud ? `, or send for a ${SIRE_WORDS[record.stock]}` : ""}.</p> : (
+      {alone ? <p>{onTheWay(record) ?? alone}</p> : others.length === 0 ? <p>It takes two. Bring home another {words.one}{stud && !noStud ? `, or send for a ${SIRE_WORDS[record.stock]}` : ""}.</p> : (
         <>
           {allKin && <p>Everyone here is family to {nameOf(record.unitId)}. A new line needs an unrelated {words.one}.</p>}
           <ul className="sa-animal-matches">
             {others.map((animal) => {
-              const problem = matchProblem(record, animal, when);
+              const refused = matchProblem(record, animal, when);
+              const problem = refused && !closeKin(record, animal) ? onTheWay(animal) ?? refused : refused;
               return (
                 <li key={animal.unitId}>
-                  <button type="button" aria-pressed={chosen === animal.unitId} disabled={problem !== null} onClick={() => setChosen(animal.unitId)}>
+                  <button type="button" aria-pressed={partner?.unitId === animal.unitId} disabled={problem !== null} onClick={() => setChosen(animal.unitId)}>
                     <strong>{nameOf(animal.unitId)}</strong>
                     <span>{problem ?? TRAITS.map((key) => `${TRAIT_WORDS[key].name} ${animal.traits[key]}`).join(" · ")}</span>
                   </button>

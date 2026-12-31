@@ -51,8 +51,22 @@ async function goHunting(context: BrowserContext, page: Page) {
 
 /** Skips the walk along the prints: he is stood within bowshot of a grown animal, then picks it out by hand. */
 async function drawOnAnAnimal(page: Page) {
-  // Teleporting skips the stalk. Let the same minimum time pass as on a real walk.
   await page.waitForTimeout(HUNT_MIN_STALK_MS);
+  // The animal can step away between looking and clicking, so a click that hits only grass is tried again.
+  for (let tries = 1; ; tries += 1) {
+    await pickOutAnAnimal(page);
+    const opened = await page.waitForFunction((key) => {
+      const aim = (window as unknown as Handle).__stackacres.scene.game.scene.getScene(key);
+      return !!aim && aim.scale2 > 0 && aim.clock > 0;
+    }, AIM_KEY, { timeout: tries < 4 ? 4_000 : 10_000 }).then(() => true, (error: unknown) => {
+      if (tries >= 4) throw error;
+      return false;
+    });
+    if (opened) return;
+  }
+}
+
+async function pickOutAnAnimal(page: Page) {
   await page.waitForFunction(() => {
     const world = window as unknown as Handle & { __movedAt?: number };
     const { scene } = world.__stackacres;
@@ -78,16 +92,22 @@ async function drawOnAnAnimal(page: Page) {
     }
     return false;
   }, null, { timeout: 20_000, polling: 100 });
-  const at = await page.evaluate(() => {
+  const find = () => page.evaluate(() => {
     const { scene } = (window as unknown as Handle).__stackacres;
-    const animal = scene.hunt!.inSight(scene.pos)!;
-    return scene.clientPointFor(animal.x, animal.y - 12);
+    const animal = scene.hunt?.inSight(scene.pos);
+    return animal ? scene.clientPointFor(animal.x, animal.y - 12) : null;
   });
+  // The camera is still catching up with him, so wait until the animal holds still on screen.
+  let at = await find();
+  for (let looks = 0; looks < 30; looks += 1) {
+    await page.waitForTimeout(80);
+    const next = await find();
+    const still = at && next && Math.hypot(next.x - at.x, next.y - at.y) < 2;
+    at = next;
+    if (still) break;
+  }
+  if (!at) return;
   await page.mouse.click(at.x, at.y);
-  await page.waitForFunction((key) => {
-    const aim = (window as unknown as Handle).__stackacres.scene.game.scene.getScene(key);
-    return !!aim && aim.scale2 > 0 && aim.clock > 0;
-  }, AIM_KEY, { timeout: 10_000 });
 }
 
 /** Holds `take-shot` until `answer()`, then replies with the fixture. */
@@ -266,6 +286,29 @@ test.describe("a shot the farm did not take in first time", () => {
     await page.waitForTimeout(12_000);
     expect(sent).toHaveLength(2);
     await expect(review).toHaveCount(1);
+  });
+
+  test("another hunt waits until the last shot is settled, then can start", async ({ context, page }) => {
+    await goHunting(context, page);
+    await drawOnAnAnimal(page);
+    const replies: ("harvest" | "throttled")[] = ["throttled"];
+    const sent = await answerInTurn(context, page, replies);
+    await fireOnce(page);
+    const review = page.getByRole("dialog", { name: "How the hunt went" });
+    await expect(review.getByRole("status")).toContainText("Your shot is kept", UNCOVERED);
+    await review.getByRole("button", { name: "Done" }).click();
+
+    await page.getByRole("button", { name: "Hunt", exact: true }).click();
+    // Nothing is on its way at this moment: the shot is waiting for its next turn.
+    await expect(page.getByRole("button", { name: "Saving the last shot…" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: /Track game/ })).toHaveCount(0);
+
+    replies.push("harvest");
+    replies.shift();
+    await expect(page.getByRole("button", { name: /Track game/ })).toBeEnabled({ timeout: 45_000 });
+    const asked = sent.length;
+    await page.waitForTimeout(3_000);
+    expect(sent).toHaveLength(asked);
   });
 
   test("a shot fired offline is not reported as lost, and goes out on reconnecting", async ({ context, page }) => {

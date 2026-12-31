@@ -54,6 +54,8 @@ interface HuntGameProps {
 
 interface HuntGame {
   readonly active: boolean;
+  /** A shot is still being sent. A new hunt now would end the one it belongs to. */
+  readonly settling: boolean;
   /** The server found a trail: play it. */
   readonly begin: (started: HuntStarted) => void;
   /** The server settled the shots. */
@@ -79,6 +81,8 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save, or
     return notes.current;
   };
   const pending = useRef<{ id: string; weapon: HuntingWeapon; save: string } | null>(null);
+  /** The hunt whose shot is still being sent. */
+  const [sending, setSending] = useState<string | null>(null);
   /** The shot whose review is up, or about to be. */
   const reviewing = useRef<string | null>(null);
   const sceneOpen = useRef(false);
@@ -167,6 +171,8 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save, or
         if (attemptId !== null) {
           pending.current = { id: attemptId, weapon: hunt.weapon, save: save.current };
           reviewing.current = attemptId;
+          setSending(attemptId);
+          const doneSending = () => setSending((id) => (id === attemptId ? null : id));
           const shot: Action = { action: "take-shot", attemptId, ...pick, arrows };
           const hit = result.zone !== "miss" && !result.foul;
           const settled = () => pending.current?.id !== attemptId || pending.current.save !== save.current;
@@ -177,8 +183,9 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save, or
           /** `unsure`: an earlier try may have been saved, so a refusal now is no proof of a loss. */
           const settleShot = async (tries: number, unsure: boolean): Promise<void> => {
             const answer = await send.current(shot);
-            if (settled()) return;
+            if (settled()) return doneSending();
             if (answer.ok) {
+              doneSending();
               // Saved, but what came of it was lost on the way.
               pending.current = null;
               const haul = hit ? "Saved. Look in your pack for what came home." : "Saved.";
@@ -189,9 +196,14 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save, or
             // Only a refusal that came with the farm is the farm's own no. Offline, throttled or cut off is not.
             if (!answer.unsaid && tries < RESEND_WAITS_MS.length) {
               report({ unsaved: SHOT_KEPT }, null);
-              afterWait(RESEND_WAITS_MS[tries], () => { if (!settled()) void settleShot(tries + 1, maybeSaved); });
+              afterWait(RESEND_WAITS_MS[tries], () => {
+                if (settled()) doneSending();
+                else void settleShot(tries + 1, maybeSaved);
+              });
               return;
             }
+            // Out of tries or refused. Never keep the woods shut for good over an answer that may not come.
+            doneSending();
             // The farm still holds an unanswered one for its own next resend.
             if (!answer.unanswered) pending.current = null;
             const unsaved = answer.unanswered
@@ -237,12 +249,14 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save, or
 
   return {
     active: stage !== "none" || !!journal || !!verdict || !!escape,
+    settling: sending !== null,
     openJournal: () => { journalSound(); setJournal(records().book); },
     begin: (started) => play(started),
     settle: (attemptId, shot) => {
       const trail = pending.current;
       if (!trail || trail.id !== attemptId || trail.save !== save.current) return;
       pending.current = null;
+      setSending((id) => (id === attemptId ? null : id));
       const page = records();
       const updated = recordHunt(page.book, shot, trail.weapon);
       let record = null;

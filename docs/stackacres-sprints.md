@@ -399,3 +399,7 @@ review covers only the heads it lists.
 
 Three fixes to `main` came out of it, each with a test: stopped music no longer starts when its download finishes,
 deleting a farm clears its browser storage, and a fish landed before a failed read can't be landed again.
+
+## Bakery dough corrections · claude/dec31-3
+
+A dough stroke that works no mark now names the next one and what to do. A hit at a ring's edge no longer rounds outside it and costs score (about 1 dragged bread in 6 in a simulation). A held key works one mark, and "Work next mark" stays in place when the marks run out, so an extra tap cannot finish the dough. Server scoring unchanged. Checked in Chromium touch emulation at 844 × 390 and 568 × 320; not on a physical phone.

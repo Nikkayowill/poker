@@ -13,13 +13,26 @@ export function BakeryDough({ dish, onDone }: { dish: DishId; onDone: (points: D
   const held = useRef(false);
   const last = useRef<DoughPoint | null>(null);
   const recorded = useRef<DoughPoint[]>([]);
+  // What the stroke in hand has done, so a stroke that works nothing can say why when it lifts.
+  const stroke = useRef({ from: 0, nearest: Infinity, later: -1 });
+  const [correction, setCorrection] = useState<string>();
   const complete = points.length === work.points.length;
   function visit(point: DoughPoint) {
     const target = work.points[recorded.current.length];
-    if (!target || Math.hypot(point.x - target.x, point.y - target.y) > DOUGH_RADIUS) return;
-    const next = [...recorded.current, { x: Math.round(point.x), y: Math.round(point.y) }];
+    if (!target) return;
+    const dx = point.x - target.x, dy = point.y - target.y;
+    const distance = Math.hypot(dx, dy);
+    stroke.current.nearest = Math.min(stroke.current.nearest, distance);
+    if (distance > DOUGH_RADIUS) {
+      const later = work.points.findIndex((mark, i) => i > recorded.current.length && Math.hypot(point.x - mark.x, point.y - mark.y) <= DOUGH_RADIUS);
+      if (later >= 0) stroke.current.later = later;
+      return;
+    }
+    // Whole numbers rounded toward the mark: rounding to nearest could push an edge hit outside and lose score.
+    const next = [...recorded.current, { x: target.x + Math.trunc(dx), y: target.y + Math.trunc(dy) }];
     recorded.current = next;
     setPoints(next);
+    setCorrection(undefined);
     kitchenPrepSound(true, true);
   }
   function move(point: DoughPoint) {
@@ -29,13 +42,25 @@ export function BakeryDough({ dish, onDone }: { dish: DishId; onDone: (points: D
     for (let n = 1; n <= samples; n++) visit({ x: from.x + (point.x - from.x) * n / samples, y: from.y + (point.y - from.y) * n / samples });
     last.current = point;
   }
+  function lift() {
+    if (!held.current) return;
+    held.current = false;
+    last.current = null;
+    const { from, nearest, later } = stroke.current;
+    const mark = recorded.current.length + 1;
+    if (recorded.current.length !== from || mark > work.points.length) return;
+    const how = dish === "bread" || dish === "cake" ? `Drag through ring ${mark}.` : `Press inside ring ${mark}.`;
+    setCorrection(later >= 0 ? `Mark ${mark} comes before ${later + 1}. ${how}`
+      : nearest <= DOUGH_RADIUS * 2 ? `Just off mark ${mark}. Aim for its middle.`
+      : `Missed. ${how}`);
+  }
   const location = (event: React.PointerEvent<SVGSVGElement>): DoughPoint | null => {
     const matrix = event.currentTarget.getScreenCTM();
     return matrix ? new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse()) : null;
   };
   return <div className={styles.doughStation}>
     <div className={styles.doughHeading}><strong>{work.verb}</strong><span>{points.length}/{work.points.length}</span></div>
-    <p>{complete ? "Ready for the oven. Your dough work stays with this batch." : work.hint}</p>
+    <p role="status">{complete ? "Ready for the oven. Your dough work stays with this batch." : correction ?? work.hint}</p>
     <svg viewBox="0 0 300 180" className={styles.doughBoard} role="img" aria-label={`${work.verb}: ${points.length} of ${work.points.length} marks worked`}
       onPointerDown={event => {
         if (!event.isPrimary || event.button !== 0) return;
@@ -43,11 +68,12 @@ export function BakeryDough({ dish, onDone }: { dish: DishId; onDone: (points: D
         event.currentTarget.setPointerCapture(event.pointerId);
         held.current = true;
         last.current = null;
+        stroke.current = { from: recorded.current.length, nearest: Infinity, later: -1 };
         const point = location(event);
         if (point) move(point);
       }}
       onPointerMove={event => { if (held.current) { const point = location(event); if (point) move(point); } }}
-      onPointerUp={() => { held.current = false; last.current = null; }}
+      onPointerUp={lift}
       onPointerCancel={() => { held.current = false; last.current = null; }}>
       <rect x="2" y="2" width="296" height="176" rx="18" fill="#c88b57" stroke="#75452e" strokeWidth="3"/>
       {[28, 68, 108, 148].map(y => <path key={y} d={`M8 ${y} Q140 ${y - 9} 292 ${y}`} fill="none" stroke="#eab984" opacity=".65"/>)}
@@ -76,7 +102,9 @@ export function BakeryDough({ dish, onDone }: { dish: DishId; onDone: (points: D
         </g>)}
     </svg>
     <div className={styles.doughActions}>
-      {!complete && <button onClick={() => visit(work.points[recorded.current.length])}>Work next mark</button>}
+      {/* Stays put when the marks run out, so one tap too many cannot land on "Dough ready". */}
+      <button aria-disabled={complete} onClick={() => visit(work.points[recorded.current.length])}
+        onKeyDown={event => { if (event.repeat) event.preventDefault(); }}>{complete ? "All marks worked" : "Work next mark"}</button>
       <button className={styles.action} disabled={!points.length} onClick={() => onDone(points)}>{complete ? "Dough ready · finish mixing" : "Use this dough"}</button>
     </div>
   </div>;

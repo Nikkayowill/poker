@@ -399,3 +399,5 @@ review covers only the heads it lists.
 
 Three fixes to `main` came out of it, each with a test: stopped music no longer starts when its download finishes,
 deleting a farm clears its browser storage, and a fish landed before a failed read can't be landed again.
+
+**31 December, a slow hunt answer (`claude/dec31-5`).** Closing the shot review, or tapping Retry free, while it said Saving… lost the farm’s answer. It now arrives as one notice after the hunting screens close, and the gold chime waits for a confirmed harvest. Browser tested at 844 × 390 and 568 × 320 with a fixture answer. Not tried on a real phone.

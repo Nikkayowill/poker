@@ -16,7 +16,7 @@ import {
 import { repairGives } from "@/lib/stackacres/revival-gives";
 import type { FarmActionResult } from "./farm-action-result";
 import { contain } from "./sheet-scrim";
-import { ActionNote, type ActionNoteText } from "./action-note";
+import { HeaderActionNote, type ActionNoteText } from "./action-note";
 import { SWIPE_FROM_GOLD } from "./shop-parts";
 import { SwipeToPay } from "./swipe-to-pay";
 
@@ -88,6 +88,7 @@ export function RevivalSheet({ institution, stages, community, held, gold, busy,
             </p>
             <h2 id="sa-revival-title">{label}</h2>
           </div>
+          <HeaderActionNote note={note} />
           <button ref={closeButtonRef} type="button" className="sa-sheet-close" onClick={contain(closeAll)}>
             Done
           </button>
@@ -105,7 +106,6 @@ export function RevivalSheet({ institution, stages, community, held, gold, busy,
         {institution === "shelter" && done > 0 && (
           <p className="sa-sheet-note">Tap a city home to buy it as affordable housing.</p>
         )}
-        <ActionNote note={note} />
 
         {next && gate ? (
           <>

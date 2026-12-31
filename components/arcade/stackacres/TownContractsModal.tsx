@@ -45,7 +45,7 @@ import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
 import { SheetScrim, contain } from "./sheet-scrim";
 import type { FarmActionResult } from "./farm-action-result";
-import { ActionNote } from "./action-note";
+import { HeaderActionNote } from "./action-note";
 
 interface ContractRequirement {
   readonly item: MachineItemId;
@@ -336,6 +336,7 @@ export function TownContractsModal({
             </p>
             <h2 id="sa-contracts-title">Supply Board</h2>
           </div>
+          <HeaderActionNote note={note?.tone === "paid" ? null : note} />
           <button
             ref={closeButtonRef}
             type="button"
@@ -356,9 +357,7 @@ export function TownContractsModal({
 
         {note?.tone === "paid" ? (
           <SupplyReceipt delivery={note.delivery} reward={note.reward} community={community} revival={revival} />
-        ) : note ? (
-          <ActionNote note={note} />
-        ) : !contract && !settling && community.lastDelivery ? (
+        ) : !note && !contract && !settling && community.lastDelivery ? (
           <SupplyReceipt delivery={community.lastDelivery} community={community} revival={revival} />
         ) : null}
 

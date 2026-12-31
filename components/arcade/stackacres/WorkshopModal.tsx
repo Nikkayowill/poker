@@ -37,7 +37,7 @@ import {
 import type { MachineView } from "@/lib/stackacres/optimistic-actions";
 import { seedsOpenedLine } from "@/lib/stackacres/seed-unlocks";
 import { recipeWorthLine } from "@/lib/stackacres/recipe-uses";
-import { RECIPE_CATALOGUE, RECIPE_VERB, batchesAvailable, isInstantRecipe, recipesForMachine, type RecipeId } from "@/lib/stackacres/recipes";
+import { RECIPE_CATALOGUE, RECIPE_VERB, batchesAvailable, isInstantRecipe, maxBatchesFor, recipesForMachine, type RecipeId } from "@/lib/stackacres/recipes";
 import { barnComfort } from "@/lib/stackacres/barn";
 import { FEED_SILO_DAILY_FEEDS, siloOutlook } from "@/lib/stackacres/feed-silo";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
@@ -51,7 +51,7 @@ import type { PainterName } from "./stackacres-art";
 import { SheetScrim, contain, formatCountdown } from "./sheet-scrim";
 import { type WorkshopActionResult } from "./workshop-action-result";
 import { useServerNow } from "./use-server-now";
-import { ActionNote, type ActionNoteText } from "./action-note";
+import { HeaderActionNote, type ActionNoteText } from "./action-note";
 import { PayKey } from "./shop-parts";
 
 export interface WorkSummary {
@@ -152,6 +152,7 @@ function AxeCard({
             onClick={contain(() => onUpgrade("gold"))}
           >
             {!canBuy && <Lock size={14} aria-hidden="true" />} Buy · {def.gold?.toLocaleString()} Gold
+            {!canBuy && ` (have ${gold.toLocaleString()})`}
           </button>
         </>
       ) : (
@@ -223,6 +224,7 @@ const MACHINE_JOB: Partial<Record<MachineKind, string>> = {
 
 const ITEM_SOURCE: Partial<Record<MachineItemId, string>> = {
   wheat: "your beds (Cora sells Wheat seed in town)",
+  corn: "your beds (Cora sells Corn seed in town)",
   flour: `the ${MACHINE_CATALOGUE.mill.label}`,
   milk: "your cows",
   eggs: "your hens",
@@ -237,19 +239,20 @@ function shortfalls(recipe: RecipeId, inventory: StackAcresInventory) {
     .filter((entry) => entry.short > 0);
 }
 
-function RecipeLine({ recipe, inventory }: { recipe: RecipeId; inventory: StackAcresInventory }) {
+/** With no inventory it only says what the recipe does: a machine that is not built is short of nothing but its price. */
+function RecipeLine({ recipe, inventory }: { recipe: RecipeId; inventory?: StackAcresInventory }) {
   const def = RECIPE_CATALOGUE[recipe];
   const pace = isInstantRecipe(recipe) ? "instant" : `takes ${Math.round(def.processingMs / 1000)}s`;
   return (
     <p className="sa-workshop-recipe">
       <span className="sa-workshop-recipe-in">
         {def.inputs.map((input, index) => {
-          const have = inventoryQuantity(inventory, input.item);
+          const have = inventory ? inventoryQuantity(inventory, input.item) : null;
           return (
-            <span key={input.item} className={clsx("sa-workshop-recipe-item", { "is-short": have < input.quantity })}>
+            <span key={input.item} className={clsx("sa-workshop-recipe-item", { "is-short": have !== null && have < input.quantity })}>
               {index > 0 && " + "}
               {machineItemLabel(input.item, input.quantity)}
-              <em> (have {have})</em>
+              {have !== null && <em> (have {have.toLocaleString()})</em>}
             </span>
           );
         })}
@@ -296,7 +299,8 @@ export function WorkshopModal({
   onRaiseGreenhouse,
   onClose,
 }: WorkshopModalProps) {
-  const now = useServerNow(machines.some((machine) => machine.status === "working"));
+  // Always ticking: a clock left at the moment the sheet opened makes the next batch's first countdown too long.
+  const now = useServerNow();
   const [note, setNote] = useState<ActionNoteText | null>(null);
   const [showMoreMachines, setShowMoreMachines] = useState(false);
   const workshopKinds = MACHINE_KINDS.filter(
@@ -392,6 +396,7 @@ export function WorkshopModal({
             </p>
             <h2 id="sa-workshop-title">The Workshop</h2>
           </div>
+          <HeaderActionNote note={note} />
           <button ref={closeButtonRef} type="button" className="sa-sheet-close" onClick={contain(closeAll)}>
             Done
           </button>
@@ -401,8 +406,6 @@ export function WorkshopModal({
           Turn what your farm grows into other goods. Everything here sells in town, to the person who
           buys it.
         </p>
-
-        <ActionNote note={note} />
 
         <div className="sa-workshop-body">
           <div className="sa-workshop-col">
@@ -461,7 +464,7 @@ export function WorkshopModal({
                       <h3>{def.label}</h3>
                       {job && <p className="sa-workshop-job">{job}</p>}
                       {kind !== "feed_silo" &&
-                        recipes.map((recipe) => <RecipeLine key={recipe} recipe={recipe} inventory={inventory} />)}
+                        recipes.map((recipe) => <RecipeLine key={recipe} recipe={recipe} />)}
                       {opens && <p className="sa-stock-wanted">{opens}</p>}
                       <BuildCostLines cost={cost} />
                       {short && <p className="sa-build-short">{short}</p>}
@@ -515,13 +518,18 @@ export function WorkshopModal({
                     {done && machine.recipeId && (
                       <p className="sa-stock-yield">
                         {machineItemLabel(RECIPE_CATALOGUE[machine.recipeId].output.item, machine.unitsProcessing)}
-                        <span> ready</span>
+                        <span>{"\u00a0ready"}</span>
                       </p>
                     )}
                     {running && machine.readyAt && (
                       <>
                         <p className="sa-stock-yield">
-                          <span>Running · </span>
+                          <span>
+                            {machine.recipeId
+                              ? `Making ${machineItemLabel(RECIPE_CATALOGUE[machine.recipeId].output.item, machine.unitsProcessing)}`
+                              : "Running"}
+                            {" ·\u00a0"}
+                          </span>
                           {formatCountdown(Date.parse(machine.readyAt) - now)}
                         </p>
                         <span className="sa-contract-bar" aria-hidden="true">
@@ -542,6 +550,9 @@ export function WorkshopModal({
                         const missing = shortfalls(recipe, inventory);
                         const output = RECIPE_CATALOGUE[recipe].output;
                         const batches = Math.max(1, batchesAvailable(recipe, (item) => inventoryQuantity(inventory, item)));
+                        const capped =
+                          batches === maxBatchesFor(recipe) &&
+                          RECIPE_CATALOGUE[recipe].inputs.every((input) => inventoryQuantity(inventory, input.item) >= input.quantity * (batches + 1));
                         const sources = [
                           ...new Set(missing.map((entry) => ITEM_SOURCE[entry.item]).filter((v): v is string => !!v && v !== `the ${def.label}`)),
                         ];
@@ -555,7 +566,7 @@ export function WorkshopModal({
                               onClick={contain(() => void handleProcess(recipe, batches))}
                             >
                               {missing.length === 0
-                                ? `${RECIPE_VERB[recipe]} ${machineItemLabel(output.item, output.quantity * batches)}`
+                                ? `${RECIPE_VERB[recipe]} ${machineItemLabel(output.item, output.quantity * batches)}${capped ? " · most at once" : ""}`
                                 : `Need ${missing
                                     .map((entry) => `${entry.short} more ${machineItemNoun(entry.item, entry.short)}`)
                                     .join(" + ")}`}

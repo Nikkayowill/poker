@@ -237,19 +237,20 @@ function shortfalls(recipe: RecipeId, inventory: StackAcresInventory) {
     .filter((entry) => entry.short > 0);
 }
 
-function RecipeLine({ recipe, inventory }: { recipe: RecipeId; inventory: StackAcresInventory }) {
+/** With no inventory it only says what the recipe does: a machine that is not built is short of nothing but its price. */
+function RecipeLine({ recipe, inventory }: { recipe: RecipeId; inventory?: StackAcresInventory }) {
   const def = RECIPE_CATALOGUE[recipe];
   const pace = isInstantRecipe(recipe) ? "instant" : `takes ${Math.round(def.processingMs / 1000)}s`;
   return (
     <p className="sa-workshop-recipe">
       <span className="sa-workshop-recipe-in">
         {def.inputs.map((input, index) => {
-          const have = inventoryQuantity(inventory, input.item);
+          const have = inventory ? inventoryQuantity(inventory, input.item) : null;
           return (
-            <span key={input.item} className={clsx("sa-workshop-recipe-item", { "is-short": have < input.quantity })}>
+            <span key={input.item} className={clsx("sa-workshop-recipe-item", { "is-short": have !== null && have < input.quantity })}>
               {index > 0 && " + "}
               {machineItemLabel(input.item, input.quantity)}
-              <em> (have {have})</em>
+              {have !== null && <em> (have {have.toLocaleString()})</em>}
             </span>
           );
         })}
@@ -461,7 +462,7 @@ export function WorkshopModal({
                       <h3>{def.label}</h3>
                       {job && <p className="sa-workshop-job">{job}</p>}
                       {kind !== "feed_silo" &&
-                        recipes.map((recipe) => <RecipeLine key={recipe} recipe={recipe} inventory={inventory} />)}
+                        recipes.map((recipe) => <RecipeLine key={recipe} recipe={recipe} />)}
                       {opens && <p className="sa-stock-wanted">{opens}</p>}
                       <BuildCostLines cost={cost} />
                       {short && <p className="sa-build-short">{short}</p>}
@@ -521,7 +522,12 @@ export function WorkshopModal({
                     {running && machine.readyAt && (
                       <>
                         <p className="sa-stock-yield">
-                          <span>Running · </span>
+                          <span>
+                            {machine.recipeId
+                              ? `Making ${machineItemLabel(RECIPE_CATALOGUE[machine.recipeId].output.item, machine.unitsProcessing)}`
+                              : "Running"}
+                            {" · "}
+                          </span>
                           {formatCountdown(Date.parse(machine.readyAt) - now)}
                         </p>
                         <span className="sa-contract-bar" aria-hidden="true">

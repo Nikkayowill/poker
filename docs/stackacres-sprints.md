@@ -399,3 +399,7 @@ review covers only the heads it lists.
 
 Three fixes to `main` came out of it, each with a test: stopped music no longer starts when its download finishes,
 deleting a farm clears its browser storage, and a fish landed before a failed read can't be landed again.
+
+## Workshop: what is in the way · `claude/dec31-7`
+
+A machine that is not built no longer counts your ingredients, so only its build price reads as short. A busy Feed Grinder names what it is making, and large ingredient counts have separators. No rule or price changed. Checked in a phone-size browser at 844×390 and 568×320; not on a real phone.

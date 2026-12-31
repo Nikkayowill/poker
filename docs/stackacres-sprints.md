@@ -399,3 +399,11 @@ review covers only the heads it lists.
 
 Three fixes to `main` came out of it, each with a test: stopped music no longer starts when its download finishes,
 deleting a farm clears its browser storage, and a fish landed before a failed read can't be landed again.
+
+## Wardrobe try-on after a refused save · `claude/dec31-8`
+
+When another farm or screen saves first, the Looking-Glass now drops the unsaved try-on and shows the confirmed clothes,
+as its message already said it did. Before, the old try-on stayed picked and a second tap saved it over the newer look.
+Closing with Escape or touch keeps nothing. Regression: `tests/e2e/stackacres-wardrobe-dec31-claude-8.spec.ts`.
+
+- [ ] At 568×320 the footer hint draws over the preview's turn arrows. Needs a change in `52-stackacres.css`.

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight, Lock, Shirt, X } from "lucide-react";
-import { isWearable, itemsFor, sameLook, wardrobeItem, withColour, withItem } from "@/lib/stackacres/wardrobe/look";
+import { isWearable, itemsFor, lookKey, sameLook, wardrobeItem, withColour, withItem } from "@/lib/stackacres/wardrobe/look";
 import { EARNED_PIECES } from "@/lib/stackacres/wardrobe/earned";
 import { INSTITUTION_LABELS } from "@/lib/stackacres/institutions";
 import {
@@ -105,6 +105,15 @@ export function WardrobeSheet({
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState<string | null>(null);
+
+  // A save another farm or screen got to first brings back a newer confirmed look, so the try-on starts again from it.
+  const confirmed = lookKey(state.look);
+  const [seen, setSeen] = useState(confirmed);
+  if (seen !== confirmed) {
+    setSeen(confirmed);
+    setLook(state.look);
+    setArmed(null);
+  }
 
   useEscape(onClose, !first);
 

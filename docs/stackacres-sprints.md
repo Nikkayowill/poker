@@ -403,3 +403,7 @@ review covers only the heads it lists.
 
 Three fixes to `main` came out of it, each with a test: stopped music no longer starts when its download finishes,
 deleting a farm clears its browser storage, and a fish landed before a failed read can't be landed again.
+
+## Market desk when the till is full · `claude/dec31-6`
+
+The Till tab's advice had no shut state: with a full till it still said to hire or stock, or that every shopper was served. It now says the shop is shut and to empty the till, or to order first when the produce islands are bare, because orders are paid from the till. The Stock tab says when the shop is shut, tells farm goods from the backroom, and shows the cost beside the till when an order is too dear. No rule, price or order change.

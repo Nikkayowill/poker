@@ -255,6 +255,7 @@ No points, prices or rewards changed.
 - They remember your first gift and the last one they loved. All eighteen each have a four-scene story.
 - The whole town gathers in the square on the last day of each season. A new gathering is one entry in `lib/stackacres/gatherings.ts` and a line per person.
 - The farm menu has a People page. People ask after the farm's animals by name. Umar reads the town's book.
+- **First contact on the People page · `codex/dec31-people`**. Show story progress only when a chapter is waiting or has been heard. Skip the story hint on saves without story records. Neighbour cards count days spent talking, since several conversations can happen on the same day. Unit tests cover gifts and story states. Long names wrap beside the friendship level, checked along with keyboard focus in Chromium at 568 × 320.
 - A friend from town walks out to the farm gate on some days. Marlowe and the Market's speaker greet the owner as the owner.
 - **Needs a migration**, `*_stackacres_townspeople_remember.sql`. It only adds columns, and code and database work in either order: without it nobody has a story or remembers a gift.
 - People squeezed together no longer spin on the spot. The crowd test watches for it.

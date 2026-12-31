@@ -5,7 +5,7 @@ import "server-only";
  */
 
 import { farmMemory } from "../stackacres-memory";
-import { freshFriendship, giftPreference, type NpcId, type StoredFriendship, type StoredGift } from "@/lib/stackacres/friendship";
+import { freshFriendship, friendshipDayUsed, giftPreference, type NpcId, type StoredFriendship, type StoredGift } from "@/lib/stackacres/friendship";
 import { adminClient } from "../supabase-admin";
 import type { MachineItemId } from "@/lib/stackacres/machine-items";
 import { memoryInventory } from "./inventory";
@@ -71,7 +71,7 @@ export async function hearStackAcresStory(profileId: string, npc: NpcId, chapter
   if (!supabase) {
     const key = `${profileId}:${npc}`;
     const stored = memoryFriendship.get(key);
-    if (!stored || stored.points < needed || stored.storyChapter !== chapter - 1 || stored.storyDay === today) return false;
+    if (!stored || stored.points < needed || stored.storyChapter !== chapter - 1 || friendshipDayUsed(stored.storyDay, today)) return false;
     memoryFriendship.set(key, { ...stored, storyChapter: chapter, storyDay: today });
     return true;
   }
@@ -107,7 +107,7 @@ export async function giveStackAcresGift(
   if (!supabase) {
     const key = `${profileId}:${npc}`;
     const stored = memoryFriendship.get(key) ?? FRESH_FRIENDSHIP;
-    if (stored.lastGiftedDay === today) {
+    if (friendshipDayUsed(stored.lastGiftedDay, today)) {
       return { points: stored.points, outcome: "already-gifted-today", grantedRung: null };
     }
     const invKey = `${profileId}:${item}`;
@@ -131,7 +131,8 @@ export async function giveStackAcresGift(
       points: newPoints,
       lastGiftedDay: today,
       claimedRungs,
-      firstGift: stored.points === 0 ? given : stored.firstGift,
+      // Older saves could earn points just by saying hello.
+      firstGift: stored.lastGiftedDay === null && stored.firstGift === null ? given : stored.firstGift,
       lovedGift: giftPreference(npc, item) === "loved" ? given : stored.lovedGift,
     });
     return { points: newPoints, outcome: "gifted", grantedRung };

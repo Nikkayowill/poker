@@ -75,9 +75,21 @@ export function readBindings(): KeyBindings {
   try { return parseBindings(localStorage.getItem(BINDINGS_STORAGE_KEY)); }
   catch { return { ...DEFAULT_BINDINGS }; }
 }
-export function assignKey(bindings: KeyBindings, action: ControlAction, code: string): { bindings: KeyBindings; swapped: ControlAction | null } {
+export function assignKey(bindings: KeyBindings, action: ControlAction, code: string): {
+  bindings: KeyBindings; swapped: ControlAction | null; conflict?: ControlAction;
+} {
   const swapped = ACTIONS.find((other) => other !== action && bindings[other] === code) ?? null;
-  return { bindings: { ...bindings, [action]: code, ...(swapped ? { [swapped]: bindings[action] } : {}) }, swapped };
+  const next = { ...bindings, [action]: code };
+  if (swapped) {
+    let replacement = bindings[action];
+    // An unbound shortcut has nothing to trade. Movement and Use must always keep a key.
+    if (!replacement && CORE.includes(swapped)) {
+      replacement = DEFAULT_BINDINGS[swapped];
+      if (Object.values(bindings).includes(replacement)) return { bindings, swapped: null, conflict: swapped };
+    }
+    next[swapped] = replacement;
+  }
+  return { bindings: next, swapped };
 }
 export function actionForKey(code: string, bindings: KeyBindings): ControlAction | undefined {
   // An action with no key is saved as "", which must not match a key press that carries no code.

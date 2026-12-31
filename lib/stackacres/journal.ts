@@ -268,7 +268,7 @@ function journalChapters(input: JournalInput): JournalChapter[] {
       opens: seedsOpenedLine(kind, input.built),
     }));
     const done = isChapterDone(chapter, input.built, input.made);
-    const goal = !done && chapter.makes && steps.every((step) => step.built) ? chapterGoalCue(chapter.makes, input.inventory, input.machines) : null;
+    const goal = !done && chapter.makes && steps.every((step) => step.built) ? chapterGoalCue(chapter.makes, input.inventory, input.machines, input) : null;
     const current = !done && !currentFound;
     if (current) currentFound = true;
     return { number: chapter.number, title: chapter.title, blurb: chapter.blurb, done, current, steps, goal };

@@ -10,6 +10,13 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Overnight regression follow-up · `codex/acres-wrap-polish`
+
+- Preserve core key bindings when moving a key to an empty shortcut. Enter and Space still activate a focused control, and resizing preserves the requested zoom step.
+- Resume ambience with fresh cue timing after unmuting. Keep the current seasonal audio and lighting renderer. Check that the map generator omits glows from absent lamps and from the animated mill facade.
+- Point the chapter journal at ripe wheat, seed on hand, or the market. Keep the current first-days and animal guidance.
+- Exercise the first loaf across farm visits. Performance samples record the weather in each area and reject a walking sample with no movement.
+
 ## Town Square interiors · `codex/premium-rooms`
 
 - Nine interiors refreshed. The restaurant and bakery share an area ID but have separate floors, counters and furniture. The inn opens the Lantern Lounge. The gym, grocery, post office, grain elevator, general store and sale barn complete the set. Existing saves keep their fixture locations.

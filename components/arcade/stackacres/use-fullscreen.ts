@@ -112,11 +112,14 @@ export function useFullscreenKey(): void {
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
       if (event.repeat || event.defaultPrevented || event.isComposing) return;
-      if ((event.target as Element | null)?.closest?.(TYPED_IN)) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest(TYPED_IN)) return;
+      if ((event.key === "Enter" || event.key === " ") && target?.closest('button, a, [role="button"]')) return;
       // At the stove F turns the pan, whether or not the stage still has the focus.
       if (event.code === "KeyF" && document.querySelector(".sa-kitchen-heat-stage")) return;
       const bindings = readBindings();
       if (isShortcut(event, bindings) || actionForKey(event.code, bindings) !== "fullscreen") return;
+      if (!isOn() && !offered()) return;
       event.preventDefault();
       toggleFullscreen();
     };

@@ -12,7 +12,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Night light past the map edge · `claude/dec31-10`
 
-- Zoomed out in the thicket, roadside or Far Field, the forest around the map stayed daylight-bright at night. The outdoor tint now reaches as far as that forest does; rooms are unchanged. Unit tested, and looked at at 844×390 and 568×320. Still open: the rain cloud in `rain-layer.ts` stops 160 px past the map too, which leaves a faint edge on wet days.
+- Zoomed out in the thicket, roadside or Far Field, the forest around the map stayed daylight-bright at night. The outdoor tint now reaches as far as that forest does; rooms are unchanged. A treetop’s sunlight now jumps with its tree under the axe, where it used to stay behind. Unit tested, and looked at at 844×390 and 568×320. Still open: the rain cloud in `rain-layer.ts` stops 160 px past the map too, which leaves a faint edge on wet days.
 
 ## Home cooking and playtest follow-up · `codex/acres-finish`
 

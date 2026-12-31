@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
@@ -14,6 +15,25 @@ import { rayPortrait } from "@/lib/stackacres/ray-portrait";
 
 export function StackAcresRayLetter({ onClose }: { onClose: () => void }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
+  const body = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  // The jobs are at the foot of the letter, below the fold on a phone, so the button turns the page until they show.
+  useEffect(() => {
+    const box = body.current;
+    if (!box) return;
+    const look = () => setMore(box.scrollTop + box.clientHeight < box.scrollHeight - 12);
+    const watcher = new ResizeObserver(look);
+    watcher.observe(box);
+    box.addEventListener("scroll", look, { passive: true });
+    return () => {
+      watcher.disconnect();
+      box.removeEventListener("scroll", look);
+    };
+  }, []);
+  const readOn = () => {
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    body.current?.scrollBy({ top: body.current.clientHeight * 0.85, behavior: calm ? "auto" : "smooth" });
+  };
   return (
     <div className="sa-letter-backdrop" role="presentation" onMouseDown={onBackdropMouseDown}>
       <section className="sa-letter" role="dialog" aria-modal="true" aria-labelledby="sa-letter-title" data-testid="ray-letter">
@@ -25,14 +45,14 @@ export function StackAcresRayLetter({ onClose }: { onClose: () => void }) {
             <p>Left on the step by the front door</p>
           </div>
         </header>
-        <div className="sa-letter-body">
+        <div ref={body} className="sa-letter-body">
           {RAY_LETTER.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}
           <p className="sa-letter-sign">Ray</p>
         </div>
-        <button ref={closeButtonRef} type="button" className="sa-letter-close" onClick={onClose}>
-          Put it away
+        <button ref={closeButtonRef} type="button" className="sa-letter-close" onClick={more ? readOn : onClose}>
+          {more ? "Read on" : "Put it away"}
         </button>
       </section>
     </div>

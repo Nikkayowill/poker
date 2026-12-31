@@ -1,12 +1,13 @@
 import { STACKACRES_HOUR_MS } from "./clock";
 import { z } from "zod";
+import { dailyFishingSchema, mergeDaily } from "./daily-fishing";
 import { FISH, FISH_DEPTH, FISHING_DEPTHS, FISHING_WATERS, FISH_SPECIES, fishInWater, fishSizeShare, type Bite, type FishingDepth, type FishingWater } from "./fishing";
 import type { FishLog } from "./fish-log";
 import { WATER_TOOLS, type FishingGear } from "./toolbelt";
 import { calendar } from "./regional";
 
 export const BANKS = {
-  dock: "Homestead dock", shore: "Lake shore", east: "East pier", west: "West pier",
+  dock: "Homestead dock", shore: "Shore", east: "East pier", west: "West pier",
 } as const;
 export type FishingBank = keyof typeof BANKS;
 
@@ -120,6 +121,7 @@ const bookSchema = z.object({
   memories: z.partialRecord(z.enum(FISH_SPECIES), memory),
   pinned: z.enum(FISH_SPECIES).nullable(),
   releases: z.partialRecord(z.enum(FISHING_WATERS), tagRecord),
+  daily: dailyFishingSchema.optional().catch(undefined),
   derby: derby.nullable(),
   derbyBest: count,
   chowders: count,
@@ -188,6 +190,7 @@ export function mergeBooks(mine: FishingBook, theirs: FishingBook): FishingBook 
     memories,
     pinned: mine.pinned ?? theirs.pinned,
     releases,
+    daily: mergeDaily(mine.daily, theirs.daily),
     derby: mine.derby,
     derbyBest: Math.max(mine.derbyBest, theirs.derbyBest),
     chowders: Math.max(mine.chowders, theirs.chowders),

@@ -42,6 +42,17 @@ it("keeps flower beds, the sale barn, cliffs and water solid and connects the pa
   }
 });
 
+it("keeps Country Road open between the farm and town with only the Supply Board on the verge", () => {
+  const road = load("roadside");
+  const { grid } = areaMapOf(road);
+  expect(road.exits.map(exit => exit.to).sort()).toEqual(["city", "homestead"]);
+  expect(road.props.filter(prop => prop.tag).map(prop => prop.tag)).toEqual(["signpost"]);
+  for (const exit of road.exits) {
+    const gate = { x: exit.x + exit.w / 2, y: exit.y + exit.h / 2 };
+    expect(findPath(grid, road.spawn, gate).at(-1)).toEqual(gate);
+  }
+});
+
 it("keeps a route from the workshop door to the main work mat and back out", () => {
   const shop = load("workshop");
   const { grid } = areaMapOf(shop);

@@ -67,7 +67,8 @@ import {
 } from "./core";
 import { clearedObstacleIds } from "./gathering";
 import { payForChange } from "./payments";
-import { FENCE_IN_THE_WAY, GREENHOUSE_IN_THE_WAY, requireOwnedGround } from "./placement";
+import { animalSquares, animalStandsOn, FENCE_IN_THE_WAY, GREENHOUSE_IN_THE_WAY, requireOwnedGround } from "./placement";
+import { ANIMAL_IN_THE_WAY } from "@/lib/stackacres/herd";
 
 /** Stamps the crops a changed sprinkler layout waters, or used to (`before`). */
 async function recomputeIrrigation(
@@ -113,6 +114,7 @@ export async function placeStackAcresSprinklerPiece(
   if (paths.some((piece) => piece.tx === mx && piece.ty === my)) {
     throw await refusal(profile.id, now, PATH_IN_THE_WAY);
   }
+  if (await animalStandsOn(profile.id, mx, my)) throw await refusal(profile.id, now, ANIMAL_IN_THE_WAY);
   const memoryTaken =
     beds.some((bed) => bed.tx === tx && bed.ty === ty) || fences.some((piece) => piece.tx === mx && piece.ty === my);
   // What is being sprinkled before this one goes up, so crops are settled the way they were watered.
@@ -251,10 +253,12 @@ interface GroundFacts {
   /** Map-tile keys, like the fences' and paths'. */
   built: ReadonlySet<string>;
   paths: ReadonlySet<string>;
+  /** Where the herd and the dogs live. */
+  animals: ReadonlySet<string>;
 }
 
 async function readGroundFacts(profileId: string): Promise<GroundFacts> {
-  const [fences, sprinklers, acres, greenhouse, obstacleStates, buildings, paths] = await Promise.all([
+  const [fences, sprinklers, acres, greenhouse, obstacleStates, buildings, paths, animals] = await Promise.all([
     listStackAcresFences(profileId),
     listStackAcresSprinklers(profileId),
     listStackAcresAcres(profileId),
@@ -262,8 +266,10 @@ async function readGroundFacts(profileId: string): Promise<GroundFacts> {
     listStackAcresLandObstacleStates(profileId),
     listEmpireBuildings(profileId),
     listStackAcresPaths(profileId),
+    animalSquares(profileId),
   ]);
   return {
+    animals,
     paths: new Set(paths.map((piece) => `${piece.tx},${piece.ty}`)),
     fences: new Set(fences.map((piece) => `${piece.tx},${piece.ty}`)),
     sprinklers: new Set(sprinklers.map((sprinkler) => `${sprinkler.tx},${sprinkler.ty}`)),
@@ -281,6 +287,7 @@ function groundProblem(facts: GroundFacts, tx: number, ty: number): { message: s
   if (facts.sprinklers.has(`${tx},${ty}`)) return { message: "A sprinkler is in the way.", status: 409 };
   if (facts.paths.has(`${mx},${my}`)) return { message: PATH_IN_THE_WAY, status: 409 };
   if (facts.built.has(`${mx},${my}`)) return { message: BUILDING_IN_THE_WAY, status: 409 };
+  if (facts.animals.has(`${mx},${my}`)) return { message: ANIMAL_IN_THE_WAY, status: 409 };
   const gate = acreGate(mx, my, facts.ownedAcres);
   if (!gate.ok) return { message: acreGateMessage(gate), status: gate.reason === "treeline" ? 400 : 409 };
   if (greenhouseCovers(facts.greenhouse, mx, my)) return { message: GREENHOUSE_IN_THE_WAY, status: 409 };

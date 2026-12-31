@@ -113,6 +113,13 @@ describe("Ray's first days on the farm", () => {
     expect(now(picked, { inventory: { radish: 2 }, contract: order("radish", 2) }).kind).toBe("contract");
     expect(now(complete, { units: [unit("ready")] }).kind).toBe("harvest");
   });
+
+  it("sends Ray's carrots to town while the first seeds grow, unless it is getting late", () => {
+    const day = now(watered, { inventory: { carrot: 3 } }, 11);
+    expect(day.kind).toBe("sell");
+    expect(day.line).toMatch(/^Crops grow at 6 AM\. .*3 Carrots.*west road/);
+    expect(now(watered, { inventory: { carrot: 3 } }, 17).kind).toBe("grow");
+  });
 });
 
 describe("the one line", () => {
@@ -125,7 +132,7 @@ describe("the one line", () => {
     const built = new Set<MachineKind>(["mill", "oven", "stew_pot", "counter"]);
     const made = new Set(["bread", "stew"] as const);
     expect(journalView(farm({ built, made })).milestoneStep).toContain("Livestock");
-    expect(journalView(farm({ built, made, units: [unit("working", "hen")] })).milestoneStep).toContain("Stone");
+    expect(journalView(farm({ built, made, units: [{ ...unit("working", "hen"), permanent: true }] })).milestoneStep).toContain("12,000 Gold");
   });
 
   it("tells a farm with seed and nothing planted to sow first, before any building", () => {
@@ -152,6 +159,14 @@ describe("the one line", () => {
     expect(cue.where).toBe("Town Square");
   });
 
+  it("guides a farmer through gathering, building and reusing the Workshop before the Feed Grinder", () => {
+    const ready = { gold: 500, inventory: { wood: 24, stone: 12 } };
+    expect(journalView(farm({ workshop: "unbuilt", gold: 500, inventory: { wood: 24 } })).now.line).toContain("12 more Stone");
+    expect(journalView(farm({ workshop: "unbuilt", ...ready })).now.line).toContain("Build & arrange");
+    expect(journalView(farm({ workshop: "stored" })).now.line).toContain("for free");
+    expect(journalView(farm({ workshop: "placed", ...ready })).now.line).toContain("Feed Grinder");
+  });
+
   it("points a farm with a crop planted at its first building, and says where the Wood comes from", () => {
     const cue = journalView(farm()).now;
     expect(cue.kind).toBe("gather");
@@ -172,7 +187,7 @@ describe("the one line", () => {
     expect(line({ units: [unit("hungry", "pig")] }).line).toContain("Harvest Wheat");
     expect(line({ units: [unit("hungry", "hen")] }).line).not.toContain("Wheat");
     expect(line({ units: [{ ...unit("hungry", "hen"), hungryAt: "2026-09-21T00:03:00.000Z" }] }).line).toContain("Nothing more comes");
-    expect(line({ units: [{ ...unit("hungry", "hen"), hungryAt: "2026-09-21T00:06:00.000Z" }] }).line).toContain("ready to collect once you feed it");
+    expect(line({ units: [{ ...unit("hungry", "hog"), hungryAt: "2026-09-21T00:06:00.000Z" }] }).line).toContain("One more meal and you can sell it");
     const gone = line({ units: [{ ...unit("hungry", "pig"), away: "wandered" }] });
     expect(gone.kind).toBe("away");
     expect(gone.line).toMatch(/^Your sheep \w+ wandered off in the night/);
@@ -238,8 +253,8 @@ describe("the one line", () => {
 
   it("gives the chip the first sentence and the sheet the whole line", () => {
     const gather = journalView(farm()).now;
-    expect(gather.line).toBe("The Feed Grinder still wants 15 more Wood. Chop the trees by the workshop and the house. It grinds your wheat into flour, and flour makes bread.");
-    expect(gather.short).toBe("The Feed Grinder still wants 15 more Wood.");
+    expect(gather.line).toBe("The Feed Grinder still wants 15 more Wood and 200 more Gold. Chop the trees on the Homestead. It grinds your wheat into flour, and flour makes bread.");
+    expect(gather.short).toBe("The Feed Grinder still wants 15 more Wood and 200 more Gold.");
     const build = journalView(farm({ gold: 200, inventory: holding("wood", 15) })).now;
     expect(build.short).toBe("You can put up the Feed Grinder now.");
     expect(build.where).toBe("Workshop");
@@ -248,7 +263,15 @@ describe("the one line", () => {
   it("keeps the milestone's own step to hand when something more urgent leads", () => {
     const view = journalView(farm({ units: [unit("ready")], gold: 200, inventory: holding("wood", 15) }));
     expect(view.now.kind).toBe("harvest");
-    expect(view.milestoneStep).toMatch(/Workshop.*Feed Grinder/);
+    // Nobody needs to go and stand by a machine that is still running.
+    const grinder = { id: "m", kind: "mill" as const, status: "working" as const, startedAt: null, readyAt: null, recipeId: "flour" as const, unitsProcessing: 6, progress: 0.5, autoFeedsLeft: null };
+    const making = (done: boolean) => journalView(farm({ built: new Set(["mill", "oven"] as const), workshop: "placed", machines: [{ ...grinder, done }] }));
+    expect(making(false)).toMatchObject({ milestoneBusy: true, milestoneStep: expect.stringMatching(/^The Feed Grinder is grinding/) });
+    expect(making(true)).toMatchObject({ milestoneBusy: false, milestoneStep: expect.stringMatching(/^Head to the workbench in your Workshop\. Collect your flour/) });
+    // A place's own name is no help to a farmer already standing in it.
+    expect(view.milestoneStep).toMatch(/^Head to the workbench in your Workshop\. .*Feed Grinder/);
+    const kitchen = farm({ built: new Set(["mill"] as const), gold: 500 });
+    expect(journalView(kitchen).milestoneStep).toMatch(/^Head to the stove in your house\. .*Oven/);
     const finished = { built: new Set(CHAPTERS.flatMap((chapter) => chapter.steps)), made: new Set(["bread", "stew"] as const) };
     expect(journalView(farm(finished)).milestoneStep).toBeNull();
   });
@@ -268,11 +291,13 @@ describe("what filled up while you were away", () => {
       progress: 1,
       autoFeedsLeft: null,
     };
-    const [finished] = journalView(farm({ machines: [mill] })).waiting;
+    const workshopRows = (machine: typeof mill) => journalView(farm({ machines: [machine] })).waiting.filter((row) => row.key === "runs-Workshop");
+    const [finished, ...others] = workshopRows(mill);
+    expect(others).toEqual([]);
     expect(finished).toMatchObject({ label: "The Workshop", detail: "1 finished, waiting to be taken", ready: true });
 
     const still = { ...mill, readyAt: "2026-09-21T13:00:00.000Z", done: false };
-    expect(journalView(farm({ machines: [still] })).waiting[0]).toMatchObject({
+    expect(workshopRows(still)[0]).toMatchObject({
       detail: "1 still running",
       ready: false,
     });
@@ -330,3 +355,51 @@ describe("the road to the Market", () => {
   });
 });
 
+describe("a hungry animal", () => {
+  const line = (patch: Partial<JournalInput>) => journalView(farm({ units: [unit("hungry", "hog")], ...patch })).now.line;
+
+  it("says where feed is sold only when there is nothing it could eat", () => {
+    expect(line({ feed: 0 })).toBe("Your hog is hungry. Nothing more comes until you feed it. You have no feed. The General Store sells it.");
+    expect(line({ feed: 2 })).not.toContain("General Store");
+    expect(line({ feed: 0, inventory: { corn: 1 } })).not.toContain("General Store");
+  });
+});
+
+describe("after the first stew", () => {
+  const cooked = { built: new Set<MachineKind>(["mill", "oven", "stew_pot", "counter"]), made: new Set(["bread", "stew"] as const) };
+  const says = (patch: Partial<JournalInput>) => journalView(farm({ ...cooked, ...patch })).now.line;
+  const none = { state: "unbuilt", missing: "Hens need a Chicken Coop." } as const;
+
+  it("leads to the first hen in the order the farm needs, never to a Sale Barn that will refuse", () => {
+    expect(says({ coop: none, gold: 787 })).toBe("Hens come next, and they need a Chicken Coop. You're 1,713 Gold away. Raising a Feeder Pig from the Sale Barn earns well while you save.");
+    expect(says({ coop: none, gold: 345 }), "a pig it could not feed").toBe("Hens come next, and they need a Chicken Coop. You're 2,155 Gold away.");
+    expect(says({ coop: none, gold: 787, units: [unit("working"), unit("working", "hog")] }), "a pig is not a hen, and one is enough to suggest").toBe("Hens come next, and they need a Chicken Coop. You're 1,713 Gold away.");
+    expect(says({ coop: none, gold: 2_500, inventory: { wood: 25 } })).toBe("You need 12 more Straw for the Chicken Coop. Pick Wheat to get some.");
+    expect(says({ coop: none, gold: 2_500, inventory: { wood: 25, straw: 12 } })).toContain("Build & arrange");
+    expect(says({ coop: { state: "stored", missing: "x" } })).toContain("stored Chicken Coop");
+    expect(says({ coop: { state: "placed", missing: "Your Chicken Coop needs 4 pieces of fence." } })).toContain("4 pieces of fence");
+    expect(says({ coop: { state: "placed", missing: null } })).toContain("Rent one for 25 Gold a batch");
+  });
+
+  it("goes from a rented hen to one that stays, and only then to the Feed Silo", () => {
+    const ready = { state: "placed", missing: null } as const;
+    const rented = [unit("working"), unit("working", "hen")];
+    expect(says({ coop: ready, units: rented, gold: 446 })).toBe("A rented hen leaves after one batch. One to keep is 1,250 Gold, and you're 804 away.");
+    expect(says({ coop: ready, units: rented, gold: 1_250 })).toContain("You can buy one to keep for 1,250 Gold");
+    expect(says({ coop: ready, gold: 1_250 })).toContain("Buy one to keep for 1,250 Gold");
+    const kept = [unit("working"), { ...unit("working", "hen"), permanent: true }];
+    expect(says({ coop: ready, units: kept, gold: 446, inventory: { stone: 4 } }), "new land first").toBe(
+      "Next: dig a bed on cleared land beyond the Homestead yard. The 12,000 Gold Feed Silo can wait.",
+    );
+    const price = { gold: 300, wood: 15, stone: 5 };
+    expect(says({ coop: ready, units: kept, gold: 446, inventory: { wood: 15, stone: 4 }, acrePrice: price })).toBe(
+      "Next: buy an acre at the south end and dig a bed there. Your Hoe shows the price. You need 1 more Stone. The 12,000 Gold Feed Silo can wait.",
+    );
+    const reached = { sectors: ["henhaven"], influence: 8, greenhouseBuilt: false, cropFieldsUnlocked: true } as const;
+    expect(says({ coop: ready, units: kept, gold: 446, progress: reached })).toContain("rent or buy a Sheep. You have enough for it now.");
+    expect(says({ coop: ready, units: kept, gold: 100, progress: reached })).toContain("rent or buy a Sheep. You need 70 more Gold.");
+    const done = { ...reached, sectors: ["henhaven", "wallow", "oxfields"], greenhouseBuilt: true } as const;
+    expect(says({ coop: ready, units: kept, gold: 446, inventory: { stone: 4 }, progress: done }), "the Gold is named with the Stone").toContain("The Feed Silo still wants 16 more Stone and 11,554 more Gold.");
+    expect(says({ coop: ready, units: kept, gold: 12_000, inventory: { stone: 20 } })).toContain("You can put up the Feed Silo now.");
+  });
+});

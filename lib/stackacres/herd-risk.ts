@@ -4,6 +4,7 @@
  */
 
 import { hashString } from "@/lib/seeded-random";
+import { FAR_FIELD_MAP_X } from "./far-field-ground";
 import { herdKey, isPlaced, type HerdUnit } from "./herd";
 import { isGuarded, type Square } from "./guard-dog";
 
@@ -42,7 +43,8 @@ const STEPS: ReadonlyArray<readonly [number, number]> = [
   [0, -1],
 ];
 
-export function penOf(tx: number, ty: number, fences: ReadonlySet<string>): Set<string> | null {
+/** The ground it can reach, or null past `cap` squares. */
+export function penOf(tx: number, ty: number, fences: ReadonlySet<string>, cap = PEN_TILE_CAP): Set<string> | null {
   const seen = new Set<string>([herdKey(tx, ty)]);
   const queue: Array<readonly [number, number]> = [[tx, ty]];
   for (let head = 0; head < queue.length; head++) {
@@ -51,7 +53,7 @@ export function penOf(tx: number, ty: number, fences: ReadonlySet<string>): Set<
       const key = herdKey(x + dx, y + dy);
       if (seen.has(key) || fences.has(key)) continue;
       seen.add(key);
-      if (seen.size > PEN_TILE_CAP) return null;
+      if (seen.size > cap) return null;
       queue.push([x + dx, y + dy]);
     }
   }
@@ -80,6 +82,16 @@ export function herdRisk(shelter: HerdShelter): number {
   return 0;
 }
 
+export type HerdMoved = Required<Pick<HerdUnit, "movedOn" | "movedLost">>;
+
+const dayOf = (nowMs: number) => new Date(nowMs).toISOString().slice(0, 10);
+
+/** What to remember of moving an animal. One that was missing stays so, however often it is moved that day. */
+export function herdMoved(unit: HerdUnit, missing: boolean, nowMs: number): HerdMoved {
+  const movedOn = dayOf(nowMs);
+  return { movedOn, movedLost: missing || (unit.movedOn === movedOn && unit.movedLost === true) };
+}
+
 export function herdAway(
   units: readonly HerdUnit[],
   fences: ReadonlySet<string>,
@@ -90,9 +102,14 @@ export function herdAway(
   const placed = units.filter(isPlaced);
   if (placed.length === 0) return away;
   const night = herdNight(nowMs);
+  const today = dayOf(nowMs);
   for (const unit of placed) {
+    // Neither a fence nor a dog can go on the Far Field, so nothing wanders off from there.
+    if ((unit.mapTx as number) >= FAR_FIELD_MAP_X) continue;
     // Nothing wanders off on the day it arrives: the player has not had a night to fence it in.
     if (unit.startedAt !== undefined && herdNight(Date.parse(unit.startedAt)) === night) continue;
+    // Nor on the day it is moved, unless it had gone already.
+    if (unit.movedOn === today && !unit.movedLost) continue;
     const risk = herdRisk(herdShelter(unit, fences, placed, dogs));
     if (risk === 0) continue;
     const roll = herdNightRoll(unit.id, night);
@@ -109,5 +126,5 @@ const AWAY_WHY: Record<HerdAway, string> = {
 /** The roll lasts a real day, not a farm one, so the wait is told in real hours. */
 export function herdAwayLine(name: string, kind: HerdAway, nowMs: number): string {
   const hours = Math.ceil(((herdNight(nowMs) + 1) * DAY_MS - nowMs) / 3_600_000);
-  return `${name} ${AWAY_WHY[kind]}. Fence in its spot, marked with a question mark on the farm, and it comes straight home. Otherwise it's back within ${hours === 1 ? "the hour" : `${hours} hours`}.`;
+  return `${name} ${AWAY_WHY[kind]}. Fence in its spot, marked with a question mark on the farm, or if its pen is crowded give it two squares an animal, and it comes straight home. Otherwise it's back within ${hours === 1 ? "the hour" : `${hours} hours`}.`;
 }

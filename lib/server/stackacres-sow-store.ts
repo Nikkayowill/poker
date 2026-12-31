@@ -1,17 +1,21 @@
 import "server-only";
 import { isStackAcresCrop } from "@/lib/stackacres/catalogue";
 import { adminClient } from "./supabase-admin";
+import { heldMemory } from "./stackacres-memory";
 import { bumpStackAcresRevision } from "./stackacres-revision-store";
-import { adjustStackAcresSeedStock, readStackAcresSeedStock } from "./stackacres-seed-store";
+import { adjustStackAcresSeedStock } from "./stackacres-seed-store";
 import { setStackAcresSoilTileEnriched } from "./stackacres-soil-store";
-import { SoilSlotConflictError, createStackAcresUnit } from "./stackacres-store";
+import { GreenhouseFullError, SoilSlotConflictError, createStackAcresUnit } from "./stackacres-store";
 
 export type SowEntry = Parameters<typeof createStackAcresUnit>[1];
 
 type SowOutcome =
   | { kind: "sown"; unitId: string; revision: number }
   | { kind: "no-seed" }
-  | { kind: "slot-taken" };
+  | { kind: "slot-taken" }
+  | { kind: "greenhouse-full" };
+
+const queues = heldMemory("SowQueues", () => new Map<string, Promise<unknown>>());
 
 /**
  * Takes the seed, creates the unit, spends the bed's enrichment and bumps the revision in one transaction
@@ -27,18 +31,29 @@ export async function sowStackAcresCrop(
   const supabase = adminClient();
 
   if (!supabase) {
-    // The same refusals in the same order as the database function.
-    if (((await readStackAcresSeedStock(profileId))[crop] ?? 0) < 1) return { kind: "no-seed" };
-    let unitId: string;
+    // One sow at a time on a farm, as the database's row lock has it. The seed is taken first and handed back
+    // if the planting is refused, so two presses cannot both plant the last one.
+    const turn = (queues.get(profileId) ?? Promise.resolve()).then(async (): Promise<SowOutcome> => {
+      if ((await adjustStackAcresSeedStock(profileId, crop, -1)) === null) return { kind: "no-seed" };
+      let unitId: string;
+      try {
+        unitId = (await createStackAcresUnit(profileId, entry)).id;
+      } catch (error) {
+        await adjustStackAcresSeedStock(profileId, crop, 1);
+        if (error instanceof SoilSlotConflictError) return { kind: "slot-taken" };
+        if (error instanceof GreenhouseFullError) return { kind: "greenhouse-full" };
+        throw error;
+      }
+      if (enrichedSlot !== null) await setStackAcresSoilTileEnriched(profileId, enrichedSlot, false);
+      return { kind: "sown", unitId, revision: await bumpStackAcresRevision(profileId) };
+    });
+    const tail = turn.catch(() => undefined);
+    queues.set(profileId, tail);
     try {
-      unitId = (await createStackAcresUnit(profileId, entry)).id;
-    } catch (error) {
-      if (error instanceof SoilSlotConflictError) return { kind: "slot-taken" };
-      throw error;
+      return await turn;
+    } finally {
+      if (queues.get(profileId) === tail) queues.delete(profileId);
     }
-    await adjustStackAcresSeedStock(profileId, crop, -1);
-    if (enrichedSlot !== null) await setStackAcresSoilTileEnriched(profileId, enrichedSlot, false);
-    return { kind: "sown", unitId, revision: await bumpStackAcresRevision(profileId) };
   }
 
   const { data, error } = await supabase
@@ -63,9 +78,10 @@ export async function sowStackAcresCrop(
     })
     .single();
   if (error) {
-    // ST004: no seed on hand. 23505: another sow took this bed first. Anything else (a cap trigger
-    // refusing, say) is a real error and nothing was written.
+    // ST004: no seed on hand. 23505: another sow took this bed first. 23514 from the Greenhouse gate: its last
+    // bed went first. Anything else is a real error. Nothing was written in any of them.
     if (error.code === "ST004") return { kind: "no-seed" };
+    if (error.code === "23514" && /Greenhouse full/.test(error.message)) return { kind: "greenhouse-full" };
     if (error.code === "23505" && (entry.soilSlot ?? null) !== null) return { kind: "slot-taken" };
     throw new Error(`Could not sow that: ${error.message}`);
   }

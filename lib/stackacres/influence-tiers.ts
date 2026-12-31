@@ -25,8 +25,22 @@ export function influenceTier(total: number): InfluenceTierDef {
   return current;
 }
 
+/** Hoes, watering cans and axes are full price at every tier. */
+export function influenceDiscountLine(tier: InfluenceTierDef): string {
+  return tier.discountBps > 0 ? `${tier.discountBps / 100}% off shovels and feed.` : "No discount yet.";
+}
+
 export function nextInfluenceTier(total: number): InfluenceTierDef | null {
   return INFLUENCE_TIERS.find((tier) => total < tier.threshold) ?? null;
+}
+
+/** What the town takes off now, and what the next rung is worth. */
+export function townFavorLine(total: number): string {
+  const now = influenceDiscountLine(influenceTier(total));
+  const next = nextInfluenceTier(total);
+  if (!next) return now;
+  const more = `${(next.threshold - total).toLocaleString()} more Influence to ${next.label}`;
+  return `${now} ${more} makes it ${next.discountBps / 100}%.`;
 }
 
 export function crossedInfluenceTier(before: number, after: number): InfluenceTierDef | null {

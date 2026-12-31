@@ -20,6 +20,8 @@ const FILES: Record<string, { type: string; body: string }> = {
       start_url: "/",
       scope: "/",
       display: "standalone",
+      // The whole screen on Android, status bar and all. A browser that does not know this uses `display`.
+      display_override: ["fullscreen", "standalone"],
       orientation: "landscape",
       background_color: "#241530",
       theme_color: "#150a2b",

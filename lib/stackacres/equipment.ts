@@ -1,5 +1,7 @@
 /** The tool ladder. A rung is owned for good: never consumed, unequipped or sold back. */
 
+import type { StackAcresStock } from "./catalogue";
+import { itemSellPrice, yieldItemOf } from "./items";
 import type { StackAcresShopLock } from "./shop-locks";
 
 export const STACKACRES_TOOL_TIERS = ["trowel", "iron-shovel", "golden-spade"] as const;
@@ -95,4 +97,26 @@ export function critBonusQuantity(lineQuantity: number, tier: StackAcresToolTier
   const bonus = STACKACRES_TOOL_TIER_DEFS[tier].critBonus;
   if (!(bonus > 0)) return 0;
   return Math.max(1, Math.floor(lineQuantity * bonus));
+}
+
+interface Batch {
+  stock: StackAcresStock;
+  quantity: number;
+}
+
+/** Gold a tool's rich harvests add to these batches on average, each picked once. */
+export function toolExtraGold(tier: StackAcresToolTier, batches: readonly Batch[]): number {
+  const { critChance } = STACKACRES_TOOL_TIER_DEFS[tier];
+  return batches.reduce((total, { stock, quantity }) => {
+    const item = yieldItemOf(stock);
+    return item === null ? total : total + critChance * critBonusQuantity(quantity, tier) * itemSellPrice(item);
+  }, 0);
+}
+
+/** What the next tool adds over the one in hand, for this farm as it stands, set against its price. */
+export function toolGainLine(from: StackAcresToolTier, to: StackAcresToolTier, price: number, batches: readonly Batch[]): string {
+  const gain = toolExtraGold(to, batches) - toolExtraGold(from, batches);
+  if (Math.round(gain) < 1) return "Your farm has nothing growing that it would add to right now.";
+  const round = (n: number) => Math.round(n).toLocaleString("en-US");
+  return `If you picked everything on your farm once, it would add about ${round(gain)} Gold over the ${STACKACRES_TOOL_TIER_DEFS[from].label}. It pays for itself in about ${round(price / gain)} rounds like that.`;
 }

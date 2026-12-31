@@ -1,6 +1,9 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
+import { join, relative, sep } from "node:path";
 import { OLD_ADDRESS_REDIRECT } from "./lib/stackdead/old-name";
 import {
   STACKACRES_SITE_ORIGIN,
@@ -16,6 +19,24 @@ const isDev = process.env.NODE_ENV !== "production";
 const lanHosts = isDev
   ? Object.values(networkInterfaces()).flat().flatMap((at) => (at?.family === "IPv4" && !at.internal ? [at.address] : []))
   : [];
+
+// A short hash of every file of the farm map's art, so the map can ask for each as `file?v=<hash>` and browsers can
+// keep the answer (lib/stackacres-td/art-version.ts). Production builds only: the dev server serves art that is being
+// edited. STACKACRES_ART_VERSIONS=1 turns it on in dev, to test it.
+const versionArt = !isDev || process.env.STACKACRES_ART_VERSIONS === "1";
+function artVersions(): Record<string, string> {
+  const root = join(process.cwd(), "public", "stackacres-td");
+  const versions: Record<string, string> = {};
+  const walk = (folder: string) => {
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      const at = join(folder, entry.name);
+      if (entry.isDirectory()) walk(at);
+      else versions[relative(root, at).split(sep).join("/")] = createHash("sha1").update(readFileSync(at)).digest("hex").slice(0, 8);
+    }
+  };
+  walk(root);
+  return versions;
+}
 
 // Only this project's Supabase host, not all of *.supabase.co, so injected script cannot send data to someone else's.
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
@@ -89,6 +110,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/profile/avatar": sharpRuntimeFiles,
   },
+  env: { NEXT_PUBLIC_STACKACRES_ART_VERSIONS: versionArt ? JSON.stringify(artVersions()) : "" },
   async rewrites() {
     return { beforeFiles: stackAcresSiteRewrites(), afterFiles: [], fallback: [] };
   },
@@ -134,6 +156,15 @@ const nextConfig: NextConfig = {
         source: "/((?!api/).*)",
         headers: [{ key: "Access-Control-Allow-Origin", value: siteOrigin }],
       },
+      ...(versionArt
+        ? [{
+            // Only a request that names the file's hash: that address changes when the file does, so its answer
+            // can be kept for good. The same file asked for plainly is still checked every time.
+            source: "/stackacres-td/:path*",
+            has: [{ type: "query" as const, key: "v" }],
+            headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+          }]
+        : []),
       {
         // Pages and images stay embeddable, so share cards and email logos still load.
         source: "/api/:path*",

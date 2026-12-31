@@ -1,6 +1,6 @@
 """Finish a fresh homestead.py export once, before overview.py.
-python3 -I art/stackacres-td/limezu/farmyard.py <repo root> [preview output root]
-Uses the shipped town atlas so the farm and town share a palette.
+python3 -I art/stackacres-td/limezu/farmyard.py <repo root> [preview output root] [legacy city atlas directory]
+Uses the town atlas from before the city rebuild for the flowers and pier planter.
 """
 import json
 import math
@@ -22,7 +22,7 @@ ground = Image.open(src / "ground-0.png").convert("RGBA").resize((width, height)
 density = width * height / (1024 * 832)
 sheet = Image.open(src / "props.png").convert("RGBA")
 frames = json.loads((src / "props.json").read_text())["frames"]
-city = root / areas / "city"
+city = Path(sys.argv[3]) if len(sys.argv) > 3 else root / areas / "city"
 town = Image.open(city / "props.png").convert("RGBA")
 assets = json.loads((city / "props.json").read_text())["frames"]
 rng = random.Random(708)

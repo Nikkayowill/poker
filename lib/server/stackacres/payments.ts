@@ -6,7 +6,15 @@ import "server-only";
  */
 
 import type { MachineItemId } from "@/lib/stackacres/machine-items";
-import { adjustStackAcresInventory, creditStackAcresHarvest } from "../stackacres-store";
+import {
+  adjustStackAcresInventory,
+  creditStackAcresHarvest,
+  holdStackAcresGoods,
+  returnStrandedStackAcresGoods,
+  settleStackAcresHeldGoods,
+  type StockedVenue,
+  stockStackAcresVenueAtOnce,
+} from "../stackacres-store";
 import { currentStackAcresSaveSlot } from "../stackacres-save-slot-context";
 import { settlePendingStackAcresSales } from "../stackacres-sale-store";
 import {
@@ -42,6 +50,23 @@ export async function threeTries<T>(run: () => Promise<T>, failed: (attempt: num
   return null;
 }
 
+/**
+ * One of the database's all-or-nothing saves, tried three times under one key: a try that landed without an answer
+ * is answered again, not made again. Null when no try was answered. `saved` is null when the database has no such
+ * function, and then nothing was written.
+ */
+export async function savedAtOnce<T>(
+  what: string,
+  about: Record<string, unknown>,
+  save: (key: string) => Promise<T | null>,
+  key: string = randomUUID(),
+): Promise<{ saved: T | null } | null> {
+  return threeTries(
+    async () => ({ saved: await save(key) }),
+    (attempt, error) => console.error(`stackacres.${what}_failed`, { ...about, attempt, error }),
+  );
+}
+
 const SIDE_BY_SIDE = 8;
 
 /**
@@ -71,17 +96,21 @@ export async function sideBySide<T, R>(
   return done;
 }
 
-/** Puts goods back after an action failed. Never throws, and one failure does not stop the rest. */
+/**
+ * Puts goods back after an action failed. Never throws. All of them go back together under one key, so a try that
+ * landed without an answer is not handed back twice.
+ */
 export async function returnItems(
   profileId: string,
   items: readonly { readonly item: MachineItemId; readonly quantity: number }[],
 ): Promise<void> {
-  for (const { item, quantity } of items) {
-    await threeTries(
-      () => adjustStackAcresInventory(profileId, item, quantity),
-      (attempt, error) => console.error("stackacres.item_refund_failed", { profileId, item, quantity, attempt, error }),
-    );
-  }
+  const owed = items.filter(({ quantity }) => quantity > 0);
+  if (owed.length === 0) return;
+  const key = randomUUID();
+  await threeTries(
+    () => creditStackAcresHarvest(profileId, owed, key),
+    (attempt, error) => console.error("stackacres.item_refund_failed", { profileId, items: owed, attempt, error }),
+  );
 }
 
 /**
@@ -102,10 +131,51 @@ export async function creditGoods(
   profileId: string,
   credits: readonly { readonly item: MachineItemId; readonly quantity: number }[],
 ): Promise<number | null> {
+  // One key for all three tries, so a try that landed without an answer is not shelved again.
+  const key = randomUUID();
   return threeTries(
-    () => creditStackAcresHarvest(profileId, credits),
+    () => creditStackAcresHarvest(profileId, credits, key),
     (attempt, error) => console.error("stackacres.harvest_credit_failed", { profileId, credits, attempt, error }),
   );
+}
+
+/**
+ * A shop's write that also takes what is being put on its shelf from the pack. False when the shop changed since it
+ * was read; nothing has left the pack then.
+ */
+export function stockedFromPack<State>(
+  now: Date,
+  stocking: {
+    venue: StockedVenue;
+    goods: { readonly item: MachineItemId; readonly quantity: number };
+    /** What a player without enough of it is told. */
+    short: string;
+    row: (next: State, version: number) => Readonly<Record<string, unknown>>;
+    write: (profileId: string, version: number, next: State) => Promise<boolean>;
+    /** Asked when `write` failed without an answer. */
+    saved: () => Promise<boolean>;
+  },
+): (profileId: string, version: number, next: State) => Promise<boolean> {
+  const { venue, goods, short, row, write, saved } = stocking;
+  return async (profileId, version, next) => {
+    const tried = await savedAtOnce("stocking", { profileId, venue }, (key) =>
+      stockStackAcresVenueAtOnce(profileId, venue, version, row(next, version + 1), [goods], key),
+    );
+    if (!tried) throw new StackAcresRequestError("Couldn't confirm that went on the shelf. Try again.", 503);
+    if (tried.saved === "short") throw await refusal(profileId, now, short, 400);
+    if (tried.saved) return tried.saved === "stocked";
+
+    if ((await adjustStackAcresInventory(profileId, goods.item, -goods.quantity)) === null) throw await refusal(profileId, now, short, 400);
+    const putBack = () => returnItems(profileId, [goods]);
+    try {
+      if (await write(profileId, version, next)) return true;
+    } catch (error) {
+      await undoUnlessSaved(error, saved, putBack);
+      return true;
+    }
+    await putBack();
+    return false;
+  };
 }
 
 type Shelf = Partial<Record<MachineItemId, number>>;
@@ -136,9 +206,9 @@ export function ledgerScope(farmProfileId: string): string {
   return generation ? `${farmProfileId}:${generation}` : farmProfileId;
 }
 
-/** Finishes any sale or payout an earlier request recorded but could not pay. Never blocks the action. */
+/** Finishes any sale, payout or cut-off purchase an earlier request left behind. Never blocks the action. */
 export async function finishPendingPayments(farmProfileId: string): Promise<void> {
-  for (const settle of [settlePendingStackAcresSales, settlePendingStackAcresPayouts]) {
+  for (const settle of [settlePendingStackAcresSales, settlePendingStackAcresPayouts, returnStrandedStackAcresGoods]) {
     await settle(farmProfileId).catch((error: unknown) => console.error("stackacres.pending_payments_failed", { farmProfileId, error }));
   }
 }
@@ -221,8 +291,8 @@ interface FarmPurchase {
    * stays spent, because refunding could hand the thing out free.
    */
   landed: () => Promise<boolean | null>;
-  /** Hands back whatever else was already taken for it. */
-  giveBack?: () => Promise<void>;
+  /** What else was taken for it: put back with the Gold, or used up with it. */
+  held?: HeldMaterials;
 }
 
 /**
@@ -230,13 +300,13 @@ interface FarmPurchase {
  * made. A purchase cut off part way is refunded by the nightly sweep.
  */
 export async function payForChange(profileId: string, now: Date, purchase: FarmPurchase): Promise<void> {
-  const { gold, reason, short, change, landed, giveBack } = purchase;
+  const { gold, reason, short, change, landed, held } = purchase;
   const spent = `${reason}:${profileId}:${randomUUID()}`;
   try {
     const paid = await spendGoldByProfileLedgered(profileId, gold, spent, reason);
     if (!paid.success) throw await refusal(profileId, now, short, 400);
   } catch (error) {
-    await giveBack?.();
+    await held?.refund();
     throw error;
   }
   try {
@@ -245,26 +315,54 @@ export async function payForChange(profileId: string, now: Date, purchase: FarmP
     const made = error instanceof StackAcresRequestError ? false : await landed().catch(() => null);
     if (made === false) {
       await refundGoldLedgered(profileId, gold, spent);
-      await giveBack?.();
+      await held?.refund();
       throw await withRound(profileId, now, error);
     }
     if (made === null) {
       markActionFinished();
-      await confirmGoldSpent(spent);
-      throw new StackAcresRequestError("Couldn't confirm that went through. Reload to see where it stands.", 503);
+      await Promise.all([confirmGoldSpent(spent), held?.used()]);
+      // 500, not 503: the browser resends a 503, the resend is answered as finished, and this warning is never seen.
+      throw new StackAcresRequestError("Couldn't confirm that went through. Reload to see where it stands.", 500);
     }
   }
   markActionFinished();
-  await confirmGoldSpent(spent);
+  await Promise.all([confirmGoldSpent(spent), held?.used()]);
 }
 
-/** Takes gathered materials and returns the undo. A short line puts back whatever already left. */
+/** Materials taken for something not made yet. One of the two is called once it is known; neither throws. */
+export interface HeldMaterials {
+  refund: () => Promise<void>;
+  used: () => Promise<void>;
+}
+
+/**
+ * Takes gathered materials for something about to be made. They are set aside under a row of their own, so if the
+ * server dies part way they are put back when the farm is next opened, or by the nightly job.
+ */
 export async function spendStackAcresMaterials(
   profileId: string,
   materials: readonly { readonly item: MachineItemId; readonly quantity: number }[],
   now: Date,
   short: (material: { readonly item: MachineItemId; readonly quantity: number }) => string,
-): Promise<{ refund: () => Promise<void> }> {
+): Promise<HeldMaterials> {
+  if (materials.length === 0) return { refund: async () => {}, used: async () => {} };
+  const hold = randomUUID();
+  const tried = await savedAtOnce("materials_hold", { profileId }, (key) => holdStackAcresGoods(profileId, materials, key), hold);
+  if (!tried) throw new StackAcresRequestError("Couldn't set those materials aside. Try again.", 503);
+  if (tried.saved === "held") {
+    const settle = async (spent: boolean) => {
+      await threeTries(
+        () => settleStackAcresHeldGoods(profileId, hold, spent),
+        (attempt, error) => console.error("stackacres.materials_settle_failed", { profileId, hold, spent, attempt, error }),
+      );
+    };
+    return { refund: () => settle(false), used: () => settle(true) };
+  }
+  if (tried.saved) {
+    const { short: item } = tried.saved;
+    throw await refusal(profileId, now, short(materials.find((material) => material.item === item) ?? materials[0]), 400);
+  }
+
   const taken: { readonly item: MachineItemId; readonly quantity: number }[] = [];
   const refund = () => returnItems(profileId, taken);
   for (const material of materials) {
@@ -278,5 +376,5 @@ export async function spendStackAcresMaterials(
     }
     taken.push(material);
   }
-  return { refund };
+  return { refund, used: async () => {} };
 }

@@ -5,7 +5,7 @@ import "server-only";
  * serving one paid order.
  */
 
-import { createRestaurant, readRestaurant, writeRestaurant } from "../stackacres-restaurant-store";
+import { createRestaurant, readRestaurant, restaurantRow, writeRestaurant } from "../stackacres-restaurant-store";
 import { newGroceryState } from "@/lib/stackacres/grocery";
 import {
   BAKED_DISHES,
@@ -50,7 +50,6 @@ import { storePerson } from "@/lib/stackacres-td/store-cast";
 import { readGrocery } from "../stackacres-grocery-store";
 import { applicantsFor, hiringFee } from "@/lib/stackacres/grocery-crew";
 import { isMachineItem } from "@/lib/stackacres/machine-items";
-import { adjustStackAcresInventory } from "../stackacres-store";
 import {
   isRestaurantItemKind,
   RESTAURANT_ARRANGE_MESSAGES,
@@ -78,10 +77,9 @@ import {
   finishPendingPayments,
   payForChange,
   payReceipt,
-  returnItems,
+  stockedFromPack,
   shelfFill,
   tillPayout,
-  undoUnlessSaved,
 } from "./payments";
 import type { StackAcresActionResult } from "./runner";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
@@ -134,7 +132,7 @@ export async function workStackAcresKitchen(token: string, now = new Date(), ven
   // A paid shift is worked in the house's own room, which a worker never arranges.
   state.layout = newRestaurant(profile.id, at, venue).layout;
   const next = nextPaidOrder(state, at);
-  if (!next) throw await refusal(profile.id, now, "All paid orders are done. Come back tomorrow.");
+  if (!next) throw await refusal(profile.id, now, "All paid orders are done. More come next farm day.");
   const { day, index: orders, id, guest, dish } = next;
   const plan = shiftInput(state).plan;
   const occupied = new Set(state.shift.tickets.map(t => t.seat));
@@ -297,12 +295,15 @@ export async function stockStackAcresRestaurant(
     });
     return viewAfresh(token, now);
   }
-  if ((await adjustStackAcresInventory(profile.id, item, -quantity)) === null) throw await refusal(profile.id, now, "You do not have enough of that.", 400);
-  try {
-    await changeRestaurant(profile.id, now, putIn, venue);
-  } catch (error) {
-    await undoUnlessSaved(error, saved, () => returnItems(profile.id, [{ item, quantity }]));
-  }
+  const write = stockedFromPack(now, {
+    venue,
+    goods: { item, quantity },
+    short: "You do not have enough of that.",
+    row: restaurantRow,
+    write: writeRestaurant,
+    saved,
+  });
+  await changeRestaurant(profile.id, now, putIn, venue, false, write);
   return view(profile, now);
 }
 
@@ -485,7 +486,7 @@ export async function collectStackAcresRestaurantTill(token: string, now = new D
     pay = restaurantTillPay(current.till);
     const full = farmNow >= current.till.openedAt + SERVICE.tillDays * STACKACRES_DAY_MS;
     if (pay <= 0 && !full) throw new StackAcresRequestError("Nothing in the till yet.", 409);
-    const shift = { ...current.shift, served: 0, lost: 0 };
+    const shift = { ...current.shift, served: 0, lost: 0, hungry: { food: 0, slow: 0 } };
     if (venue === "bakery" && !shift.employee) shift.caseSales = { count: 0, takings: 0 };
     return { till: { takings: 0, wages: 0, openedAt: farmNow }, collected: current.collected + pay, shift };
   }, venue, true, till.write);

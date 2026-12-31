@@ -10,6 +10,26 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Home cooking and playtest follow-up · `codex/acres-finish`
+
+- Spend one energy per home dish batch. Players can eat or rest and keep cooking without a daily limit. Practice is free and hand scores are for feedback only.
+- Check joystick movement on an open lane, tree taps with a settled camera and clear trunk, and a clean shot after the minimum stalk time.
+- Keep the townspeople’s existing backstories. The production reset email now uses the app code and browser link from the recovery template.
+
+## Overnight regression follow-up · `codex/acres-wrap-polish`
+
+- Preserve core key bindings when moving a key to an empty shortcut. Enter and Space still activate a focused control, and resizing preserves the requested zoom step.
+- Resume ambience with fresh cue timing after unmuting. Keep the current seasonal audio and lighting renderer. Check that the map generator omits glows from absent lamps and from the animated mill facade.
+- Point the chapter journal at ripe wheat, seed on hand, or the market. Keep the current first-days and animal guidance.
+- Exercise the first loaf across farm visits. Performance samples record the weather in each area and reject a walking sample with no movement.
+
+## Integration playtest follow-up · `codex/acres-wrap-review`
+
+- Keep a queued sow behind its bed when the page closes. Show a pending hunt save as pending, and retain its replay.
+- Let a focused checkbox or radio leave the controller active on an uncovered farm. Add the next-step tag to the existing mouse focus and second-finger handling.
+- Put off farm visits during rain. The current paired conversations already cycle with the farm clock, and a held controller press stays with the menu until release.
+- The older young-animal priority patch only moves a journal cue that the current journal no longer emits. The small-phone goal placement was integrated in #1069.
+
 ## Town Square interiors · `codex/premium-rooms`
 
 - Nine interiors refreshed. The restaurant and bakery share an area ID but have separate floors, counters and furniture. The inn opens the Lantern Lounge. The gym, grocery, post office, grain elevator, general store and sale barn complete the set. Existing saves keep their fixture locations.
@@ -30,6 +50,27 @@ The layout test checks day-one access across the creek, the saved Crop Fields de
 
 Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stackacres_woodland_greenhouse.sql` are applied to production. The second lets greenhouse coordinates use the expanded map.
 
+## Homestead outbuildings · `codex/acres-outbuildings`
+
+- The Homestead starts with the farmhouse, well and space for players to clear. Ray mentors the farmer around the Homestead. The Supply Board stands on Country Road outside the west gate. The Sale Barn handles livestock purchases and rentals. The General Store sells feed, tools and hunting supplies. The Workshop handles spade and axe upgrades.
+- Bag → Build & arrange offers the Workshop for 24 Wood, 12 Stone and 500 Gold, and the Barn for 60 Wood and 6,000 Gold. The existing Log Shelter (`woodshed`) becomes a working Workshop. Placed and stored buildings retain their IDs and footprints. Moving, storing and placing owned buildings are free.
+- The Workshop opens its workbench room and returns the farmer to the placed door. The Barn opens animal care. The Bigger Barn machine continues to provide the capacity upgrade.
+- The export uses the original town detail sprites for the flowers and pier planter. Extract `public/stackacres-td/areas/city/props.json` and `props.png` from `8827d842` into a temporary directory and pass it as the third argument to `farmyard.py`.
+
+## Purchase retries · `codex/astra-night-retry`
+
+- A first 429 refuses a new purchase. After a lost reply or `stillSaving`, a 429 keeps the original key for Buy and for retries before leaving. The save-drain browser checks cover one Wheat seed and one Gold debit.
+- Purchase receipts wait for confirmation. Retrying a Feed Sack after a refresh no longer previews a second debit or doubles the servings. The browser check follows the purchase through lost replies, a throttled retry, confirmation and reload.
+- Feed and seed orders keep a separate retry key for each quantity. A refused two-sack order leaves the one-sack key intact, and leaving the farm retries each unresolved order.
+
+## Save and payment reliability · `claude/inspiring-cannon-zs4v70`
+
+- A resend that arrives while the first request is still saving is marked `stillSaving`. The screen keeps the key, so a second press cannot buy twice.
+- A sale that cannot be paid no longer holds up other payouts.
+- Harvesting, starting and collecting a machine, clearing land, foraging, landing a fish, feeding, watering, stocking a shop and settling a hunt are each saved whole or not at all, and materials for a purchase come back if it is cut off, once migrations `20261230185704` to `20261230185710` are applied. Until then the old separate writes run.
+- `pnpm test:acres:db` builds a throwaway Postgres and runs every SQL test. Findings, open risks and what is unverified: [audit](stackacres-reliability-audit.md), [matrix](stackacres-reliability-matrix.md), [recovery testing](stackacres-recovery-testing.md).
+- Still to do by hand: delete and remake a farm on the live site, and close a real phone in the middle of a save.
+
 ## Where it stands, 28 December
 
 - Rows 8 to 48 are merged, through #1007, except those marked with an open branch.
@@ -42,12 +83,26 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 
 - The 124 × 116 town follows a waterfall, river bend and fishing inlet. Four footbridges connect the hotel terrace, garden, market, hillside and orchard trails. The pier and fishing casts stay in place. Country Road leads into the retail street, with branches to the shopping centre garage, the planted roundabout and the fire station.
 - The hotel has a clear six-tile forecourt. The farmers’ market sits below it on a separate cobbled green. The bakery, grocery, restaurant and gym are all within ten seconds of arrival at normal walking speed. The Sale Barn takes about 15 seconds.
-- Tappable signs distinguish entrances, services, closed storefronts and home ownership. The map marks 17 homes. Both shopping centre doors open Ray’s Shop. There is one bakery. Ice Cream is closed. The Southbank coach is scenery. The supply truck stops in a bay opposite the grocery.
+- Tappable signs distinguish entrances, services, closed storefronts and home ownership. The map marks 17 homes. Both shopping centre doors open the General Store. There is one bakery. Ice Cream is closed. The Southbank coach is scenery. The supply truck stops in a bay opposite the grocery.
 - LimeZu frames animate the waterfall, fountains, doors, traffic, signals, laundry and street life. The river uses a cropped native-resolution mask and reflection surface. Scenery and walkers outside the viewport are culled.
 - City tests trace both lanes on the exported asphalt, check the truck route, compare facade pixels and check steps, four bridges, the forecourt and paths to every open tile.
 - Migration `20261229151705_stackacres_southbank_homes.sql`, for the new housing list, is applied to production. The existing price, shelter requirement and hourly rent still apply.
 - For an exterior art rebuild, use a checkout of [Reldens Tile Map Generator 0.69.0](https://github.com/damian-pastorini/tile-map-generator/tree/5bbd9fd41ed64f03c920e92d1c6d4443863f9e72) with `npm ci --ignore-scripts` in that checkout. Its pathfinder routes 23 approaches and its graph check rejects isolated ground. It runs only during export.
 - In `art/stackacres-td/limezu`, start with a fresh `waterfront.mjs` export. Run `python3 -I city_districts.py <packs> <repo> <tile-map-generator checkout>`, then `python3 -I anims.py <packs> <repo> city` and `python3 -I overview.py <repo> city`.
+
+## Economy model and money text · `claude/epic-faraday-tj1xlh`
+
+- `pnpm run simulate:acres` models crops, animals, businesses and ten kinds of player from the game's own rules. See [the model](stackacres-economic-simulation.md), [audit](stackacres-economic-audit.md), [progression](stackacres-progression-analysis.md) and [recommendations](stackacres-balance-recommendations.md).
+- Money messages corrected, and rates that follow the calendar now say real hour or real day. [What changed](stackacres-economic-audit.md#corrected-in-this-change).
+- Land upkeep changed on 30 December: Kayo approved dropping the hen room and empty pen fees and left the rest to the engineer. Land upkeep is 40 Gold a real day per bought acre, and hens and the crop field no longer add to it.
+- Grown animals age by the batches they give, not by days played, so a cow is worth the same however her owner plays. Kayo approved the rule on 30 December. Hens give 140 batches, sheep 120 and cows 96: the engineer's numbers. **Apply `20261230212413_stackacres_age_by_batches.sql` before deploying.** Until then no grown animal ages.
+- [x] Crops pay 60% at the counters after 50,000 Gold a real day, and 17 homes is the most one player can own, both across all of a player's farms. [Approved by Kayo](stackacres-balance-recommendations.md). **Apply `20261230212414_stackacres_player_limits.sql` before deploying:** selling at the counters fails without it. The old `record_stackacres_sale` can be dropped once this is live.
+- To check after launch: real daily crop sales in `stackacres_crop_sale_days`, and whether 50,000 is the right line.
+- [x] Hogs and steers keep their usual meals in the Bigger Barn, so they reach full weight. Approved by Kayo.
+- [x] The repair sheet says which goods count for the shelter and what a farm needs before the board asks for them.
+- [x] The Farm Board only draws jobs the farm can do, and says when unclaimed Gold is lost.
+- [x] The item guide lists every use of every good, and each skill says what a level is worth.
+- [x] The model repairs the chapel before it buys a home, and reports town repairs, orders and Influence savings.
 
 ## Verification for StackAcres
 
@@ -74,6 +129,7 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 | 8d | Keep the north-facing rod, folded net and handline at the farmer’s right hand and behind the hat through the cast | #976 | Reviewed frame renders and added checks for tool-free poses, grip and draw order. Needs a hands-on preview check |
 | 8e | Aim on the water, use Smart Action to cast on phones and open the fishing kit for gear, depth and trips. Keep the desktop view clear for mouse and keyboard | #976 | Direction tests and isolated phone and desktop layouts checked. Needs a hands-on playtest |
 | 8f | [Depth sprint 4](stackacres-depth.md#4-fishing--teach-a-recovery-the-player-can-use) · Fishing feedback for the next cast | `codex/acres-fishing-recovery` | Ready for review. Rod, net, depth and interruption messages checked with mouse, keyboard and emulated touch. Physical phones and unaided players still to check. |
+| 8g | [Fishing](stackacres-fishing.md) · Cast from accessible banks on the Homestead, in the City and in the Far Field. Keep the dock and pier options. Show today’s best in Fish Log and Trips & records and acknowledge matching catches. The target resets at midnight UTC and awards no prize. | `codex/acres-wrap-fishing` | Integrated with the current controls, town orders and legendary release feedback. Both tools have clear lanes on all 12 stretches. Tested touch, keyboard, retry, recast and a simulated UTC rollover. [Playtest notes](stackacres-fishing.md#local-playtest) cover the fixtures and remaining physical phone and cross-device checks. |
 | 9 | First days polish: a three step tour, Ray and the checklist say why each step matters, Cora's stall puts price, days and Buy first, a readable farmer creator with two darker skin tones | #971, #974 | Live. Seen in a browser at phone size, not on a real phone |
 | 10 | One path for every farm purchase that costs Gold (`payForChange` in `lib/server/stackacres/payments.ts`), always on the Gold ledger. A failed purchase refunds once, and one cut off part way is refunded by the nightly sweep | #975 | Built and unit tested. No migration |
 | 11 | A farm purchase that was saved is never refunded when only its answer was lost: the Lounge, Market, restaurant and 11 more, and the Market loan. Goods stocked in those three, a hunting tag and lucky dice aren't doubled that way either | #975 | Built and unit tested. No migration |
@@ -120,6 +176,9 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 | 49 | The Supply Board says when today's pass is spent. After a pass the button still read "Pass on this one" and only a tap got the refusal. It now reads "Passed once today. Pass again tomorrow." and is switched off, for the order the pass brought in, through a reload. The server still decides | this PR | Built, unit tested and tried by hand on a small phone screen |
 | 50 | The Supply Board says where an order's goods come from. A new farm asked for 4 Bluegill was not told fishing exists. A short order now reads "Need 4 more Bluegill. Fish off the dock at the Homestead lake.", with a line for every good the town asks for (`whereToGet`) | this PR | Built, unit tested and seen by hand on a small phone screen |
 | 51 | Placing things, step 1 of 3. A row of tiles (cobblestone, dirt, red clay, sand, planks, flagstone, herringbone, decking) with a green, amber or red square showing what a tap will do. The new tiles are free until Kayo prices them. Cobblestone still takes 1 Stone. Single cobblestone pieces used to draw as a corner; fixed. Next: moving furniture in the house, then decor trees and yard pieces | `feat/stackacres-place-items` | Built, unit tested and played with a mouse and with emulated touch. Migration `20261229042338` applied. Not tried on a real phone |
+| 52 | Placing things, step 2 of 3. Every piece in the player's house can be moved, stored or added from an Arrange button, and "Clear room" puts the lot in storage. New pieces are free until Kayo prices them. The bed, stove and mirror work wherever they stand, and the fire, lamps and steam move with their furniture | `feat/stackacres-house-furniture` | Built, unit tested and played in a browser at phone and PC size. Migration `20261229224843` applied. Not tried on a real phone |
+| 53 | Placing things, step 3 of 3. 56 trees and yard pieces in Build & arrange, under Trees, Farm yard and Comforts: fruit trees, benches, lamp posts, a fountain and more. After ✓ the next one is in hand, so a row goes quickly. They stand on open Homestead ground or on a path, move and store like buildings, and one farm holds 240. Lamps and fires glow at night. Tall buildings now fade when the farmer is behind them, as trees do. The pieces are free and for looks only until Kayo prices them. Fences and hedges are not included | `feat/stackacres-yard-decor` | Built, unit tested and played in a browser at phone and PC size. Migration `20261229232618` is applied to production. Not tried on a real phone |
+| 54 | Controls on every device. Phone: the farmer stops when a screen covers him, a second thumb works the keys, big rooms draw large enough, the thumb stick can change side, follow the thumb and grow, a sheet lifts clear of the keyboard, the screen stays awake while playing, and a locked-upright phone can be turned from the rotate screen. PC (asked for by Kayo on 30 December): full screen, wheel and key zoom, and keys for the kit, map and farm menu. A controller plays the whole farm, menus included. Keyboard focus stays in an open menu. [Every control](stackacres-controls.md), [audit](stackacres-mobile-audit.md), [checks](stackacres-mobile-regression.md) and [device checklist](stackacres-physical-device-checklist.md) | `claude/quirky-maxwell-nxuqrn` · #1058 | Ready for review. Tested in emulated Chromium with pretend touch, keyboard and controller. No physical phone, controller, Safari or Firefox |
 
 Keep invitations and public release separate from the playtest.
 
@@ -157,6 +216,31 @@ The audio clock selects one of 1,418 frames at 24 fps. The contact frames in `li
 - The next walk starts with a gravel contact at 21.75 seconds. Ray joins at 22.5. Both are still before Ray speaks again. The last footfall starts at 25.25 seconds.
 - Ray talks from 19.2 to 48 seconds. The theme’s 169-frame phrase from 30.76 seconds plays twice more under him, quieter, and everything after it moves by `TALK_SECONDS`.
 
+## Townspeople who know you · `claude/lucid-rubin-af696e`
+
+No points, prices or rewards changed.
+
+- Friends greet you as friends, from points they already have, also on a new phone. Each of the eighteen answers a gift in their own words.
+- The fifteen people who take no gifts each have a small matter in their life that moves on as you drop by, and ask your advice about it. They are on the People page too.
+- What people have said to you follows the account to another device (`homestead_talk_memory`). Apply `20261230220900_stackacres_talk_memory.sql`; without it each device keeps its own memory.
+- Cora, Hank, Iris and Gus can hold a conversation. Everyone answers at night.
+- Thanks, repairs and businesses are mentioned only when the save shows them.
+- The gift card's × works, and one person no longer talks from two cards.
+- They remember your first gift and the last one they loved. All eighteen each have a four-scene story.
+- The whole town gathers in the square on the last day of each season. A new gathering is one entry in `lib/stackacres/gatherings.ts` and a line per person.
+- The farm menu has a People page. People ask after the farm's animals by name. Umar reads the town's book.
+- A friend from town walks out to the farm gate on some days. Marlowe and the Market's speaker greet the owner as the owner.
+- **Needs a migration**, `*_stackacres_townspeople_remember.sql`. It only adds columns, and code and database work in either order: without it nobody has a story or remembers a gift.
+- People squeezed together no longer spin on the spot. The crowd test watches for it.
+
+Inventory, measurements and what is left: [the audit](stackacres-npc-audit.md). The plan it followed, with what is built marked in each section: [the living community plan](stackacres-living-community-expansion.md).
+
+**Story save recovery · `codex/acres-wrap-friendship`**. A pending save pauses that neighbour’s story. If the farm refuses it, Elsie and Vince can repeat the chapter without a reload. Unit tests cover both. Local Chromium verified a refused chapter and retry after a 429.
+
+**Friendship follow-up · `codex/acres-wrap-friendship`**. Late replies leave another neighbour’s card open. A stale day cannot spend another gift or advance a chapter. Tested a midnight retry and reopening Farm 2. Migration `20261231004036_stackacres_friendship_days.sql` follows the production-recorded townspeople and talk-memory migrations and also records a first gift after legacy greetings. Verified on disposable PostgreSQL, then applied and checked on production.
+
+Adding someone to town: give them a file in `lib/stackacres/talk/people`. A test fails for anyone who keeps a routine and has nothing to say.
+
 ## Cleanup for the next engineer · claude/peaceful-archimedes-v4xxuw
 
 The 7,500-line server file is now 22 modules by feature in `lib/server/stackacres/`, moved by a script with no logic changed. The 2,800-line store file is 11 modules by table in `lib/server/stackacres-tables/` the same way, and Ray's Shop, Cora's seed stall and the response types came out of the farm screen, and so did the action sender, field work and the fishing catch as hooks; the farm screen went from 5,260 to 3,270 lines. Every store keeps its in-memory table through one helper, give-backs that fail are logged, and the actions route names its repeated rules once. A purchase whose change failed and could not be read back was refunded; the Gold now stays spent, as the rule says. Failures in the save-slot routes, the key sweep and the herd book are logged. Leaving an area mid-cast no longer leaves the float's animation running. Removed, at Kayo's call: the Lucky Poker Dice, which could be found but never used; the hidden spots, which no map had; and the travelers' quest storyline (Beara's two quests, her keepsake and the visitors list in the journal), so Beara is now an ordinary neighbour who is always about. Wheat plots and the four retired machines (Fermenting Vat, Preserves Cellar, Farm Kitchen, Smelter) went too, after a check that no live farm holds one. Also removed: bed moving, which lost its control with the old renderer; 38 images nothing loads; an always-on Market flag; duplicate sheet, Escape and map-callback code. New [architecture guide](stackacres-architecture.md); two documents about the deleted isometric farm are gone and five stale plans say what shipped. Branch pushes no longer use a Vercel build (`vercel.json`).
@@ -181,9 +265,43 @@ StackAcres opens as its own site on the same server, database and domain, with i
 search listing and sign-in. An existing player keeps their farm there. Built and tested on a local server. Off until
 the address is added in Vercel: see [the switch-on steps](stackacres-own-site.md).
 
+## Performance · `perf/stackacres-engine-optimization`
+
+- The Homestead no longer draws scenery that is off screen: 1,875 objects a frame down to 331. Character sheets
+  are packed, the water's reflections have a picture the size of the reflections, and the city holds about 170 MB
+  of pictures where it held 484. The water masks and the buildings sheet are stored at the size they need.
+- Leaving for the home screen no longer leaves the old map, its pictures and its WebGL context alive. Each return
+  used to add another whole game.
+- Nothing about rules, saves, routes or the database changed. Every number is from the dev build on a machine with
+  no graphics card. **Nothing has been checked on a phone**: the list of what to try is in
+  [the audit](stackacres-performance-audit.md), and how to measure is in
+  [Measuring StackAcres](stackacres-performance-benchmarks.md).
+- Walking no longer re-renders the farm screen on every square, only when the Use key would do something else.
+- A returning player's browser no longer re-checks the map's art with the server: each file is asked for by a
+  hash of itself and kept. Off in dev. **After the first deploy, check it on the live site**; the command is in
+  the audit's Network section.
+- After regenerating art, run the three scripts `art/stackacres-td/PIPELINE.md` names (`trim_characters.py`,
+  `shrink_water_masks.py`, `repack_atlases.py`) or their tests fail.
+- After changing how the map is mounted or torn down, run
+  `STACKACRES_BROWSER=1 pnpm exec playwright test stackacres-leaving-frees-the-map --trace off`.
+
 ## Before an app store release
 
 Not needed for the web launch. Check landscape, background and resume on a physical device. Native purchases stay hidden. See [native release checks](native-app-launch-readiness.md).
+
+## Visual polish · `claude/upbeat-carson-04hs6k`
+
+Cosmetic only: no rules, prices or saves change.
+
+- [x] Windows glow in the shape of their glass at night, with light on the ground; the floating yard glow is gone.
+- [x] Rain looks and sounds like rain: no sun shafts, lamps on, fliers gone, splashes, drips.
+- [x] Warmer sunset, fainter midday shafts, reduced motion honoured by particle bursts.
+- [x] Rooms are lamplit at night instead of blue. Buildings set down in front of a light hide it.
+- [x] The map shows the forecast the game already makes: storms, snow that settles, frost, heatwaves and the four
+  seasons (`lib/stackacres-td/sky.ts`). Weather turns over six seconds; a game day is 15 real minutes.
+- [x] The town lights up window by window at dusk and its houses go to bed.
+- [x] [Visual audit](stackacres-visual-audit.md), [art direction](stackacres-art-direction.md) and [audio audit](stackacres-audio-audit.md).
+- [ ] Play it by hand on a phone, with sound on. Nothing was listened to or run on a device.
 
 ## Open pull requests
 
@@ -235,12 +353,53 @@ The other three edits on this list (seed pouch, shed trim and Ray's portrait) sh
 - Where the code lives: [the architecture guide](stackacres-architecture.md).
 - Allowed exceptions to the no new gameplay rule: the [fishing overhaul](stackacres-fishing.md) (asked for by Kayo on 27 December), [regional agriculture](regional-agriculture.md) (#942), [kitchens](stackacres-kitchen-expansion.md) (#945, #949, #951) and placing and moving things (row 49, asked for by Kayo on 28 December).
 
+## Professions explain themselves · `claude/confident-meitner-67qq5y`
+
+Fishing, hunting, the bakery, the restaurant, home cooking and the owned businesses were played before and after. Results now say why, refused shots and expired orders are no longer silent, and item uses are read from the rules. Cooking well by hand at home now gives 5 or 10 energy, leaving a hunt quiets the woods for 20 seconds instead of 60, known bakes can be scooped in one tap, and the Lounge says what it served. No price, score, chance or unlock changed. [Audit](stackacres-profession-audit.md), [where goods go](stackacres-profession-connections.md), [tests for people](stackacres-profession-playtests.md). Waiting for Kayo: a go on a real phone.
+
 ## Bakery recipe bench and service movement · codex/bakery-gameplay
 
 Requested gameplay exception to the launch freeze; baking only. [Research, behavior and economy](bakery-gameplay.md). Adds an ingredient assembly bench before pouring, slower bakery arrivals independent of café chair count, customer ordering waypoints, crowd-aware bakery movement, route failure recovery and protected ordering access. Cooking remains separate. Validation results are recorded in the pull request.
 
 Follow-up on the same bakery branch: distinct bread/biscuit/cake/pie dough work with server scoring, seven cosmetic glazes, freely placed finishing touches, and recipe mastery with a saved best-bake portrait. These replace the earlier assumption that recipe selection and routing alone were enough. Prices and reward rates remain unchanged.
 
-## Market desk, sold out and shut · `claude/dec31-6`
+## The first thirty minutes · feat/stackacres-first-30-minutes
 
-The Till tab's advice looked only at staff and fixtures, so a new owner with no produce was told to hire a produce clerk. It now says when produce is sold out (keeping pack crops and unarrived orders apart) or a full till has shut the shop, and the Stock tab subtracts what has sold since the last save. No rule, price or order change.
+[Report, evidence and playtest plan](stackacres-first-30-minutes.md). No prices or tables changed. One gameplay exception, asked for by Kayo on 30 December: a new farm can sleep from noon once.
+
+- [x] Ray's tag beside the Map button names the next step until the first loaf, and the gate signs and map lead to it, including to a player-built Workshop.
+- [x] A double tap on Sell no longer sells the next item, the Supply Truck no longer holds the farmer at the west gate, and doormats work as doors.
+- [x] The letter turns its pages, and the Workshop is first in the build list.
+- [x] Iris marks the first sale, the tag offers the day's jobs while the Wheat grows, Ray speaks the morning after the first loaf, and the night summary names what was built.
+- [x] A sign leads to the first weed, which was off the screen, and the tag only offers jobs the farm can do that day.
+- [ ] Five first-time players on their own phones. Only emulated so far.
+- [ ] For the map: rows 45 and 46, columns 16 to 35, look bare but refuse beds and buildings.
+
+## Agricultural defects, audit and expansion · `feat/stackacres-agricultural-depth`
+
+Rented animals no longer breed or age, the herd stays inside fences, the Feed Silo runs when the player returns, three sowing problems are fixed and the barn sheet says why an animal can't eat. Approved on 2026-12-30 and built: name tags, a family tree, a visiting sire, a farm fair with ribbons, and a guard dog that learns. The sire and fair are Gold sinks and pay nothing.
+
+- [x] Applied `20261230123311_stackacres_stud_fair_greenhouse.sql` to production on 2026-12-30, before the merge.
+- [x] Kayo confirmed the sire at the buy price and the fair at 150 Gold (2026-12-30).
+- [ ] Play it on a real phone.
+
+Second batch, `feat/stackacres-agri-2`: the dog and herd no longer turn back and forth on a round-up, and a full pen says how to make room, with the existing extra place for sale on the animal's page. The seed picker shows how long each seed takes and warns of a bad season or bad weather, a crop hurt by weather says so, and Greenhouse beds count in days. Young animals keep by their mothers, nobody gets stuck inside another animal, and Ray's tip mentions a waiting young one and the pairing season. The Feed Silo reports what it fed and what is short, and Earl says when a seed runs out. Herds draw in at dusk and in the rain, and the Farm menu lists the beds first. Animal cards say when a pen is open, too big or crowded. The Greenhouse waters, collects and sows all its beds at once, and the farm fair shows its marks. No price, yield or timer changed.
+Payment recovery · `codex/astra-night-herd` · If a sire visit, pairing or fair entry loses its reply and the herd book cannot confirm it, the server keeps the debit and asks the player to reload. A verified failure refunds once. In-memory tests cover lost replies, retries and competing purchases, including two visits for the same animal.
+
+Follow-up · `codex/astra-night-herd` · Competing requests now claim the pairing or fair entry before spending Gold. Tested lost refusals, exact fees and a full legacy pen through the next generation. The memory store now admits one birth at a time per farm and lists each coat pair once per kind.
+
+[Audit](stackacres-agricultural-audit.md), [simulation](stackacres-agricultural-simulation.md), [what was built](stackacres-agricultural-expansion.md).
+
+## Integration review of the open pull requests · `claude/charming-turing-v52afj`
+
+30 December. All ten open StackAcres pull requests were reviewed and tested together. Verdicts, findings and ready-made
+patches are in the [integration review](stackacres-integration-review.md), the order in the
+[release plan](stackacres-release-plan.md). Nothing was merged or deployed. Owner decisions are still open there, and the
+review covers only the heads it lists.
+
+Three fixes to `main` came out of it, each with a test: stopped music no longer starts when its download finishes,
+deleting a farm clears its browser storage, and a fish landed before a failed read can't be landed again.
+
+## Market desk when the till is full · `claude/dec31-6`
+
+The Till tab's advice had no shut state: with a full till it still said to hire or stock, or that every shopper was served. It now says the shop is shut and to empty the till, with no hire button. No rule, price or order change.

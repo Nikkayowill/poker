@@ -63,12 +63,20 @@ export function HarbourSkiff({ angler: { book, update }, onBack }: { angler: Ang
   function tend(where: PotSite, action: "set" | "tag") {
     const time = serverNow();
     update((b) => tendPot(b, where, time, action));
-    setNews(action === "tag" ? `${POT_SITES[where].catch} tagged and released!` : "Pot set. You can fish ashore while it soaks.");
+    setNews(action === "tag" ? `${POT_SITES[where].catch} tagged and released!` : "");
   }
   function status(where: PotSite) {
     const pot = book.pots[where];
     const left = soakRemaining(pot.setAt, now);
     return !pot.setAt ? POT_SITES[where].catch : left ? `${Math.ceil(left / 1000)}s soak` : "Ready to haul";
+  }
+  function advice() {
+    if (sailing) return "Under way…";
+    if (!site) return "Pick a site. Soak a pot for 38 seconds, then time your pulls.";
+    const pot = book.pots[site];
+    if (pot.setAt && !soakRemaining(pot.setAt, now)) return "Ready to haul. Pull while the marker is in the gold.";
+    if (pot.setAt) return "Pot set. You can fish ashore while it soaks.";
+    return news || `${POT_SITES[site].catch} · ${pot.tagged} tagged`;
   }
   return (
     <div className="sa-skiff">
@@ -100,11 +108,11 @@ export function HarbourSkiff({ angler: { book, update }, onBack }: { angler: Ang
           {POT_SITES[id].name}<br/>{status(id)}
         </button>)}
       </div>
-      <p role="status">{sailing ? "Under way…" : news || (site ? `${POT_SITES[site].catch} · ${book.pots[site].tagged} tagged` : "Pick a site. Soak a pot for 38 seconds, then time your pulls.")}</p>
+      <p role="status">{advice()}</p>
       {!sailing && site && (!book.pots[site].setAt
         ? <button type="button" onClick={() => tend(site, "set")}>Set {POT_SITES[site].catch.toLowerCase()} pot</button>
         : !soakRemaining(book.pots[site].setAt, now) && <Haul site={site} onTag={() => tend(site, "tag")} />)}
-      <button type="button" onClick={onBack}>Back to pier</button>
+      <button type="button" onClick={onBack}>Back to cast</button>
     </div>
   );
 }

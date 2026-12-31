@@ -9,7 +9,7 @@ import {
   isLoungeMeal,
   isLoungeSnack,
   LOUNGE_FULL_OF_ENERGY,
-  LOUNGE_LAST_ORDERS,
+  loungeLastOrders,
   LOUNGE_PRICE,
   LOUNGE_SNACKS,
   LOUNGE_SNACKS_A_DAY,
@@ -21,8 +21,8 @@ import {
 } from "@/lib/stackacres/lounge";
 import { ensureProfile, goldMovesSince } from "../profile-store";
 import { ENERGY_MAX, energyAt } from "@/lib/stackacres/energy";
-import { adjustStackAcresInventory, readStackAcresEnergy } from "../stackacres-store";
-import { createLounge, readLounge, writeLounge } from "../stackacres-lounge-store";
+import { readStackAcresEnergy } from "../stackacres-store";
+import { createLounge, loungeRow, readLounge, writeLounge } from "../stackacres-lounge-store";
 import {
   moveStackAcresEnergy,
   refusal,
@@ -35,10 +35,9 @@ import {
   finishPendingPayments,
   payForChange,
   payReceipt,
-  returnItems,
+  stockedFromPack,
   shelfFill,
   tillPayout,
-  undoUnlessSaved,
 } from "./payments";
 import type { StackAcresActionResult } from "./runner";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
@@ -60,7 +59,7 @@ export async function buyStackAcresLoungeRefreshment(
     throw await refusal(profile.id, now, LOUNGE_FULL_OF_ENERGY);
   }
   const bought = await goldMovesSince(profile.id, LOUNGE_SNACK_SPEND, `${stackacresExchangeDay(now)}T00:00:00.000Z`);
-  if (bought.length >= LOUNGE_SNACKS_A_DAY) throw await refusal(profile.id, now, LOUNGE_LAST_ORDERS);
+  if (bought.length >= LOUNGE_SNACKS_A_DAY) throw await refusal(profile.id, now, loungeLastOrders(now));
   await payForChange(profile.id, now, {
     gold: price,
     reason: LOUNGE_SNACK_SPEND,
@@ -133,18 +132,19 @@ export async function stockStackAcresLounge(
   }
   const item = input.item;
   await requireLounge(profile.id, now);
-  if ((await adjustStackAcresInventory(profile.id, item, -input.quantity)) === null) {
-    throw await refusal(profile.id, now, "You do not have enough of that.", 400);
-  }
   const { fill, saved } = shelfFill(item, input.quantity, async () => {
     const lounge = await readLounge(profile.id);
     return lounge && { version: lounge.version, shelf: lounge.stock };
   });
-  try {
-    await changeLounge(profile.id, now, (state) => ({ stock: fill(state.version, state.stock) }));
-  } catch (error) {
-    await undoUnlessSaved(error, saved, () => returnItems(profile.id, [{ item, quantity: input.quantity }]));
-  }
+  const write = stockedFromPack(now, {
+    venue: "lounge",
+    goods: { item, quantity: input.quantity },
+    short: "You do not have enough of that.",
+    row: loungeRow,
+    write: writeLounge,
+    saved,
+  });
+  await changeLounge(profile.id, now, (state) => ({ stock: fill(state.version, state.stock) }), write);
   return viewAfresh(token, now);
 }
 

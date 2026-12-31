@@ -36,6 +36,8 @@ const CLOSING_SOON = ["The shop will be closing in half an hour.", "Half an hour
 
 const LAST_CALL = ["The shop is now closing. Please take your shopping to the registers.", "Last call. Please head to the registers."];
 
+const OWNER_IN = ["Staff notice. The owner is on the floor.", "Staff notice. The owner has come in. As you were.", "Good day to our owner, who has just walked in."];
+
 export class StoreAnnouncer {
   private recent: string[] = [];
   private said = new Set<string>();
@@ -73,6 +75,12 @@ export class StoreAnnouncer {
     const notice = this.notice(state);
     if (!notice) return null;
     return { text: this.pick(notice.lines), confirm: () => this.said.add(notice.key) };
+  }
+
+  /** For the farmer who owns the shop, on walking in. `takings` is what the tills have taken since they were emptied. */
+  ownerIn(takings: number): string {
+    const hello = this.pick(OWNER_IN);
+    return takings > 0 ? `${hello} The tills have taken ${Math.floor(takings).toLocaleString("en-US")} Gold since they were last emptied.` : hello;
   }
 
   next(state: StoreState): string | null {

@@ -5,7 +5,7 @@ import "server-only";
  */
 
 import { groceryFreeTakeOverEnabled, type GroceryState, noPostFor } from "@/lib/stackacres/grocery";
-import { createGrocery, readGrocery, writeGrocery } from "../stackacres-grocery-store";
+import { createGrocery, groceryRow, readGrocery, writeGrocery } from "../stackacres-grocery-store";
 import { freshTill, groceryRates, groceryStockBin, readTill, settleTill } from "@/lib/stackacres/grocery-economy";
 import {
   ARRANGE_MESSAGES,
@@ -25,7 +25,6 @@ import { randomUUID } from "node:crypto";
 import { readRestaurant } from "../stackacres-restaurant-store";
 import { applicantsFor, hiringFee } from "@/lib/stackacres/grocery-crew";
 import { isMachineItem } from "@/lib/stackacres/machine-items";
-import { adjustStackAcresInventory } from "../stackacres-store";
 import {
   farmGrowDay,
   refusal,
@@ -41,10 +40,9 @@ import {
   payForChange,
   payReceipt,
   refundGoldLedgered,
-  returnItems,
+  stockedFromPack,
   shelfFill,
   tillPayout,
-  undoUnlessSaved,
 } from "./payments";
 import { groceryWithAvailableCrew } from "./restaurant";
 import type { StackAcresActionResult } from "./runner";
@@ -269,18 +267,19 @@ export async function depositStackAcresGroceryStock(
   }
   const item = input.item;
   await requireGrocery(profile.id, now);
-  if ((await adjustStackAcresInventory(profile.id, item, -input.quantity)) === null) {
-    throw await refusal(profile.id, now, "You do not have enough of that good.", 400);
-  }
   const { fill, saved } = shelfFill(item, input.quantity, async () => {
     const market = await readGrocery(profile.id);
     return market && { version: market.version, shelf: market.stock };
   });
-  try {
-    await changeGrocery(profile.id, now, (state) => ({ stock: fill(state.version, state.stock) }));
-  } catch (error) {
-    await undoUnlessSaved(error, saved, () => returnItems(profile.id, [{ item, quantity: input.quantity }]));
-  }
+  const write = stockedFromPack(now, {
+    venue: "grocery",
+    goods: { item, quantity: input.quantity },
+    short: "You do not have enough of that good.",
+    row: groceryRow,
+    write: writeGrocery,
+    saved,
+  });
+  await changeGrocery(profile.id, now, (state) => ({ stock: fill(state.version, state.stock) }), write);
   return viewAfresh(token, now);
 }
 

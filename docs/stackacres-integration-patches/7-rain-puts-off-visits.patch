@@ -1,0 +1,37 @@
+diff --git a/lib/stackacres-td/npc-routine.test.ts b/lib/stackacres-td/npc-routine.test.ts
+index 2e7d91a7..44011c30 100644
+--- a/lib/stackacres-td/npc-routine.test.ts
++++ b/lib/stackacres-td/npc-routine.test.ts
+@@ -1,6 +1,6 @@
+ import { describe, expect, it } from "vitest";
+ import { tileKey, type Grid } from "./movement";
+-import { areaRoute, daySeed, planDay, poseAt, stationNameOn, type AreaMap, type Routine, type Station } from "./npc-routine";
++import { areaRoute, daySeed, planDay, stepsFor, poseAt, stationNameOn, type AreaMap, type Routine, type Station } from "./npc-routine";
+ 
+ function grid(rows: string[]): Grid {
+   const blocked = new Set<string>();
+@@ -88,3 +88,11 @@ describe("a step with other places to be", () => {
+     expect(() => planDay({ speed: 30, steps: [{ hour: 1, station: "field" }, { hour: 9, station: "bed", or: ["shed"] }] }, withOther, areas, HOUR)).toThrow(/last step/);
+   });
+ });
++
++describe("a friend's visit", () => {
++  it("is put off by rain, even for someone with no rainy day of their own", () => {
++    const routine = { speed: 30, steps: [{ hour: 8, station: "home" }], visit: "farm" };
++    expect(stepsFor(routine, 3, false, undefined, 0, true).map((step) => step.station)).toContain("farm");
++    expect(stepsFor(routine, 3, true, undefined, 0, true)).toBe(routine.steps);
++  });
++});
+diff --git a/lib/stackacres-td/npc-routine.ts b/lib/stackacres-td/npc-routine.ts
+index 0d749ca7..b8b5240d 100644
+--- a/lib/stackacres-td/npc-routine.ts
++++ b/lib/stackacres-td/npc-routine.ts
+@@ -65,7 +65,7 @@ export function stepsFor(routine: Routine, day?: number, rainy = false, revival?
+   if (weekly) return weekly;
+   const revived = revival ? routine.revived?.filter((variant) => revival[variant.institution] >= variant.atLeast).at(-1) : undefined;
+   const usual = routine.settled && chapters >= routine.settled.chapter ? routine.settled.steps : (revived?.steps ?? routine.steps);
+-  return visiting && routine.visit ? visitDay(usual, routine.visit) : usual;
++  return visiting && !rainy && routine.visit ? visitDay(usual, routine.visit) : usual;
+ }
+ 
+ export interface AreaExit {

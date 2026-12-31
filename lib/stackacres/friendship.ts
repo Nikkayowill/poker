@@ -5,7 +5,8 @@
 
 import { FISH_SPECIES } from "./fishing";
 import { displayName } from "./display-names";
-import { FRESH_SUPPLY_CROPS, type MachineItemId } from "./machine-items";
+import { FRESH_SUPPLY_CROPS, isMachineItem, type MachineItemId } from "./machine-items";
+import type { StoryProgress } from "./story-chapters";
 
 export const FRIENDSHIP_NPCS = [
   "ivy",
@@ -174,28 +175,65 @@ export function rungThresholdsFor(npc: NpcId): readonly number[] {
  * `claimedRungs` holds indices into that NPC's own FRIENDSHIP_LADDER entry, never titles directly, so a rung's
  * title/reward can change later without disturbing what was already claimed.
  */
-interface StoredFriendship {
+export interface StoredFriendship {
   points: number;
   lastGiftedDay: string | null;
   /** Left over from the removed "say hi" point. */
   lastGreetedDay: string | null;
   claimedRungs: readonly number[];
+  /** The first gift ever, and the latest one they loved. Null when it was given before these were written down. */
+  firstGift: StoredGift | null;
+  lovedGift: StoredGift | null;
+  /** Null when the database has no column for it yet. */
+  storyChapter: number | null;
+  storyDay: string | null;
+}
+
+export interface StoredGift {
+  item: string;
+  day: string;
 }
 
 export function freshFriendship(): StoredFriendship {
-  return { points: 0, lastGiftedDay: null, lastGreetedDay: null, claimedRungs: [] };
+  return {
+    points: 0,
+    lastGiftedDay: null,
+    lastGreetedDay: null,
+    claimedRungs: [],
+    firstGift: null,
+    lovedGift: null,
+    storyChapter: 0,
+    storyDay: null,
+  };
+}
+
+/** A gift they remember, and how many days ago it was. */
+export interface RememberedGift {
+  item: MachineItemId;
+  daysAgo: number;
+}
+
+function remembered(gift: StoredGift | null, today: string): RememberedGift | null {
+  if (!gift || !isMachineItem(gift.item)) return null;
+  return { item: gift.item, daysAgo: Math.max(0, Math.round((Date.parse(today) - Date.parse(gift.day)) / 86_400_000)) };
 }
 
 export type GiftOutcome = "gifted" | "already-gifted-today";
 
-export interface StackAcresFriendshipView {
-  points: number;
+export interface StackAcresFriendshipView extends StoryProgress {
   giftedToday: boolean;
   title: string | null;
   nextRungPoints: number | null;
   nextRungTitle: string | null;
   keepsakesHeld: readonly KeepsakeId[];
   hasLadder: boolean;
+  firstGift: RememberedGift | null;
+  lovedGift: RememberedGift | null;
+}
+
+/** A request started before UTC midnight can finish after a newer one. Only a later ISO day opens the gate. */
+export function friendshipDayUsed(lastDay: string | null, today: string): boolean {
+  return lastDay !== null && lastDay >= today;
 }
 
 export function friendshipView(npc: NpcId, stored: StoredFriendship, now: Date): StackAcresFriendshipView {
@@ -206,11 +244,15 @@ export function friendshipView(npc: NpcId, stored: StoredFriendship, now: Date):
   const lastClaimed = stored.claimedRungs.length > 0 ? ladder[Math.max(...stored.claimedRungs)] : null;
   return {
     points: stored.points,
-    giftedToday: stored.lastGiftedDay === today,
+    giftedToday: friendshipDayUsed(stored.lastGiftedDay, today),
     title: lastClaimed?.title ?? null,
     nextRungPoints: nextRung?.points ?? null,
     nextRungTitle: nextRung?.title ?? null,
     keepsakesHeld: stored.claimedRungs.flatMap((i) => (ladder[i] ? [ladder[i].keepsake] : [])),
     hasLadder: ladder.length > 0,
+    firstGift: remembered(stored.firstGift, today),
+    lovedGift: remembered(stored.lovedGift, today),
+    storyChapter: stored.storyChapter,
+    storyToday: friendshipDayUsed(stored.storyDay, today),
   };
 }

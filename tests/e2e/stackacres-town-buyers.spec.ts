@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext } from "./fixtures";
-import { admitGuest, openSave, tapCounter } from "./farm";
+import { admitGuest, openSave, tapCounter, tapSeedStall } from "./farm";
 
 const farm = async (context: BrowserContext) =>
   (await (await context.request.get("/api/stackacres")).json()) as {
@@ -36,13 +36,45 @@ test("nobody in town buys Stone, so the farm keeps it for building", async ({ co
   await expect(store.locator(".sa-stock-card", { hasText: "Stone" })).toHaveCount(0);
 });
 
+test("both sell keys keep their words inside them on a sideways phone", async ({ context, page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  const profileId = await admitGuest(context);
+  for (const [item, delta] of [["trout", 12], ["bluegill", 3]] as const) {
+    const granted = await context.request.post("/api/admin/stackacres-items", { data: { profileId, item, delta } });
+    expect(granted.ok()).toBe(true);
+  }
+  await openSave(page, { hour: 11 });
+  await tapCounter(page, "generalstore", "generalstore-counter");
+  const store = page.getByRole("dialog", { name: "General Store" });
+  await expect(store.getByRole("button", { name: /^Sell all 12/ })).toBeVisible();
+  const cut = await store.getByRole("button", { name: /^Sell (1|all)/ })
+    .evaluateAll((all) => all.filter((key) => key.scrollWidth > key.clientWidth + 1 || key.clientWidth < 70).length);
+  expect(cut).toBe(0);
+});
+
+test("seeds and feed can be bought on a small phone without scrolling", async ({ context, page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await admitGuest(context);
+  await openSave(page, { hour: 11 });
+  await tapSeedStall(page);
+  const stall = page.getByRole("dialog", { name: "Seed seller" });
+  await expect(stall.getByRole("button", { name: /^Buy 1,/ }).first()).toBeInViewport({ ratio: 1 });
+  await stall.getByRole("button", { name: "Close", exact: true }).click();
+  await tapCounter(page, "generalstore", "generalstore-counter");
+  const store = page.getByRole("dialog", { name: "General Store" });
+  await store.getByRole("tab", { name: "Feed" }).or(store.getByRole("button", { name: "Feed", exact: true })).first().click();
+  await expect(store.getByRole("button", { name: /^Buy 1,/ })).toBeInViewport({ ratio: 1 });
+});
+
 test("Hank at the sale barn sells young stock and buys it back", async ({ context, page }) => {
   await admitGuest(context);
   await openSave(page, { hour: 11 });
   await tapCounter(page, "salebarn", "salebarn-counter");
   const saleBarn = page.getByRole("dialog", { name: "Sale Barn" });
   await expect(saleBarn).toBeVisible();
-  await expect(saleBarn).toContainText("Raise them fat and the barn buys them back by weight.");
+  await expect(saleBarn).toContainText("Buy one young, raise it fat, and sell it back here by weight.");
+  await page.setViewportSize({ width: 667, height: 375 });
+  await expect(saleBarn.getByRole("button", { name: "Buy a feeder pig" }), "in view on a small phone without scrolling").toBeInViewport({ ratio: 1 });
 });
 
 test("a sale that names no buyer is refused", async ({ context }) => {

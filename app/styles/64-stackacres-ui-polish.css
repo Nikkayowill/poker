@@ -90,12 +90,14 @@
 }
 
 /* Market cards have one decision, not two competing purchase keys. */
+/* Side by side where a card has the room, and the Buy key on a line of its own where it has not. */
 .sa-store-card .sa-buy-qty-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
   gap: 8px;
 }
+.sa-store-card .sa-buy-qty-row .sa-qty-stepper { flex: 1 0 112px; }
 
 .sa-store-card .sa-qty-stepper {
   min-height: 44px;
@@ -128,9 +130,10 @@
 
 .sa-store-card .sa-buy-qty-row .sa-cta {
   flex-flow: row wrap;
+  flex: 99 0 auto;
   justify-content: space-evenly;
   gap: 2px 8px;
-  min-width: 0;
+  max-width: 100%;
   padding-inline: 8px;
   white-space: nowrap;
 }
@@ -368,6 +371,12 @@
   cursor: pointer;
   font-weight: 800;
 }
+/* The way on to somewhere else, beside the button that does the job. */
+.sa-store-panel > .sa-cta + .is-ghost { margin-left: 10px; }
+.sa-store-panel > .sa-cta.is-ghost {
+  border-image: var(--sa-9-chip) 5 fill / 10px stretch;
+  background: none;
+}
 .sa-toast.sa-crop-hint {
   width: max-content;
   max-width: 82vw;
@@ -524,10 +533,18 @@
 .sa-theme .sa-barn-card { grid-template-columns: minmax(0, 1fr) auto; align-content: space-between; gap: 6px 10px; }
 .sa-theme .sa-barn-state { grid-column: 1 / -1; grid-row: 2; }
 .sa-theme .sa-barn-weight { grid-row: 3; }
+/* Beside a taller card, its own lines stay together at the top. */
+.sa-theme .sa-barn-card { align-content: start; }
 .sa-theme :is(.sa-barn-kind, .sa-barn-state, .sa-barn-weight, .sa-barn-streak, .sa-barn-bonus) { font-size: 12.5px; line-height: 1.25; }
 .sa-theme .sa-barn-care { flex-direction: column; align-items: flex-end; gap: 2px; }
 .sa-theme .sa-barn-tend { min-height: 44px; padding: 0 14px; font-size: 13.5px; }
-.sa-barn-pets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sa-barn-pets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 8px 20px; margin-top: 12px; }
+.sa-barn-pet .sa-sheet-close { margin-top: 10px; }
+.sa-buy-actions .sa-buy-swipe { flex: 1 1 260px; }
+.sa-buy-swipe .sa-swipe { margin-top: 0; }
+.sa-build-keys .sa-buy-swipe { width: min(300px, 60vw); }
+.sa-restaurant-dish:has(.sa-buy-swipe) > .sa-restaurant-stock-keys { grid-column: 1 / -1; grid-auto-flow: row; }
+.sa-barn-pet .sa-buy-swipe { margin-top: 10px; }
 .sa-theme .sa-animal-blood { gap: 10px 28px; }
 
 /* On the shortest phones the seed counter shows its Buy buttons without a scroll. */
@@ -535,10 +552,19 @@
   .sa-theme .sa-store-panel > header { padding-block: 0 4px; }
   .sa-theme .sa-store-panel:has(.sa-seed-weather) .sa-stock-card { padding-block: 6px; gap: 3px; }
   .sa-theme .sa-seed-weather .sa-stock-terms { display: none; }
+  /* Right under its text, not level with a taller card's button that is off the screen. */
+  .sa-store-card .sa-stock-card .sa-buy-qty-row:has(> .sa-qty-stepper) { margin-top: 4px; }
+  /* The sheet's own title already says whose stall it is. */
+  .sa-theme .sa-store-panel:has(.sa-seed-weather) > .sa-speech:first-child { --sa-px: .5px; margin-top: 0; }
+  .sa-theme .sa-store-panel:has(.sa-seed-weather) .sa-speech .sa-speech-name { display: none; }
 }
 /* Two seed cards to a row on a small phone: the price stays on the Buy button. */
 @media (max-width: 720px) {
   .sa-theme .sa-store-panel:has(.sa-seed-weather) .sa-cta { padding-inline: 6px; gap: 4px; font-size: 13px; }
+  .sa-store-card .sa-buy-qty-row .sa-qty-stepper { flex: 0 0 112px; }
+  .sa-theme .sa-seed-plan .sa-seed-facts { font-size: 13px; }
+  .sa-theme .sa-seed-plan .sa-buy-qty-row { margin-block: 2px; }
+  .sa-store-card .sa-buy-qty-row .sa-qty-stepper + .sa-cta { flex: 1 1 0; flex-direction: column; gap: 0; padding-block: 0; }
 }
 
 /* A shop for sale: working there and owning it sit side by side, so neither is under the fold. */
@@ -547,10 +573,12 @@
 .sa-sale-ways .sa-sale-own { margin-top: 0; }
 .sa-sale-ways .sa-swipe { margin-top: 10px; }
 /* Paying with Gold uses the swipe on a computer too: a mouse can drag it, and there is no second button here. */
-.sa-theme :is(.sa-sale-ways, .sa-lounge-actions, .sa-contracts) .sa-swipe { display: block; }
+.sa-theme :is(.sa-sale-ways, .sa-lounge-actions, .sa-contracts, .sa-buy-swipe, .sa-market-owner-choices) .sa-swipe { display: block; }
 .sa-lounge-actions .sa-swipe { grid-column: 1 / -1; }
 /* The Arrange key sat on top of the middle answer while somebody was talking. */
-.sa-theme:has(.sa-story-dialogue-card) .sa-build-open { display: none; }
+.sa-theme:has(.sa-story-dialogue-card, .sa-dock-card) .sa-build-open { display: none; }
+/* Hank's young stock: the price sits beside the name, so Buy stays on a small phone's screen. */
+.sa-stock-card .sa-stock-price { margin-left: auto; }
 /* Stock bins are named by their ids, which are lowercase. */
 .sa-grocery-card .sa-stock-card h3::first-letter { text-transform: uppercase; }
 /* Ray's words scroll and the way out stays in view under them. */
@@ -569,8 +597,10 @@
 .sa-hunt-leave { flex: none; white-space: nowrap; }
 .sa-field-guide > :is(label, .sa-field-hunt) { min-height: 44px; }
 .sa-field-guide input { width: 20px; height: 20px; }
+/* The way to start stays in view however long the advice above it runs. */
+.sa-field-guide > .sa-cta { position: sticky; bottom: 0; z-index: 1; }
 /* On a sideways phone the three choices share one row, so none is under the fold. */
-@media (max-height: 420px) {
+@media (max-height: 440px) {
   .sa-field-guide { grid-template-columns: 1fr auto auto; gap: 4px 12px; width: min(560px, 90vw); padding: 2px 4px; line-height: 1.3; }
   .sa-field-guide > :is(strong, span, label, .sa-hunt-weapons) { grid-column: 1 / -1; }
   .sa-field-guide > .sa-cta { min-height: 44px; }
@@ -628,7 +658,7 @@
 /* Selling in town. Three goods across a sideways phone pushed "Sell all 4" and its total out of the button, so a
    card keeps room for both and the total drops under the words only when it has to. */
 .sa-store-card .sa-sell-cards { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-.sa-store-card .sa-buy-qty-row .sa-sell-all { flex: 1.7; flex-flow: row wrap; justify-content: center; gap: 2px 6px; }
+.sa-store-card .sa-buy-qty-row .sa-sell-all { flex: 170 0 auto; width: min-content; flex-flow: row wrap; justify-content: center; gap: 2px 6px; }
 .sa-sell-all > span:first-child { white-space: nowrap; }
 /* A townsperson's card clipped its own name tab. The tab rides the top edge, and on a card of one or two lines,
    which is most of them, that put it outside the clip and nobody could see who was talking. Nothing in the card
@@ -650,7 +680,8 @@
 .sa-city-sign {
   position: absolute;
   inset: 0 auto auto 0;
-  z-index: 2;
+  /* Under the top bar, which is a 2 and comes earlier in the page. */
+  z-index: 1;
   width: 96px;
   height: 34px;
   box-sizing: border-box;
@@ -685,6 +716,7 @@
 }
 .sa-city-sign[data-kind="closed"] strong { background: #c5c0c3; color: #403744; }
 .sa-theme .sa-map-label.is-open { background: #89efbb; color: #123932; box-shadow: 0 0 0 1px #235a4d; }
+.sa-theme .sa-map-label.is-goal { z-index: 1; background: #ffc657; color: #382544; box-shadow: 0 0 0 2px #382544, 0 0 0 5px rgb(255 198 87 / .55); }
 .sa-map-home {
   position: absolute;
   translate: -50% -50%;
@@ -695,3 +727,13 @@
   border-radius: 50%;
 }
 .sa-map-home.is-owned { background: #73c7ff; }
+
+/* A small sideways phone: the first Buy button of the seed stall and the sale barn stays on screen. */
+@media (orientation: landscape) and (max-height: 400px) {
+  .sa-theme .sa-store-panel:has(.sa-seed-weather) .sa-seed-plan { gap: 1px; padding-block: 4px; }
+  .sa-theme .sa-store-panel:has(.sa-seed-weather) .sa-seed-plan .sa-seed-facts { font-size: 12px; line-height: 1.2; }
+  .sa-theme .sa-store-panel:has(.sa-seed-weather) .sa-seed-plan .sa-buy-qty-row { margin-block: 0; }
+  .sa-theme .sa-store-panel:has(.sa-seed-weather) .sa-seed-weather .sa-stock-yield { margin-block: 0; }
+  .sa-theme .sa-store-card .sa-stock-card .sa-stock-terms { margin-block: 0; line-height: 1.25; }
+  .sa-theme .sa-store-card .sa-stock-cards .sa-stock-card:not(.sa-seed-plan) { row-gap: 3px; padding-block: 6px; }
+}

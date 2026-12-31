@@ -9,7 +9,7 @@ export type StackAcresCutter = (typeof STACKACRES_CUTTERS)[number];
 
 export const STACKACRES_STARTING_CUTTER = "scythe" satisfies StackAcresCutter;
 
-/** The cutters Ray sells. */
+/** Cutters at the General Store. */
 export const STACKACRES_BUYABLE_CUTTERS = ["mower"] as const satisfies readonly Exclude<
   StackAcresCutter,
   typeof STACKACRES_STARTING_CUTTER

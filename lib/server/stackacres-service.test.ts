@@ -1,3 +1,4 @@
+import { isRainyDay } from "@/lib/stackacres/weather";
 import { RIFLE_HUNTING_LEVEL, WEAPON_PRICES, isBigGame } from "@/lib/stackacres/hunting";
 import { biteFor } from "./stackacres-fishing";
 import { randomUUID } from "crypto";
@@ -6,6 +7,8 @@ import { WOOD_FELL_BONUS_BY_THICKNESS, WOOD_PER_HIT_BY_THICKNESS } from "@/lib/s
 
 const payFor = (tree: string) => 3 * WOOD_PER_HIT_BY_THICKNESS[treeThickness(tree)] + WOOD_FELL_BONUS_BY_THICKNESS[treeThickness(tree)];
 const TREE_PAYS = payFor("homestead-1");
+import { ACRES } from "@/lib/stackacres/acres";
+import { __grantStackAcresAcreForTest } from "./stackacres-acre-store";
 import { supplyInstitutionOf } from "@/lib/stackacres/institutions";
 import { readdirSync, readFileSync } from "fs";
 import { join } from "path";
@@ -51,6 +54,7 @@ import {
   payStackAcresUpkeep,
   processRecipe,
   buyStackAcresSeed,
+  runStackAcresSiloFor,
   claimStackAcresStarterSeeds,
   gatherStackAcresForage,
   abandonStackAcresHunt,
@@ -186,16 +190,13 @@ import {
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import {
   SECTOR_LADDER,
-  unlockedPlotCount,
   type SectorId,
 } from "@/lib/stackacres/sectors";
 import {
-  STACKACRES_STOCK,
   STACKACRES_YIELDS,
   itemSellPrice,
   yieldValue,
 } from "@/lib/stackacres/items";
-import { stackacresUpkeepFee } from "@/lib/stackacres/upkeep";
 import { machineItemSellPrice } from "@/lib/stackacres/machine-items";
 import { MACHINE_CAP, MACHINE_CATALOGUE, MACHINE_KINDS } from "@/lib/stackacres/machines";
 import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_CATALOGUE } from "@/lib/stackacres/recipes";
@@ -211,7 +212,7 @@ __setTrowelCritChanceForTest(0);
 vi.mock("@/lib/secure-random", () => ({ secureRandom: () => Math.random() }));
 vi.mock("@/lib/stackacres/weather", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/stackacres/weather")>()),
-  isRainyDay: () => false,
+  isRainyDay: vi.fn(() => false),
 }));
 
 vi.mock("./stackacres-store", async (importOriginal) => {
@@ -235,7 +236,6 @@ const HEN_YIELD = STACKACRES_YIELDS.hen;
 /** A middling, unbaited daytime cast into the lake. */
 const CAST = { water: "lake", night: false, bait: false, cast: 0.5 } as const;
 
-const MAX_PLOTS = STACKACRES_STOCK.length * (STACKACRES_BASE_CAP + STACKACRES_MAX_EXTRA_CAP);
 
 const FUNDED_BEDS = 144;
 const FUNDED_BED_ROW = 12;
@@ -244,12 +244,10 @@ async function funded(
   gold = 500_000,
   {
     land = [...SECTOR_LADDER],
-    settled = true,
     cropFieldsUnlocked = true,
     beds = true,
   }: {
     land?: SectorId[];
-    settled?: boolean;
     cropFieldsUnlocked?: boolean;
     beds?: boolean;
   } = {},
@@ -260,13 +258,6 @@ async function funded(
   if (delta !== 0) await adjustGold(profile.id, delta);
   for (const sector of land) await recordStackAcresSectorCleared(profile.id, sector, T0);
   if (cropFieldsUnlocked) await recordStackAcresCropFieldsUnlocked(profile.id, T0);
-  if (settled) {
-    await raiseStackAcresUpkeep(
-      profile.id,
-      stackacresExchangeDay(T0),
-      stackacresUpkeepFee(MAX_PLOTS),
-    );
-  }
   for (const crop of STACKACRES_CROPS) await adjustStackAcresSeedStock(profile.id, crop, 1000);
   await adjustStackAcresInventory(profile.id, "wood", 1000);
   await adjustStackAcresInventory(profile.id, "stone", 1000);
@@ -498,7 +489,7 @@ describe("stocking", () => {
   });
 });
 
-describe("buyStackAcresSeed — Ray's shelf", () => {
+describe("buyStackAcresSeed — seed purchases", () => {
   it("charges the crop's seed price x quantity and shelves the seeds", async () => {
     const { token, id } = await funded();
     await createStackAcresMachine(id, "stew_pot");
@@ -647,6 +638,47 @@ describe("hunger", () => {
     await adjustStackAcresFeed(id, 1);
     await feedStackAcres(token, unitId, new Date(hungryAt.getTime() + 5 * 60 * 60 * 1000));
     expect((await getStackAcresUnit(id, unitId))?.yieldQuantity).toBe(STACKACRES_YIELDS.cattle.quantity);
+  });
+
+  describe("once a batch is finished", () => {
+    const minute = 60_000;
+    const at = (minutes: number) => new Date(T0.getTime() + minutes * minute);
+    /** Fed as it goes hungry at 8 minutes, done at 15, due its next meal at 16. */
+    async function henFedOnce(permanent: boolean) {
+      const { token, id } = await funded();
+      const view = permanent ? await buyStackAcresStock(token, { stock: "hen" }, T0) : await stockStackAcres(token, { stock: "hen" }, T0);
+      const unitId = unitOf(view, "hen").id;
+      await adjustStackAcresFeed(id, 5);
+      await feedStackAcres(token, unitId, at(8));
+      return { token, id, unitId };
+    }
+
+    it("gives up a rented hen's eggs on one feed, however late they are collected", async () => {
+      const { token, id, unitId } = await henFedOnce(false);
+      expect(unitOf(await readStackAcres(token, at(600)), "hen").state).toBe("ready");
+      await expect(feedStackAcres(token, unitId, at(600)), "a meal here would buy nothing").rejects.toThrow("It has finished");
+      await harvestStackAcres(token, { unitIds: [unitId] }, at(600));
+      expect(await readStackAcresFeed(id)).toBe(4);
+      expect((await readStackAcres(token, at(600))).inventory.eggs).toBeGreaterThanOrEqual(STACKACRES_YIELDS.hen.quantity);
+    });
+
+    it("starts a kept hen's next batch owing the meal, and hungry only from then", async () => {
+      const { token, id, unitId } = await henFedOnce(true);
+      await harvestStackAcres(token, { unitIds: [unitId] }, at(600));
+      const next = unitOf(await readStackAcres(token, at(600)), "hen");
+      expect(next).toMatchObject({ state: "hungry", hungryAt: at(600).toISOString(), readyAt: at(615).toISOString() });
+      await feedStackAcres(token, unitId, at(600));
+      expect((await getStackAcresUnit(id, unitId))?.readyAt).toBe(at(615).toISOString());
+      expect(await readStackAcresFeed(id)).toBe(3);
+    });
+
+    it("still wants a hog's last meal, which is part of the weight it sells by", async () => {
+      const { token, id } = await funded();
+      const unitId = unitOf(await stockStackAcres(token, { stock: "hog" }, T0), "hog").id;
+      await adjustStackAcresFeed(id, 5);
+      for (const minutes of [30, 60, 90]) await feedStackAcres(token, unitId, at(minutes));
+      expect(unitOf(await readStackAcres(token, at(130)), "hog").state).toBe("hungry");
+    });
   });
 });
 
@@ -835,6 +867,10 @@ describe("group-watering a >=2x2 block", () => {
       expect(view.units.find((u) => u.id === unitId)?.state).not.toBe("dry");
     }
     expect(await readStackAcresWater(id)).toBe(WATER_CAPACITY - 3);
+    // Beds that are wet already are no mistake, and cost nothing. Beds that aren't there are.
+    await waterStackAcresGroup(token, ids, dryAt);
+    expect(await readStackAcresWater(id)).toBe(WATER_CAPACITY - 3);
+    await expect(waterStackAcresGroup(token, ["nobody", "nobody-else"], dryAt)).rejects.toThrow("Nothing here to water");
   });
 
   it("waters as far as the can goes, and does not error on running out", async () => {
@@ -846,6 +882,34 @@ describe("group-watering a >=2x2 block", () => {
     const stillDry = ids.filter((unitId) => view.units.find((u) => u.id === unitId)?.state === "dry");
     expect(stillDry).toHaveLength(1);
     expect(await readStackAcresWater(id)).toBe(0);
+  });
+});
+
+describe("watering by hand before the rain has landed", () => {
+  const wetAt = new Date(T0.getTime() + 1000);
+  afterEach(() => vi.mocked(isRainyDay).mockReturnValue(false));
+
+  it("is a free no-op, the same as a moment later", async () => {
+    const { token, id } = await funded();
+    const unitId = unitOf(await stockStackAcres(token, { stock: "carrot" }, T0), "carrot").id;
+    vi.mocked(isRainyDay).mockReturnValue(true);
+
+    const view = await waterStackAcres(token, unitId, wetAt);
+    expect(unitOf(view, "carrot").state).not.toBe("dry");
+    expect(await readStackAcresWater(id)).toBe(WATER_CAPACITY);
+    expect((await getStackAcresUnit(id, unitId))?.careBonus ?? 0).toBe(0);
+  });
+
+  it("covers a whole block too, without refusing", async () => {
+    const { token, id } = await funded();
+    await stockStackAcres(token, { stock: "carrot" }, T0);
+    const { units } = await stockStackAcres(token, { stock: "carrot" }, T0);
+    const ids = units.filter((unit) => unit.stock === "carrot").map((unit) => unit.id);
+    vi.mocked(isRainyDay).mockReturnValue(true);
+
+    const view = await waterStackAcresGroup(token, ids, wetAt);
+    expect(view.units.filter((unit) => ids.includes(unit.id) && unit.state === "dry")).toEqual([]);
+    expect(await readStackAcresWater(id)).toBe(WATER_CAPACITY);
   });
 });
 
@@ -909,6 +973,17 @@ describe("group-planting a >=2x2 block", () => {
       stockStackAcresGroup(token, { stock: "wheat", tiles: block2x2 }, T0),
     ).rejects.toThrow(StackAcresRequestError);
     expect((await readStackAcresSeedStock(id)).wheat ?? 0).toBe(3);
+  });
+});
+
+describe("why a crop would not go in", () => {
+  it("says a row found no seed, or no bed, not that the bed just filled", async () => {
+    const { token, id } = await funded();
+    await adjustStackAcresSeedStock(id, "carrot", -1000);
+    const beds = (await listStackAcresSoilTiles(id)).slice(0, 2).map(({ tx, ty }) => ({ tx, ty }));
+    await expect(stockStackAcresGroup(token, { stock: "carrot", tiles: beds }, T0)).rejects.toThrow(/no Carrot seeds/);
+    await adjustStackAcresSeedStock(id, "carrot", 4);
+    await expect(stockStackAcresGroup(token, { stock: "carrot", tiles: [{ tx: 0, ty: 0 }] }, T0)).rejects.toThrow(/needs a bed/);
   });
 });
 
@@ -1203,10 +1278,30 @@ describe("harvesting", () => {
 describe("Land Maintenance", () => {
   const DAY = stackacresExchangeDay(T0);
 
-  const unpaid = (gold = 500_000) => funded(gold, { settled: false });
+  /** A farm that owes the day's fee: four bought acres. */
+  const owing = async (gold = 500_000) => {
+    const farm = await funded(gold);
+    for (const { id } of ACRES.slice(0, 4)) __grantStackAcresAcreForTest(farm.id, id, "bought");
+    return farm;
+  };
+
+  it("charges nothing for hens, more hen room or an open crop field", async () => {
+    const { token, id } = await funded();
+    for (let i = 0; i < 2; i += 1) await expandStackAcresCapacity(token, "hen", T0);
+    for (let i = 0; i < STACKACRES_BASE_CAP + 2; i += 1) await stockStackAcres(token, { stock: "hen" }, T0);
+    const view = await readStackAcres(token, HEN_READY);
+    expect(view.cropFieldsUnlocked).toBe(true);
+    expect(view.upkeep).toEqual({ fee: 0, paidToday: 0, due: 0 });
+
+    await adjustStackAcresInventory(id, "eggs", 100);
+    const before = await balance(token);
+    const sold = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 100, key: crypto.randomUUID() }, HEN_READY);
+    expect(await balance(token)).toBe(before + sold.sold.gold);
+    expect((await payStackAcresUpkeep(token, HEN_READY)).upkeepCharged).toBe(0);
+  });
 
   it("never comes out of a harvest", async () => {
-    const { token, id } = await unpaid();
+    const { token, id } = await owing();
     for (let i = 0; i < 3; i += 1) await stockStackAcres(token, { stock: "hen" }, T0);
     const before = await balance(token);
 
@@ -1217,7 +1312,7 @@ describe("Land Maintenance", () => {
   });
 
   it("is skimmed off a sale once a day, and the rest lands in full after that", async () => {
-    const { token, id } = await unpaid();
+    const { token, id } = await owing();
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     expect(fee).toBeGreaterThan(0);
 
@@ -1240,7 +1335,7 @@ describe("Land Maintenance", () => {
   });
 
   it("charges again once the UTC day turns over", async () => {
-    const { token, id } = await unpaid();
+    const { token, id } = await owing();
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     const eggPrice = itemSellPrice("eggs");
     const quantity = Math.ceil((fee * 2) / eggPrice);
@@ -1267,7 +1362,7 @@ describe("Land Maintenance", () => {
 
   /** The fee stops at what this payout is worth, never at what the wallet already holds. */
   it("clamps at the payout, never the balance, and never drives it negative", async () => {
-    const { token, id } = await unpaid();
+    const { token, id } = await owing();
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     expect(fee).toBeGreaterThan(0);
 
@@ -1287,7 +1382,7 @@ describe("Land Maintenance", () => {
   });
 
   it("is a no-op for a farm at the free base", async () => {
-    const { token, id } = await funded(500_000, { land: [], cropFieldsUnlocked: false, settled: false });
+    const { token, id } = await funded(500_000, { land: [], cropFieldsUnlocked: false });
     const before = await balance(token);
     const eggPrice = itemSellPrice("eggs");
     await adjustStackAcresInventory(id, "eggs", 3);
@@ -1300,7 +1395,7 @@ describe("Land Maintenance", () => {
   });
 
   it("runs off nothing but a sale -- every other mutating action leaves it untouched", async () => {
-    const { token, id } = await unpaid();
+    const { token, id } = await owing();
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     expect(fee).toBeGreaterThan(0);
     const before = await balance(token);
@@ -1319,11 +1414,10 @@ describe("Land Maintenance", () => {
   });
 
   it("never runs at all on a farm that never sells anything, however long it runs or however big the bill", async () => {
-    const { token, id } = await unpaid(1_000_000);
+    const { token, id } = await owing(1_000_000);
+    for (let i = 0; i < STACKACRES_BASE_CAP; i += 1) await stockStackAcres(token, { stock: "hen" }, T0);
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     expect(fee).toBeGreaterThan(0);
-
-    for (let i = 0; i < STACKACRES_BASE_CAP; i += 1) await stockStackAcres(token, { stock: "hen" }, T0);
     const cropView = await stockStackAcres(token, { stock: "carrot" }, T0);
     await waterStackAcres(token, unitOf(cropView, "carrot").id, T0);
     await harvestAll(token, HEN_READY);
@@ -1337,25 +1431,8 @@ describe("Land Maintenance", () => {
     expect(await balance(token)).toBe(1_000_000 - HEN.seedCost * STACKACRES_BASE_CAP);
   });
 
-  it("is assessed on every unit standing, mucked ones included", async () => {
-    const { token } = await funded();
-    await stockStackAcres(token, { stock: "hen" }, T0);
-    await stockStackAcres(token, { stock: "hen" }, T0);
-    const random = vi.spyOn(Math, "random").mockReturnValue(0);
-    try {
-      await harvestAll(token, HEN_READY);
-    } finally {
-      random.mockRestore();
-    }
-    const view = await readStackAcres(token, HEN_READY);
-    expect(view.units.every((u) => u.state === "mucked")).toBe(true);
-    expect(view.upkeep.plots).toBe(
-      unlockedPlotCount(view.sectors, view.capacity, view.cropFieldsUnlocked),
-    );
-  });
-
   it("comes out of Gold once a day when the farm opens, and the day's sales then land in full", async () => {
-    const { token, id } = await unpaid();
+    const { token, id } = await owing();
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     expect(fee).toBeGreaterThan(0);
     const before = await balance(token);
@@ -1375,7 +1452,7 @@ describe("Land Maintenance", () => {
   });
 
   it("takes only what the player holds and leaves the rest for a sale, never debt", async () => {
-    const { token, id } = await unpaid(100);
+    const { token, id } = await owing(100);
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     expect(fee).toBeGreaterThan(100);
 
@@ -1397,7 +1474,7 @@ describe("Land Maintenance", () => {
   });
 
   it("gives the Gold back when another tab settled the day first", async () => {
-    const { token } = await unpaid();
+    const { token } = await owing();
     const before = await balance(token);
     vi.mocked(takeStackAcresUpkeep).mockResolvedValueOnce(0);
     expect((await payStackAcresUpkeep(token, HEN_READY)).upkeepCharged).toBe(0);
@@ -1405,7 +1482,7 @@ describe("Land Maintenance", () => {
   });
 
   it("takes the fee once when sales land together, and pays the rest in full", async () => {
-    const { token, id } = await unpaid();
+    const { token, id } = await owing();
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     const eggPrice = itemSellPrice("eggs");
     const each = Math.ceil((fee * 0.8) / eggPrice);
@@ -1640,7 +1717,7 @@ describe("grass cutters", () => {
     expect(await readStackAcresCutters(id)).toEqual(["scythe"]);
   });
 
-  it("refuses anything Ray doesn't sell, the free Scythe included", async () => {
+  it("refuses unavailable cutters, the free Scythe included", async () => {
     const { token } = await funded(1_000_000);
 
     await expect(buyStackAcresCutter(token, "scythe", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
@@ -1882,6 +1959,7 @@ describe("the currency wall", () => {
       "dismiss-hand",
       "draw-water",
       "eat",
+      "enter-fair", // takes a fee; the prize is a ribbon
       "expand-capacity",
       "feed",
       "feed-pen",
@@ -1898,7 +1976,13 @@ describe("the currency wall", () => {
       "grocery-store",
       "grocery-take-over",
       "hand-chores",
+      // Moves no Gold either way: a townsperson's story only remembers how far it got.
+      "hear-story",
       "hire-hand",
+      // Moves no Gold either way: the furniture in the player's own house is free.
+      "house-add",
+      "house-clear",
+      "house-place",
       "load-supply-bus",
       "lounge-buy",
       "lounge-collect",
@@ -1951,6 +2035,8 @@ describe("the currency wall", () => {
       "restaurant-stock",
       "restaurant-work",
       "retire",
+      // Moves no Gold: the Feed Silo serves what it already owes, out of the barn.
+      "run-silo",
       "sell",
       // Moves no Gold either way: a round-up's animals set down on their squares, and looked in on for the day.
       "settle-herd",
@@ -1966,6 +2052,7 @@ describe("the currency wall", () => {
       "take-shot",
       "upgrade-axe",
       "upgrade-tool",
+      "visit-stud", // takes the sire's fee, refunded if the pairing does not land
       "water",
       // Moves no Gold either way: the pairing already paid for the young one.
       "welcome-young",
@@ -2127,7 +2214,7 @@ describe("retiring bought stock", () => {
 
 describe("clearing land", () => {
   async function greenfield(gold = 500_000) {
-    return funded(gold, { land: [], settled: false });
+    return funded(gold, { land: [] });
   }
 
   it("no longer holds sheep and cattle behind their old districts", async () => {
@@ -2402,7 +2489,7 @@ describe("revision guard", () => {
       stockStackAcres(token, { stock: "carrot" }, T0),
     );
 
-    expect(second.revision).toBe(first.revision + 1);
+    expect(second.revision!).toBe(first.revision! + 1);
   });
 
   it("does not move on a refusal, and the next real action still counts up from there", async () => {
@@ -2423,7 +2510,7 @@ describe("revision guard", () => {
     const after = await run(token, randomUUID(), "stock", () =>
       stockStackAcres(token, { stock: "carrot" }, T0),
     );
-    expect(after.revision).toBe(before.revision + 1);
+    expect(after.revision!).toBe(before.revision! + 1);
   });
 
   it("hands a replay the same revision as the original, not a fresh bump", async () => {
@@ -2442,7 +2529,7 @@ describe("revision guard", () => {
     const first = await run(token, null, "stock", () => stockStackAcres(token, { stock: "carrot" }, T0));
     const second = await run(token, null, "stock", () => stockStackAcres(token, { stock: "carrot" }, T0));
 
-    expect(second.revision).toBe(first.revision + 1);
+    expect(second.revision!).toBe(first.revision! + 1);
   });
 
   it("a plain read reports the current revision without bumping it", async () => {
@@ -2477,8 +2564,8 @@ describe("revision guard", () => {
     releaseA();
     const aResult = await a;
 
-    const [older, newer] = aResult.revision < b.revision ? [aResult, b] : [b, aResult];
-    expect(newer.revision).toBeGreaterThan(older.revision);
+    const [older, newer] = aResult.revision! < b.revision! ? [aResult, b] : [b, aResult];
+    expect(newer.revision).toBeGreaterThan(older.revision!);
     const newerIds = new Set(newer.units.map((unit) => unit.id));
     for (const unit of older.units) expect(newerIds.has(unit.id)).toBe(true);
   });
@@ -3228,6 +3315,23 @@ describe("Chapter 1: the bread basket", () => {
     expect(done.inventory.bread).toBe(2);
   });
 
+  it("charges one energy per home batch, refunds short ingredients and lets a tired cook eat and continue", async () => {
+    const { token, id } = await funded();
+    await placeStackAcresMachine(token, "counter", T0);
+    await writeStackAcresEnergy(id, (await readStackAcresEnergy(id))?.version ?? 0, { level: 3, updatedAt: T0.toISOString() });
+    await expect(processStackAcresRecipeAction(token, "salad", T0)).rejects.toMatchObject({ status: 409 });
+    expect((await readStackAcresEnergy(id))?.level).toBe(3);
+    for (const [item, n] of [["lettuce", 8], ["spinach", 4], ["radish", 4]] as const) await adjustStackAcresInventory(id, item, n);
+    expect((await processStackAcresRecipeAction(token, "salad", T0, 2)).energy.level).toBe(1);
+    const attempts = await Promise.allSettled([processRecipe(id, "salad", T0), processRecipe(id, "salad", T0)]);
+    expect(attempts.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect((await readStackAcresEnergy(id))?.level).toBe(0);
+    await expect(processStackAcresRecipeAction(token, "salad", T0)).rejects.toThrow(/too tired/);
+    expect(await readStackAcresInventory(id)).toMatchObject({ salad: 3, lettuce: 2 });
+    expect((await eatStackAcresFoodAction(token, "salad", T0)).energy.level).toBe(15);
+    expect((await processStackAcresRecipeAction(token, "salad", T0)).energy.level).toBe(14);
+  });
+
   it("marks bread as made on the first loaf collected, not on building or baking", async () => {
     const { token, id } = await funded();
     await placeStackAcresMachine(token, "mill", T0);
@@ -3474,12 +3578,12 @@ describe("Chapter 1: the bread basket", () => {
 });
 
 describe("Chapter 2: the kitchen garden", () => {
-  it("builds the Stew Pot for 1,500 Gold and cooks 2 Potato, 2 Carrot and 1 Onion into 1 Stew", async () => {
+  it("builds the Stew Pot for 1,000 Gold and cooks 2 Potato, 2 Carrot and 1 Onion into 1 Stew", async () => {
     const { token, id } = await funded();
     const before = await balance(token);
     const view = await placeStackAcresMachine(token, "stew_pot", T0);
-    expect(MACHINE_CATALOGUE.stew_pot.placeCost).toBe(1_500);
-    expect(await balance(token)).toBe(before - 1_500);
+    expect(MACHINE_CATALOGUE.stew_pot.placeCost).toBe(1_000);
+    expect(await balance(token)).toBe(before - 1_000);
     expect(view.machines.find((machine) => machine.kind === "stew_pot")).toMatchObject({ status: "idle" });
 
     await adjustStackAcresInventory(id, "potato", 3);
@@ -3601,7 +3705,7 @@ describe("Chapter 3: greens for the table and the coop", () => {
     expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX);
   });
 
-  it("refunds the Radish and the energy when the catch credit fails", async () => {
+  it.skipIf(process.env.STACKACRES_SAVED_AT_ONCE)("refunds the Radish and the energy when the catch credit fails", async () => {
     const { token, id } = await funded();
     await adjustStackAcresInventory(id, "radish", 1);
     vi.mocked(adjustStackAcresInventory).mockImplementation(async (profileId, item, delta) => {
@@ -3698,7 +3802,21 @@ describe("Chapter 4a: feed crops and the first automation", () => {
     const readyAt = new Date(stocked.readyAt);
     const harvested = await withNoMuck(() => harvestStackAcres(token, { unitIds: [stocked.id] }, readyAt));
     expect(harvested.inventory.milk).toBe(STACKACRES_YIELDS.cattle.quantity);
+    // Two meals in the batch. It finishes as the third falls due, and a finished animal is owed none.
+    expect(harvested.inventory.cattle_feed).toBe(3);
+  });
+
+  it("serves a kept cow the meal her next batch starts owing, as she is collected", async () => {
+    const { token, id } = await funded();
+    await placeStackAcresMachine(token, "feed_silo", T0);
+    await buyStackAcresStock(token, { stock: "cattle" }, T0);
+    const [kept] = await cattleOf(id);
+    await adjustStackAcresInventory(id, "cattle_feed", 5);
+    const late = new Date(Date.parse(kept.readyAt) + 3 * HOUR);
+    const harvested = await harvestStackAcres(token, { unitIds: [kept.id] }, late);
+    expect(unitOf(harvested, "cattle").state).toBe("working");
     expect(harvested.inventory.cattle_feed).toBe(2);
+    expect((await cattleOf(id))[0].lastFedAt).toBe(late.toISOString());
   });
 
   it("stops at the daily cap and leaves the rest hungry", async () => {
@@ -3735,6 +3853,48 @@ describe("Chapter 4a: feed crops and the first automation", () => {
     expect(shelf.wheat ?? 0).toBe(0);
     const [hen] = (await listStackAcresUnits(id)).filter((unit) => unit.stock === "hen");
     expect(hen.feedBonus).toBe(0);
+  });
+
+  it("feeds what it owes when the player comes back, as of the moment each went hungry", async () => {
+    const { token, id } = await funded();
+    await placeStackAcresMachine(token, "feed_silo", T0);
+    await stockStackAcres(token, { stock: "cattle" }, T0);
+    const [stocked] = await cattleOf(id);
+    await adjustStackAcresInventory(id, "cattle_feed", 2);
+
+    const back = await runStackAcresSiloFor(token, new Date(T0.getTime() + cattleHungerMs + 4 * HOUR));
+    expect(unitOf(back, "cattle").state).not.toBe("hungry");
+    expect(back.silo.line).toBe("The Feed Silo fed your animals once while you were out.");
+    expect((await cattleOf(id))[0].readyAt).toBe(stocked.readyAt);
+  });
+
+  it("feeds animals already hungry as it is built, with the same clock as a meal by hand", async () => {
+    const built = new Date(T0.getTime() + cattleHungerMs + 3 * HOUR);
+    const clocks: string[] = [];
+    for (const silo of [true, false]) {
+      const { token, id } = await funded();
+      await stockStackAcres(token, { stock: "cattle" }, T0);
+      await adjustStackAcresInventory(id, "cattle_feed", 2);
+      const [cow] = await cattleOf(id);
+      const view = silo ? await placeStackAcresMachine(token, "feed_silo", built) : await feedStackAcres(token, cow.id, built);
+      expect(unitOf(view, "cattle").state).toBe("working");
+      expect(view.inventory.cattle_feed).toBe(1);
+      const [fed] = await cattleOf(id);
+      clocks.push(`${fed.startedAt} ${fed.lastFedAt} ${fed.readyAt}`);
+    }
+    expect(clocks[0]).toBe(clocks[1]);
+  });
+
+  it("leaves a meal by hand to the player, so the bonus crop can still be given", async () => {
+    const { token, id } = await funded();
+    await placeStackAcresMachine(token, "feed_silo", T0);
+    await stockStackAcres(token, { stock: "hen" }, T0);
+    await adjustStackAcresInventory(id, "spinach", 1);
+    await adjustStackAcresInventory(id, "wheat", 2);
+    const [hen] = (await listStackAcresUnits(id)).filter((unit) => unit.stock === "hen");
+
+    await feedStackAcres(token, hen.id, new Date(T0.getTime() + (HEN.hungerMs ?? 0) + 1000));
+    expect((await readStackAcresInventory(id)).spinach ?? 0).toBe(0);
   });
 
   it("writes nothing on a read", async () => {
@@ -3792,6 +3952,20 @@ describe("beans feed the soil", () => {
     expect(corn.soilSlot).toBe(bed.order);
     expect(corn.growDays).toBe(6);
     expect((await bedAt(id, bed.order))?.enriched).toBe(false);
+  });
+
+  it("keeps a bed enriched when the crop going in is too quick to gain a day", async () => {
+    const { token, id } = await funded();
+    const { bed, unit } = await readyBeanOnFirstBed(id);
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.99);
+    try {
+      await harvestStackAcres(token, { unitIds: [unit.id] }, T0);
+    } finally {
+      random.mockRestore();
+    }
+    const view = await stockStackAcres(token, { stock: "carrot", tile: { tx: bed.tx, ty: bed.ty } }, T0);
+    expect(unitOf(view, "carrot").growDays).toBe(2);
+    expect((await bedAt(id, bed.order))?.enriched).toBe(true);
   });
 
   it("never stacks: a second bean harvest leaves the bed enriched once", async () => {
@@ -4299,6 +4473,26 @@ describe("the herd stands where the player puts it", () => {
       expect((refusal as StackAcresRequestError).message).toContain("comes straight home");
     });
 
+    it("keeps one moved today until the next night, but a missing one stays missing however it is moved", async () => {
+      const { token, unit, square } = await placedSheep();
+      const night = awayNight(unit.id, square);
+      const beside = { tx: square.tx + 1, ty: square.ty };
+      const awayNow = (view: StackAcresView) => view.units.find((u) => u.id === unit.id)?.away ?? null;
+
+      const missing = awayNow(await readStackAcres(token, night));
+      expect(missing).not.toBeNull();
+      expect(awayNow(await placeStackAcresAnimal(token, { unitId: unit.id, ...beside }, night))).toBe(missing);
+      await pickUpStackAcresAnimal(token, { unitId: unit.id }, night);
+      expect(awayNow(await placeStackAcresAnimal(token, { unitId: unit.id, ...square }, night))).toBe(missing);
+
+      const other = await placedSheep();
+      const bad = awayNight(other.unit.id, other.square);
+      // Safe in hand through the night, then set down on open ground at midday.
+      await pickUpStackAcresAnimal(other.token, { unitId: other.unit.id }, new Date(bad.getTime() - DAY));
+      const down = await placeStackAcresAnimal(other.token, { unitId: other.unit.id, ...other.square }, bad);
+      expect(down.units.find((u) => u.id === other.unit.id)?.away ?? null).toBeNull();
+    });
+
     it("takes nothing from the player: the animal and Gold are as they were", async () => {
       const { token, unit, square } = await placedSheep();
       const night = awayNight(unit.id, square);
@@ -4624,7 +4818,7 @@ describe("hunting", () => {
     expect(await balance(token)).toBe(gold);
   });
 
-  it("gives the tag back only when the meat never reached the bag", async () => {
+  it.skipIf(process.env.STACKACRES_SAVED_AT_ONCE)("gives the tag back only when the meat never reached the bag", async () => {
     const inventory = vi.mocked(adjustStackAcresInventory);
     const failOn = (item: string, lands: boolean) => {
       const real = inventory.getMockImplementation()!;
@@ -4734,7 +4928,7 @@ describe("hunting", () => {
     expect(await hasTags(id)).toBe(1);
   });
 
-  it("gives up a stalk for its energy and the wait a miss costs, and keeps the tag", async () => {
+  it("gives up a stalk for its energy and a short wait, and keeps the tag", async () => {
     const { token, id } = await hunter();
     await buyStackAcresHuntingTag(token, T0);
     const { shot, later } = await deerInSight(token);
@@ -4742,12 +4936,12 @@ describe("hunting", () => {
     await expect(takeStackAcresShot(token, shot, later)).rejects.toMatchObject({ status: 409 });
     expect(await hasTags(id)).toBe(1);
 
-    // The woods are quiet for a minute, as after a miss: a shot seen to go wrong cannot be dropped and tried again.
+    // The woods stay quiet for a moment, so a trail cannot be dropped and rolled again at once.
     const spent = energyAt(await readStackAcresEnergy(id), later);
-    await expect(startStackAcresHunt(token, { assist: false, weapon: "bow" }, new Date(later.getTime() + 59_000))).rejects.toThrow("The woods are still");
+    await expect(startStackAcresHunt(token, { assist: false, weapon: "bow" }, new Date(later.getTime() + 19_000))).rejects.toThrow("The woods are still");
     expect(energyAt(await readStackAcresEnergy(id), later)).toBe(spent);
     woodsRoll("deer");
-    const again = await startStackAcresHunt(token, { assist: false, weapon: "bow" }, new Date(later.getTime() + 61_000));
+    const again = await startStackAcresHunt(token, { assist: false, weapon: "bow" }, new Date(later.getTime() + 21_000));
     randomSpy?.mockRestore();
     expect(again.huntStarted).toBeDefined();
   });

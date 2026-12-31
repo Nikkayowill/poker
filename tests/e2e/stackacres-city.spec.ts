@@ -128,7 +128,7 @@ test.describe("city wayfinding", () => {
     const sign = (tag: string) => page.locator(`[data-city-sign="${tag}"]`);
     await expect(sign("mall")).toHaveText("Shopping CentreShop");
     await tapMap(page, 1696, 286);
-    const store = page.getByRole("dialog", { name: "Ray's Shop" });
+    const store = page.getByRole("dialog", { name: "General Store" });
     await expect(store).toBeVisible();
     await store.getByRole("button", { name: "Close" }).click();
     await tapMap(page, 1792, 286);

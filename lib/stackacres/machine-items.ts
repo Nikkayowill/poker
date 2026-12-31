@@ -8,7 +8,7 @@ import {
   isStackAcresItem,
   type StackAcresItem,
 } from "./items";
-import { FISH, FISH_SPECIES, isFishSpecies, type FishSpecies } from "./fishing";
+import { FISH, FISH_SPECIES, type FishSpecies } from "./fishing";
 
 export const MACHINE_RAW_ITEMS = [
   ...FISH_SPECIES, "meat", "prime_venison", "pelt", "hunting_tag", "wood", "stone", "straw",
@@ -110,8 +110,7 @@ export const MACHINE_ITEM_CATALOGUE: Readonly<
   tuna: fishItem("tuna", 27),
   marlin: fishItem("marlin", 85),
   // What a clean harvest brings home (./hunting.ts). Priced so a deer or boar
-  // taken with a Hunting Tag (50 Gold, ./hunting-tags.ts) comes out a little
-  // ahead on average, with the weekly tag cap holding the total down. Rabbit
+  // taken with a Hunting Tag (./hunting-tags.ts) sells for more than the tag, with the weekly tag cap holding the total down. Rabbit
   // meat needs no tag and is worth just one piece a stalk.
   meat: { label: "Game Meat", plural: "Game Meat", icon: "ico-meat", sellPrice: 10 },
   prime_venison: { label: "Prime Venison", plural: "Prime Venison", icon: "ico-venison", sellPrice: 18 },
@@ -173,19 +172,4 @@ export function machineItemLabel(item: MachineItemId, quantity: number): string 
 
 export function machineItemPlural(item: MachineItemId): string {
   return isStackAcresItem(item) ? STACKACRES_ITEM_CATALOGUE[item].plural : MACHINE_ITEM_CATALOGUE[item].plural;
-}
-
-export function machineItemPurpose(item: MachineItemId): string {
-  if (item === "wood" || item === "stone") return "Building material — keep some for farm upgrades.";
-  if (item === "straw") return "Farm material — keep it for coop and animal bedding.";
-  if (item === "bluegill") return "Fry it at the stew pot, fill a supply order, or give it as a gift.";
-  if (item === "trout") return "Cook it into chowder, fill a supply order, or give it as a gift.";
-  if (item === "catfish") return "Stew it at the stew pot, fill a supply order, or give it as a gift.";
-  if (isFishSpecies(item)) return "Sell it at the general store, or give it as a gift.";
-  if ((FRESH_SUPPLY_CROPS as readonly string[]).includes(item)) return "Fresh produce for Market and shelter supply orders, or a gift.";
-  if (item === "meat" || item === "prime_venison") return "From a clean harvest in the Deep Woods. Cook it, ship it or sell it.";
-  if (item === "pelt") return "A clean pelt. Cure it at the kitchen counter, or sell it.";
-  if (item === "hunting_tag") return "Lets you take one head of big game: deer, boar, elk or bear.";
-  if (isMachineProcessedItem(item)) return "Use in recipes or town orders, or sell it in town.";
-  return "Use in recipes, animal care, gifts, or town orders.";
 }

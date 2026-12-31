@@ -1,5 +1,6 @@
 /** The tool belt: which tool is in hand, and what using it on a square does. */
 
+import { CARE_BONUS_CAP } from "./barn";
 import { STACKACRES_CATALOGUE, isLivestock, type StackAcresCrop } from "./catalogue";
 import { tapActionFor } from "./tap-action";
 import type { StackAcresUnitSnapshot } from "./units";
@@ -9,6 +10,7 @@ import { acreGateMessage, type AcreGate } from "./acres";
 import { PATH_KIND_DEFS, PATH_NEEDS_STONE, PATH_NOT_HERE, type PathKind } from "./cobblestone";
 import { BUILDING_IN_THE_WAY } from "./building-ground";
 import { OVERGROWN_SQUARE } from "./crop-field-obstacles";
+import { ANIMAL_IN_THE_WAY } from "./herd";
 import { SPRINKLER_DEFS, SPRINKLER_NOT_HERE, sprinklerNeeds, type Sprinkler, type SprinklerKind } from "./sprinklers";
 
 export const BELT_TOOLS = ["hand", "hoe", "can", "seeds", "fence", "sprinkler", "path"] as const;
@@ -54,7 +56,7 @@ export const BELT_TOOL_DEFS: Readonly<Record<BeltTool, BeltToolDef>> = {
   },
   can: {
     label: "Watering can",
-    hint: "Water a thirsty crop. Fill it at the well.",
+    hint: `Water a thirsty crop. Each time adds one to its harvest, up to ${CARE_BONUS_CAP}. Fill it at the well.`,
     icon: "ico-watering-can",
   },
   seeds: {
@@ -69,7 +71,7 @@ export const BELT_TOOL_DEFS: Readonly<Record<BeltTool, BeltToolDef>> = {
   },
   sprinkler: {
     label: "Sprinkler",
-    hint: "Put up a sprinkler on clear ground. It waters the beds round it all day. Use it on a sprinkler to pick it up and get the materials back. Tap the slot again to change the kind.",
+    hint: "Put up a sprinkler on clear ground. It waters the beds round it all day, but only watering by hand makes them grow extra. Use it on a sprinkler to pick it up and get the materials back. Tap the slot again to change the kind.",
     icon: "ico-fence",
   },
   path: {
@@ -95,6 +97,8 @@ export interface BeltTarget {
   bedded: boolean;
   armed?: boolean;
   fenced: boolean;
+  /** A herd animal or a dog is standing here. */
+  occupied?: boolean;
   sprinkler?: Sprinkler | null;
   pathed?: boolean;
   /** A building or the greenhouse stands here. */
@@ -212,6 +216,7 @@ function fenceAction(target: BeltTarget, ctx: BeltContext): BeltAction {
   if (target.bedded) return blocked("There's a bed here.");
   if (target.sprinkler) return blocked("There's a sprinkler there.");
   if (target.pathed) return blocked("There's a path there.");
+  if (target.occupied) return blocked(ANIMAL_IN_THE_WAY);
   const unowned = unownedGround(target);
   if (unowned) return unowned;
   if (ctx.wood < FENCE_WOOD_COST) return blocked(FENCE_NEEDS_WOOD);
@@ -247,6 +252,7 @@ function sprinklerAction(target: BeltTarget, ctx: BeltContext): BeltAction {
   if (target.bedded) return blocked("There's a bed here.");
   if (target.fenced) return blocked("There's a fence there.");
   if (target.pathed) return blocked("There's a path there.");
+  if (target.occupied) return blocked(ANIMAL_IN_THE_WAY);
   const unowned = unownedGround(target);
   if (unowned) return unowned;
   const kind = ctx.sprinklerKind ?? "wooden";
@@ -285,6 +291,7 @@ function hoeAction(target: BeltTarget, ctx: BeltContext): BeltAction {
   const { tx, ty } = target.tile;
   if (!ctx.hoeLifts) {
     if (target.bedded) return waiting("This bed is dug.");
+    if (target.occupied) return blocked(ANIMAL_IN_THE_WAY);
     return unownedGround(target) ?? { kind: "till", tx, ty };
   }
   if (!target.bedded) return blocked(HOE_SET_TO_LIFT);

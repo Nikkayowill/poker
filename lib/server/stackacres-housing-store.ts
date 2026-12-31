@@ -1,8 +1,10 @@
 import "server-only";
 import { heldMemory } from "./stackacres-memory";
 import { randomUUID } from "node:crypto";
-import { HOME_PRICE, HOURLY_RENT, RENT_HOLDS_HOURS, RENT_HOUR_MS, type CityHome, type HOME_BLOCKS } from "@/lib/stackacres/housing";
-import { creditGoldByProfileLedgered, spendConfirmedGoldByProfile } from "./profile-store";
+import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
+import { HOME_LIMIT, HOME_PRICE, HOURLY_RENT, RENT_HOLDS_HOURS, RENT_HOUR_MS, type CityHome, type HOME_BLOCKS } from "@/lib/stackacres/housing";
+import { creditGoldByProfileLedgered, findStakeToRefund, spendConfirmedGoldByProfile } from "./profile-store";
+import { readPlayerLimits } from "./stackacres-player-limits";
 import { readStackAcresRevival } from "./stackacres-revival-store";
 import { adminClient } from "./supabase-admin";
 
@@ -18,12 +20,18 @@ const rentals = heldMemory("Rentals", () => new Map<string, Rental>());
 const table = "homestead_city_homes";
 const columns = "home,order_id,purchased_at,paid_hours,pending_hours";
 
+function homesInMemory(profileId: string): Rental[] {
+  return [...rentals.entries()].flatMap(([key, row]) => (key.startsWith(profileId + ":") && row.purchased_at ? [row] : []));
+}
+
+/** Memory mode only. */
+export function ownedHomeCount(profileId: string): number {
+  return homesInMemory(profileId).length;
+}
+
 async function ownedHomes(profileId: string): Promise<Rental[]> {
   const db = adminClient();
-  if (!db) {
-    return [...rentals.entries()].flatMap(([key, row]) =>
-      key.startsWith(profileId + ":") && row.purchased_at ? [row] : []);
-  }
+  if (!db) return homesInMemory(profileId);
   const { data, error } = await db.from(table).select(columns).eq("profile_id", profileId).not("purchased_at", "is", null);
   if (error) throw new Error(error.message);
   return data;
@@ -72,11 +80,16 @@ async function advance(profileId: string, row: Rental, patch: Partial<Pick<Renta
   return data.length === 1;
 }
 
+const orderKey = (row: Rental) => `city-home:${row.order_id}`;
+
 export async function purchaseCityHome(profileId: string, home: CityHome, now: Date): Promise<"bought" | keyof typeof HOME_BLOCKS> {
   if ((await readStackAcresRevival(profileId)).shelter < 1) return "locked";
   const row = await reserveOrder(profileId, home);
   if (row.purchased_at) return "owned";
-  const paid = await spendConfirmedGoldByProfile(profileId, HOME_PRICE, `city-home:${row.order_id}`, "stackacres_buy_home");
+  // An order already paid for is always finished, whatever the player has bought since.
+  const [{ homesElsewhere }, here] = await Promise.all([readPlayerLimits(profileId, stackacresExchangeDay(now)), ownedHomes(profileId)]);
+  if (here.length + homesElsewhere >= HOME_LIMIT && !(await findStakeToRefund(profileId, orderKey(row)))) return "limit";
+  const paid = await spendConfirmedGoldByProfile(profileId, HOME_PRICE, orderKey(row), "stackacres_buy_home");
   if (!paid) return "funds";
   return await advance(profileId, row, { purchased_at: now.toISOString() }) ? "bought" : "owned";
 }

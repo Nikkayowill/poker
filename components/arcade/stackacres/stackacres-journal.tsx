@@ -8,6 +8,7 @@ import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import type { FarmBoardLine } from "@/lib/stackacres/farm-board";
 import type { JournalBus, JournalCue, JournalMarket, JournalStep, JournalView } from "@/lib/stackacres/journal";
+import { influenceTier, townFavorLine } from "@/lib/stackacres/influence-tiers";
 import { clockLabel } from "@/lib/stackacres/clock";
 import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import { BUS_LEAVES_HOUR, TRUCK_WHERE } from "@/lib/stackacres/supply-bus";
@@ -19,10 +20,16 @@ import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { FarmItems } from "./resource-guide-sheet";
 import { FirstDaysCard } from "./stackacres-first-days";
 import { deliveryLabel } from "./supply-receipt";
+import type { Neighbours, PersonRow } from "@/lib/stackacres/people-page";
+import { StackAcresPeople } from "./stackacres-people";
 
 const CUE_PORTRAIT: Record<JournalCue["kind"], RayMood> = {
   hungry: "sad",
   away: "sad",
+  young: "surprised",
+  pairing: "happy",
+  fair: "happy",
+  rest: "happy",
   collect: "happy",
   contract: "happy",
   bus: "surprised",
@@ -74,7 +81,7 @@ function CommunityCard({ community }: { community: CommunitySupply }) {
         {community.shelter.toLocaleString()} to the {INSTITUTION_LABELS.shelter} · {community.grocery.toLocaleString()} to the {INSTITUTION_LABELS.grocery}
       </p>
       {community.shelter + community.grocery === 0 && (
-        <p>Request an order at the Post Office counter or the Homestead sign. Deliver it on the Supply Board to count goods toward repairs.</p>
+        <p>Request an order at the Post Office counter or the sign on Country Road. Deliver it on the Supply Board to count goods toward repairs.</p>
       )}
     </section>
   );
@@ -173,7 +180,7 @@ function SupplyBusCard({ bus }: { bus: JournalBus }) {
           {view.last.status === "full"
             ? `The last one left full: ${view.last.paid.toLocaleString()} Gold`
             : view.bareShelves
-              ? "The last one left short, so the town's shelves are bare. Fill this one."
+              ? "The last one left short, so the Market looks bare. A full one pays more."
               : "The last one left short."}
         </span>
       )}
@@ -270,6 +277,7 @@ const TABS = [
   { id: "board", label: "Board", icon: "icons/coin" },
   { id: "items", label: "Items", icon: "mui/tool-bag" },
   { id: "fish", label: "Fish", icon: "../icons/fish-trout-32" },
+  { id: "people", label: "People", icon: "mui/glyph-talk" },
   { id: "progress", label: "Progress", icon: "mui/glyph-read" },
   { id: "settings", label: "Settings", icon: null },
 ] as const;
@@ -279,15 +287,21 @@ type JournalTab = (typeof TABS)[number]["id"];
 export function StackAcresJournalSheet({
   view,
   angler,
+  people,
+  readNeighbours,
   tools,
   inventory,
   settings,
   onClaimBoard,
   firstDays,
+  opensAt = "today",
   onClose,
 }: {
+  opensAt?: "today" | "board";
   view: JournalView;
   angler: Angler;
+  people: readonly PersonRow[];
+  readNeighbours: () => Neighbours;
   tools: ReactNode;
   inventory: StackAcresInventory;
   settings: ReactNode;
@@ -296,12 +310,13 @@ export function StackAcresJournalSheet({
   onClose: () => void;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
-  const [section, setSection] = useState<JournalTab | "flour">("today");
+  const [section, setSection] = useState<JournalTab | "flour">(opensAt);
   const tab = section === "flour" ? "items" : section;
   const itemsTab = useRef<HTMLButtonElement>(null);
   const ready: Partial<Record<JournalTab, boolean>> = {
     today: view.waiting.some((row) => row.ready),
     board: view.board.some((line) => line.claimable),
+    people: people.some((row) => row.story?.waiting),
   };
   return (
     <div className="profile-overlay sa-menu-overlay" role="presentation" onMouseDown={onBackdropMouseDown}>
@@ -402,13 +417,17 @@ export function StackAcresJournalSheet({
           {tab === "board" && (
             <div role="tabpanel" id="sa-journal-panel-board" aria-labelledby="sa-journal-tab-board" className="sa-journal-panel">
               <p className="sa-sheet-note">
-                Claim Farm Board jobs here for Gold and Influence. For town deliveries, open the Supply Board at the Homestead sign or Post Office counter.
+                Claim your Gold here when a job is done. For town deliveries, open the Supply Board at the sign on Country Road or Post Office counter.
               </p>
               {view.bus && <SupplyBusCard bus={view.bus} />}
               {view.board.length > 0 && (
                 <section className="sa-journal-block" aria-labelledby="sa-journal-board">
                   <h3 id="sa-journal-board">Farm Board · Today</h3>
+                  {view.boardChanges && <p className="sa-sheet-note">{view.boardChanges}</p>}
                   <BoardLines lines={view.board} onClaim={onClaimBoard} />
+                  <p className="sa-journal-foot">
+                    <strong>{influenceTier(view.influence).label}</strong> · {townFavorLine(view.influence)}
+                  </p>
                 </section>
               )}
               {!view.bus && view.board.length === 0 && <p className="sa-journal-foot">Nothing on the board yet. Check back after a bit of work.</p>}
@@ -424,6 +443,12 @@ export function StackAcresJournalSheet({
           {tab === "fish" && (
             <div role="tabpanel" id="sa-journal-panel-fish" aria-labelledby="sa-journal-tab-fish" className="sa-journal-panel">
               <StackAcresFishLog angler={angler} inventory={inventory} />
+            </div>
+          )}
+
+          {tab === "people" && (
+            <div role="tabpanel" id="sa-journal-panel-people" aria-labelledby="sa-journal-tab-people" className="sa-journal-panel">
+              <StackAcresPeople rows={people} readNeighbours={readNeighbours} />
             </div>
           )}
 

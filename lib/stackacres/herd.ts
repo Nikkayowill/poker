@@ -51,6 +51,10 @@ export interface HerdUnit {
   readonly mapTx?: number | null;
   readonly mapTy?: number | null;
   readonly startedAt?: string;
+  /** UTC day it was last picked up or set down. */
+  readonly movedOn?: string | null;
+  /** It was missing when it was, so the move does not bring it home. */
+  readonly movedLost?: boolean;
 }
 
 export function isPlaced(unit: HerdUnit): boolean {
@@ -60,6 +64,9 @@ export function isPlaced(unit: HerdUnit): boolean {
 export function unplacedHerd<T extends HerdUnit>(units: readonly T[]): T[] {
   return units.filter((unit) => isHerdStock(unit.stock) && !isPlaced(unit)).sort((a, b) => a.id.localeCompare(b.id));
 }
+
+/** Said of the square an animal is kept on, which can look empty while it wanders. */
+export const ANIMAL_IN_THE_WAY = "An animal lives on this square. Move it from the barn first.";
 
 export function herdSquares(units: readonly HerdUnit[], exceptId: string | null = null): Set<string> {
   const squares = new Set<string>();

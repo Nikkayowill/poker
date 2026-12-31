@@ -25,4 +25,9 @@ describe("the grocery's speaker", () => {
     a.due(state({ hour: 7.2 }))?.confirm();
     expect(a.due(state({ hour: 7.3 }))).toBeNull();
   });
+
+  it("welcomes the owner with what the tills have really taken", () => {
+    expect(announcer().ownerIn(1250.9)).toMatch(/owner.*The tills have taken 1,250 Gold since they were last emptied\.$/);
+    expect(announcer().ownerIn(0)).not.toContain("Gold");
+  });
 });

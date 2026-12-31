@@ -1,6 +1,6 @@
 /** Pure derivation from stored unit rows to what StackAcres renders. */
 
-import { STACKACRES_CATALOGUE, isLivestock, type StackAcresStock } from "./catalogue";
+import { STACKACRES_CATALOGUE, isLivestock, isMarketLivestock, type StackAcresStock } from "./catalogue";
 import { baseYieldQuantity } from "./items";
 import {
   cropDaysOf,
@@ -16,7 +16,7 @@ import {
 import { STACKACRES_DAY_MS } from "./clock";
 import { GREENHOUSE_GROWTH_MULTIPLIER } from "./greenhouse";
 import { enrichedGrowthMultiplier } from "./soil-enrich";
-import { applyCare, CARE_BONUS_CAP, freshAnimalCare } from "./barn";
+import { applyCare, CARE_BONUS_CAP, freshAnimalCare, hungerWindowMs } from "./barn";
 import type { Coat } from "./bloodlines";
 import type { HerdAway } from "./herd-risk";
 
@@ -46,6 +46,8 @@ export interface StackAcresUnitRow {
   housedIn: "greenhouse" | null;
   mapTx?: number | null;
   mapTy?: number | null;
+  movedOn?: string | null;
+  movedLost?: boolean;
   caredOn?: string | null;
   careStreak?: number;
   careBonus?: number;
@@ -66,6 +68,8 @@ export interface UnitLife {
   /** Added to every batch. Below zero for an old one. */
   bonus: number;
   coat: Coat;
+  /** The mother of one still growing up, so it can keep by her. */
+  mother?: string;
 }
 
 /** What one batch comes to, all told. Old age never takes the last of it. */
@@ -104,6 +108,8 @@ export interface StackAcresUnitSnapshot {
   housedIn: "greenhouse" | null;
   mapTx?: number | null;
   mapTy?: number | null;
+  movedOn?: string | null;
+  movedLost?: boolean;
   caredOn?: string | null;
   careStreak?: number;
   careBonus?: number;
@@ -111,6 +117,15 @@ export interface StackAcresUnitSnapshot {
   feedBonus?: number;
   /** See `StackAcresUnitRow.life`. */
   life?: UnitLife;
+}
+
+export function dayCount(days: number): string {
+  return `${days} ${days === 1 ? "day" : "days"}`;
+}
+
+/** Watered days a growing crop still needs, never less than one. */
+export function cropDaysLeft(unit: Pick<StackAcresUnitSnapshot, "growDays" | "daysGrown">): number {
+  return Math.max(1, (unit.growDays ?? 1) - (unit.daysGrown ?? 0));
 }
 
 function progressOf(startedAt: string, readyAt: string, atMs: number): number {
@@ -124,16 +139,11 @@ export function hungryAtFor(
   row: Pick<StackAcresUnitRow, "stock" | "lastFedAt">,
   comfort = 1,
 ): string | null {
-  const def = STACKACRES_CATALOGUE[row.stock];
-  if (def.hungerMs === null || !row.lastFedAt) return null;
+  const window = hungerWindowMs(row.stock, comfort);
+  if (window === null || !row.lastFedAt) return null;
   const fed = Date.parse(row.lastFedAt);
   if (!Number.isFinite(fed)) return null;
-  return new Date(fed + hungerWindowMs(def.hungerMs, comfort)).toISOString();
-}
-
-export function hungerWindowMs(catalogueHungerMs: number, comfort: number): number {
-  if (!Number.isFinite(comfort) || comfort <= 1) return catalogueHungerMs;
-  return Math.round(catalogueHungerMs * comfort);
+  return new Date(fed + window).toISOString();
 }
 
 export function isUnwateredSeedRow(row: Pick<StackAcresUnitRow, "stock" | "lastWateredAt">): boolean {
@@ -167,7 +177,8 @@ export function effectiveStackAcresCycle(
 ): { startedAt: string; readyAt: string; lastFedAt: string | null } {
   const unchanged = { startedAt: row.startedAt, readyAt: row.readyAt, lastFedAt: row.lastFedAt };
   const def = STACKACRES_CATALOGUE[row.stock];
-  if (!def.spoils || def.hungerMs === null) return unchanged;
+  const window = hungerWindowMs(row.stock, comfort);
+  if (!def.spoils || window === null) return unchanged;
 
   const readyAtMs = Date.parse(row.readyAt);
   const nowMs = now.getTime();
@@ -178,7 +189,7 @@ export function effectiveStackAcresCycle(
   if (!Number.isFinite(hungryAtMs) || hungryAtMs > readyAtMs || nowMs < readyAtMs) return unchanged;
 
   // Asked of the Barn-widened window, not the catalogue's: comfort can buy a farm out of repeat spoiling.
-  if (hungerWindowMs(def.hungerMs, comfort) > def.durationMs) {
+  if (window > def.durationMs) {
     return {
       startedAt: row.readyAt,
       readyAt: new Date(readyAtMs + def.durationMs).toISOString(),
@@ -196,6 +207,25 @@ export function effectiveStackAcresCycle(
   };
 }
 
+/**
+ * An animal that finished its batch before its next meal fell due has nothing left to starve, so it waits to be
+ * collected. Hogs and steers still want that meal: it is the last of the weight they are sold by.
+ */
+export function finishedBeforeHungry(stock: StackAcresStock, readyAt: string, hungryAt: string): boolean {
+  return !isMarketLivestock(stock) && Date.parse(hungryAt) >= Date.parse(readyAt);
+}
+
+/**
+ * When the batch after a collection counts its last meal from. A meal that fell due while the last batch waited is
+ * still owed, so it starts hungry, but not for longer than it has been running.
+ */
+export function restartedFedAt(stock: StackAcresStock, lastFedAt: string | null, now: Date, comfort = 1): string | null {
+  const { hungerMs } = STACKACRES_CATALOGUE[stock];
+  if (hungerMs === null || lastFedAt === null) return lastFedAt;
+  const earliest = now.getTime() - hungerWindowMs(stock, comfort)!;
+  return Date.parse(lastFedAt) < earliest ? new Date(earliest).toISOString() : lastFedAt;
+}
+
 /** Checked before readiness: a hungry unit's clock is frozen, or a starving animal would quietly finish. */
 export function isStackAcresUnitHungry(
   row: Pick<StackAcresUnitRow, "status" | "stock" | "lastFedAt" | "startedAt" | "readyAt" | "life">,
@@ -205,7 +235,7 @@ export function isStackAcresUnitHungry(
   if (row.status !== "working" || !isLivestock(row.stock) || row.life?.idle) return false;
   const effective = effectiveStackAcresCycle(row, now, comfort);
   const hungryAt = hungryAtFor({ stock: row.stock, lastFedAt: effective.lastFedAt }, comfort);
-  if (!hungryAt) return false;
+  if (!hungryAt || finishedBeforeHungry(row.stock, effective.readyAt, hungryAt)) return false;
   return Date.parse(hungryAt) <= now.getTime();
 }
 
@@ -261,6 +291,8 @@ export function toStackAcresUnitSnapshots(
       soilSlot: row.soilSlot,
       mapTx: row.mapTx ?? null,
       mapTy: row.mapTy ?? null,
+      movedOn: row.movedOn ?? null,
+      movedLost: row.movedLost ?? false,
       thirstyAt: null,
     };
     if (row.status === "mucked") {
@@ -326,6 +358,8 @@ export function toStackAcresUnitSnapshots(
       hungryAt: row.life?.idle ? null : hungryAtFor({ stock: row.stock, lastFedAt: effective.lastFedAt }, comfort),
       isWatered: true,
       seed: false,
+      // Eaten by a batch that spoiled, so it adds nothing to this one.
+      ...(effective.startedAt === row.startedAt ? {} : { feedBonus: 0 }),
       ...(row.life ? { life: row.life } : {}),
     };
   });
@@ -341,9 +375,23 @@ function cropOfSnapshot(unit: StackAcresUnitSnapshot, growDays: number, day: num
   };
 }
 
-export function withLocalClockUnit(unit: StackAcresUnitSnapshot, nowMs: number, day: number): StackAcresUnitSnapshot {
+/**
+ * A hen left hungry past its batch has lost it and begun another (`effectiveStackAcresCycle`). The server works that
+ * out on every read, so a farm left open has to as well, or it asks for a meal the server says she doesn't want.
+ */
+function withSpoiledBatches(unit: StackAcresUnitSnapshot, nowMs: number, comfort: number): StackAcresUnitSnapshot {
+  if (!STACKACRES_CATALOGUE[unit.stock].spoils || unit.hungryAt === null || nowMs < Date.parse(unit.readyAt)) return unit;
+  const window = Date.parse(hungryAtFor({ stock: unit.stock, lastFedAt: new Date(0).toISOString() }, comfort) ?? "");
+  const lastFedAt = new Date(Date.parse(unit.hungryAt) - window).toISOString();
+  const { startedAt, readyAt, lastFedAt: fedAt } = effectiveStackAcresCycle({ ...unit, lastFedAt }, new Date(nowMs), comfort);
+  if (startedAt === unit.startedAt) return unit;
+  return { ...unit, startedAt, readyAt, hungryAt: hungryAtFor({ stock: unit.stock, lastFedAt: fedAt }, comfort), feedBonus: 0 };
+}
+
+export function withLocalClockUnit(stored: StackAcresUnitSnapshot, nowMs: number, day: number, comfort = 1): StackAcresUnitSnapshot {
   // One growing up or at rest has no clock of its own running.
-  if (unit.state === "mucked" || unit.life?.idle) return unit;
+  if (stored.state === "mucked" || stored.life?.idle) return stored;
+  const unit = withSpoiledBatches(stored, nowMs, comfort);
   if (unit.growDays != null) {
     const crop = cropOfSnapshot(unit, unit.growDays, day);
     const selfWatering = unit.selfWatering === true;
@@ -362,7 +410,7 @@ export function withLocalClockUnit(unit: StackAcresUnitSnapshot, nowMs: number, 
   const progressAt = (atMs: number) =>
     ready > started ? Math.min(1, Math.max(0, (atMs - started) / (ready - started))) : 1;
 
-  const hungry = unit.hungryAt !== null && Date.parse(unit.hungryAt) <= nowMs;
+  const hungry = unit.hungryAt !== null && Date.parse(unit.hungryAt) <= nowMs && !finishedBeforeHungry(unit.stock, unit.readyAt, unit.hungryAt);
   if (hungry) return { ...unit, state: "hungry" };
   if (!Number.isFinite(ready) || !Number.isFinite(started)) return unit;
   if (ready <= nowMs && !unit.away) return { ...unit, state: "ready", progress: 1, isWatered: true };
@@ -370,22 +418,23 @@ export function withLocalClockUnit(unit: StackAcresUnitSnapshot, nowMs: number, 
 }
 
 export function optimisticallyFedUnit(
-  unit: StackAcresUnitSnapshot,
+  stored: StackAcresUnitSnapshot,
   nowMs: number,
   comfort = 1,
 ): StackAcresUnitSnapshot {
+  const unit = withSpoiledBatches(stored, nowMs, comfort);
   const hungrySince = unit.hungryAt ? Date.parse(unit.hungryAt) : NaN;
   const starvedMs = Number.isFinite(hungrySince) ? Math.max(0, nowMs - hungrySince) : 0;
   const readyAt = Date.parse(unit.readyAt);
   const pushed = (Number.isFinite(readyAt) ? readyAt : nowMs) + starvedMs;
-  const hungerMs = STACKACRES_CATALOGUE[unit.stock].hungerMs;
+  const window = hungerWindowMs(unit.stock, comfort);
   return {
     ...unit,
     readyAt: new Date(pushed).toISOString(),
     hungryAt:
-      hungerMs === null
+      window === null
         ? null
-        : new Date(nowMs + hungerWindowMs(hungerMs, comfort)).toISOString(),
+        : new Date(nowMs + window).toISOString(),
   };
 }
 
@@ -429,6 +478,10 @@ export function optimisticallyStockedUnit(input: {
   day: number;
   soilSlot?: number | null;
   enriched?: boolean;
+  /** Under a sprinkler. */
+  irrigated?: boolean;
+  rainy?: boolean;
+  comfort?: number;
 }): StackAcresUnitSnapshot {
   const def = STACKACRES_CATALOGUE[input.stock];
   const crop = growsByDays(input.stock)
@@ -441,6 +494,8 @@ export function optimisticallyStockedUnit(input: {
       )
     : null;
   const durationMs = crop ? crop.growDays * STACKACRES_DAY_MS : def.durationMs;
+  const selfWatering = crop !== null && isSelfWatering(input.stock, input.irrigated === true);
+  const rainedOn = def.needsWater && !selfWatering && input.rainy === true && !input.inGreenhouse;
   return {
     id: input.id,
     stock: input.stock,
@@ -449,18 +504,18 @@ export function optimisticallyStockedUnit(input: {
     startedAt: new Date(input.nowMs).toISOString(),
     readyAt: new Date(input.nowMs + durationMs).toISOString(),
     progress: 0,
-    hungryAt: def.hungerMs === null ? null : new Date(input.nowMs + def.hungerMs).toISOString(),
+    hungryAt: hungryAtFor({ stock: input.stock, lastFedAt: new Date(input.nowMs).toISOString() }, input.comfort),
     thirstyAt: null,
     ...(crop
       ? {
           growDays: crop.growDays,
           daysGrown: 0,
           settledDay: crop.settledDay,
-          wateredDay: null,
-          selfWatering: !def.needsWater,
+          wateredDay: rainedOn ? input.day : null,
+          selfWatering,
         }
       : {}),
-    ...(def.needsWater
+    ...(def.needsWater && !selfWatering && !rainedOn
       ? { state: "dry" as const, isWatered: false, seed: true }
       : { state: "working" as const, isWatered: true, seed: false }),
     muckFee: null,
@@ -492,8 +547,13 @@ export function optimisticallyRestartedUnit(
     progress: 0,
     muckFee: null,
     careBonus: 0,
+    feedBonus: 0,
   };
-  if (!crop) return { ...base, state: "working" };
+  if (!crop) {
+    // As `restartedFedAt` has it on the server.
+    const owed = unit.hungryAt !== null && Date.parse(unit.hungryAt) <= nowMs;
+    return owed ? { ...base, state: "hungry", hungryAt: base.startedAt } : { ...base, state: "working" };
+  }
   const restarted = { ...base, daysGrown: 0, settledDay: day, wateredDay: null };
   return unit.selfWatering === true
     ? { ...restarted, state: "working", isWatered: true, seed: false }

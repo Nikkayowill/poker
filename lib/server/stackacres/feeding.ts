@@ -16,10 +16,11 @@ import {
   readStackAcresFeed,
   readStackAcresInfluence,
   readStackAcresInventory,
+  feedStackAcresUnitAtOnce,
   type StoredStackAcresUnit,
   writeStackAcresSiloFeeds,
 } from "../stackacres-store";
-import { effectiveStackAcresCycle, hungryAtFor, isStackAcresUnitHungry } from "@/lib/stackacres/units";
+import { effectiveStackAcresCycle, finishedBeforeHungry, hungryAtFor, isStackAcresUnitHungry } from "@/lib/stackacres/units";
 import { feedingToast, requiresBedding, servingBonus, servingOrder, type ServingSource, STRAW_SHORT } from "@/lib/stackacres/feeding";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import { planSiloFeeding, siloFeedsLeft, siloFeedsUsed } from "@/lib/stackacres/feed-silo";
@@ -43,7 +44,7 @@ import {
   viewAfresh,
   lost,
 } from "./core";
-import { payForChange, returnItems, threeTries } from "./payments";
+import { payForChange, returnItems, savedAtOnce, threeTries } from "./payments";
 import type { StackAcresActionResult } from "./runner";
 
 export async function buyStackAcresFeed(
@@ -169,9 +170,36 @@ export async function runFeedSilo(profileId: string, now: Date): Promise<number>
   if (!claimed) return 0;
 
   let served = 0;
+  /** Meals nobody can say were eaten. They stay counted, or the Silo could go over its day. */
+  let unsure = 0;
   for (const feeding of plan.feedings) {
     const unit = units.find((candidate) => candidate.id === feeding.unitId);
     if (!unit) continue;
+    const startedAt = feeding.clock?.startedAt ? new Date(feeding.clock.startedAt) : null;
+    const readyAt = new Date(feeding.clock?.readyAt ?? unit.readyAt);
+
+    // Every serving it missed, or as many of them as there still is.
+    const meals = feeding.sources.map((_, spare, all) => {
+      const servings = all.slice(0, all.length - spare);
+      return {
+        servings,
+        straw: requiresBedding(unit.stock) ? servings.length : 0,
+        fedAt: new Date(feeding.fedAts[servings.length - 1]),
+        feedBonus: startedAt ? 0 : unit.feedBonus,
+      };
+    });
+    const together = await savedAtOnce("silo_meal", { profileId, unitId: unit.id }, (key) =>
+      feedStackAcresUnitAtOnce(unit, { readyAt, startedAt }, meals, key),
+    );
+    if (!together) {
+      unsure += feeding.sources.length;
+      continue;
+    }
+    if (together.saved) {
+      if (typeof together.saved === "object") served += meals[together.saved.meal].servings.length;
+      continue;
+    }
+
     const spent: ServingSource[] = [];
     for (const source of feeding.sources) {
       if (!(await spendBedding(profileId, unit.stock))) break;
@@ -187,11 +215,11 @@ export async function runFeedSilo(profileId: string, now: Date): Promise<number>
     }
     if (spent.length === 0) continue;
 
-    // Fed at its hunger moment and ready_at left alone: no time is lost.
+    // Fed at its hunger moment and ready_at left alone, so no time is lost, unless it was hungry before the build.
     const fedAt = new Date(feeding.fedAts[spent.length - 1]);
     let written: StoredStackAcresUnit | null = null;
     try {
-      written = await feedStackAcresUnit(unit, fedAt, new Date(unit.readyAt), null, 0);
+      written = await feedStackAcresUnit(unit, fedAt, readyAt, startedAt, 0);
     } catch (error) {
       console.error("stackacres.silo_feed_failed", { profileId, unitId: unit.id, error });
     }
@@ -205,9 +233,9 @@ export async function runFeedSilo(profileId: string, now: Date): Promise<number>
     served += spent.length;
   }
 
-  if (served < plan.servings) {
+  if (served + unsure < plan.servings) {
     // A lost race here leaves the allowance claimed, never over the cap.
-    await writeStackAcresSiloFeeds(claimed, day, used + served).catch(lost("silo feed count"));
+    await writeStackAcresSiloFeeds(claimed, day, used + served + unsure).catch(lost("silo feed count"));
   }
   return served;
 }
@@ -240,6 +268,35 @@ async function feedWithServing(
   return fresh && isStackAcresUnitHungry(fresh, now, comfort) ? feed(fresh) : null;
 }
 
+/** The whole meal in one save. "apart" when this database can't, and then nothing was written. */
+async function serveMealAtOnce(
+  profileId: string,
+  unit: StoredStackAcresUnit,
+  now: Date,
+  comfort: number,
+): Promise<ServingSource | "no-bedding" | "no-feed" | "moved-on" | "apart"> {
+  const sources = servingOrder(unit.stock);
+  const serve = async (row: StoredStackAcresUnit) => {
+    const { pushed, newStartedAt } = feedPushFor(row, now, comfort);
+    const meals = sources.map((source) => ({
+      servings: [source],
+      straw: requiresBedding(row.stock) ? 1 : 0,
+      fedAt: now,
+      feedBonus: (newStartedAt ? 0 : row.feedBonus) + servingBonus(row.stock, source, row.feedBonus),
+    }));
+    const tried = await savedAtOnce("meal", { profileId, unitId: row.id }, (key) =>
+      feedStackAcresUnitAtOnce(row, { readyAt: pushed, startedAt: newStartedAt }, meals, key),
+    );
+    if (!tried) throw new StackAcresRequestError("Couldn't confirm that meal. Try again.", 503);
+    if (!tried.saved) return "apart";
+    return typeof tried.saved === "string" ? tried.saved : sources[tried.saved.meal];
+  };
+  const served = await serve(unit);
+  if (served !== "moved-on") return served;
+  const fresh = await getStackAcresUnit(profileId, unit.id);
+  return fresh && isStackAcresUnitHungry(fresh, now, comfort) ? serve(fresh) : served;
+}
+
 /** One meal from the stores: bedding, a serving, then the animal. Whatever left goes back unless it was fed. */
 async function serveMeal(
   profileId: string,
@@ -247,6 +304,9 @@ async function serveMeal(
   now: Date,
   comfort: number,
 ): Promise<ServingSource | "no-bedding" | "no-feed" | "moved-on"> {
+  const together = await serveMealAtOnce(profileId, unit, now, comfort);
+  if (together !== "apart") return together;
+
   if (!(await spendBedding(profileId, unit.stock))) return "no-bedding";
   let source: ServingSource | null = null;
   try {
@@ -298,6 +358,9 @@ export async function feedStackAcres(
   }
   if (Date.parse(hungryAt) > now.getTime()) {
     throw await refusal(profile.id, now, "Not hungry yet.");
+  }
+  if (finishedBeforeHungry(unit.stock, unit.readyAt, hungryAt)) {
+    throw await refusal(profile.id, now, "It has finished. Collect from it first.");
   }
 
   const served = await serveMeal(profile.id, unit, now, comfort);

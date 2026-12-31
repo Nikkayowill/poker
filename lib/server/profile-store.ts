@@ -64,8 +64,14 @@ globalThis.__riverRoomProfiles = memoryProfiles;
 const farmProfileOwners = globalThis.__riverStackAcresFarmProfileOwners ?? new Map<string, string>();
 globalThis.__riverStackAcresFarmProfileOwners = farmProfileOwners;
 
-function goldOwnerProfileId(profileId: string): string {
+export function goldOwnerProfileId(profileId: string): string {
   return farmProfileOwners.get(profileId) ?? profileId;
+}
+
+/** Memory mode only: every farm profile this player has opened, their own first. */
+export function farmsOfSameOwner(profileId: string): string[] {
+  const owner = goldOwnerProfileId(profileId);
+  return [owner, ...[...farmProfileOwners].filter(([, held]) => held === owner).map(([farm]) => farm)];
 }
 
 const memoryGoldLedger = globalThis.__riverGoldLedger
@@ -1080,15 +1086,23 @@ export async function reconcileOrphanedGoldDebits(
   }[];
 
   let refunded = 0;
+  let failed = 0;
   for (const orphan of orphans) {
-    const result = await creditGoldByProfileLedgered(
-      orphan.profile_id,
-      orphan.amount,
-      orphan.correlation_id,
-      `reconciliation_refund:${orphan.reason}`,
-    );
-    if (result.success && !result.alreadyApplied) refunded += 1;
+    // One refund that can't be made must not leave the players after it unpaid.
+    try {
+      const result = await creditGoldByProfileLedgered(
+        orphan.profile_id,
+        orphan.amount,
+        orphan.correlation_id,
+        `reconciliation_refund:${orphan.reason}`,
+      );
+      if (result.success && !result.alreadyApplied) refunded += 1;
+    } catch (error) {
+      failed += 1;
+      console.error("gold.orphan_refund_failed", { correlationId: orphan.correlation_id, error });
+    }
   }
+  if (failed) throw new Error(`${failed} of ${orphans.length} orphaned Gold debits could not be refunded.`);
   return { found: orphans.length, refunded };
 }
 

@@ -7,12 +7,14 @@ import { ensureProfile } from "./profile-store";
 import { __resetStackAcresFencesForTest } from "./stackacres-fence-store";
 import { __resetStackAcresSoilTilesForTest } from "./stackacres-soil-store";
 import {
+  placeStackAcresAnimal,
   placeStackAcresFencePiece,
   placeStackAcresSoilTile,
+  placeStackAcresSprinklerPiece,
   readStackAcres,
   removeStackAcresFencePiece,
 } from "./stackacres-service";
-import { __resetStackAcresForTest, adjustStackAcresInventory } from "./stackacres-store";
+import { __resetStackAcresForTest, adjustStackAcresInventory, createStackAcresUnit, setStackAcresUnitPosition } from "./stackacres-store";
 
 const T0 = new Date("2026-09-24T12:00:00.000Z");
 
@@ -74,5 +76,34 @@ describe("fences the player builds", () => {
     const next = { tx: GRASS.tx + 1, ty: GRASS.ty };
     await placeStackAcresSoilTile(token, mapToSoilTile(next.tx, next.ty), T0);
     await expect(placeStackAcresFencePiece(token, next, T0)).rejects.toThrow("bed");
+  });
+});
+
+describe("an animal's square", () => {
+  beforeEach(() => {
+    __resetStackAcresForTest();
+    __resetStackAcresSoilTilesForTest();
+    __resetStackAcresFencesForTest();
+  });
+
+  it("takes no fence, no sprinkler and no bed, which would leave it nowhere to stand", async () => {
+    const token = await farmWithWood(50);
+    const { id } = await ensureProfile(token);
+    const unit = await createStackAcresUnit(id, { stock: "pig", stake: 170, yieldQuantity: 4, startedAt: T0, readyAt: T0, lastFedAt: T0, lastWateredAt: null, permanent: true });
+    expect(await setStackAcresUnitPosition(id, unit.id, GRASS)).toBe("ok");
+    await expect(placeStackAcresFencePiece(token, GRASS, T0)).rejects.toThrow(/animal lives on this square/);
+    await expect(placeStackAcresSprinklerPiece(token, { ...mapToSoilTile(GRASS.tx, GRASS.ty), kind: "wooden" }, T0)).rejects.toThrow(/animal lives on this square/);
+    await expect(placeStackAcresSoilTile(token, mapToSoilTile(GRASS.tx, GRASS.ty), T0)).rejects.toThrow(/animal lives on this square/);
+    const after = await readStackAcres(token, T0);
+    expect(after.inventory.wood).toBe(50);
+    expect(after.soilTiles).toEqual([]);
+  });
+
+  it("is never a sprinkler's", async () => {
+    const token = await farmWithWood(50);
+    const { id } = await ensureProfile(token);
+    const unit = await createStackAcresUnit(id, { stock: "pig", stake: 170, yieldQuantity: 4, startedAt: T0, readyAt: T0, lastFedAt: T0, lastWateredAt: null, permanent: true });
+    await placeStackAcresSprinklerPiece(token, { ...mapToSoilTile(GRASS.tx, GRASS.ty), kind: "wooden" }, T0);
+    await expect(placeStackAcresAnimal(token, { unitId: unit.id, ...GRASS }, T0)).rejects.toThrow(/sprinkler/);
   });
 });

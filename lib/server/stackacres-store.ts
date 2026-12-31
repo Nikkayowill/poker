@@ -9,6 +9,7 @@ export {
   __resetStackAcresForTest,
   __stackacresHarvestsForTest,
   type UnitDbRow,
+  GreenhouseFullError,
   SoilSlotConflictError,
   listStackAcresUnits,
   getStackAcresUnit,
@@ -24,6 +25,22 @@ export {
   clearStackAcresMuck,
 } from "./stackacres-tables/units";
 export { stackAcresUnitFromBatchRow } from "./stackacres-tables/units";
+export {
+  type MealPlan,
+  type StockedVenue,
+  holdStackAcresGoods,
+  pickStackAcresForageAtOnce,
+  returnStrandedStackAcresGoods,
+  settleStackAcresHeldGoods,
+  settleStackAcresHuntAtOnce,
+  startStackAcresMachineAtOnce,
+  stockStackAcresVenueAtOnce,
+  waterStackAcresUnitsAtOnce,
+  feedStackAcresUnitAtOnce,
+  landStackAcresFishAtOnce,
+  swingStackAcresLandAtOnce,
+} from "./stackacres-tables/at-once";
+export { type HarvestUnitPlan, harvestStackAcresUnitsAtOnce } from "./stackacres-tables/harvest";
 export {
   stackAcresCapacityFromBatchRows,
   readStackAcresCapacity,
@@ -87,6 +104,7 @@ export {
   createStackAcresMachine,
   startStackAcresMachine,
   collectStackAcresMachine,
+  collectStackAcresMachineAtOnce,
   writeStackAcresSiloFeeds,
 } from "./stackacres-tables/machines";
 export {
@@ -106,6 +124,7 @@ export {
   type StoredFriendshipRow,
   stackAcresFriendshipFromBatchRows,
   readStackAcresFriendship,
+  hearStackAcresStory,
   giveStackAcresGift,
 } from "./stackacres-tables/friendship";
 export {

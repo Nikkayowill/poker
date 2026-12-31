@@ -38,7 +38,7 @@ describe("unitRowAction", () => {
     expect(unitRowAction(unit({ state: "hungry" }), { feed: 0, gold: 0 })).toEqual({
       kind: "feed",
       disabled: true,
-      reason: "Hungry, and you have no feed. Ray's Shop in the Barn sells it.",
+      reason: "Hungry, and you have no feed. The General Store sells it.",
     });
     expect(unitRowAction(unit({ state: "hungry" }), { feed: 2, gold: 0 })).toEqual({
       kind: "feed",
@@ -87,6 +87,13 @@ describe("occupiedCountFor", () => {
 });
 
 describe("buyOptionsForZone", () => {
+  it("says what one bought to keep is good for, and nothing for one that is only rented", () => {
+    const keeps = (zone: "henhaven" | "oxfields", stock: string) =>
+      buyOptionsForZone(zone, { units: [], gold: 0, capacity: {} }).find((option) => option.stock === stock)?.keeps;
+    expect(keeps("henhaven", "hen")).toBe("One you keep pays for itself in about 40 batches. It gives at least 140, then retires.");
+    expect(keeps("oxfields", "steer") ?? null).toBeNull();
+  });
+
   it("never offers to expand a kind that isn't full yet", () => {
     // Regression: this used to check only whether extra slots were maxed, so a brand-new farm offered "Expand
     // capacity".
@@ -103,16 +110,16 @@ describe("buyOptionsForZone", () => {
   it("says what is short before the tap, not after it", () => {
     const [hen] = buyOptionsForZone("henhaven", { units: [], gold: 20, capacity: {}, henHome: "Hens need a Chicken Coop." });
     expect(hen.label).toBe("Hen");
-    expect(hen.seedReason).toBe("Need 15 more Gold");
-    expect(hen.outrightReason).toBe("Need 1,730 more Gold");
+    expect(hen.seedReason).toBe("Need 5 more Gold");
+    expect(hen.outrightReason).toBe("Need 1,230 more Gold");
     expect(hen.home).toBe("Hens need a Chicken Coop.");
-    expect(hen.gives).toMatch(/^Gives .*Eggs?, ready 15 minutes after it moves in\.$/);
+    expect(hen.gives).toMatch(/^Gives .*Eggs?, ready 15 real minutes after it moves in\.$/);
     const [sheep] = buyOptionsForZone("wallow", { units: [], gold: 1_000_000, capacity: {}, henHome: "Hens need a Chicken Coop." });
     expect([sheep.home, sheep.seedReason, sheep.outrightReason]).toEqual([null, null, null]);
-    expect(hen.eats).toBe("Eats 1 feed every 8 minutes, and stops while it's hungry.");
-    expect(sheep.eats).toBe("Eats 1 feed and 1 Straw every 2 hours, and stops while it's hungry. Harvest Wheat to get Straw.");
+    expect(hen.eats).toBe("Eats 1 feed every 8 real minutes, and stops while it's hungry.");
+    expect(sheep.eats).toBe("Eats 1 feed and 1 Straw every 2 real hours, and stops while it's hungry. Harvest Wheat to get Straw.");
     const [stocked] = buyOptionsForZone("wallow", { units: [], gold: 0, capacity: {}, inventory: { straw: 3 } });
-    expect(stocked.eats).toBe("Eats 1 feed and 1 Straw every 2 hours, and stops while it's hungry.");
+    expect(stocked.eats).toBe("Eats 1 feed and 1 Straw every 2 real hours, and stops while it's hungry.");
   });
 
   it("counts the Bigger Barn's room, and says how long animals go between meals with it", () => {
@@ -121,8 +128,8 @@ describe("buyOptionsForZone", () => {
     const [withBarn] = buyOptionsForZone("henhaven", { units, gold: 100_000, capacity: {}, hasBarn: true });
     expect([without.cap, without.seedReason]).toEqual([3, "No room for another"]);
     expect([withBarn.cap, withBarn.seedReason]).toEqual([5, null]);
-    expect(without.eats).toContain("every 8 minutes");
-    expect(withBarn.eats).toContain("every 12 minutes");
+    expect(without.eats).toContain("every 8 real minutes");
+    expect(withBarn.eats).toContain("every 12 real minutes");
   });
 
   it("a purchased extra slot raises the cap and clears atCap", () => {
@@ -154,3 +161,17 @@ describe("buyOptionsForZone", () => {
   });
 });
 
+describe("one more place in a full pen", () => {
+  const room = (gold: number, wood: number) => {
+    const units = Array.from({ length: 8 }, (_, i) => unit({ id: `s${i}`, stock: "pig" }));
+    const inventory = { wood };
+    return buyOptionsForZone("wallow", { units, gold, capacity: {}, inventory }).find((option) => option.stock === "pig")!.expand!;
+  };
+
+  it("says what is short before it is pressed", () => {
+    const { cost, timber } = room(1_000_000, 1_000);
+    expect(room(cost, timber.need).reason).toBeNull();
+    expect(room(cost - 1, timber.need).reason).toBe("Need 1 more Gold");
+    expect(room(cost, timber.need - 2).reason).toBe("Need 2 more Wood");
+  });
+});

@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { ownHours } from "@/lib/stackacres-td/daylight";
 import type { Body } from "@/lib/stackacres-td/elbow-room";
 import type { Point } from "@/lib/stackacres-td/movement";
 import { DRIVE_MS, VISIT_MS, carAt, carBody, carEnds, driveOn, type Drive } from "@/lib/stackacres-td/town-car";
@@ -22,6 +23,8 @@ interface AmbientAnim {
   drift?: { x: number; y: number; ms: number };
   hours?: [number, number];
   trigger?: string;
+  /** The kind of furniture it sits on. Its place is then measured from that piece's top left square. */
+  on?: string;
 }
 
 interface Playing {
@@ -100,7 +103,7 @@ export class AmbientAnims {
     image: Phaser.GameObjects.Image;
     extras?: Phaser.GameObjects.Image[];
     strips?: readonly { x0: number; x1: number }[];
-  }[] = []): void {
+  }[] = [], furniture: readonly { kind: string; x: number; y: number }[] = []): void {
     this.playing = [];
     this.built = true;
     this.shakes.clear();
@@ -109,7 +112,8 @@ export class AmbientAnims {
     if (!this.scene.textures.exists(key)) return;
     const data = this.scene.textures.get(key).customData as { anims?: AmbientAnim[]; shakes?: Record<string, string[]> };
     for (const [frame, frames] of Object.entries(data.shakes ?? {})) this.shakes.set(frame, frames);
-    const specs = data.anims ?? [];
+    const specs = (data.anims ?? []).flatMap((spec) =>
+      spec.on === undefined ? [spec] : furniture.filter(({ kind }) => kind === spec.on).map(({ x, y }) => ({ ...spec, x: spec.x + x, y: spec.y + y })));
     for (const spec of specs) {
       const original = spec.replaces && props.find(({ spec: p }) =>
         p.frame === spec.replaces && p.x === spec.x && p.y === spec.y);
@@ -181,8 +185,10 @@ export class AmbientAnims {
     return taken ? null : { ms, pace: 1 };
   }
 
+  /** `sunHour` is the hour by the light, which the season shifts: what is lit through the night goes by it, and
+   *  everything else by the clock. */
   update(time: number, delta: number, hour: number, reducedMotion: boolean, onFoot: () => readonly Point[], view?: CityView,
-    feet?: Point, canEnter?: (tag: NonNullable<AmbientAnim["door"]>) => boolean): void {
+    feet?: Point, canEnter?: (tag: NonNullable<AmbientAnim["door"]>) => boolean, sunHour = hour): void {
     for (const playing of this.playing) {
       const { spec, sprite, phase } = playing;
       if (spec.bus) {
@@ -206,7 +212,7 @@ export class AmbientAnims {
         }
         continue;
       }
-      const visible = spec.hours ? inHours(hour, spec.hours) : sprite.visible;
+      const visible = spec.hours ? inHours(spec.hours[0] > spec.hours[1] ? sunHour : hour, ownHours(spec.hours, spec.x, spec.y)) : sprite.visible;
       if (sprite.visible !== visible) sprite.setVisible(visible);
       if (!visible) continue;
       const dx = spec.drift?.x ?? 0;

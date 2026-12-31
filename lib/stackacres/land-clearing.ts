@@ -72,6 +72,10 @@ function dealObstacles(ground: ClearingGround): LandObstacle[] {
   }));
 }
 
+export function isGardenWeed(id: string): boolean {
+  return id.startsWith("garden-weed-");
+}
+
 export const KITCHEN_GARDEN_WEEDS = [
   { id: "garden-weed-1", tx: 5, ty: 15 },
   { id: "garden-weed-2", tx: 8, ty: 17 },
@@ -194,10 +198,6 @@ export function landClearingProgress(
   const total = LAND_OBSTACLES[sector].length;
   const cleared = LAND_OBSTACLES[sector].filter((obstacle) => down.has(obstacle.id)).length;
   return { cleared, total, done: cleared >= total };
-}
-
-export function landClearingLine(progress: { cleared: number; total: number }): string {
-  return `${progress.cleared} of ${progress.total} cleared`;
 }
 
 export function landObstacleStateOf(

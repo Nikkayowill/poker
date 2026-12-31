@@ -25,7 +25,7 @@ import type { Rope } from "@/lib/stackacres-td/fishing-line";
 export const ASSETS = "/stackacres-td";
 
 export const AREAS: TopdownArea[] = [
-  "homestead", "barn", "workshop", "farmhouse",
+  "homestead", "workshop", "farmhouse",
   "empire",
   "city", "grocery", "lounge", "gym", "postoffice", "elevator", "generalstore", "salebarn", "restaurant",
   "roadside",
@@ -33,7 +33,7 @@ export const AREAS: TopdownArea[] = [
 ];
 
 export const LOADS_WITH: Record<TopdownArea, TopdownArea> = {
-  homestead: "homestead", barn: "homestead", workshop: "homestead", farmhouse: "homestead",
+  homestead: "homestead", workshop: "homestead", farmhouse: "homestead",
   empire: "empire",
   city: "city", grocery: "city", lounge: "city", gym: "city", postoffice: "city", elevator: "city", generalstore: "city", salebarn: "city", restaurant: "city",
   roadside: "roadside",
@@ -41,7 +41,7 @@ export const LOADS_WITH: Record<TopdownArea, TopdownArea> = {
 };
 
 /** Atlases an area draws from beyond its own props sheet. */
-const AREA_ATLASES: Partial<Record<TopdownArea, readonly string[]>> = { homestead: ["decor"], city: ["decor"], grocery: ["decor"], restaurant: ["pieces", "bakery-props"] };
+const AREA_ATLASES: Partial<Record<TopdownArea, readonly string[]>> = { homestead: ["decor"], city: ["decor"], grocery: ["decor"], restaurant: ["pieces", "bakery-props"], farmhouse: ["pieces"] };
 
 /** The bakery has its own floor plan but shares the restaurant asset bundle. */
 const AREA_GROUNDS: Partial<Record<TopdownArea, readonly string[]>> = { restaurant: ["bakery"] };
@@ -68,7 +68,6 @@ export function shrunk(image: HTMLImageElement | HTMLCanvasElement, width: numbe
 
 export const AREA_NAMES: Record<TopdownArea, string> = {
   homestead: "The Homestead",
-  barn: "Barn",
   workshop: "Workshop",
   farmhouse: "Your House",
   empire: "The Far Field",
@@ -162,6 +161,9 @@ export const CHARACTERS = ["farmer", "ray", "pierre", "ivy", "earl"];
 /** The map can't stand without these. Anything else missing leaves a gap in the picture, not a dead farm. */
 export const CORE_ART = ["common", "buildings", "farmer"];
 
+/** One drawing of a campfire, a fountain or the washing. */
+export const DECOR_FRAME_MS = 150;
+
 export const POSTMAN = "postman";
 
 export const PLACE_CHARACTERS: Partial<Record<TopdownArea, readonly string[]>> = {
@@ -176,7 +178,7 @@ export const PINNED_CLOCK_MS_PER_HOUR = 3_600_000;
 
 export const EMPIRE_ENABLED: boolean = true;
 
-/** Where a cast is thrown from: beside open water, because the farmer can only throw left or right. */
+/** The destination of a tap on the Homestead dock. */
 export const DOCK_CAST_SPOT: Point = HOMESTEAD_DOCK_END;
 
 export const DOCK_PLANKS = new Phaser.Geom.Rectangle(HOMESTEAD_DOCK.x, HOMESTEAD_DOCK.y, HOMESTEAD_DOCK.width, HOMESTEAD_DOCK.height);
@@ -206,6 +208,9 @@ export const GYM_SESSION_MS = 2400;
 export const REACH = 26;
 
 export const TAP_SLOP = 14;
+
+/** After a Safari pinch event, a wheel with Ctrl held is the same pinch reported twice. */
+export const GESTURE_OWNS_PINCH_MS = 500;
 
 export const CAMERA_RETURN_RATE = 0.18;
 
@@ -270,6 +275,10 @@ export const TURN_LEAN = 0.6;
 
 export const EXIT_TAP_GRACE = 8;
 
+/** How strong the sun shafts are where they are not the yard's: thin over the town's pale paving, heavy where they
+ *  come down through the Deep Woods' canopy. */
+export const AREA_RAYS: Partial<Record<TopdownArea, number>> = { city: 0.55, thicket: 1.4 };
+
 export interface PropSpec {
   frame: string;
   frames: string[];
@@ -288,6 +297,8 @@ export interface PropSpec {
   passable?: boolean;
   falls?: { top: number; height: number };
   atlas?: string;
+  /** The piece of house furniture this is a picture of. */
+  piece?: string;
   flat?: boolean;
   revival?: RevivalGate;
 }
@@ -326,7 +337,7 @@ export interface TopdownCallbacks extends StackAcresWorldCallbacks {
 export type Target =
   | { kind: "unit"; id: string; anchor: Point; face: Point }
   | { kind: "npc"; name: string; anchor: Point; face: Point }
-  | { kind: "tag"; tag: string; anchor: Point; face: Point | null; reach?: Footprint }
+  | { kind: "tag"; tag: string; buildingId?: string; anchor: Point; face: Point | null; reach?: Footprint }
   | { kind: "field"; anchor: Point; face: Point; world: WorldPoint }
   | { kind: "nothing" };
 
@@ -366,9 +377,9 @@ export interface CastRun {
   onDone: (() => void) | null;
 }
 
-/** Which water a cast from this map goes into: the farm's lake, or the City's river and harbour. */
+/** The City's river and harbour have sea fish. Inland banks share the lake pool. */
 export function waterOf(area: TopdownArea): FishingWater {
-  return area === "homestead" ? "lake" : "harbour";
+  return area === "city" ? "harbour" : "lake";
 }
 
 /** The float, drawn once: a red top, a white band, a red foot and the stick through it. */
@@ -403,5 +414,5 @@ export function floatTexture(scene: Phaser.Scene): string {
 
 /** What the farm knows of an animal that changes how it looks or behaves on the map. */
 export function factsOf(unit: StackAcresSceneUnit): ResidentFacts {
-  return { hungry: unit.state === "hungry", ready: unit.state === "ready", tended: unit.tended ?? true, trust: unit.trust ?? 0, grown: unit.grown ?? 1, coat: unit.coat ?? "plain" };
+  return { hungry: unit.state === "hungry", ready: unit.state === "ready", tended: unit.tended ?? true, trust: unit.trust ?? 0, grown: unit.grown ?? 1, mother: unit.mother ?? null, coat: unit.coat ?? "plain", name: unit.name ?? "" };
 }

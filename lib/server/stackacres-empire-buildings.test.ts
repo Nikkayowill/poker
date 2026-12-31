@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPIRE_BUILDINGS, EMPIRE_MAP, buildingTiles, isPlaced, placementProblem, placementProblemForArea, type PlacedEmpireBuilding } from "@/lib/stackacres/empire-buildings";
+import { groundTakenFor, offLimitsGround } from "@/lib/stackacres/building-ground";
+import { EMPIRE_BUILDINGS, EMPIRE_MAP, buildingTiles, isPlaced, mapForArea, placementProblem, placementProblemForArea, type EmpireBuildingKind, type PlacedEmpireBuilding } from "@/lib/stackacres/empire-buildings";
 import { FAR_FIELD_MAP_X, isFarFieldHoeable } from "@/lib/stackacres/far-field-ground";
 import { farFieldObstacleKeys } from "@/lib/stackacres/far-field-obstacles";
 import { isFenceableMapTile } from "@/lib/stackacres/fences";
@@ -24,11 +25,13 @@ import {
   placeOwnedEmpireBuilding,
   placeStackAcresAnimal,
   placeStackAcresFencePiece,
+  placeStackAcresPathPiece,
   placeStackAcresSoilTile,
   placeStackAcresSprinklerPiece,
   readStackAcres,
 } from "./stackacres-service";
 import { __resetStackAcresFencesForTest } from "./stackacres-fence-store";
+import { __resetStackAcresPathsForTest } from "./stackacres-path-store";
 import { __resetStackAcresForTest, adjustStackAcresInventory, readStackAcresInventory } from "./stackacres-store";
 
 const T0 = new Date("2026-09-30T12:00:00Z");
@@ -73,6 +76,68 @@ beforeEach(() => {
   __resetStackAcresForTest();
   __resetStackAcresEmpireBuildingsForTest();
   __resetStackAcresFencesForTest();
+  __resetStackAcresPathsForTest();
+});
+
+describe("trees and yard pieces", () => {
+  const grass = (kind: EmpireBuildingKind, placed: PlacedEmpireBuilding[] = []) => {
+    const cleared = groundTakenFor(kind, "homestead", { beds: [], sprinklers: [], fences: [], paths: [], dogs: [], units: [], greenhouse: null, cleared: new Set() });
+    const offLimits = offLimitsGround("homestead", new Set());
+    const { width, height } = mapForArea("homestead");
+    for (let ty = 0; ty < height; ty++) {
+      for (let tx = 0; tx < width; tx++) if (placementProblemForArea("homestead", kind, tx, ty, placed, null, [], cleared, offLimits) === null) return { tx, ty };
+    }
+    throw new Error("no grass");
+  };
+  const standing = async (id: string) => (await listEmpireBuildings(id)).filter(isPlaced);
+
+  it("cost nothing, even for a player with nothing", async () => {
+    const { token, id } = await player({ gold: 0, wood: 0 });
+    const before = await purse(token, id);
+    const at = grass("apple-tree");
+    vi.mocked(profileStore.spendGoldByProfileLedgered).mockClear();
+    const view = await buyEmpireBuilding(token, { kind: "apple-tree", area: "homestead", ...at }, T0);
+    expect(view.empire.buildings).toEqual([expect.objectContaining({ kind: "apple-tree", area: "homestead", ...at })]);
+    expect(await purse(token, id)).toEqual(before);
+    expect(vi.mocked(profileStore.spendGoldByProfileLedgered)).not.toHaveBeenCalled();
+  });
+
+  it("move, go into storage, and come back out of it instead of piling up", async () => {
+    const { token, id } = await player();
+    await buyEmpireBuilding(token, { kind: "bucket", area: "homestead", ...grass("bucket") }, T0);
+    const [bucket] = await standing(id);
+    const beside = grass("bucket", [bucket]);
+    await placeOwnedEmpireBuilding(token, { id: bucket.id, ...beside }, T0);
+    expect(await standing(id)).toEqual([expect.objectContaining({ id: bucket.id, ...beside })]);
+    await pickUpOwnedEmpireBuilding(token, { id: bucket.id }, T0);
+    expect(await standing(id)).toEqual([]);
+    await buyEmpireBuilding(token, { kind: "bucket", area: "homestead", ...beside }, T0);
+    expect(await listEmpireBuildings(id)).toEqual([expect.objectContaining({ id: bucket.id, ...beside })]);
+  });
+
+  it("two asked for at once are two pieces, and only one takes a square", async () => {
+    const { token, id } = await player();
+    const first = grass("crate");
+    const second = grass("crate", [{ id: "x", kind: "crate", area: "homestead", ...first }]);
+    await Promise.all([first, second].map((at) => buyEmpireBuilding(token, { kind: "crate", area: "homestead", ...at }, T0)));
+    expect(await standing(id)).toHaveLength(2);
+    await expect(buyEmpireBuilding(token, { kind: "bucket", area: "homestead", ...first }, T0)).rejects.toThrow("Something else is standing there.");
+    expect(await listEmpireBuildings(id)).toHaveLength(2);
+  });
+
+  it("aren't for the Far Field, and nothing made up can be placed", async () => {
+    const { token } = await player();
+    await expect(buyEmpireBuilding(token, { kind: "fountain", area: "empire", ...spot("pen") }, T0)).rejects.toThrow("isn't for sale here");
+    await expect(buyEmpireBuilding(token, { kind: "toString", area: "homestead", tx: 1, ty: 1 }, T0)).rejects.toThrow("Not a real building.");
+  });
+
+  it("stand on a path already laid", async () => {
+    const { token, id } = await player();
+    const at = grass("park-bench");
+    await placeStackAcresPathPiece(token, { ...at, kind: "flagstone" }, T0);
+    await buyEmpireBuilding(token, { kind: "park-bench", area: "homestead", ...at }, T0);
+    expect(await standing(id)).toHaveLength(1);
+  });
 });
 
 describe("Far Field buildings", () => {
@@ -257,10 +322,10 @@ describe("buildings on the Homestead", () => {
     const sheep = sheepOf(await buyStackAcresStock(token, { stock: "pig" }, T0));
     const { gold } = await purse(token, id);
 
-    await expect(placeStackAcresSoilTile(token, mapToSoilTile(inside.tx, inside.ty), T0)).rejects.toThrow("A building is in the way.");
-    await expect(placeStackAcresFencePiece(token, inside, T0)).rejects.toThrow("A building is in the way.");
-    await expect(placeStackAcresAnimal(token, { unitId: sheep.id, ...inside }, T0)).rejects.toThrow("A building is in the way.");
-    await expect(placeStackAcresSprinklerPiece(token, { ...mapToSoilTile(inside.tx, inside.ty), kind: SPRINKLER_KINDS[0] }, T0)).rejects.toThrow("A building is in the way.");
+    await expect(placeStackAcresSoilTile(token, mapToSoilTile(inside.tx, inside.ty), T0)).rejects.toThrow("Something you placed is in the way.");
+    await expect(placeStackAcresFencePiece(token, inside, T0)).rejects.toThrow("Something you placed is in the way.");
+    await expect(placeStackAcresAnimal(token, { unitId: sheep.id, ...inside }, T0)).rejects.toThrow("Something you placed is in the way.");
+    await expect(placeStackAcresSprinklerPiece(token, { ...mapToSoilTile(inside.tx, inside.ty), kind: SPRINKLER_KINDS[0] }, T0)).rejects.toThrow("Something you placed is in the way.");
     await expect(buyStackAcresGuardDog(token, inside, T0)).rejects.toThrow(/already standing/);
     expect((await purse(token, id)).gold).toBe(gold);
   });
@@ -329,7 +394,7 @@ describe("beds on the Far Field", () => {
     const at = spot("pen");
     await buyEmpireBuilding(token, { kind: "pen", ...at }, T0);
     const [under] = buildingTiles("pen", at.tx, at.ty);
-    await expect(placeStackAcresSoilTile(token, bedAt(under.tx, under.ty), T0)).rejects.toThrow("A building is in the way.");
+    await expect(placeStackAcresSoilTile(token, bedAt(under.tx, under.ty), T0)).rejects.toThrow("Something you placed is in the way.");
   });
 
   it("won't put a building down on a bed", async () => {
@@ -344,6 +409,23 @@ describe("beds on the Far Field", () => {
 });
 
 describe("building out the starter clearing", () => {
+  it("requires gathered Stone and Wood once for a Workshop, even after storage and relocation", async () => {
+    const { token, id } = await player({ wood: 24, gold: 500 });
+    const site = { area: "homestead", kind: "woodshed", tx: 40, ty: 12 } as const;
+    await expect(buyEmpireBuilding(token, site, T0)).rejects.toThrow(/Stone/);
+    expect(await purse(token, id)).toEqual({ wood: 24, gold: 500 });
+    await adjustStackAcresInventory(id, "stone", 12);
+    const built = await buyEmpireBuilding(token, site, T0);
+    expect(await purse(token, id)).toEqual({ wood: 0, gold: 0 });
+    expect((await readStackAcresInventory(id)).stone ?? 0).toBe(0);
+    const building = built.empire.buildings[0];
+    await pickUpOwnedEmpireBuilding(token, { id: building.id }, T0);
+    await placeOwnedEmpireBuilding(token, { id: building.id, tx: 44, ty: 12 }, T0);
+    expect(await listEmpireBuildings(id)).toEqual([{ ...building, tx: 44 }]);
+    expect(await purse(token, id)).toEqual({ wood: 0, gold: 0 });
+  });
+
+
   it("charges once, keeps the original on a failed move and stores and replaces it for free", async () => {
     const { token, id } = await player();
     const before = await purse(token, id);

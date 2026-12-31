@@ -4,6 +4,8 @@ type ActionRetryOptions = {
   delaysMs?: readonly number[];
   timeoutMs?: number;
   sleep?: (ms: number) => Promise<void>;
+  /** Record a pending save even if a later attempt is throttled or loses its reply. */
+  onStillSaving?: () => void;
 };
 
 const DEFAULT_DELAYS_MS = [400, 1200] as const;
@@ -33,6 +35,15 @@ export async function sendActionWithRetry<T>(
         return { response, data: undefined as T, attempts: attempt };
       }
       const data = (await response.json()) as T;
+      // The first request is still running on the server. Ask again while there are tries left.
+      const later = delays[attempt - 1];
+      if (response.ok && (data as { stillSaving?: boolean } | null)?.stillSaving) {
+        options.onStillSaving?.();
+        if (later !== undefined) {
+          await sleep(later);
+          continue;
+        }
+      }
       return { response, data, attempts: attempt };
     } catch (error) {
       const delay = delays[attempt - 1];

@@ -7,7 +7,8 @@ import type { Angler } from "@/lib/stackacres/fishing-trips";
 import { TrophyRoom } from "./trophy-room";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import { ENERGY_MAX } from "@/lib/stackacres/energy";
-import { COOK_STEPS, cookScore } from "@/lib/stackacres/restaurant-cooking";
+import { handCookScore, cookGrade } from "@/lib/stackacres/hand-cooking";
+import { COOK_STEPS } from "@/lib/stackacres/restaurant-cooking";
 import type { DishId } from "@/lib/stackacres/restaurant-menu";
 import { RestaurantCookGame } from "./restaurant-cook-game";
 import { makeNote, StackAcresKitchen, type KitchenTab, type StackAcresKitchenProps } from "./stackacres-kitchen";
@@ -30,7 +31,7 @@ export function StackAcresHouse({ onClose, angler, ...kitchen }: StackAcresHouse
 
   const [lesson, setLesson] = useState<{ dish: DishId; seed: number; stage: number; practice: boolean } | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [scores, setScores] = useState<number[]>([]);
+  const [rounds, setRounds] = useState<number[][]>([]);
 
   useEscape(onClose, !lesson);
 
@@ -43,9 +44,9 @@ export function StackAcresHouse({ onClose, angler, ...kitchen }: StackAcresHouse
         dish={dish}
         step={step}
         seed={seed + stage}
-        onDone={(presses) => setScores([...scores, cookScore(step, seed + stage, presses, dish)])}
+        onDone={(presses) => setRounds([...rounds, presses])}
         onClose={() => {
-          if (scores.length <= stage) {
+          if (rounds.length <= stage) {
             setLesson(null);
             return;
           }
@@ -53,13 +54,14 @@ export function StackAcresHouse({ onClose, angler, ...kitchen }: StackAcresHouse
             setLesson({ ...lesson, stage: stage + 1 });
             return;
           }
-          const quality = Math.round(100 * scores.reduce((sum, value) => sum + value, 0) / scores.length);
+          const hand = { seed, rounds };
+          const score = handCookScore(dish, hand);
           setLesson(null);
-          if (practice) setNote(`Practice over. You scored ${quality}%.`);
+          if (practice) setNote(`Practice over. You scored ${Math.round(score * 100)}%.`);
           else {
             setNote("Finishing your recipe…");
             void kitchen.onMake(dish, 1).then((answer) => {
-              setNote(answer.ok ? `${makeNote(dish, 1)}${quality > 0 ? ` You scored ${quality}%.` : ""}` : answer.message ?? "Check your ingredients.");
+              setNote(answer.ok ? `${makeNote(dish, 1)} ${cookGrade(score)}` : answer.message ?? "Check your ingredients.");
             });
           }
         }}
@@ -112,7 +114,7 @@ export function StackAcresHouse({ onClose, angler, ...kitchen }: StackAcresHouse
           {tab === "trophies"
             ? <TrophyRoom angler={angler} inventory={kitchen.inventory} onCook={() => setTab("cook")} />
             : <StackAcresKitchen tab={tab} note={note} onNote={setNote} {...kitchen} onHandCook={(dish, practice) => {
-            setScores([]);
+            setRounds([]);
             setNote(null);
             setLesson({ dish, stage: 0, seed: Date.now(), practice });
           }} />}

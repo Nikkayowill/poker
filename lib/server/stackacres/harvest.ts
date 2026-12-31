@@ -5,6 +5,7 @@ import "server-only";
  */
 
 import {
+  isLivestock,
   isMarketLivestock,
   isStackAcresCrop,
   STACKACRES_CATALOGUE,
@@ -18,13 +19,15 @@ import { ensureProfile } from "../profile-store";
 import {
   collectStackAcresUnit,
   getStackAcresUnit,
+  type HarvestUnitPlan,
+  harvestStackAcresUnitsAtOnce,
   listStackAcresUnits,
   readStackAcresToolTier,
   recordStackAcresHarvests,
   type StackAcresHarvestEntry,
   type StoredStackAcresUnit,
 } from "../stackacres-store";
-import { batchFor, isStackAcresUnitHungry, isStackAcresUnitReady, toStackAcresUnitSnapshots } from "@/lib/stackacres/units";
+import { batchFor, isStackAcresUnitHungry, isStackAcresUnitReady, restartedFedAt, toStackAcresUnitSnapshots } from "@/lib/stackacres/units";
 import { readStackAcresRevision } from "../stackacres-revision-store";
 import {
   MARKET_ANIMAL_NOT_COLLECTED,
@@ -65,8 +68,9 @@ import {
   view,
   viewAfresh,
 } from "./core";
+import { ageByBatch } from "../stackacres-herd-book-service";
 import { runFeedSilo } from "./feeding";
-import { creditGoods, finishPendingPayments, payReceipt, recordPayout, sideBySide } from "./payments";
+import { creditGoods, finishPendingPayments, payReceipt, recordPayout, savedAtOnce, sideBySide } from "./payments";
 import { stockStackAcres } from "./sowing";
 import { STRAW_PER_WHEAT_BED } from "@/lib/stackacres/items";
 
@@ -98,7 +102,7 @@ export async function harvestStackAcres(
 ): Promise<StackAcresView & { harvest: StackAcresHarvestResult }> {
   const profile = await ensureProfile(token);
   // The Feed Silo settles first, so an animal it would have fed on time is
-  // collected on time rather than refused as hungry.
+  // collected on time rather than losing the time it stood hungry.
   await runFeedSilo(profile.id, now);
   const [rows, comfort, day, tool] = await Promise.all([
     rowsWithLives(profile.id),
@@ -170,7 +174,7 @@ export async function harvestStackAcres(
 
   const picked: StoredStackAcresUnit[] = [];
   let mucked = 0;
-  const settle = async (row: StoredStackAcresUnit): Promise<boolean> => {
+  const afterSettling = (row: StoredStackAcresUnit) => {
     const muckFee = row.permanent ? null : rollMuck(row.stock);
     // A crop restarts on its own snapshotted days, from today and unwatered; an animal on its real timer.
     const restartCrop = row.permanent && growsByDays(row.stock) ? sownCrop(cropDaysOf(row, day)?.growDays ?? effectiveGrowDays(row.stock), day) : null;
@@ -181,9 +185,63 @@ export async function harvestStackAcres(
               (restartCrop ? restartCrop.growDays * STACKACRES_DAY_MS : STACKACRES_CATALOGUE[row.stock].durationMs),
           ),
           wateredAt: irrigated.has(row.id) ? now : null,
+          fedAt: restartedFedAt(row.stock, row.lastFedAt, now, comfort),
           crop: restartCrop,
         }
       : null;
+    return { muckFee, restart };
+  };
+
+  // With the database function, units and crop land together or not at all. The crit is rolled first here, since
+  // each unit carries its own share of it; nothing is shown until the write has landed, so it still can't be re-rolled.
+  let critical: boolean | null = null;
+  let shelvedTogether = false;
+  let shelvedAt: number | null = null;
+  const atOnce = async (batch: readonly StoredStackAcresUnit[]): Promise<boolean> => {
+    let plans: HarvestUnitPlan[] | null = null;
+    const plan = () => plans ??= batch.map((row): HarvestUnitPlan => {
+      const crit = critical ??= rollHarvestCrit(tool, secureRandom);
+      const credits = new Map<MachineItemId, number>();
+      for (const line of settleHarvest([candidateOf(row)]).lines) {
+        credits.set(line.item, line.quantity + (crit ? critBonusQuantity(line.quantity, tool) : 0));
+        if (line.stock === "wheat") credits.set("straw", (credits.get("straw") ?? 0) + STRAW_PER_WHEAT_BED);
+      }
+      return {
+        unit: row,
+        ...afterSettling(row),
+        credits: [...credits].filter(([, quantity]) => quantity > 0).map(([item, quantity]) => ({ item, quantity })),
+        enrichSlot: row.soilSlot !== null && enrichesSoil(row.stock) ? row.soilSlot : null,
+      };
+    });
+    const tried = await savedAtOnce("harvest_at_once", { profileId: profile.id, units: batch.length }, (key) =>
+      harvestStackAcresUnitsAtOnce(profile.id, now, plan, key),
+    );
+    // It may have landed with every answer lost, so this does not say that nothing was picked.
+    if (!tried) throw new StackAcresRequestError("Couldn't confirm that harvest. Try again.", 503);
+    const { saved } = tried;
+    if (!saved) return false;
+    for (const { unit, muckFee } of plan()) {
+      if (!saved.settled.has(unit.id)) continue;
+      picked.push(unit);
+      if (muckFee !== null) mucked += 1;
+    }
+    shelvedAt = saved.revision;
+    return true;
+  };
+  if (await atOnce(ready)) {
+    shelvedTogether = true;
+    const lost = new Set(ready.filter((row) => !picked.includes(row)).map((row) => row.id));
+    // A guard lost to the Feed Silo or a watering can still be ready: read those again and try once more.
+    if (lost.size > 0) {
+      const fresh = await rowsWithLives(profile.id);
+      await atOnce(fresh.filter((row) => lost.has(row.id) && isStackAcresUnitReady(row, now, day, irrigated.has(row.id), comfort))).catch((error: unknown) => {
+        console.error("stackacres.harvest_retry_failed", { profileId: profile.id, picked: picked.length, error });
+      });
+    }
+  }
+
+  const settle = async (row: StoredStackAcresUnit): Promise<boolean> => {
+    const { muckFee, restart } = afterSettling(row);
     const done = await collectStackAcresUnit(row, now, muckFee, restart);
     // Rule 2: a lost race did not happen here; whoever won it was credited instead.
     if (!done) return false;
@@ -198,7 +256,7 @@ export async function harvestStackAcres(
     sideBySide(batch, settle, (done) => done, (row, error) =>
       console.error("stackacres.harvest_cut_short", { profileId: profile.id, unitId: row.id, ready: ready.length, error }),
     );
-  try {
+  if (!shelvedTogether) try {
     const lost = new Set((await settleAll(ready)).filter(({ result }) => result === false).map(({ entry }) => entry.id));
     // A guard lost to the Feed Silo or a watering can still be ready: read those again and try once more.
     if (lost.size > 0) {
@@ -218,7 +276,8 @@ export async function harvestStackAcres(
     throw await refusal(profile.id, now, "That moved on.");
   }
 
-  const critical = rollHarvestCrit(tool, secureRandom);
+  // Without the database function the crit comes after the settlements, as it always did.
+  critical ??= rollHarvestCrit(tool, secureRandom);
 
   const actual: HarvestSettlement =
     settled.length === ready.length ? planned : settleHarvest(settled.map(candidateOf));
@@ -244,7 +303,7 @@ export async function harvestStackAcres(
 
   // If it can't be shelved the units stay settled, and the answer reports nothing landed.
   const credits = [...finalTally].map(([item, quantity]) => ({ item, quantity }));
-  const revision = await creditGoods(profile.id, credits);
+  const revision = shelvedTogether ? shelvedAt : await creditGoods(profile.id, credits);
   adoptCommittedRevision(revision);
   const credited = revision === null ? [] : credits;
 
@@ -252,6 +311,7 @@ export async function harvestStackAcres(
   for (const row of settled) settledByStock.set(row.stock, (settledByStock.get(row.stock) ?? 0) + 1);
   const animalsCollected = settled.filter((row) => isHerdStock(row.stock)).length;
   await Promise.all([
+    ageByBatch(profile.id, settled),
     recordStackAcresHarvests(harvestEntries(profile.id, settled, actual.lines, now)),
     recordFarmEvents(
       profile.id,
@@ -261,6 +321,12 @@ export async function harvestStackAcres(
     grantSkillXp(profile.id, "farming", SKILL_XP.harvest * (settled.length - animalsCollected)),
     grantSkillXp(profile.id, "husbandry", SKILL_XP.collect * animalsCollected),
   ]);
+  // A kept animal collected late starts its next batch owing a meal (`restartedFedAt`). The goods are already in.
+  if (settled.some((row) => row.permanent && isLivestock(row.stock))) {
+    await runFeedSilo(profile.id, now).catch((error: unknown) =>
+      console.error("stackacres.silo_after_collect_failed", { profileId: profile.id, error }),
+    );
+  }
 
   return {
     ...(await view(profile, now)),

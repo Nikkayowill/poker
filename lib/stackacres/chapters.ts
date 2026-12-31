@@ -1,3 +1,5 @@
+import type { SeedStock } from "./catalogue";
+import type { StackAcresUnitSnapshot } from "./units";
 /** The farm chapters. Bread and Stew finish when the food has been made; the others when their buildings are up. */
 
 import type { StackAcresInventory } from "./inventory";
@@ -66,7 +68,7 @@ export const STEP_WHY: Partial<Record<MachineKind, string>> = {
   oven: "It bakes your flour into bread.",
   stew_pot: "It cooks your garden crops into stew.",
   counter: "It turns your greens into salad.",
-  feed_silo: "It feeds the hens while you're away.",
+  feed_silo: "It feeds your hens, sheep and cows while you're away.",
 };
 
 export function isChapterDone(chapter: Chapter, built: ReadonlySet<MachineKind>, made: ReadonlySet<ChapterGoal>): boolean {
@@ -84,9 +86,28 @@ export function chapterMadeBy(goal: ChapterGoal): Chapter | null {
 export interface GoalCue {
   line: string;
   at: MachineKind | null;
+  /** The machine is still at it, so there is nothing to do there yet. */
+  busy?: boolean;
 }
 
-export function chapterGoalCue(goal: ChapterGoal, inventory: StackAcresInventory, machines: readonly StackAcresMachineSnapshot[]): GoalCue {
+interface WheatSupply {
+  readonly units: readonly Pick<StackAcresUnitSnapshot, "stock" | "state">[];
+  readonly seedStock: SeedStock;
+}
+
+function wheatHint(supply: WheatSupply): string {
+  if (supply.units.some((unit) => unit.stock === "wheat" && unit.state === "ready")) return "Pick your ripe wheat.";
+  if (supply.units.some((unit) => unit.stock === "wheat" && unit.state === "working")) return "Pick your wheat when it ripens.";
+  if ((supply.seedStock.wheat ?? 0) > 0) return "Plant the wheat seed you have.";
+  return "Buy wheat seed from Cora at the Farmers’ Market.";
+}
+
+export function chapterGoalCue(
+  goal: ChapterGoal,
+  inventory: StackAcresInventory,
+  machines: readonly StackAcresMachineSnapshot[],
+  supply?: WheatSupply,
+): GoalCue {
   const running = (kind: MachineKind) => machines.find((machine) => machine.kind === kind && machine.status !== "idle");
   const short = (recipe: "bread" | "flour" | "stew") =>
     RECIPE_CATALOGUE[recipe].inputs
@@ -105,7 +126,7 @@ export function chapterGoalCue(goal: ChapterGoal, inventory: StackAcresInventory
 
   const oven = running("oven");
   if (oven?.recipeId === "bread") {
-    return { line: oven.done ? "Collect your bread from the Oven." : "Your bread is baking. Collect it from the Oven when it's done.", at: "oven" };
+    return { line: oven.done ? "Collect your bread from the Oven." : "Your bread is baking. Collect it from the Oven when it's done.", at: "oven", busy: !oven.done };
   }
   if (short("bread").length === 0) {
     return { line: oven ? "Collect what's in the Oven, then bake bread." : "Bake bread at the Oven.", at: "oven" };
@@ -114,10 +135,10 @@ export function chapterGoalCue(goal: ChapterGoal, inventory: StackAcresInventory
   const grinder = MACHINE_CATALOGUE.mill.label;
   const mill = running("mill");
   if (mill?.recipeId === "flour") {
-    return { line: mill.done ? `Collect your flour from the ${grinder}.` : `The ${grinder} is grinding your flour. Collect it when it's done.`, at: "mill" };
+    return { line: mill.done ? `Collect your flour from the ${grinder}.` : `The ${grinder} is grinding your flour. Collect it when it's done.`, at: "mill", busy: !mill.done };
   }
   const wheat = short("flour");
   return wheat.length === 0
-    ? { line: `Grind your wheat into flour at the ${grinder}.`, at: "mill" }
-    : { line: `The ${grinder} still needs ${amounts(wheat)} for flour. Grow it in your beds.`, at: null };
+    ? { line: mill ? `Collect what's in the ${grinder}, then grind wheat.` : `Grind your wheat into flour at the ${grinder}.`, at: "mill" }
+    : { line: `The ${grinder} still needs ${amounts(wheat)} for flour. ${supply ? wheatHint(supply) : "Grow it in your beds."}`, at: null };
 }

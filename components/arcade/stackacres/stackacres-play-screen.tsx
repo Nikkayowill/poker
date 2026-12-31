@@ -14,7 +14,8 @@ import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { ProfileModal } from "@/components/profile/profile-modal";
 import type { PlayerProfile } from "@/lib/profile/types";
 import { HomeScreenButton } from "@/components/pwa/stackacres-home-screen";
-import { StackAcresKeyboardSettings } from "../stackacres-td/keyboard-settings";
+import { StackAcresBuzzSetting, StackAcresKeyboardSettings, StackAcresStickSideSetting } from "../stackacres-td/controls-settings";
+import { StackAcresFullscreenRow } from "./fullscreen-controls";
 import { STACKCHIPS_ORIGIN } from "@/lib/stackacres/site";
 import { StackAcresAccount } from "./stackacres-account";
 import { StackAcresLake } from "./stackacres-lake";
@@ -355,7 +356,7 @@ function StackAcresSaveSlotsPanel({
               const deleting = deletingSlot === slot.slot;
               return (
                 <div key={slot.slot} className="sa-save-confirm" role="group" aria-label={`Delete farm ${slot.slot}`}>
-                  <strong>Delete Farm {slot.slot}?</strong>
+                  <strong>Delete {slot.name ?? `Farm ${slot.slot}`}?</strong>
                   <span>Its land, animals, items and progress are erased for good. Your chips and account stay.</span>
                   <div className="sa-save-confirm-actions">
                     <button type="button" className="sa-save-delete" disabled={busyAny} onClick={() => void onDelete(slot.slot).then(() => setConfirming(null))}>
@@ -478,6 +479,9 @@ function StackAcresSettingsPanel({
             <span className="sa-settings-row-label">Player profile</span>
             <span className="sa-settings-row-value">Edit</span>
           </button>
+          <StackAcresFullscreenRow />
+          <StackAcresStickSideSetting />
+          <StackAcresBuzzSetting />
           <StackAcresKeyboardSettings />
           <button type="button" className="sa-settings-row" onClick={onCredits}>
             <StackAcresPixelIcon name="journal" />

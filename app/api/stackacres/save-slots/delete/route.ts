@@ -22,8 +22,16 @@ export async function POST(request: NextRequest) {
     // A deleted farm takes its receipts with it, so anything still owed is paid first.
     const { slot, generation } = parsed.data;
     const { farmProfileId } = await ensurePlayerAndFarmSave(token, { slot, generation });
-    await settlePendingStackAcresSales(farmProfileId);
-    await settlePendingStackAcresPayouts(farmProfileId);
+    try {
+      await settlePendingStackAcresSales(farmProfileId);
+      await settlePendingStackAcresPayouts(farmProfileId);
+    } catch (error) {
+      console.error("stackacres.pending_payments_failed", { slot, error });
+      return NextResponse.json(
+        { error: "This farm is still owed a payment, so it wasn't deleted. Try again in a little while." },
+        { status: 503 },
+      );
+    }
     const result = await deleteFarmSave(token, parsed.data.slot, parsed.data.expectedRevision, parsed.data.generation);
     if (!result.ok) {
       return NextResponse.json(

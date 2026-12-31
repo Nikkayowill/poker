@@ -2,7 +2,11 @@
 
 import { displayName } from "@/lib/stackacres/display-names";
 import type { Chat, Line } from "./npc-talk";
+import type { InstitutionId } from "@/lib/stackacres/institutions";
 import { calendar } from "@/lib/stackacres/regional";
+import type { RevivalStages } from "@/lib/stackacres/revival";
+import { gatheringNow } from "@/lib/stackacres/gatherings";
+import { pairExchanges, pairStory } from "./town-pairs";
 
 type Period = "dawn" | "morning" | "midday" | "afternoon" | "evening" | "night";
 
@@ -29,8 +33,20 @@ export interface Moment {
   nearby: readonly Nearby[];
   farmerNear: boolean;
   metToday: number;
+  /** Whether these two are both in among a gathering. Left out, the hour alone decides. */
+  atGathering?: boolean;
   shelvesBare?: boolean;
   rainy?: boolean;
+  /** What the farmer has done for the town so far. */
+  revival?: RevivalStages;
+  delivered?: number;
+  /** How much of someone's own story has settled, for what pairs of friends say to each other. */
+  chapters?: (name: string) => number;
+}
+
+/** The gathering these two are at. People still on their way to one talk as on any day. */
+function gatheringFor(moment: Moment) {
+  return moment.atGathering === false ? null : gatheringNow(moment.day, moment.hour, moment.rainy ?? false);
 }
 
 type Voice = "warm" | "brisk" | "dry" | "shy" | "bright" | "gruff" | "gentle" | "wry";
@@ -39,7 +55,6 @@ interface Persona {
   voice: Voice;
   work: readonly string[];
   offer?: readonly string[];
-  fond?: string;
 }
 
 const PERSONAS: Record<string, Persona> = {
@@ -66,7 +81,6 @@ const PERSONAS: Record<string, Persona> = {
   mabel: {
     voice: "gentle",
     work: ["Forty years I've shopped these stalls.", "My knees aren't what they were.", "I take the long way round, just to be out."],
-    fond: "the stalls",
   },
   priya: {
     voice: "bright",
@@ -115,7 +129,6 @@ const PERSONAS: Record<string, Persona> = {
   bruno: {
     voice: "wry",
     work: ["Slow day. Best kind.", "Bakery, grocery, docks. That's my route.", "Work's done by noon. I like it that way.", "Fresh air beats any office."],
-    fond: "a slow walk down to the docks",
   },
   dev: {
     voice: "brisk",
@@ -124,34 +137,28 @@ const PERSONAS: Record<string, Persona> = {
   elsie: {
     voice: "shy",
     work: ["Warm dough rises faster. That's the yeast.", "There's a cat by the bakery. I named her.", "I like it quiet here in the mornings.", "Butter should be cold for biscuits."],
-    fond: "the bakery cat",
   },
   gemma: {
     voice: "brisk",
     work: ["That coat's worn thin. Bring it by.", "Hemmed three interview suits today.", "Wool's the best thing for winter.", "Stand up straight. We'll get you hired."],
     offer: ["The Supply Board takes blankets. Bring some.", "Cloth and wool keep this town warm, farmer.", "Got a cured pelt? That's a winter coat."],
-    fond: "a well-made coat",
   },
   jonah: {
     voice: "bright",
     work: ["Catfish were bitin' like crazy this mornin'!", "River's my best friend. Don't tell nobody.", "Caught three. Lost two. Still a good day!", "Shelter kitchen gets my best fish."],
-    fond: "fishin' at sunup",
   },
   kiko: {
     voice: "warm",
     work: ["One rep, one day at a time.", "Shoulders back. Good posture is free.", "Stretch first. Always stretch first.", "Strong body, strong mind. Both together."],
-    fond: "an early run on the green",
   },
   luis: {
     voice: "gentle",
     work: ["Tomatoes are almost there. Patience.", "Ten minutes and I'll teach you to plant.", "Garden boxes go to the Market today.", "Always got seeds in my pocket."],
     offer: ["Fresh greens go far. The board takes them.", "Spare vegetables? Families need them."],
-    fond: "the garden beds in spring",
   },
   maya: {
     voice: "bright",
     work: ["You rush the dough, you get a brick.", "Up at four. Ovens don't light themselves.", "Give people time to rise. Like bread.", "One more coffee and I'm a new man."],
-    fond: "the smell of the first loaf",
   },
   pablo: {
     voice: "wry",
@@ -169,7 +176,6 @@ const PERSONAS: Record<string, Persona> = {
   uma: {
     voice: "gentle",
     work: ["This well is older than the town hall.", "Tea by the bench, if you need a sit.", "The beds remember who tends them.", "Ray sings a fine bass on Sundays."],
-    fond: "a pot of tea by the well",
   },
   vince: {
     voice: "gruff",
@@ -386,8 +392,28 @@ const CLOSERS: Record<Exclude<Period, "night">, readonly string[]> = {
   evening: ["Home before dark.", "Mind the lamps going out.", "Evening to you, then.", "Sleep well."],
 };
 
-const FARMER_OPEN = ["Have you seen the new farmer?", "That's the one who took on the old Homestead.", "Look who's come over the bridge.", "Funny to see a farmer on our square."];
-const FARMER_REPLY = ["Hear they've got the beds going already.", "Gives the place some life.", "Bit of fresh blood never hurts.", "I'll say hello, once they're closer."];
+const NEW_FARMER = {
+  open: ["Have you seen the new farmer?", "That's the one who took on the old Homestead.", "Look who's come over the bridge.", "Funny to see a farmer on our square."],
+  reply: ["Hear they've got the beds going already.", "Gives the place some life.", "Bit of fresh blood never hurts.", "I'll say hello, once they're closer."],
+};
+/** Once the town has had something off the farm, or a repair paid for, the farmer is no longer news. */
+const KNOWN_FARMER = {
+  open: ["There's our farmer.", "Look, the farmer's in town.", "I always know that walk. That's our farmer."],
+  reply: ["About time. I was going to say hello.", "Good to see them out.", "One of us now, that one.", "Nice to have them about."],
+};
+const FARMER_FED = ["That's who's been filling the Supply Board.", "There was something off that farm in my supper."];
+const FARMER_MENDED: readonly { at: InstitutionId; open: string }[] = [
+  { at: "shelter", open: "That's who got the shelter fixed up." },
+  { at: "grocery", open: "The Market would still be patched with tape without that one." },
+  { at: "gym", open: "Gym's open again, thanks to our farmer over there." },
+  { at: "safety", open: "That's the farmer who got the station running." },
+];
+
+function aboutFarmer({ revival, delivered = 0 }: Moment): { open: readonly string[]; reply: readonly string[] } {
+  const mended = FARMER_MENDED.filter(({ at }) => (revival?.[at] ?? 0) > 0).map(({ open }) => open);
+  if (mended.length === 0 && delivered === 0) return NEW_FARMER;
+  return { open: [...KNOWN_FARMER.open, ...(delivered > 0 ? FARMER_FED : []), ...mended], reply: KNOWN_FARMER.reply };
+}
 
 const MARKET_OPEN = ["Market day. The whole square's out.", "Never seen so many people on the stalls.", "Market day always fills the place."];
 const MARKET_REPLY = ["It does me good to see it.", "Takes me an hour to get through.", "Best day of the week."];
@@ -422,10 +448,6 @@ function keepsCapital(text: string): boolean {
 }
 
 const cap = (name: string) => displayName(name);
-
-export type Ask = "chat" | "news";
-
-const WRAP_UP = ["Well, I'll let you get on, farmer.", "Can't stand about all day. Good talking.", "That's enough from me. Mind how you go.", "Better get back to it. See you around."];
 
 export class TownTalk {
   private spoken = new Map<string, number>();
@@ -495,16 +517,18 @@ export class TownTalk {
     const other = cap(b);
     const again = moment.metToday > 0;
     const marketDay = ((Math.floor(moment.day) % 7) + 7) % 7 === 6;
+    // At a gathering nobody is heading home or nearly done for the day: they have all just got here.
+    const gathered = gatheringFor(moment) !== null;
     const lines: string[] = again
       ? [`Back again, ${other}?`, "We keep running into each other.", `${other}. Twice in one day.`]
-      : {
+      : gathered ? [`${other}! You made it.`, `There you are, ${other}.`, `Good to see you, ${other}.`, "Budge up, would you?"] : {
           dawn: [`Up early, ${other}.`, "Morning. Early one.", `${other}! Barely light.`],
           morning: [`Morning, ${other}.`, "Morning!", `Good morning, ${other}.`, `Morning. Lovely out, ${other}.`],
           midday: [`${other}. Had lunch yet?`, "Midday already.", `Hello, ${other}.`],
           afternoon: [`Afternoon, ${other}.`, `${other}. Keeping busy?`, "Afternoon!"],
           evening: [`Evening, ${other}.`, "Evening. Heading home?", `${other}. Nearly done for the day.`],
         }[period];
-    if (marketDay && !again) lines.push(`Busy day, ${other}!`, "Market day. Mind the crowd.");
+    if (marketDay && !again && !gathered) lines.push(`Busy day, ${other}!`, "Market day. Mind the crowd.");
     const first = this.say(a, this.pick(forWeather(lines, moment), a), false);
     const out = [{ who: a, text: first }];
     if (this.random() < 0.75) {
@@ -515,35 +539,6 @@ export class TownTalk {
       out.push({ who: b, text: this.say(b, this.pick(replies, b), false) });
     }
     return out;
-  }
-
-  answer(speaker: string, ask: Ask, moment: Moment): { text: string; done: boolean } | null {
-    const period = periodOf(moment.hour);
-    if (period === "night") return null;
-    const persona = PERSONAS[speaker] ?? FALLBACK;
-    const place = PLACES[moment.place ?? ""];
-    const times = this.spoken.get(speaker) ?? 0;
-    this.spoken.set(speaker, times + 1);
-    const reply = (text: string) => ({ text, done: times >= 2 });
-    if (ask === "chat") {
-      if (times === 0) return reply(this.say(speaker, this.pick(place && this.random() < 0.5 ? place.open : forWeather(PERIOD_OPEN[period], moment), speaker)));
-      if (times === 1) return reply(this.say(speaker, this.pick(persona.work, speaker)));
-      if (times === 2) return reply(this.say(speaker, persona.fond ? `I do love ${persona.fond}. Never get tired of it.` : this.pick(persona.work, speaker)));
-      return { text: this.say(speaker, this.pick(WRAP_UP, speaker)), done: true };
-    }
-    const choices: string[] = [];
-    const third = this.thirdParty(moment, [speaker]);
-    if (third) choices.push(describeNearby(third), describeNearby(third));
-    const homestead = moment.nearby.find((n) => ["ray", "pierre", "ivy"].includes(n.name));
-    if (homestead) choices.push(`${cap(homestead.name)}'s over from the Homestead today.`);
-    if (((Math.floor(moment.day) % 7) + 7) % 7 === 6) choices.push(...MARKET_OPEN);
-    if (place) choices.push(...place.open);
-    choices.push(...persona.work);
-    if (moment.shelvesBare) {
-      const sore = ["The bus left short last time. Shelves are thin.", "Hardly a thing on the shelves. That bus never filled.", "Wish the bus had come back full. We're scraping by."];
-      choices.push(...sore, ...sore, ...sore);
-    }
-    return reply(this.say(speaker, this.pick(choices, speaker)));
   }
 
   toFarmer(speaker: string, moment: Moment): string | null {
@@ -570,6 +565,10 @@ export class TownTalk {
     const kinds = this.kindsFor(opener, replier, moment).filter((kind) => kind !== this.lastKind.get(key));
     const kind = this.pick(kinds.length > 0 ? kinds : ["period"]);
     this.lastKind.set(key, kind);
+    if (kind === "pair") {
+      const told = this.pairChat(a, b, moment);
+      if (told) return told;
+    }
 
     const plain: [string, string][] = [];
     const op = (who: string, text: string) => plain.push([who, text]);
@@ -599,6 +598,13 @@ export class TownTalk {
         if (this.random() < 0.4) op(opener, this.pick(GENERIC_REPLY, opener));
         break;
       }
+      case "gathering": {
+        const gathering = gatheringFor(moment);
+        if (!gathering) return this.fallbackChat(opener, replier, period, moment);
+        op(opener, this.pick(gathering.open, opener));
+        op(replier, this.pick(gathering.reply, replier));
+        break;
+      }
       case "market": {
         op(opener, this.pick(MARKET_OPEN, opener));
         op(replier, this.pick(MARKET_REPLY, replier));
@@ -607,8 +613,9 @@ export class TownTalk {
         break;
       }
       case "farmer": {
-        op(opener, this.pick(FARMER_OPEN, opener));
-        op(replier, this.pick(FARMER_REPLY, replier));
+        const said = aboutFarmer(moment);
+        op(opener, this.pick(said.open, opener));
+        op(replier, this.pick(said.reply, replier));
         break;
       }
       case "weather": {
@@ -638,10 +645,33 @@ export class TownTalk {
     return { topic: "town", lines, duration: at };
   }
 
+  /** Their own words, said as written: no voice is laid over them. */
+  private pairChat(a: string, b: string, moment: Moment): Chat | null {
+    const story = pairStory(a, b);
+    if (!story) return null;
+    const exchanges = pairExchanges(story, moment.day, moment.chapters ?? (() => 0));
+    const last = this.lastPair.get(pairKey(a, b));
+    const fresh = exchanges.filter((exchange) => exchange[0].text !== last);
+    const exchange = this.pick(fresh.length > 0 ? fresh : exchanges);
+    this.lastPair.set(pairKey(a, b), exchange[0].text);
+    const lines: Line[] = [];
+    let at = 0;
+    for (const { who, text } of exchange) {
+      lines.push({ who, text: this.say(who, text, false), at });
+      at += 1300 + text.length * 32;
+    }
+    this.noteMet(a, b);
+    return { topic: "town", lines, duration: at };
+  }
+
+  private lastPair = new Map<string, string>();
+
   private kindsFor(a: string, b: string, moment: Moment): string[] {
     const kinds = ["period", "work", "work"];
+    if (pairStory(a, b)) kinds.push("pair", "pair", "pair", "pair", "pair");
     if (moment.place && PLACES[moment.place]) kinds.push("place", "place", "place");
     if (this.thirdParty(moment, [a, b])) kinds.push("gossip", "gossip", "gossip");
+    if (gatheringFor(moment)) return ["gathering", "gathering", "gathering", ...(pairStory(a, b) ? ["pair", "pair"] : []), "work"];
     if (((Math.floor(moment.day) % 7) + 7) % 7 === 6) kinds.push("market", "market", "market", "market");
     if (moment.farmerNear) kinds.push("farmer", "farmer", "farmer", "farmer");
     if (moment.rainy && RAIN_OPEN.length > 0) kinds.push("weather", "weather", "weather");

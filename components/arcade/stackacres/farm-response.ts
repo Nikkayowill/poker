@@ -9,6 +9,7 @@ import type { StackAcresEnergyAnchor } from "@/lib/stackacres/energy";
 import type { EmpireSnapshot } from "@/lib/stackacres/empire-buildings";
 import type { GroceryView } from "@/lib/stackacres/grocery";
 import type { LoungeView } from "@/lib/stackacres/lounge";
+import type { HousePlacement } from "@/lib/stackacres/house-layout";
 import type { RestaurantView } from "@/lib/stackacres/restaurant";
 import type { StackAcresShipment } from "@/lib/stackacres/sale-barn";
 import type { SeedStock, StackAcresStock } from "@/lib/stackacres/catalogue";
@@ -24,7 +25,7 @@ import type { FishLog } from "@/lib/stackacres/fish-log";
 import type { MachineItemId } from "@/lib/stackacres/machine-items";
 import type { StackAcresMachineSnapshot } from "@/lib/stackacres/machines";
 import type { CommunitySupply } from "@/lib/stackacres/institutions";
-import type { RevivalStages } from "@/lib/stackacres/revival";
+import type { RepairedDaysAgo, RevivalStages } from "@/lib/stackacres/revival";
 import type { CityHome } from "@/lib/stackacres/housing";
 import type { ProcessedBatch, WorkSummary } from "./WorkshopModal";
 import type { ChapterGoal } from "@/lib/stackacres/chapters";
@@ -74,7 +75,9 @@ export interface StackAcresResponse {
   groceryToLoan?: number;
   restaurant?: RestaurantView;
   bakery?: RestaurantView;
+  house?: HousePlacement[];
   restaurantPaid?: number;
+  loungePaid?: number;
   shipped?: StackAcresShipment;
   capacity: Partial<Record<StackAcresStock, number>>;
   sectors: SectorId[];
@@ -108,22 +111,29 @@ export interface StackAcresResponse {
   contract?: StackAcresContractRow | null;
   community?: CommunitySupply;
   revival?: RevivalStages;
+  repairedDaysAgo?: RepairedDaysAgo;
   cityHomes?: CityHome[];
+  homesElsewhere?: number;
+  cropSales?: import("@/lib/stackacres/crop-pay").CropSales;
   rentDueMs?: number | null;
   rentPaid?: number;
   influence?: number;
-  contractReward?: { gold: number; influence: number };
+  contractReward?: { gold: number; influence: number; upkeep?: number };
   work?: WorkSummary & { goal?: ChapterGoal };
   processed?: ProcessedBatch & { goal?: ChapterGoal };
   sold?: { item: MachineItemId; quantity: number; gold: number; net: number };
   fishCaught?: LandedFish;
   fed?: { toast: string };
+  /** Only on `run-silo`: what it did while they were out, and what it was short of. */
+  silo?: { line: string | null };
   cared?: { gift: { line: string } | null };
   /** Names, ages and bloodlines (lib/stackacres/bloodlines.ts). Null with no book to read; absent on a predicted patch. */
   herd?: HerdBook | null;
   /** Only on `pair-animals` and `welcome-young`: who was paired, and who arrived. */
   paired?: { names: [string, string]; days: number };
   born?: { unitId: string; parentId: string };
+  /** Only on `enter-fair`: how the entry placed. */
+  shown?: { name: string; place: number };
   /** Set by a `settle-herd` response: who was settled, and how many of them that was today's visit for. */
   herdSettled?: { unitIds: string[]; tended: number; gift: { servings: number; line: string } | null };
   hunt?: HuntView;
@@ -150,6 +160,8 @@ export interface StackAcresResponse {
   soilTiles?: SoilTile[];
   seedStock?: SeedStock;
   error?: string;
+  /** A resend's answer while the first request is still running: the farm here may not show the change yet. */
+  stillSaving?: boolean;
   /** A refusal's own view of the units, and how fresh it is. */
   round?: { units: StackAcresUnitSnapshot[]; revision?: number };
   friendship?: Record<NpcId, StackAcresFriendshipView>;

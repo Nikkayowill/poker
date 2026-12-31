@@ -1,5 +1,6 @@
 "use client";
 
+import { openedAsApp } from "@/lib/pwa/installed";
 import { useEffect, useState } from "react";
 import { installPlatform, type InstallPlatform } from "@/lib/pwa/platform";
 
@@ -19,11 +20,6 @@ interface InstallOffer {
   promptInstall: () => Promise<"accepted" | "dismissed" | null>;
 }
 
-function isStandalone() {
-  return window.matchMedia("(display-mode: standalone)").matches
-    || (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-}
-
 export function useInstallOffer(): InstallOffer {
   const [platform, setPlatform] = useState<InstallPlatform | null>(null);
   // Starts true so an already-installed session never flashes a banner it is
@@ -33,7 +29,7 @@ export function useInstallOffer(): InstallOffer {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setInstalled(isStandalone());
+      setInstalled(openedAsApp());
       setPlatform(installPlatform(window.navigator.userAgent, window.navigator.maxTouchPoints));
     }, 0);
 

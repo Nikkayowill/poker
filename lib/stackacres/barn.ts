@@ -4,7 +4,7 @@
  */
 
 import { hashString } from "@/lib/seeded-random";
-import { capFor, isLivestock, type StackAcresStock } from "./catalogue";
+import { STACKACRES_CATALOGUE, capFor, isLivestock, isMarketLivestock, type StackAcresStock } from "./catalogue";
 import { stackacresExchangeDay } from "./exchange";
 import type { StackAcresUnitRow } from "./units";
 
@@ -30,6 +30,16 @@ export function animalRoom(extraSlots: number, hasBarn: boolean): number {
 
 export function barnComfort(hasBarn: boolean): number {
   return hasBarn ? BARN_COMFORT_MULTIPLIER : 1;
+}
+
+/**
+ * How long an animal goes between meals, or null for a crop. Hogs and steers gain weight by the meal, so the Barn
+ * leaves their meal times alone: longer gaps would only make them lighter.
+ */
+export function hungerWindowMs(stock: StackAcresStock, comfort: number): number | null {
+  const { hungerMs } = STACKACRES_CATALOGUE[stock];
+  if (hungerMs === null || !Number.isFinite(comfort) || comfort <= 1 || isMarketLivestock(stock)) return hungerMs;
+  return Math.round(hungerMs * comfort);
 }
 
 /** Derived from the unit id so the browser and the server always give the same name. */
@@ -75,6 +85,17 @@ export function animalNameFor(unitId: string, stock: StackAcresStock): string {
 /** What to call this animal: the name its player gave it, or the one it came with. */
 export function unitName(unit: Pick<StackAcresUnitRow, "id" | "stock" | "life">): string {
   return unit.life?.name ?? animalNameFor(unit.id, unit.stock);
+}
+
+/**
+ * An id for a new animal whose first name nobody else on the farm has. The name comes from the id, so a taken one
+ * means another id. With every name in use, two share one.
+ */
+export function newAnimalId(stock: StackAcresStock, farm: readonly Pick<StackAcresUnitRow, "id" | "stock" | "life">[], makeId: () => string): string {
+  const taken = new Set(farm.filter((unit) => isLivestock(unit.stock)).map(unitName));
+  let id = makeId();
+  for (let tries = 0; tries < 200 && taken.has(animalNameFor(id, stock)); tries += 1) id = makeId();
+  return id;
 }
 
 /** One animal's stored care, as it sits on the unit row. */

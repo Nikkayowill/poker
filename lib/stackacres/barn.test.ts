@@ -12,9 +12,11 @@ import {
   careYieldBonus,
   freshAnimalCare,
   liveCareStreak,
+  newAnimalId,
   type AnimalCare,
+  hungerWindowMs,
 } from "./barn";
-import { hungerWindowMs } from "./units";
+import { STACKACRES_CATALOGUE } from "./catalogue";
 
 const TODAY = "2026-09-30";
 const YESTERDAY = "2026-09-29";
@@ -110,13 +112,19 @@ describe("barn status", () => {
 });
 
 describe("the Barn's comfort", () => {
-  it("only ever widens a hunger window, never narrows it", () => {
-    const base = 8 * 60 * 1000;
-    expect(hungerWindowMs(base, 1)).toBe(base);
-    expect(hungerWindowMs(base, BARN_COMFORT_MULTIPLIER)).toBeGreaterThan(base);
-    expect(hungerWindowMs(base, 0)).toBe(base);
-    expect(hungerWindowMs(base, -5)).toBe(base);
-    expect(hungerWindowMs(base, Number.NaN)).toBe(base);
+  it("stretches the gap between meals for hens, sheep and cows, and never shortens it", () => {
+    for (const stock of ["hen", "pig", "cattle"] as const) {
+      const base = STACKACRES_CATALOGUE[stock].hungerMs!;
+      expect(hungerWindowMs(stock, BARN_COMFORT_MULTIPLIER)).toBe(base * 1.5);
+      for (const comfort of [1, 0, -5, Number.NaN]) expect(hungerWindowMs(stock, comfort)).toBe(base);
+    }
+  });
+
+  it("leaves hogs and steers on their usual meals, because each one adds weight", () => {
+    for (const stock of ["hog", "steer"] as const) {
+      expect(hungerWindowMs(stock, BARN_COMFORT_MULTIPLIER)).toBe(STACKACRES_CATALOGUE[stock].hungerMs);
+    }
+    expect(hungerWindowMs("carrot", BARN_COMFORT_MULTIPLIER)).toBeNull();
   });
 });
 
@@ -131,3 +139,25 @@ describe("Ray's care gifts", () => {
   });
 });
 
+
+describe("naming a new animal", () => {
+  it("passes over ids whose name somebody here already has, given or not", () => {
+    const names = (id: string) => animalNameFor(id, "hen");
+    const ids = Array.from({ length: 400 }, (_, i) => `hen-${i}`);
+    const pool = [...new Set(ids.map(names))];
+    const byName = (name: string) => ids.find((id) => names(id) === name)!;
+    // Everyone but one is on the farm, one of them as a cow the player named.
+    const [free, called, ...others] = pool;
+    const farm = [
+      ...others.map((name) => ({ id: byName(name), stock: "hen" as const })),
+      { id: "cow", stock: "cattle" as const, life: { name: called, idle: null, bonus: 0, grown: 1, coat: "plain" as const } },
+    ];
+    let next = 0;
+    expect(names(newAnimalId("hen", farm, () => ids[next++]))).toBe(free);
+  });
+
+  it("still answers when every name is taken", () => {
+    const farm = Array.from({ length: 400 }, (_, i) => ({ id: `hen-${i}`, stock: "hen" as const }));
+    expect(newAnimalId("hen", farm, () => "hen-7")).toBe("hen-7");
+  });
+});

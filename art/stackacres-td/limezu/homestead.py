@@ -7,7 +7,7 @@ hoeable, wild and walkable grids and acre list under ``lib/stackacres/``. Run:
     # Set RELDENS_GENERATOR to an absolute checkout of damian-pastorini/tile-map-generator
     # (5bbd9fd, @reldens/tile-map-generator 0.69.0, npm install --ignore-scripts).
     python3 -I art/stackacres-td/limezu/homestead.py <packs dir> .
-    python3 -I art/stackacres-td/limezu/farmyard.py .
+    python3 -I art/stackacres-td/limezu/farmyard.py . . <legacy city atlas directory>
     python3 -I art/stackacres-td/limezu/anims.py <packs dir> . homestead
     node art/stackacres-td/limezu/waterfront.mjs homestead
     python3 -I art/stackacres-td/limezu/overview.py . homestead
@@ -169,7 +169,6 @@ for left, top, right, bottom in [
 
 put(prop("Farmer_House_2"), 16.5, 20.2, trim=False, pad=2, tag="farmhouse")
 put(prop("Well_Stone"), 15.6, 24.4, tag="well")
-put(prop("Sign_1"), 29.6, 22.3, block=False, tag="signpost")
 put(ext("11_Camping_Singles_16x16", "Camping_16x16_Sign_7"), 63.0, 3.0, block=False, tag="trail")
 
 # dock: one tagged picture, the planks running north out over the lake
@@ -318,29 +317,18 @@ def footprint(rec):
     if kind in ("tree", "grove"):
         cx = lx + w // 2
         return {(cx // T, (int(rec["base"]) - 1) // T)}
+    if rec["tag"] == "well":
+        # as deep as it is drawn, or anyone passing behind it looks to be standing in the water
+        return {((lx + w // 2) // T, y_) for y_ in range((bottom - 20) // T, (bottom - 1) // T + 1)}
     if kind in ("prop", "wildveg"):
         big = h >= 64 or w >= 64
         depth = min(int(h * .55), 80) if big else 12
         x0, x1 = (lx + (3 if big else 2)) // T, (lx + w - (4 if big else 3)) // T
         return {(tx, y_) for y_ in range((bottom - depth) // T, (bottom - 1) // T + 1) for tx in range(x0, max(x0, x1) + 1)}
-    if rec["tag"] == "well":
-        # as deep as it is drawn, or anyone passing behind it looks to be standing in the water
-        return {((lx + w // 2) // T, y_) for y_ in range((bottom - 20) // T, (bottom - 1) // T + 1)}
     if rec["tag"] in ("signpost", "trail"):
         return {((lx + w // 2) // T, (bottom - 1) // T)}
     return set()
 
-# The counters are single clickable sprites, including the items on top.
-def counter(items, cx, tag):
-    im = Image.new("RGBA", (32, 36))
-    for name, x, foot in [("Wooden_Table", 16, 36), *items]:
-        sprite = prop(name)
-        sprite = sprite.crop(sprite.getbbox())
-        im.alpha_composite(sprite, (x - sprite.width // 2, foot - sprite.height))
-    put(im, cx, 21, tag=tag)
-
-counter([("Brush_Hammer_DIY_Crafting_Table", 14, 21), ("Pencils_Can_DIY_Crafting_Table", 27, 20)], 23.5, "workshop")
-counter([("Crate_Brown_Apples", 16, 22)], 27.5, "barn")
 grass_open = ~(water | clearing)
 kept = []
 for rec in objs:
@@ -473,7 +461,7 @@ for rec in kept:
     if rec["passable"]: p["passable"] = True
     if rec["tag"]: p["tag"] = rec["tag"]
     if rec["tag"] == "dock": p["flat"] = True     # drawn under the farmer, who walks out along it
-    trim_footprint(p, im)
+    if rec["tag"] != "well": trim_footprint(p, im)
     blockers.update(map(tuple, p["blocks"]))
     props.append(p)
 
@@ -627,16 +615,13 @@ def door(tag, dx, wide):
     step = ((bottom - 1) // T + 1) * T
     return {"x": x - wide // 2, "y": step, "w": wide, "h": 12}, {"x": x, "y": step + 24}
 fh, fh_out = door("farmhouse", 121, 16)
-bn, bn_out = door("barn", tagged("barn")["im"].width // 2, 20)
-ws, ws_out = door("workshop", tagged("workshop")["im"].width // 2, 16)
 SPAWN = {"x": 344, "y": 376}
-exits = [dict(fh, to="farmhouse", spawn={"x": 160, "y": 150}), dict(bn, to="barn", spawn={"x": 208, "y": 182}), dict(ws, to="workshop", spawn={"x": 48, "y": 166}),
+exits = [dict(fh, to="farmhouse", spawn={"x": 160, "y": 150}),
          {"to": "empire", "x": W*T-10, "y": 520, "w": 10, "h": 40, "spawn": {"x": 48, "y": 240}},
          {"to": "roadside", "x": 0, "y": 584, "w": 10, "h": 40, "spawn": {"x": 536, "y": 152}},
          {"to": "thicket", "x": 968, "y": 20, "w": 40, "h": 12, "spawn": {"x": 320, "y": 430}}]
 fhr = tagged("farmhouse")
 lights = [{"kind": "window", "x": fhr["lx"] + dx, "y": fhr["ty"] + 104} for dx in (62, 104)]
-lights.append({"kind": "lamp", "x": fh_out["x"] + 14, "y": fh_out["y"] - 18})
 meadow = [[int(x), int(y)] for y, x in zip(*np.where(hoe & (N3 > .5)))]
 pond_tiles = [[int(x), int(y)] for y, x in zip(*np.where(water & ~bridge))]
 area = {"name": "homestead", "width": W, "height": H, "tile": T, "frames": 1, "spawn": SPAWN, "props": props, "timber": timber,
@@ -653,12 +638,12 @@ def retarget(name, spawn):
     for e in spec["exits"]:
         if e["to"] == "homestead": e["spawn"] = spawn
     json.dump(spec, open(path, "w"), separators=(",", ":"))
-retarget("farmhouse", fh_out); retarget("barn", bn_out); retarget("workshop", ws_out)
+retarget("farmhouse", fh_out)
 retarget("empire", {"x": W*T-40, "y": 538}); retarget("thicket", {"x": 988, "y": 64})
 print("exported:", len(props), "props,", len(uniq), "frames, atlas", SHEET_W, "x", SHEET_H, "| hoeable", int(hoe.sum()), "wild", int(wild.sum()), "walkable", int(walk.sum()))
 print("forage", [(p["x"], p["y"]) for p in props if p.get("tag", "").startswith("forage")])
-print("spawn", SPAWN, "walkable", bool(walk[SPAWN["y"] // T, SPAWN["x"] // T]), "| doors", fh_out, bn_out, ws_out)
+print("spawn", SPAWN, "walkable", bool(walk[SPAWN["y"] // T, SPAWN["x"] // T]), "| doors", fh_out)
 blocked_set = {tuple(b) for b in blocked} | {tuple(b) for b in blockers}
-for d, out in ((fh, fh_out), (bn, bn_out), (ws, ws_out)):
+for d, out in ((fh, fh_out),):
     cells = {(x // T, d["y"] // T) for x in range(d["x"], d["x"] + d["w"])} | {(out["x"] // T, out["y"] // T)}
     assert not cells & blocked_set, f"door {d} or its way out {out} is on a blocked tile"

@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { serverNow } from "@/lib/stackacres/server-clock";
-import type { FishingDepth } from "@/lib/stackacres/fishing";
+import type { FishingWater, FishingDepth } from "@/lib/stackacres/fishing";
 import { BELT_TOOLS, WATER_TOOLS } from "@/lib/stackacres/toolbelt";
 import type { FishingMiss } from "@/lib/stackacres/fishing-feedback";
-import { FishingMissCard } from "../stackacres/stackacres-catch-card";
+import { FishingMissCard, LegendReleaseCard } from "../stackacres/stackacres-catch-card";
 import { FishingSetup } from "./fishing-setup";
-import { liveCareStreak } from "@/lib/stackacres/barn";
+import { liveCareStreak, unitName } from "@/lib/stackacres/barn";
 import { isLivestock } from "@/lib/stackacres/catalogue";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
@@ -22,14 +22,20 @@ import type { CastOut, HuntRequest, StackAcresSceneUnit } from "../stackacres/wo
 import type { StackAcresWorldProps } from "../stackacres/world-contract";
 import { StackAcresJoystick } from "./joystick";
 import { StackAcresDesktopControls } from "./desktop-controls";
+import type { ViewAsk } from "@/lib/stackacres-td/keyboard-controls";
+import { StackAcresGamepad } from "./gamepad-controls";
 import { StackAcresUseKey } from "./use-key";
 import { StackAcresIcon } from "../stackacres/stackacres-icon";
 import { useInputMode } from "./use-input-mode";
+import { useSecondFingerTap } from "./use-second-finger-tap";
 import { cityResolution } from "./city-view";
 import type { TopdownScene } from "./scene";
 
 /** hunt-aim-scene.ts's own key, spelled out so this file never imports Phaser to know it. */
 const HUNT_AIM_KEY = "stackacres-hunt-aim";
+
+/** How often the map is asked whether the view has been taken off the farmer. */
+const VIEW_CHECK_MS = 250;
 
 const MIN_TILES_ACROSS = 20;
 const MIN_TILES_DOWN = 13;
@@ -63,11 +69,17 @@ function toSceneUnits(units: StackAcresUnitSnapshot[]): StackAcresSceneUnit[] {
           tended: unit.caredOn === today,
           trust: liveCareStreak({ caredOn: unit.caredOn ?? null, careStreak: unit.careStreak ?? 0, careBonus: 0 }, today),
           grown: unit.life?.grown,
+          mother: unit.life?.mother,
           coat: unit.life?.coat,
+          name: unitName(unit),
         }
       : null),
   }));
 }
+
+type CastResult =
+  | { readonly miss: FishingMiss; readonly legend: boolean }
+  | { readonly released: FishingWater; readonly accuracy: number };
 
 type ScenePush = {
   [K in keyof TopdownScene]: K extends `set${string}` ? K : never;
@@ -107,14 +119,18 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     groceryGhost,
     restaurant,
     restaurantGhost,
+    house,
+    houseGhost,
     fishingGear,
     smartLit,
     marketForSale,
     rayLetter,
+    townGoal,
     shelvesBare,
     millRunning,
     rainy,
     rainyDays,
+    sky = "fair:0",
     revival,
     cityHomes,
     handHired,
@@ -136,7 +152,15 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
    *  walked with the stick, and the Use key settles him to aim. `aiming` puts them away for the shot itself. */
   const [choosingGear, setChoosingGear] = useState<CastOut | null>(null);
   const [depth, setDepth] = useState<FishingDepth>("midwater");
-  const [retry, setRetry] = useState<FishingMiss | null>(null);
+  /** The card once the line is in: what got away, or the legend he tagged. A landed fish has the farm's own card. */
+  const [castResult, setCastResult] = useState<CastResult | null>(null);
+  // Whether the view is off him by the player's own doing, which is when the way back is offered. Looked at a few
+  // times a second: the map moves every frame, and this is one small button.
+  const [viewOff, setViewOff] = useState(false);
+  useEffect(() => {
+    const timer = window.setInterval(() => setViewOff(sceneRef.current?.viewIsOff ?? false), VIEW_CHECK_MS);
+    return () => window.clearInterval(timer);
+  }, []);
   const [castLocked, setCastLocked] = useState(false);
   const [hunting, setHunting] = useState<HuntingWeapon | null>(null);
   /** Something on the stalk is close enough for what he carries. */
@@ -275,9 +299,14 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onTownBuyerTap: (buyer) => p().onTownBuyerTap(buyer),
           onMarketOwnerTap: () => p().onMarketOwnerTap(),
           onTownTalk: (talk) => p().onTownTalk(talk),
+          onTalkRemembered: () => p().onTalkRemembered(),
+          giving: () => p().giving(),
           onTownChoices: (open) => p().onTownChoices(open),
-          onGiftTo: (npc) => p().onGiftTo(npc),
+          onGiftTo: (npc, line) => p().onGiftTo(npc, line),
           talkSituation: (npc) => p().talkSituation(npc),
+          storyChapters: (npc) => p().storyChapters(npc),
+          visitorOn: (day) => p().visitorOn(day),
+          onStoryHeard: (npc, chapter) => p().onStoryHeard(npc, chapter),
           onHomeTap: (home) => p().onHomeTap?.(home),
           onRevivalTap: (institution) => p().onRevivalTap(institution),
           onGymTap: (station, at) => p().onGymTap(station, at),
@@ -306,16 +335,16 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onHouseTap: (at) => p().onHouseTap(at),
           onBedTap: (at) => p().onBedTap(at),
           onMirrorTap: () => p().onMirrorTap(),
-          onViewMoved: () => { setRetry(null); p().onViewMoved(); },
+          onViewMoved: () => { setCastResult(null); p().onViewMoved(); },
           onPlaceEntered: (name) => {
             p().onPlaceEntered(name);
           },
           onInputLocked: setCastLocked,
-          onChoosingGear: (cast) => { setRetry(null); setChoosingGear(cast); },
+          onChoosingGear: (cast) => { setCastResult(null); setChoosingGear(cast); },
           onHuntLeft: () => endHunt("left"),
           onNearWater: (near) => p().onNearWater(near),
           onFront: (probe) => p().onFront(probe),
-          onBuildTap: (tile) => p().onBuildTap(tile),
+          onBuildTap: (tile, pieceId) => p().onBuildTap(tile, pieceId),
           onJobBoardTap: () => p().onJobBoardTap(),
           onStoreDeskTap: (tab) => p().onStoreDeskTap(tab),
           onStaffTap: (name, at) => p().onStaffTap(name, at),
@@ -375,13 +404,17 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setGroceryGhost(now.groceryGhost);
       scene.setRestaurant(now.restaurant);
       scene.setRestaurantGhost(now.restaurantGhost);
+      scene.setHouse(now.house);
+      scene.setHouseGhost(now.houseGhost);
       scene.setFishingGear(now.fishingGear);
       scene.setSmartHighlight(now.smartLit);
       scene.setMarketForSale(now.marketForSale);
       scene.setRayLetter(now.rayLetter);
+      scene.setTownGoal(now.townGoal);
       scene.setShelvesBare(now.shelvesBare);
       scene.setMillRunning(now.millRunning);
       scene.setRainy(now.rainy);
+      scene.setSky(now.sky ?? "fair:0");
       scene.setRainyDays(now.rainyDays);
       scene.setRevival(now.revival);
       scene.setCityHomes(now.cityHomes);
@@ -479,7 +512,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             request.onClosed?.();
             return;
           }
-          let escaped: FishingMiss | null = null;
+          const legend = request.legend ?? false;
+          let result: CastResult | null = null;
           launchFishingGauge(
             game,
             {
@@ -500,20 +534,26 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
               fontFamily,
             },
             {
-              onLanded: (_, accuracy) => request.onLanded?.(accuracy),
-              onEscaped: (_, miss) => { escaped = miss; request.onEscaped?.(); },
+              onLanded: (_, accuracy) => {
+                if (legend) result = { released: request.water, accuracy };
+                request.onLanded?.(accuracy);
+              },
+              onEscaped: (_, miss) => { result = { miss, legend }; request.onEscaped?.(); },
               // The water hides the whole farm, so the farm needn't be drawn under it.
               onCovered: (covered) => {
                 if (gameRef.current === game) sceneRef.current?.sys.setVisible(!covered);
               },
               onClosed: () => {
-                if (escaped && gameRef.current === game) setRetry(escaped);
+                if (result && gameRef.current === game) setCastResult(result);
                 request.onClosed?.();
               },
             },
           );
         })();
       },
+      missLegend: (gear) => setCastResult({
+        miss: { gear, title: "Missed the fin", hint: "Let go while the cast meter is in the gold." }, legend: true,
+      }),
       startRoundUp: () => sceneRef.current?.startRoundUp() ?? 0,
       ringBell: () => sceneRef.current?.ringBell(),
       roundUpCount: () => sceneRef.current?.roundUpCount() ?? { together: 0, total: 0 },
@@ -554,16 +594,20 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   );
 
   useInputMode();
+  useSecondFingerTap();
   const cancel = useCallback(() => {
-    if (retry) {
-      setRetry(null);
+    if (castResult) {
+      setCastResult(null);
       return;
     }
     endHunt("left");
     sceneRef.current?.cancel();
     propsRef.current.onCancel();
-  }, [endHunt, retry]);
+  }, [endHunt, castResult]);
   const onToolKey = useCallback((slot: number) => propsRef.current.onToolKey(slot), []);
+  const onToolStep = useCallback((way: -1 | 1) => propsRef.current.onToolStep(way), []);
+  const onLook = useCallback((dx: number, dy: number) => sceneRef.current?.lookBy(dx, dy), []);
+  const onZoom = useCallback((ask: ViewAsk) => (ask === "reset" ? sceneRef.current?.resetView() : sceneRef.current?.zoomBy(ask)), []);
   const abortCast = useCallback(() => sceneRef.current?.abortCharge(), []);
   const aimCast = useCallback((push: Point | null) => {
     if (!push) return;
@@ -657,6 +701,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useScenePush(sceneRef, "setFishingDepth", depth);
   useScenePush(sceneRef, "setRestaurant", restaurant);
   useScenePush(sceneRef, "setRestaurantGhost", restaurantGhost);
+  useScenePush(sceneRef, "setHouse", house);
+  useScenePush(sceneRef, "setHouseGhost", houseGhost);
   useLayoutEffect(() => {
     if (celebrate) sceneRef.current?.celebrate([celebrate.unitId]);
   }, [celebrate]);
@@ -676,9 +722,11 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useScenePush(sceneRef, "setSmartHighlight", smartLit);
   useScenePush(sceneRef, "setMarketForSale", marketForSale);
   useScenePush(sceneRef, "setRayLetter", rayLetter);
+  useScenePush(sceneRef, "setTownGoal", townGoal);
   useScenePush(sceneRef, "setShelvesBare", shelvesBare);
   useScenePush(sceneRef, "setMillRunning", millRunning);
   useScenePush(sceneRef, "setRainy", rainy);
+  useScenePush(sceneRef, "setSky", sky);
   useScenePush(sceneRef, "setRevival", revival);
   useScenePush(sceneRef, "setCityHomes", cityHomes);
   const rainyKey = rainyDays.join(",");
@@ -700,9 +748,26 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   return (
     <>
       <div ref={hostRef} className="sa-world sa-world-topdown" aria-hidden="true" />
-      {retry && !castLocked && (
-        <FishingMissCard miss={retry} onDone={() => setRetry(null)} onRecast={() => sceneRef.current?.castAgain()} />
+      {viewOff && !castLocked && !aiming && (
+        <button type="button" className="sa-recentre" aria-label="Back to the farmer" title="Back to the farmer"
+          onClick={(event) => {
+            // A mouse click would leave this focused, and the next Space would press it again instead of farming.
+            if (event.detail > 0) event.currentTarget.blur();
+            sceneRef.current?.resetView();
+            setViewOff(false);
+          }}>
+          <svg aria-hidden="true" viewBox="0 0 12 12" fill="currentColor" shapeRendering="crispEdges">
+            <path d="M5 0h2v3H5zM5 9h2v3H5zM0 5h3v2H0zM9 5h3v2H9zM5 5h2v2H5z" />
+          </svg>
+        </button>
       )}
+      {castResult && !castLocked && ("miss" in castResult ? (
+        <FishingMissCard miss={castResult.miss} derby={castResult.legend ? null : props.angler.book.derby}
+          onDone={() => setCastResult(null)} onRecast={() => sceneRef.current?.castAgain(castResult.legend)} />
+      ) : (
+        <LegendReleaseCard water={castResult.released} accuracy={castResult.accuracy} book={props.angler.book}
+          onDone={() => setCastResult(null)} onRecast={() => sceneRef.current?.castAgain(true)} />
+      ))}
       {choosingGear && (
         <FishingSetup
           cast={choosingGear}
@@ -729,8 +794,20 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         onUseHeld={onUseHeld}
         onAbortUse={choosingGear ? abortCast : undefined}
         onToolKey={choosingGear ? onTackleKey : onToolKey}
+        onZoom={onZoom}
         onCancel={cancel}
         hidden={castLocked && !choosingGear}
+      />
+      <StackAcresGamepad
+        onStick={choosingGear ? aimCast : onStick}
+        onUseHeld={onUseHeld}
+        onAbortUse={choosingGear ? abortCast : undefined}
+        onToolStep={onToolStep}
+        onZoom={onZoom}
+        onLook={onLook}
+        onCancel={cancel}
+        hidden={castLocked && !choosingGear}
+        aiming={aiming}
       />
       {!choosingGear && <StackAcresUseKey
         onHeld={onUseHeld}

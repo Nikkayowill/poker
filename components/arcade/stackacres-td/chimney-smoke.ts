@@ -37,13 +37,14 @@ export class ChimneySmoke {
     this.nextAt = 0;
   }
 
-  update(timeMs: number, reducedMotion: boolean, view?: CityView): void {
+  /** `rate` is how hard the fires are burning beside an ordinary day. At 0 they are out and the last smoke drifts off. */
+  update(timeMs: number, reducedMotion: boolean, view?: CityView, rate = 1): void {
     if (reducedMotion) {
       for (const puff of this.puffs) puff.image.setVisible(false);
       return;
     }
-    if (timeMs >= this.nextAt && this.emitters.length > 0) {
-      this.nextAt = timeMs + EVERY_MS;
+    if (rate > 0 && timeMs >= this.nextAt && this.emitters.length > 0) {
+      this.nextAt = timeMs + EVERY_MS / rate;
       for (const emitter of this.emitters) {
         if (!view || inView(view, emitter.x - 24, emitter.y - 56, 56, 56)) this.spawn(emitter, timeMs);
       }

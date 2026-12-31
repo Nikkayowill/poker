@@ -16,12 +16,12 @@ const SKILL_LABELS: Readonly<Record<SkillId, string>> = {
 };
 
 const SKILL_BLURBS: Readonly<Record<SkillId, string>> = {
-  farming: "Learned by watering and bringing in crops.",
-  forestry: "Learned with the axe and the pick.",
-  fishing: "Learned at the dock.",
-  husbandry: "Learned by feeding and collecting from animals.",
-  hunting: "Learned in the Deep Woods, one clean shot at a time.",
-  fitness: "Trained at the Community Gym. The fitter you are, the less hard work wears you out.",
+  farming: "Learned by watering and bringing in crops. It keeps count of your work and changes nothing else.",
+  forestry: "Learned with the axe and the pick. From level 3, trees take one swing less.",
+  fishing: "Learned by landing fish from a bank, dock or pier. Each level makes your bar a little longer.",
+  husbandry: "Learned by feeding and collecting from animals. It keeps count of your work and changes nothing else.",
+  hunting: "Learned in the Deep Woods, one clean shot at a time. Each level steadies your aim, and level 4 lets you buy the rifle.",
+  fitness: "Trained at the Community Gym. Each level takes 5% off the energy hard work costs.",
 };
 
 export const MAX_SKILL_LEVEL = 10;

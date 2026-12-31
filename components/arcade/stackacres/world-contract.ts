@@ -1,3 +1,4 @@
+import type { HouseItemKind, HousePlacement } from "@/lib/stackacres/house-layout";
 import type { CastSide } from "@/lib/stackacres-td/fishing-cast";
 import type { Angler, FeedingSpot, FishingBank } from "@/lib/stackacres/fishing-trips";
 import type { FishingRun } from "@/lib/stackacres/fishing-score";
@@ -60,6 +61,10 @@ export interface StackAcresSceneUnit {
   /** Livestock: how much of its full size it has, 0 to 1, and its coat (lib/stackacres/bloodlines.ts). Absent is grown and plain. */
   grown?: number;
   coat?: Coat;
+  /** Livestock: the mother of one still growing up. */
+  mother?: string;
+  /** Livestock: what it is called, shown over it when the farmer is beside it. */
+  name?: string;
 }
 
 export interface TapPoint {
@@ -233,6 +238,8 @@ export interface StackAcresWorldApi {
   /** Escaped takes the cast's input lock off; landed keeps it until `revealCatch`. */
   endFishingCast: (outcome: FishingCastOutcome) => void;
   castAgain: () => void;
+  /** A cast at a legend that came down wide of it. Costs nothing, and the card offers the same water again. */
+  missLegend: (gear: FishingGear) => void;
   dismissCatch: () => void;
   /** A landed fish jumping into his hands. Null brings the line in empty and gives him his controls back. */
   revealCatch: (fish: RevealedFish | null) => void;
@@ -262,11 +269,21 @@ export interface GroceryGhost {
 export interface GroceryScene {
   layout: readonly GroceryPlacement[];
   staff: readonly string[];
+  /** What the tills have taken since they were emptied, for the owner's welcome. */
+  takings?: number;
 }
 
 export interface RestaurantGhost {
   id: string;
   kind: RestaurantItemKind;
+  tx: number;
+  ty: number;
+  ok: boolean;
+}
+
+export interface HouseGhost {
+  id: string;
+  kind: HouseItemKind;
   tx: number;
   ty: number;
   ok: boolean;
@@ -287,7 +304,8 @@ export interface TownTalkChoices {
 
 /** What the map tells the farm screen. The Phaser scene takes the same callbacks, so they are declared once. */
 export interface StackAcresWorldCallbacks {
-  onBuildTap: (tile: Tile) => void;
+  /** `pieceId` is the building or yard piece drawn under the tap, whose picture can hang over other squares. */
+  onBuildTap: (tile: Tile, pieceId?: string | null) => void;
   onJobBoardTap: () => void;
   onStoreDeskTap: (tab: "till" | "stock") => void;
   onStaffTap: (name: string, at: TapPoint) => void;
@@ -308,12 +326,20 @@ export interface StackAcresWorldCallbacks {
   onTownBuyerTap: (buyer: TownBuyerId) => void;
   onMarketOwnerTap: () => void;
   onTownTalk: (talk: TownTalk) => void;
+  /** Someone in town has said something and this device has remembered it. */
+  onTalkRemembered: () => void;
+  /** The gift card is open, so nobody else should call out over it. */
+  giving: () => boolean;
   onTownChoices: (open: TownTalkChoices | null) => void;
   onHomeTap?: (home: import("@/lib/stackacres/housing").CityHome) => void;
   onRevivalTap: (institution: InstitutionId) => void;
   onGymTap: (station: GymStationId, at: TapPoint) => void;
-  onGiftTo: (npc: NpcId) => void;
+  onGiftTo: (npc: NpcId, line?: string) => void;
   talkSituation: (npc: string) => TalkSituation;
+  storyChapters: (npc: string) => number;
+  /** Which friend walks out to the farm on this farm day, if any. */
+  visitorOn: (day: number) => string | null;
+  onStoryHeard: (npc: NpcId, chapter: number) => void;
   onSupplyBusTap: (area: "homestead" | "city", at: TapPoint) => void;
   onSignpostTap: () => void;
   onRayLetterTap: () => void;
@@ -365,12 +391,19 @@ export interface StackAcresWorldProps extends StackAcresWorldCallbacks {
   groceryGhost: GroceryGhost | null;
   restaurant: RestaurantState | null;
   restaurantGhost: RestaurantGhost | null;
+  house: readonly HousePlacement[];
+  houseGhost: HouseGhost | null;
   marketForSale: boolean;
   rayLetter: boolean;
+  /** The building in town where the player's next step is, "home", or the player's own Workshop. The way there is pointed out in every area between. */
+  townGoal: string | null;
   shelvesBare: boolean;
   millRunning: boolean;
   rainy: boolean;
   rainyDays: readonly number[];
+  /** What the forecast calls today and the season, as one word such as `storm:2` (see `lib/stackacres-td/sky.ts`).
+   *  Only for how the day looks and sounds. Left out, it is a fair spring day. */
+  sky?: string;
   handHired: boolean;
   greenhouse: GreenhouseSite | null;
   greenhouseGhost: GreenhouseGhost | null;
@@ -389,6 +422,8 @@ export interface StackAcresWorldProps extends StackAcresWorldCallbacks {
   fishingGear: FishingGear | null;
   onPickGear: (gear: FishingGear) => void;
   onToolKey: (slot: number) => void;
+  /** A controller's bumpers: the next or the last of the four everyday tools. */
+  onToolStep: (way: -1 | 1) => void;
   hoeChargeable: boolean;
   workPreview: readonly { tx: number; ty: number }[];
   sprinklerPreview: SprinklerKind | null;

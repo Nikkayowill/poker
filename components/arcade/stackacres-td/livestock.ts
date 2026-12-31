@@ -2,9 +2,13 @@ import type Phaser from "phaser";
 import type { Coat } from "@/lib/stackacres/bloodlines";
 import type { StackAcresLivestock } from "@/lib/stackacres/catalogue";
 import {
+  clearWalk,
+  dogSkill,
   HERD_KINDS,
   largestBunch,
   newHerdAnimal,
+  newHerdDog,
+  shapeAt,
   stepHerd,
   type HerdAnimal,
   type HerdCue,
@@ -70,6 +74,27 @@ const PACE: Record<string, { speed: number; shy: number }> = {
 };
 const DEFAULT_PACE = { speed: 14, shy: 0 };
 const SPACING = 14;
+/** The dog's practice, kept in this browser only: it moves no Gold and decides nothing the server does. */
+const DOG_PRACTICE_KEY = "stackacres.dog-roundups";
+
+function dogRoundUps(): number {
+  try {
+    return Number(window.localStorage.getItem(DOG_PRACTICE_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function rememberDogRoundUp(): void {
+  try {
+    window.localStorage.setItem(DOG_PRACTICE_KEY, String(dogRoundUps() + 1));
+  } catch {
+    // Storage can be refused; the dog just stays as good as it was.
+  }
+}
+
+/** How near the farmer an animal's name shows. */
+const NAME_REACH = 40;
 const SPACING_PER_WIDTH = 0.45;
 
 /** How much lower each breed's back is lying down, in map px, for the bubble over it. */
@@ -114,6 +139,7 @@ interface Resident {
   /** When its last hop began, or 0. */
   hopAt: number;
   bubble: { image: Phaser.GameObjects.Image; born: number } | null;
+  name: string;
 }
 
 /** What the farm knows about an animal that changes how it behaves. */
@@ -124,7 +150,10 @@ export interface ResidentFacts {
   trust: number;
   /** How much of its full size it has reached, 0 to 1. */
   grown: number;
+  /** Who it keeps by while it grows up. */
+  mother: string | null;
   coat: Coat;
+  name: string;
 }
 
 /** What is going on around the herd this frame, from the scene. */
@@ -166,11 +195,15 @@ export class Livestock {
   private roundUp: RoundUp | null = null;
   /** Everyone stands on the square they were set on: the player is moving them by hand. */
   private standing = false;
+  /** The ground as of the last frame. */
+  private open: OpenAt | null = null;
   /** prefers-reduced-motion, as of the last frame. */
   private still = false;
   private breeds: Record<string, BreedMeta> | null = null;
   /** A small arrow over everyone being moved, so one behind a tree is not lost. Only while there is a round-up on. */
   private marks: Phaser.GameObjects.Graphics | null = null;
+  /** One name, over whichever of the player's animals the farmer is beside. */
+  private nameTag: Phaser.GameObjects.Text | null = null;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -207,7 +240,9 @@ export class Livestock {
     this.residents.clear();
     this.herd = [];
     this.roundUp = null;
+    // Both were kept by the scene, which has just destroyed them with the rest of the area.
     this.marks = null;
+    this.nameTag = null;
   }
 
   spawnArea(list: readonly AreaAnimal[], open: OpenAt): void {
@@ -253,7 +288,7 @@ export class Livestock {
     mind.facing = { x: Math.cos(turn), y: Math.sin(turn) };
     mind.until = this.scene.time.now + Math.random() * 3500;
     mind.greetAfter = this.scene.time.now + 1500;
-    const resident: Resident = { mind, breed, meta, sprite, shadow, dir: fourWay(mind.facing.x, mind.facing.y, null), anim: "idle", lying: false, kneltAt: Number.NEGATIVE_INFINITY, size: 1, hopAt: 0, bubble: null };
+    const resident: Resident = { mind, breed, meta, sprite, shadow, dir: fourWay(mind.facing.x, mind.facing.y, null), anim: "idle", lying: false, kneltAt: Number.NEGATIVE_INFINITY, size: 1, hopAt: 0, bubble: null, name: "" };
     this.residents.set(id, resident);
     this.herd = [...this.residents.values()].map((r) => r.mind);
     sprite.play({ key: animKey(breed, "idle", resident.dir), repeat: -1 }, true);
@@ -265,7 +300,10 @@ export class Livestock {
     const resident = this.residents.get(id);
     if (!resident) return;
     const { mind } = resident;
-    resident.size = facts.grown >= 1 ? 1 : NEWBORN + (0.85 - NEWBORN) * facts.grown;
+    const size = facts.grown >= 1 ? 1 : NEWBORN + (0.85 - NEWBORN) * facts.grown;
+    if (size !== resident.size) mind.shape = shapeAt(mind.kind, size);
+    resident.size = size;
+    mind.motherId = facts.mother;
     const [w, h] = SHADOWS[resident.breed] ?? [16, 5];
     resident.shadow.setSize(w * resident.size, h * resident.size);
     if (facts.coat === "plain") resident.sprite.clearTint();
@@ -274,6 +312,24 @@ export class Livestock {
     if ((mind.hungry && !facts.hungry) || (!mind.tended && facts.tended)) mind.cueAfter = 0;
     const { hungry, ready, tended, trust } = facts;
     Object.assign(mind, { hungry, ready, tended, trust });
+    resident.name = facts.name;
+  }
+
+  private drawName(farmer: { x: number; y: number }, heldId: string | null): void {
+    const resident = this.residents.get(heldId ?? this.nearest(farmer, NAME_REACH) ?? "");
+    if (!resident?.name || resident.bubble || !resident.sprite.visible) {
+      this.nameTag?.setVisible(false);
+      return;
+    }
+    this.nameTag ??= this.keep(
+      this.scene.add
+        .text(0, 0, "", { fontFamily: "system-ui, sans-serif", fontSize: "7px", fontStyle: "bold", color: "#fff6dc", stroke: "#2a1a2e", strokeThickness: 2, resolution: 6 })
+        .setOrigin(0.5, 1)
+        .setDepth(BUBBLE_DEPTH),
+    );
+    const { mind, meta, size } = resident;
+    if (this.nameTag.text !== resident.name) this.nameTag.setText(resident.name);
+    this.nameTag.setPosition(Math.round(mind.x), Math.round(mind.y - (meta.w >= 48 ? 30 : 19) * size)).setVisible(true);
   }
 
   /** Its square moved under it (a round-up settling): it walks over rather than blinking across. */
@@ -282,7 +338,10 @@ export class Livestock {
     if (!mind) return false;
     mind.home = { x: at.x, y: at.y };
     mind.roam = roam;
-    if (this.still || Math.hypot(mind.x - at.x, mind.y - at.y) > WALK_HOME_REACH) this.fadeIn(id, at);
+    // A fence in the way would stop it outside its pen for good, so that one is put home instead.
+    const open = this.open;
+    const blocked = open !== null && !clearWalk(mind, at, (x, y) => open(x, y, false));
+    if (this.still || blocked || Math.hypot(mind.x - at.x, mind.y - at.y) > WALK_HOME_REACH) this.fadeIn(id, at);
     else {
       mind.act = "amble";
       mind.target = { x: at.x, y: at.y };
@@ -341,6 +400,14 @@ export class Livestock {
     if (resident) this.showBubble(resident, cue);
   }
 
+  /** The farm's own animals that would look up at a call: awake and fed, nearest to it first. */
+  within(at: { x: number; y: number }): string[] {
+    return [...this.residents]
+      .filter(([, { mind }]) => !mind.hungry && mind.act !== "sleep")
+      .sort(([, a], [, b]) => Math.hypot(a.mind.x - at.x, a.mind.y - at.y) - Math.hypot(b.mind.x - at.x, b.mind.y - at.y))
+      .map(([id]) => id);
+  }
+
   /** The nearest of the player's animals to a point, inside `reach`. */
   nearest(at: { x: number; y: number }, reach: number): string | null {
     let best: string | null = null;
@@ -363,10 +430,10 @@ export class Livestock {
     if (moving.size === 0) return 0;
     const dogs: HerdDog[] = [];
     for (const [key, animal] of this.animals) {
-      if (animal.breed === "dog") dogs.push({ id: key, x: animal.x, y: animal.y, vx: 0, vy: 0 });
+      if (animal.breed === "dog") dogs.push(newHerdDog(key, animal));
     }
     this.marks ??= this.keep(this.scene.add.graphics().setDepth(BUBBLE_DEPTH - 1));
-    this.roundUp = { bell: null, bellUntil: 0, ids: moving, dogs };
+    this.roundUp = { bell: null, bellUntil: 0, ids: moving, dogs, skill: dogSkill(dogRoundUps()) };
     return moving.size;
   }
 
@@ -389,6 +456,7 @@ export class Livestock {
     this.marks?.destroy();
     this.marks = null;
     if (!up) return;
+    if (settled.size > 0 && up.dogs.length > 0) rememberDogRoundUp();
     for (const dog of up.dogs) {
       const animal = this.animals.get(dog.id);
       if (animal) this.setState(animal, "idle", this.scene.time.now + 1500, animal.dir);
@@ -423,6 +491,7 @@ export class Livestock {
     const { farmer } = around;
     const dt = Math.min(delta, 100) / 1000;
     this.still = reducedMotion;
+    this.open = open;
     this.updateResidents(time, delta, around, open, reducedMotion);
     const dogs = this.roundUp?.dogs;
     for (const [key, a] of this.animals) {
@@ -521,6 +590,7 @@ export class Livestock {
       this.drawResident(resident, time, reducedMotion);
     }
     if (this.marks) this.drawMarks(this.marks);
+    this.drawName(around.farmer, around.heldId);
   }
 
   private drawMarks(marks: Phaser.GameObjects.Graphics): void {
@@ -614,7 +684,7 @@ export class Livestock {
     a.y = dog.y;
     a.target = null;
     const speed = Math.hypot(dog.vx, dog.vy);
-    if (speed > 4) this.setState(a, "walk", time, fourWay(dog.vx, dog.vy, a.dir));
+    if (speed > 4) this.setState(a, "walk", time, fourWay(dog.facing.x, dog.facing.y, a.dir));
     else this.setState(a, "idle", time, a.dir);
     a.sprite.anims.timeScale = speed > 4 ? Math.max(1, Math.min(2.4, speed / 38)) : 1;
     this.place(a);

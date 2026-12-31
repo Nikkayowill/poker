@@ -18,7 +18,7 @@ import {
   STACKACRES_CROPS,
   type StackAcresStock,
 } from "@/lib/stackacres/catalogue";
-import { isSectorUnlocked, type SectorId, sectorLabel, unlockedPlotCount, unlockedSectors } from "@/lib/stackacres/sectors";
+import { isSectorUnlocked, type SectorId, sectorLabel, unlockedSectors } from "@/lib/stackacres/sectors";
 import { stackacresUpkeepFee, type StackAcresUpkeepState, upkeepState } from "@/lib/stackacres/upkeep";
 import type { StackAcresToolTier } from "@/lib/stackacres/equipment";
 import type { AxeLevel } from "@/lib/stackacres/axe";
@@ -27,7 +27,7 @@ import { canStartMachine, type MachineKind, type StackAcresMachineSnapshot, toMa
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import type { StackAcresContractRow } from "@/lib/stackacres/contracts";
 import { type CommunitySupply, communitySupplyFrom } from "@/lib/stackacres/institutions";
-import type { RevivalStages } from "@/lib/stackacres/revival";
+import { repairedDaysAgo, type RepairedDaysAgo, type RevivalStages } from "@/lib/stackacres/revival";
 import type { CityHome } from "@/lib/stackacres/housing";
 import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { sprinkledUnitIds, type Sprinkler } from "@/lib/stackacres/sprinklers";
@@ -134,8 +134,9 @@ import {
   stackAcresSoilTileFromBatchRow,
   type StoredSoilTile,
 } from "../stackacres-soil-store";
-import { type CropDays, cropDaysOf, growsByDays, plantingDays, sownCrop, waterCrop } from "@/lib/stackacres/crop-days";
-import { cropStress, isRainyDay, rainyDaysAround } from "@/lib/stackacres/weather";
+import { type CropDays, cropDaysOf, growsByDays, plantingDays, sownCrop, waterCrop, enrichmentHelps } from "@/lib/stackacres/crop-days";
+import { isRainyDay, rainyDaysAround } from "@/lib/stackacres/weather";
+import { weatherHurts } from "@/lib/stackacres/planting-outlook";
 import { animalRoom, barnComfort, unitName } from "@/lib/stackacres/barn";
 import { herdAway, type HerdAway } from "@/lib/stackacres/herd-risk";
 import { herdKey, isPlaced as isHerdPlaced, isHerdStock } from "@/lib/stackacres/herd";
@@ -159,8 +160,11 @@ import { addStackAcresSkillXp, readStackAcresSkillXp } from "../stackacres-skill
 import { listStackAcresPaths } from "../stackacres-path-store";
 import { readStackAcresHunt, type StoredHunt } from "../stackacres-hunt-store";
 import { readLounge } from "../stackacres-lounge-store";
+import { readStackAcresHouse } from "../stackacres-house-store";
+import type { HousePlacement } from "@/lib/stackacres/house-layout";
 import { readRestaurant } from "../stackacres-restaurant-store";
-import { readStackAcresRevival } from "../stackacres-revival-store";
+import { readStackAcresRevivalTimes } from "../stackacres-revival-store";
+import { playerLimitsOrNone } from "../stackacres-player-limits";
 import { readCityHomes } from "../stackacres-housing-store";
 import { readRecentBuses } from "../stackacres-supply-bus-store";
 import { WOOD_NODE_IDS, type WoodNodeId } from "@/lib/stackacres/tree-nodes";
@@ -219,6 +223,7 @@ export interface StackAcresView {
   contract: StackAcresContractRow | null;
   community: CommunitySupply;
   revival: RevivalStages;
+  repairedDaysAgo: RepairedDaysAgo;
   cityHomes: CityHome[];
   rentDueMs: number | null;
   influence: number;
@@ -250,12 +255,14 @@ export interface StackAcresView {
   hunt: HuntView;
   clock: { offsetMs: number; serverNowMs: number; fresh: boolean };
   /** Higher than any response for an action that finished earlier, so the client can drop stale answers. */
-  revision: number;
+  revision?: number;
   empire: EmpireSnapshot;
   grocery: GroceryView | null;
   lounge: LoungeView;
   restaurant: RestaurantView;
   bakery: RestaurantView;
+  /** The furniture in the player's own house. */
+  house: readonly HousePlacement[];
 }
 
 function sprinklableCrops(
@@ -482,8 +489,10 @@ export async function viewAfresh(token: string, now: Date): Promise<StackAcresVi
 export async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> {
   markActionFinished();
   const scope = revisionScope.getStore();
-  const revision =
-    (scope && scope.profileId === profile.id ? await bumpRevisionOnce(scope) : null) ?? 0;
+  // Left off when the bump failed: the browser drops a number it has already shown, but takes an answer with none.
+  // A read is outside any action and is numbered by its caller.
+  const counted = scope && scope.profileId === profile.id ? await bumpRevisionOnce(scope) : 0;
+  const revision = counted ?? undefined;
   const day = stackacresExchangeDay(now);
   const supabase = adminClient();
 
@@ -492,7 +501,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
   // Field migration, 20260928232207, says why). The `fallback` slot below is the per-table reads used when there is
   // no batch (memory mode, or the RPC failed); with a batch it does nothing.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd, fishLog, recentBuses] = await Promise.all([
+  const [batch, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revivalRead, housing, storedHerd, fishLog, storedHouse, recentBuses, limits] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     supabase
       ? Promise.resolve(null)
@@ -537,14 +546,16 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     readRestaurant(profile.id),
     readRestaurant(profile.id, "bakery"),
     listStackAcresFilledSupply(profile.id),
-    readStackAcresRevival(profile.id),
+    readStackAcresRevivalTimes(profile.id),
     readCityHomes(profile.id),
     readHerd(profile.id),
     fishLogOrEmpty(profile.id),
+    readStackAcresHouse(profile.id),
     readRecentBuses(profile.id).catch((error: unknown) => {
       console.error("stackacres.supply_bus_view_failed", { profileId: profile.id, error });
       return null;
     }),
+    playerLimitsOrNone(profile.id, day),
   ]);
 
   let rows: StoredStackAcresUnit[];
@@ -693,7 +704,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     capacity,
     sectors,
     // Reported, never charged: a read must not move a purse.
-    upkeep: upkeepState(unlockedPlotCount(sectors, capacity, cropFieldsUnlocked), upkeepPaid, boughtAcreCount(ownedAcres)),
+    upkeep: upkeepState(boughtAcreCount(ownedAcres), upkeepPaid),
     tool,
     axe,
     cutters,
@@ -704,8 +715,10 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     inventory,
     contract: contract ? toContractView(contract) : null,
     community: { ...communitySupplyFrom(filledSupply), lastDelivery: filledSupply.at(-1) },
-    revival,
+    revival: revivalRead.stages,
+    repairedDaysAgo: repairedDaysAgo(revivalRead.stages, revivalRead.repairedAt, now),
     ...housing,
+    ...limits,
     influence,
     greenhouse,
     cropFieldsUnlocked,
@@ -749,6 +762,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     lounge: loungeView(storedLounge, now),
     restaurant: restaurantView(storedRestaurant, [...(groceryState?.staff ?? []), ...workersAt(storedBakery)], profile.id, now, clockOffset),
     bakery: restaurantView(storedBakery, [...(groceryState?.staff ?? []), ...workersAt(storedRestaurant)], profile.id, now, clockOffset, "bakery"),
+    house: storedHouse.layout,
   };
 }
 
@@ -787,7 +801,7 @@ export async function assignSoilSlot(
   const tileRow = soilSlotTile(soil, slot);
   if (!tileRow) return plain;
 
-  const enriched = isSoilTileEnriched(tileRow);
+  const enriched = isSoilTileEnriched(tileRow) && enrichmentHelps(stock);
   return {
     slot,
     growthMultiplier: enrichedGrowthMultiplier(enriched),
@@ -837,13 +851,7 @@ export async function readLand(
 
 /** Today's full land fee for this farm, before anything already paid toward it. */
 export async function landFee(profileId: string): Promise<number> {
-  const [{ sectors }, capacity, cropFieldsUnlocked, acres] = await Promise.all([
-    readLand(profileId),
-    readStackAcresCapacity(profileId),
-    readStackAcresCropFieldsUnlocked(profileId),
-    listStackAcresAcres(profileId),
-  ]);
-  return stackacresUpkeepFee(unlockedPlotCount(sectors, capacity, cropFieldsUnlocked), boughtAcreCount(acres));
+  return stackacresUpkeepFee(boughtAcreCount(await listStackAcresAcres(profileId)));
 }
 
 async function readShopProgress(profileId: string): Promise<StackAcresShopProgress> {
@@ -905,7 +913,7 @@ export function cropStart(
     plantingDays(stock, day, multiplier * (inGreenhouse ? GREENHOUSE_GROWTH_MULTIPLIER : 1), inGreenhouse),
     day,
   );
-  const exposed = !permanent && isStackAcresCrop(stock) && !inGreenhouse && cropStress(profileId, stock, day, crop.growDays) >= 4;
+  const exposed = !permanent && isStackAcresCrop(stock) && !inGreenhouse && weatherHurts(profileId, stock, day, crop.growDays);
   return {
     readyAt: new Date(now.getTime() + crop.growDays * STACKACRES_DAY_MS), crop,
     ...(exposed ? { yieldQuantity: Math.max(1, baseYieldQuantity(stock) - 1) } : {}),

@@ -3,7 +3,7 @@
 import { greenhousePoint, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import type { Temperament } from "./npc-mind";
 import type { Routine, Spot, Station } from "./npc-routine";
-import { TOWNSFOLK_ROUTINES, TOWNSFOLK_STATIONS, TOWNSFOLK_TEMPERAMENTS, withTownWeek } from "./npc-townsfolk";
+import { LAST_CHAPTER, TOWNSFOLK_ROUTINES, TOWNSFOLK_STATIONS, TOWNSFOLK_TEMPERAMENTS, withGatherings, withTownWeek } from "./npc-townsfolk";
 
 const spot = (x: number, y: number, facing: Spot["facing"], chore: Spot["chore"], ms: number, seat?: Spot["seat"]): Spot => ({ x, y, facing, chore, ms, ...(seat ? { seat } : {}) });
 
@@ -13,10 +13,6 @@ const FOUNDING_STATIONS: Record<string, Station> = {
   "ray-well": {
     area: "homestead",
     spots: [spot(246, 414, "up", "water", 7000), spot(272, 414, "left", "idle", 3000)],
-  },
-  "ray-counter": {
-    area: "barn",
-    spots: [spot(312, 84, "down", "idle", 9000), spot(288, 68, "up", "harvest", 4000), spot(344, 68, "up", "harvest", 4000)],
   },
   "ray-hens": {
     area: "homestead",
@@ -44,6 +40,7 @@ const FOUNDING_STATIONS: Record<string, Station> = {
   "ivy-rest": { area: "homestead", spots: [spot(470, 440, "down", "idle", 60_000)] },
 
   "pierre-market": { area: "city", spots: [spot(963, 728, "up", "idle", 9000), spot(1013, 728, "up", "idle", 9000)] },
+  "pierre-hall": { area: "city", spots: [spot(1099, 575, "up", "idle", 14_000), spot(1149, 575, "down", "idle", 9000)] },
   "pierre-bakery": { area: "city", spots: [spot(1741, 689, "up", "idle", 12_000)] },
   "ivy-market": { area: "city", spots: [spot(772, 590, "up", "idle", 9000), spot(738, 660, "left", "idle", 7000)] },
   "ivy-allotments": { area: "city", spots: [spot(926, 1128, "up", "idle", 9000), spot(852, 1128, "up", "idle", 9000)] },
@@ -68,7 +65,7 @@ const FOUNDING_STATIONS: Record<string, Station> = {
   "mabel-bakery": { area: "city", spots: [spot(1749, 681, "up", "idle", 12_000)] },
   "mabel-home": { area: "city", spots: [{ ...spot(240, 1224, "up", "idle", 60_000), indoors: true }] },
   "priya-stalls": { area: "city", spots: [spot(923, 728, "down", "idle", 9_000), spot(997, 728, "up", "idle", 9_000)] },
-  "priya-grocery": { area: "city", spots: [spot(1566, 671, "down", "idle", 9_000), spot(1590, 671, "left", "idle", 9_000)] },
+  "priya-grocery": { area: "city", spots: [spot(1618, 671, "down", "idle", 9_000), spot(1602, 671, "left", "idle", 9_000)] },
   "priya-cross": { area: "city", spots: [spot(874, 638, "right", "idle", 10_000)] },
   "priya-bench": { area: "city", spots: [spot(998, 782, "left", "sit", 10_000, { x: -8, y: -16 })] },
   "priya-stalls-2": { area: "city", spots: [spot(752, 584, "down", "idle", 9_000), spot(722, 650, "up", "idle", 9_000)] },
@@ -82,7 +79,7 @@ const FOUNDING_STATIONS: Record<string, Station> = {
   "lena-home": { area: "city", spots: [{ ...spot(1280, 1768, "up", "idle", 60_000), indoors: true }] },
   "tomas-road": { area: "city", spots: [spot(918, 424, "down", "idle", 9_000), spot(898, 424, "left", "idle", 9_000)] },
   "tomas-board": { area: "city", spots: [spot(740, 594, "up", "idle", 8_000)] },
-  "tomas-grocery": { area: "city", spots: [spot(1586, 673, "up", "idle", 9_000)] },
+  "tomas-grocery": { area: "city", spots: [spot(1636, 673, "up", "idle", 9_000)] },
   "tomas-quay": { area: "city", spots: [spot(718, 812, "right", "idle", 12_000)] },
   "tomas-stalls": { area: "city", spots: [spot(752, 586, "up", "idle", 9_000)] },
   "tomas-inn": { area: "city", spots: [spot(903, 399, "right", "idle", 12_000)] },
@@ -158,15 +155,20 @@ function greenhouseStations(site: GreenhouseSite): Record<string, Station> {
   };
 }
 
+/** When Ray calls the animals in, once he has taught the farmer how. */
+export const RAY_CALLS_FROM = 18;
+
 const FOUNDING_ROUTINES: Record<string, Routine> = {
   ray: {
     speed: 34,
+    // He brings the animals in with his father's call before he sits down.
+    settled: { chapter: LAST_CHAPTER, from: RAY_CALLS_FROM, to: 20.5, steps: [{ hour: RAY_CALLS_FROM, station: "ray-hens" }, { hour: 19.5, station: "ray-porch" }] },
     steps: [
       { hour: 6, station: "ray-well" },
       { hour: 7, station: "ray-greenhouse" },
-      { hour: 9.5, station: "ray-counter" },
+      { hour: 9.5, station: "ray-porch" },
       { hour: 12, station: "ray-hens" },
-      { hour: 13.5, station: "ray-counter" },
+      { hour: 13.5, station: "ray-well" },
       { hour: 16, station: "ray-berries" },
       { hour: 18, station: "ray-porch" },
       { hour: 20.5, station: "ray-home" },
@@ -176,7 +178,7 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
         { hour: 6, station: "ray-well" },
         { hour: 7, station: "ray-church" },
         { hour: 12.5, station: "ray-hens" },
-        { hour: 14, station: "ray-counter" },
+        { hour: 14, station: "ray-porch" },
         { hour: 16, station: "ray-berries" },
         { hour: 18, station: "ray-porch" },
         { hour: 20.5, station: "ray-home" },
@@ -191,15 +193,17 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
       ],
     },
     rainy: [
-      { hour: 7, station: "ray-counter" },
+      { hour: 7, station: "ray-porch" },
       { hour: 12, station: "ray-hens" },
-      { hour: 13, station: "ray-counter" },
+      { hour: 13, station: "ray-well" },
       { hour: 18, station: "ray-porch" },
       { hour: 20.5, station: "ray-home" },
     ],
   },
   pierre: {
     speed: 38,
+    // He cooks the midday meal for the people who stay in town.
+    settled: { chapter: LAST_CHAPTER, from: 10, to: 17, steps: [{ hour: 10, station: "pierre-hall" }, { hour: 14, station: "pierre-yard" }] },
     steps: [
       { hour: 7, station: "pierre-yard" },
       { hour: 12, station: "ray-porch" },
@@ -228,6 +232,8 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
   },
   ivy: {
     speed: 38,
+    // Her channel at the allotments held. She still goes and looks at it.
+    settled: { chapter: LAST_CHAPTER, from: 9.5, to: 12, steps: [{ hour: 9.5, station: "ivy-allotments" }] },
     steps: [
       { hour: 7, station: "ivy-greenhouse" },
       { hour: 12, station: "ray-berries" },
@@ -356,8 +362,8 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
     steps: [
       { hour: 7, station: "felix-stalls" },
       { hour: 9, station: "felix-bridge" },
-      { hour: 12, station: "felix-bakery", or: ["olive-table"] },
-      { hour: 14, station: "felix-beds" },
+      { hour: 12, station: "felix-bakery", or: ["olive-table"], carry: "crate" },
+      { hour: 14, station: "felix-beds", carry: "bucket" },
       { hour: 17, station: "felix-cross", or: ["mabel-cross"] },
       { hour: 20, station: "felix-home" },
     ],
@@ -399,7 +405,7 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
     speed: 34,
     steps: [
       { hour: 6, station: "winnie-yard" },
-      { hour: 9, station: "winnie-church" },
+      { hour: 9, station: "winnie-church", carry: "flower-bucket" },
       { hour: 12, station: "winnie-yard-2", or: ["winnie-church"] },
       { hour: 14, station: "winnie-beds" },
       { hour: 17, station: "winnie-yard-3" },
@@ -461,7 +467,8 @@ export function scheduleFor(site: GreenhouseSite | null): FarmSchedule {
       ? FOUNDING_ROUTINES
       : Object.fromEntries(Object.entries(FOUNDING_ROUTINES).map(([name, routine]) => [name, name === "ray" || name === "ivy" ? without(routine, GREENHOUSE_STATIONS) : routine]));
     const stations = site ? { ...FOUNDING_STATIONS, ...greenhouseStations(site) } : FOUNDING_STATIONS;
-    kept = withTownWeek({ ...routines, ...TOWNSFOLK_ROUTINES }, { ...stations, ...TOWNSFOLK_STATIONS });
+    const week = withTownWeek({ ...routines, ...TOWNSFOLK_ROUTINES }, { ...stations, ...TOWNSFOLK_STATIONS });
+    kept = withGatherings(week.routines, week.stations);
     schedules.set(key, kept);
   }
   return kept;

@@ -8,7 +8,7 @@ import {
   BAKERY_PANTRY, bakeryAssembly, matchesBakeryRecipe, BAKE_MS, MARK_RADIUS, POUR_MS, SHADES, upgrades, type Recipe,
   bakeryOrder, bakeryResult, pourTime, type BakeryVisit, type Bake, type BakeryOrder, type Flavour, type Mark,
 } from "@/lib/stackacres/bakery";
-import { bakeryReaction, mixPrompt } from "@/lib/stackacres/bakery-dialogue";
+import { bakeryReaction, mixFeedback, mixPrompt, scoopProblem } from "@/lib/stackacres/bakery-dialogue";
 import { dishInputs } from "@/lib/stackacres/restaurant-menu";
 import { displayName } from "@/lib/stackacres/display-names";
 import type { CookStep } from "@/lib/stackacres/restaurant-cooking";
@@ -120,17 +120,26 @@ function useTimer(limit: number, onLimit: () => void) {
   };
 }
 
-type StationProps = { previous?: BakeryVisit; order: BakeryOrder; bake: Bake; done: (inputs: number[], feedback: string) => void };
+type StationProps = { known: boolean; previous?: BakeryVisit; order: BakeryOrder; bake: Bake; done: (inputs: number[], feedback: string) => void };
 
-function Mix({ order, previous, done }: StationProps) {
+const SLIP_MS = 200;
+
+function Mix({ order, known, previous, done }: StationProps) {
   const [scoops, setScoops] = useState<number[]>([]);
   const [assembled, setAssembled] = useState(false);
   const [mix, choose] = useState<number>();
   const [poured, setPoured] = useState<number>();
+  const [slipped, setSlipped] = useState(false);
   const timer = useTimer(POUR_MS, release);
   function release() {
     const ms = timer.elapsed();
     if (!ms || mix === undefined) return;
+    // A tap is a slip, not a pour: it always scored nothing, with no way to take it back.
+    if (ms < SLIP_MS) {
+      timer.cancel();
+      setSlipped(true);
+      return;
+    }
     const delta = ms - pourTime(order);
     const exact = Math.abs(delta) <= order.pourWindow;
     kitchenPrepSound(true, exact);
@@ -138,12 +147,12 @@ function Mix({ order, previous, done }: StationProps) {
     timer.cancel();
   }
   if (poured !== undefined && mix !== undefined) return <BakeryDough dish={order.dish} onDone={(dough: DoughPoint[]) => {
-    const exact = Math.abs(poured - pourTime(order)) <= order.pourWindow;
     done([mix, poured, HANDS_PROTOCOL, scoops.length, ...scoops, ...dough.flatMap(p => [p.x, p.y])],
-      mix !== order.mix ? `They asked for ${order.mixes[order.mix]}.` : exact ? "Measured and worked by hand!" : "Dough worked. Watch the pour target next time.");
+      mixFeedback(order, mix, poured, dough));
   }}/>;
+  const problem = scoopProblem(order.dish, scoops);
   if (!assembled) return <>
-    <p>Build the recipe, one scoop at a time.</p>
+    <p>{known ? "You know this one. Add it all, or scoop it yourself." : "Build the recipe, one scoop at a time."}</p>
     <div className={styles.recipeCard}>
       <strong>{dishLabel(order.dish)} · recipe card</strong>
       {dishInputs(order.dish).map(({ item, quantity }) => <span key={item}>
@@ -158,15 +167,17 @@ function Mix({ order, previous, done }: StationProps) {
         <StackAcresIcon name={machineItemIcon(item) as PainterName} size={28}/>{machineItemNoun(item, 1)}<b>+1</b>
       </button>)}
     </div>
-    <p role="status">{matchesBakeryRecipe(order.dish, scoops) ? "Recipe matched! Ready for your flavour." :
-      scoops.length ? `${scoops.map(i => machineItemNoun(BAKERY_PANTRY[i], 1)).join(" · ")}` : "Add the ingredients shown on the card."}</p>
+    <p role="status">{problem ?? (matchesBakeryRecipe(order.dish, scoops) ? "Recipe matched! Ready for your flavour." :
+      scoops.length ? `${scoops.map(i => machineItemNoun(BAKERY_PANTRY[i], 1)).join(" · ")}` : "Add the ingredients shown on the card.")}</p>
     <div className={styles.actions}>
       <button disabled={!scoops.length} aria-label="Undo ingredient" onClick={() => setScoops(scoops.slice(0, -1))}><Undo2/></button>
-      <button className={styles.action} disabled={!matchesBakeryRecipe(order.dish, scoops)} onClick={() => setAssembled(true)}>Mix this batch</button>
+      {known && !scoops.length
+        ? <button className={styles.action} onClick={() => { setScoops(bakeryAssembly(order.dish)); kitchenPlateSound(0, true); }}>Add it all</button>
+        : <button className={styles.action} disabled={!matchesBakeryRecipe(order.dish, scoops)} onClick={() => setAssembled(true)}>Mix this batch</button>}
     </div>
   </>;
   return <>
-    <p>{mix === undefined ? mixPrompt(order, previous) : "Release in the green zone."}</p>
+    <p>{mix === undefined ? mixPrompt(order, previous) : slipped && !timer.running ? "Keep holding, then release in the green zone." : "Release in the green zone."}</p>
     <div className={styles.art}><MixingBowl flavour={mix === undefined ? undefined : order.mixes[mix]} ms={timer.ms} pouring={timer.running}/></div>
     <Gauge ms={timer.ms} total={POUR_MS} zones={[[pourTime(order), order.pourWindow, order.pour + "%"]]}/>
     <Choices options={order.mixes} selected={mix} choose={i => { if (!timer.running) choose(i); }}/>
@@ -188,8 +199,11 @@ function Mix({ order, previous, done }: StationProps) {
   </>;
 }
 
+const DOUBLE_TAP_MS = 300;
+
 function BakeTray({ order, bake, done }: StationProps) {
   const [turn, setTurn] = useState(0);
+  const tapped = useRef(-Infinity);
   const timer = useTimer(BAKE_MS, takeOut);
   const turnedWell = Math.abs(turn - order.turn) <= order.turnWindow;
   function takeOut() {
@@ -200,6 +214,9 @@ function BakeTray({ order, bake, done }: StationProps) {
       turnedWell ? "Evenly baked, edge to edge!" : "Nice colour! Aim for the first stripe on the turn.");
   }
   function tap() {
+    // One button does all three jobs, so a double tap must not turn the tray it only just put in.
+    if (performance.now() - tapped.current < DOUBLE_TAP_MS) return;
+    tapped.current = performance.now();
     if (!timer.running) {
       kitchenHeatSound("oven", 0.7);
       timer.begin();
@@ -214,7 +231,7 @@ function BakeTray({ order, bake, done }: StationProps) {
       `${turnedWell ? "Nice turn!" : turn < order.turn ? "Early turn." : "Late turn."} Take out on the second stripe.`}</p>
     <div className={styles.art}><Oven order={order} bake={bake} ms={timer.ms} turned={!!turn}/></div>
     <Gauge ms={timer.ms} total={BAKE_MS} zones={[[order.turn, order.turnWindow, "Turn"], [order.pull, order.pullWindow, "Out"]]}/>
-    <button className={styles.action} onClick={tap}>{!timer.running ? "Start oven" : !turn ? "Turn tray" : "Take out"}</button>
+    <button className={styles.action} onClick={tap} onKeyDown={e => { if (e.repeat) e.preventDefault(); }}>{!timer.running ? "Start oven" : !turn ? "Turn tray" : "Take out"}</button>
   </>;
 }
 
@@ -344,7 +361,7 @@ export function BakeryGame({ ticket, recipes, previous, seed, step, seconds, onD
         {!result.saved ? "Finishing…" : !onNext ? "Back to shop" :
           step === "prep" ? "Go to oven" : step === "cook" ? "Decorate" : `Take to ${displayName(order.guest)}`}
       </button>
-    </> : seconds ? <Station order={order} previous={previous} bake={ticket.bake ?? {}} done={done}/> :
+    </> : seconds ? <Station order={order} known={recipes.some(r => r.dish === ticket.dish)} previous={previous} bake={ticket.bake ?? {}} done={done}/> :
       claimed ? <><p>Time’s up. Try this station again.</p><button className={styles.action} onClick={onClose}>Back to shop</button></> :
       <p>Getting the order…</p>}
   </Shop>;
@@ -382,6 +399,7 @@ export function BakeryReceipt({ state, now, ticket, onAction, onClose }: {
     if (busy) return;
     setBusy(action);
     await onAction(action);
+    setBusy(undefined);
   };
 
   return <Shop order={order} visits={visits} scores={ticket.scores} onClose={onClose}>
@@ -399,14 +417,14 @@ export function BakeryReceipt({ state, now, ticket, onAction, onClose }: {
         </> : <>
           <Check aria-hidden/>
           <strong>Shift complete</strong>
-          <span>More orders tomorrow</span>
+          <span>More orders next farm day</span>
         </>}
       </div>}
     </div>
     <RecipeProgress count={recipes.length}/>
     {employee ? <div className={styles.receiptActions}>
       <button disabled={!!busy || !till.takings} onClick={() => void choose("restaurant-collect")}>
-        {busy === "restaurant-collect" ? "Collecting…" : `Collect ${till.takings} Gold`}
+        {busy === "restaurant-collect" ? "Collecting…" : till.takings ? `Collect ${till.takings} Gold` : "Wages collected"}
       </button>
       {offer ? <button className={styles.action} disabled={!!busy || !!waiting} onClick={() => void choose("restaurant-work")}>
         {busy === "restaurant-work" ? "Taking order…" : waiting ? `Next in ${waiting}s` : `Take order ${offer.index + 1}/${MAX_PAID_ORDERS}`}

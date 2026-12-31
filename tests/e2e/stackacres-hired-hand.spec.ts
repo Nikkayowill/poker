@@ -86,7 +86,7 @@ test("hire Earl at Ray's, see him on the farm, and watch him water the seed", as
     const hired = page.waitForResponse(
       (response) => response.url().includes("/api/stackacres/actions") && (response.request().postData() ?? "").includes("hire-hand"),
     );
-    await card.getByRole("button", { name: /Hire a hand/ }).click();
+    await card.getByRole("button", { name: /Hire Earl/ }).click();
     expect((await hired).ok()).toBe(true);
     await expect(card).toBeHidden();
     await page.waitForTimeout(500);

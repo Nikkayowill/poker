@@ -27,7 +27,7 @@ import {
 } from "@/lib/stackacres/hired-hand";
 import { listStackAcresSoilTiles } from "../stackacres-soil-store";
 import { listStackAcresUnits, type StoredStackAcresUnit, waterStackAcresUnit } from "../stackacres-store";
-import { isStackAcresCrop } from "@/lib/stackacres/catalogue";
+import { isStackAcresCrop, type StackAcresCrop } from "@/lib/stackacres/catalogue";
 import { soilSlotTile } from "@/lib/stackacres/soil";
 import { readStackAcresSeedStock } from "../stackacres-seed-store";
 import { isUnwateredSeedRow } from "@/lib/stackacres/units";
@@ -84,34 +84,47 @@ async function resowHarvestedBeds(
   rows: readonly StoredStackAcresUnit[],
   harvested: readonly string[],
   now: Date,
-): Promise<number> {
+): Promise<{ sown: number; outOfSeed: StackAcresCrop[] }> {
   const soil = soilMapFor(await listStackAcresSoilTiles(profileId));
   const sownSlots = new Set<number>();
+  const outOfSeed = new Set<StackAcresCrop>();
+  let underGlass = false;
   let sown = 0;
   for (const id of harvested) {
     const row = rows.find((candidate) => candidate.id === id);
-    if (!row || row.permanent || row.soilSlot === null || !isStackAcresCrop(row.stock)) continue;
-    const bed = soilSlotTile(soil, row.soilSlot);
-    if (!bed) continue;
-    if (((await readStackAcresSeedStock(profileId))[row.stock] ?? 0) < 1) continue;
+    if (!row || row.permanent || !isStackAcresCrop(row.stock)) continue;
+    // A Greenhouse bed has no square of its own: any empty one will do.
+    const inGreenhouse = row.housedIn === "greenhouse";
+    const bed = row.soilSlot === null ? null : soilSlotTile(soil, row.soilSlot);
+    if (!bed && !inGreenhouse) continue;
+    if (((await readStackAcresSeedStock(profileId))[row.stock] ?? 0) < 1) {
+      outOfSeed.add(row.stock);
+      continue;
+    }
     try {
       // Exact: if the player sowed this bed first, Earl leaves it rather than spend a seed on another one.
-      await sowStackAcresBed(token, { stock: row.stock, tile: { tx: bed.tx, ty: bed.ty }, exactTile: true }, now);
-      sownSlots.add(row.soilSlot);
+      await sowStackAcresBed(
+        token,
+        bed ? { stock: row.stock, tile: { tx: bed.tx, ty: bed.ty }, exactTile: true } : { stock: row.stock, inGreenhouse: true },
+        now,
+      );
+      if (row.soilSlot === null) underGlass = true;
+      else sownSlots.add(row.soilSlot);
       sown += 1;
     } catch (error) {
       if (!(error instanceof StackAcresRequestError)) throw error;
     }
   }
-  if (sownSlots.size > 0) {
+  if (sown > 0) {
     const day = await farmGrowDay(profileId, now);
     for (const seed of await listStackAcresUnits(profileId)) {
-      if (seed.status !== "working" || seed.soilSlot === null || !sownSlots.has(seed.soilSlot) || !isUnwateredSeedRow(seed)) continue;
+      if (seed.status !== "working" || !isUnwateredSeedRow(seed)) continue;
+      if (seed.soilSlot === null ? !underGlass || seed.housedIn !== "greenhouse" : !sownSlots.has(seed.soilSlot)) continue;
       // A miss means something else stamped it first. The next pass waters it.
       await waterStackAcresUnit(seed, now, waterClockFor(seed, day));
     }
   }
-  return sown;
+  return { sown, outOfSeed: [...outOfSeed] };
 }
 
 export async function dismissStackAcresHand(token: string, now = new Date()): Promise<StackAcresView> {
@@ -201,13 +214,13 @@ export async function runStackAcresHiredHand(
       if (!(error instanceof StackAcresRequestError)) throw error;
     }
     if (done) {
-      const sown = await resowHarvestedBeds(token, profile.id, rows, picked.harvest, now);
+      const { sown, outOfSeed } = await resowHarvestedBeds(token, profile.id, rows, picked.harvest, now);
       const final = sown > 0 ? { ...done, ...(await viewAfresh(token, now)) } : done;
-      return { ...final, handChores: { watered, harvested: picked.harvest, wagePaid, quit: false } };
+      return { ...final, handChores: { watered, harvested: picked.harvest, wagePaid, quit: false, outOfSeed } };
     }
   }
   return {
     ...(await viewAfresh(token, now)),
-    handChores: { watered, harvested: [], wagePaid, quit: false },
+    handChores: { watered, harvested: [], wagePaid, quit: false, outOfSeed: [] },
   };
 }

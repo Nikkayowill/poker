@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { FAR_FIELD_MAP_X } from "./far-field-ground";
 import { herdKey, type HerdUnit } from "./herd";
 import {
   OPEN_RISK,
@@ -8,6 +9,7 @@ import {
   herdNightRoll,
   herdShelter,
   penOf,
+  herdMoved,
 } from "./herd-risk";
 
 const DAY = 86_400_000;
@@ -128,6 +130,20 @@ describe("who is away", () => {
     expect(herdAway(today, new Set(), now + DAY).size).toBeGreaterThan(0);
   });
 
+  it("never takes one on the day it is moved, and moving a missing one never brings it home", () => {
+    const now = DAY * 100 + 12 * 3_600_000;
+    const missing = herdAway(units, new Set(), now);
+    const penned = units.map((unit) => ({ ...unit, ...herdMoved(unit, false, now) }));
+    expect(herdAway(penned, new Set(), now).size).toBe(0);
+    expect(herdAway(penned, new Set(), now + DAY)).toEqual(herdAway(units, new Set(), now + DAY));
+
+    const lifted = units.map((unit) => ({ ...unit, ...herdMoved(unit, missing.has(unit.id), now) }));
+    // Picked up, nobody is missing any more; set down again the same day, the same ones are.
+    const setDown = lifted.map((unit) => ({ ...unit, ...herdMoved(unit, false, now) }));
+    expect(missing.size).toBeGreaterThan(0);
+    expect(herdAway(setDown, new Set(), now)).toEqual(missing);
+  });
+
   it("says how long the wait is in real hours", () => {
     expect(herdAwayLine("Clover", "wandered", DAY * 100 + 4 * 3_600_000)).toContain("within 20 hours");
     expect(herdAwayLine("Clover", "predator", DAY * 101 - 60_000)).toContain("within the hour");
@@ -137,5 +153,12 @@ describe("who is away", () => {
   it("leaves hens and crops alone", () => {
     const hens: HerdUnit[] = Array.from({ length: 100 }, (_, i) => ({ id: `h${i}`, stock: "hen", mapTx: i, mapTy: 1 }));
     expect(herdAway(hens, new Set(), DAY * 9).size).toBe(0);
+  });
+});
+
+describe("the Far Field", () => {
+  it("never loses an animal, since nothing can be built there to keep one in", () => {
+    const units = Array.from({ length: 30 }, (_, i) => sheep(`far-${i}`, FAR_FIELD_MAP_X + 2 + (i % 6) * 2, 4 + Math.floor(i / 6) * 2));
+    for (let night = 0; night < 20; night++) expect(herdAway(units, new Set(), night * DAY).size).toBe(0);
   });
 });

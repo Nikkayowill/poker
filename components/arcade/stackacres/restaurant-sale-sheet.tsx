@@ -4,7 +4,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import { nextPaidOrder, type RestaurantState } from "@/lib/stackacres/restaurant";
 import type { Venue } from "@/lib/stackacres/restaurant-menu";
-import { MAX_PAID_ORDERS, ORDER_WAGE, QUALITY_TIP } from "@/lib/stackacres/restaurant-shift";
+import { EMPLOYEE_PATIENCE, MAX_PAID_ORDERS, ORDER_WAGE, QUALITY_TIP } from "@/lib/stackacres/restaurant-shift";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
@@ -64,12 +64,12 @@ export function RestaurantSaleSheet({
         <div className="sa-store-panel sa-sale-ways">
           <div>
             <p className="sa-grocery-intro">
-              Cook and serve up to {MAX_PAID_ORDERS} orders a day with ingredients supplied.
+              Cook and serve up to {MAX_PAID_ORDERS} orders a farm day, which is 15 real minutes, with ingredients supplied. Each has {EMPLOYEE_PATIENCE / 60_000} minutes.
               Earn {ORDER_WAGE} Gold per delivery and up to {QUALITY_TIP} more for quality.
             </p>
             <div className="sa-restaurant-picks">
               <button type="button" className="sa-cta" disabled={busy || done || order?.step === "eat"} onClick={() => void choose("restaurant-work")}>
-                {done ? "More orders tomorrow" : order?.step === "eat" ? "Finishing order…" : order ? "Resume order" : "Work a shift"}
+                {done ? "More orders next farm day" : order?.step === "eat" ? "Finishing order…" : order ? "Resume order" : "Work a shift"}
               </button>
               {wages > 0 && (
                 <button type="button" className="sa-cta" disabled={busy} onClick={() => void choose("restaurant-collect")}>
@@ -86,6 +86,9 @@ export function RestaurantSaleSheet({
               {bakery
                 ? "Keep your recipes, upgrades and regulars. Set the menu and supply your own fridge. Case pickups sell without a cook. You keep sales after staff wages. Open 6–10 AM and noon–4 PM."
                 : "Set the menu, supply the kitchen and hire staff. Opens 11 AM–2 PM and 5–10 PM."}
+            </p>
+            <p className="sa-grocery-note">
+              Buying it ends paid shifts here, worth up to {MAX_PAID_ORDERS * (ORDER_WAGE + QUALITY_TIP)} Gold a farm day. You supply the food and keep the sales.
             </p>
             {refused && (
               <p className="sa-grocery-said is-bad" role="alert">

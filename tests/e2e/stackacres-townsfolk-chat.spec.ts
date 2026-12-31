@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "./fixtures";
 import { admitGuest, openSave, standAt } from "./farm";
+import { thanksFor } from "@/lib/stackacres/talk/gifts";
+import type { StackAcresWorldCallbacks } from "@/components/arcade/stackacres/world-contract";
 
 interface TopdownHandle {
   scene: {
@@ -7,6 +9,8 @@ interface TopdownHandle {
     setClock: (hour: number | null) => void;
     clientPointFor: (x: number, y: number) => { x: number; y: number };
     npcSprites: Map<string, { sprite: { visible: boolean; x: number; y: number } }>;
+    startTalk: (name: string) => boolean;
+    callbacks: Pick<StackAcresWorldCallbacks, "talkSituation">;
     travelling: boolean;
   };
 }
@@ -77,4 +81,61 @@ test("tapping a townsperson starts a conversation, and the farmer picks what to 
 
   await choices.first().click();
   await expect(said).not.toHaveText(first ?? "");
+});
+
+async function openGifts(page: Page, name: string) {
+  const at = await page.evaluate((npc) => {
+    const { x, y } = (window as unknown as Handle).__stackacres.scene.npcSprites.get(npc)!.sprite;
+    return { x: x - 14, y: y + 8 };
+  }, name);
+  await standAt(page, "city", at);
+  await page.evaluate((npc) => (window as unknown as Handle).__stackacres.scene.startTalk(npc), name);
+  await page.locator(`[data-dock-card="town-${name}"]`).getByRole("button", { name: "Got something for you" }).click();
+}
+
+test("giving a gift: one card, thanks in their own words, and the X closes it", async ({ context, page }) => {
+  test.setTimeout(120_000);
+  const profileId = await admitGuest(context);
+  const wood = await context.request.post("/api/admin/stackacres-items", { data: { profileId, item: "wood", delta: 2 } });
+  expect(wood.ok(), await wood.text()).toBe(true);
+  await openSave(page, { hour: 11 });
+  await inTown(page, 11);
+
+  // Vince likes wood.
+  await openGifts(page, "vince");
+
+  const card = page.getByRole("dialog", { name: "Talk to Vince" });
+  await expect(card).toBeVisible();
+  await expect(page.locator('[data-dock-card="town-vince"]')).toHaveCount(0);
+  await expect(card.locator(".sa-gift-dialogue-item").first()).toContainText(/Loved|Liked/);
+  await card.locator(".sa-gift-dialogue-item", { hasText: "Wood" }).first().click();
+  await expect(card.locator(".sa-speech-line .sr-only")).toHaveText(thanksFor("vince", "wood", 2));
+  await expect(card).toContainText("Vince is getting to know you. 7 more friendship points until you're friends.");
+  await card.getByRole("button", { name: "Close" }).click();
+  await expect(card).toHaveCount(0);
+});
+
+test("a late gift reply updates Vince without replacing Elsie's open gift card", async ({ context, page }) => {
+  const profileId = await admitGuest(context);
+  expect((await context.request.post("/api/admin/stackacres-items", { data: { profileId, item: "wood", delta: 2 } })).ok()).toBe(true);
+  await openSave(page, { hour: 11 });
+  await inTown(page, 11);
+
+  const release = Promise.withResolvers<void>();
+  await page.route("**/api/stackacres/actions", async (route) => {
+    if (route.request().postDataJSON().action !== "give-gift") return route.continue();
+    const response = await route.fetch();
+    await release.promise;
+    await route.fulfill({ response });
+  });
+  await openGifts(page, "vince");
+  const vince = page.getByRole("dialog", { name: "Talk to Vince" });
+  await vince.getByRole("button", { name: /Wood/ }).click();
+  await vince.getByRole("button", { name: "Close" }).click();
+  await openGifts(page, "elsie");
+  const elsie = page.getByRole("dialog", { name: "Talk to Elsie" });
+  await expect(elsie).toContainText("you have 2");
+  release.resolve();
+  await expect.poll(() => page.evaluate(() => (window as unknown as Handle).__stackacres.scene.callbacks.talkSituation("vince").points)).toBe(2);
+  await expect(elsie).toContainText("you have 1");
 });

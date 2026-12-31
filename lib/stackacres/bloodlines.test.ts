@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@/lib/seeded-random";
 import {
-  FARM_YEAR, LIVES, NAME_MAX, TRAIT_MAX, ageLabel, animalNameFrom, betterChance, boughtBlood, carriedCoat, closeKin, coatOf,
-  daysToSeason, givingBonus, inSeason, lifeSpan, lineBonus, matchProblem, pairingPrice, seasonsLeft, soloProblem, stageOf, youngOf,
+  FARM_YEAR, LIVES, NAME_MAX, TRAIT_MAX, ageLabel, animalNameFrom, betterChance, boughtBlood, carriedCoat, closeKin, coatOf, coatsShown,
+  daysToSeason, givingBonus, inSeason, lifeBatches, lineBonus, matchProblem, pairingPrice, primeBatchesLeft, soloProblem, stageOf, youngOf,
   type HerdRecord, type KeptAnimal, type MatchWhen, type Traits,
 } from "./bloodlines";
 import { stackacresStockPrice } from "./market";
@@ -10,11 +10,11 @@ import { stackacresStockPrice } from "./market";
 const KINDS: KeptAnimal[] = ["hen", "pig", "cattle"];
 const plain: Traits = { giving: 0, hardy: 0, gentle: 0 };
 const record = (over: Partial<HerdRecord> = {}): HerdRecord => ({
-  unitId: "a", stock: "pig", name: null, bornOn: 0, traits: plain, coat: "pp", parents: null, generation: 1, expecting: null, bredYear: null, young: 0, ...over,
+  unitId: "a", stock: "pig", name: null, bornOn: 0, traits: plain, coat: "pp", parents: null, generation: 1, expecting: null, bredYear: null, young: 0, batches: 0, ...over,
 });
 /** An autumn day, when sheep pair up. */
 const AUTUMN = 28;
-const when = (over: Partial<MatchWhen> = {}): MatchWhen => ({ days: 60, growDay: AUTUMN, tended: () => true, nameOf: (r) => r.name ?? r.unitId, ...over });
+const when = (over: Partial<MatchWhen> = {}): MatchWhen => ({ days: 60, growDay: AUTUMN, tended: () => true, rented: () => false, nameOf: (r) => r.name ?? r.unitId, ...over });
 
 describe("names", () => {
   it("keeps an ordinary name and tidies its spaces", () => {
@@ -39,18 +39,25 @@ describe("names", () => {
 
 describe("a life", () => {
   it.each(KINDS)("takes a %s from young to prime to old to rest, in that order", (stock) => {
-    const seen: string[] = [];
-    for (let day = 0; day <= lifeSpan(stock, 0) + 5; day += 1) {
-      const stage = stageOf(record({ stock }), day);
-      if (seen.at(-1) !== stage) seen.push(stage);
-    }
-    expect(seen).toEqual(["young", "prime", "old", "resting"]);
+    const { growDays, batches } = LIVES[stock];
+    const seen = [stageOf(record({ stock }), 0), stageOf(record({ stock }), growDays - 1)];
+    for (let given = 0; given <= batches + 5; given += 1) seen.push(stageOf(record({ stock, batches: given }), growDays));
+    expect(seen.filter((stage, i) => stage !== seen[i - 1])).toEqual(["young", "prime", "old", "resting"]);
+    expect(stageOf(record({ stock, batches }), growDays)).toBe("resting");
+    expect(stageOf(record({ stock, batches: batches - 1 }), growDays)).toBe("old");
   });
-  it.each(KINDS)("gives a %s at least two seasons to have young in", (stock) => {
-    expect(seasonsLeft(record({ stock, bornOn: 0 }), LIVES[stock].growDays)).toBeGreaterThanOrEqual(2);
+  it.each(KINDS)("never ages a grown %s for days that brought no batch", (stock) => {
+    expect(stageOf(record({ stock }), 100_000)).toBe("prime");
+  });
+  it.each(KINDS)("counts a %s's best batches down to old age", (stock) => {
+    const left = primeBatchesLeft(record({ stock }));
+    const { growDays } = LIVES[stock];
+    expect(stageOf(record({ stock, batches: left - 1 }), growDays)).toBe("prime");
+    expect(stageOf(record({ stock, batches: left }), growDays)).toBe("old");
+    expect(primeBatchesLeft(record({ stock, batches: left + 3 }))).toBe(0);
   });
   it("lasts longer the hardier it is", () => {
-    expect(lifeSpan("hen", TRAIT_MAX)).toBeGreaterThan(lifeSpan("hen", 0));
+    expect(lifeBatches("hen", TRAIT_MAX)).toBeGreaterThan(lifeBatches("hen", 0));
   });
   it("does not age hogs and steers, which are sold whole", () => {
     expect(stageOf(record({ stock: "hog" }), 10_000)).toBe("prime");
@@ -79,7 +86,7 @@ describe("blood", () => {
     expect(givingBonus(99)).toBe(2);
     const best = record({ stock: "cattle", traits: { ...plain, giving: 5 } });
     expect(lineBonus(best, 100)).toBe(2);
-    expect(lineBonus(best, Math.round(lifeSpan("cattle", 0) * 0.9))).toBe(1);
+    expect(lineBonus({ ...best, batches: LIVES.cattle.batches - 1 }, 100)).toBe(1);
   });
   it("shows the stronger coat and carries the other", () => {
     expect(coatOf("hp")).toBe("plain");
@@ -126,7 +133,7 @@ describe("seasons and matches", () => {
     ["mother and lamb", {}, { unitId: "b", parents: ["a", "z"] as const }, {}],
     ["half sisters", { parents: ["m", "x"] as const }, { unitId: "b", parents: ["y", "m"] as const }, {}],
     ["one still growing", {}, { unitId: "b", bornOn: 55 }, {}],
-    ["one getting on", {}, { unitId: "b", bornOn: -260 }, {}],
+    ["one getting on", {}, { unitId: "b", batches: LIVES.pig.batches - 1 }, {}],
     ["one expecting", {}, { unitId: "b", expecting: { withId: "c", dueOn: 70 } }, {}],
     ["one that had young this year", { bredYear: 0 }, { unitId: "b" }, {}],
     ["the wrong season", {}, { unitId: "b" }, { growDay: 0 }],
@@ -148,4 +155,24 @@ it("costs less than buying one outright, for every kind", () => {
     expect(pairingPrice(kind)).toBeGreaterThan(0);
     expect(pairingPrice(kind)).toBeLessThan(stackacresStockPrice(kind));
   }
+});
+
+describe("the coats a farm has shown", () => {
+  const sheep = (book: Parameters<typeof coatsShown>[0]) => coatsShown(book)!.find((row) => row.stock === "pig")!;
+  const seen = (book: Parameters<typeof coatsShown>[0]) => sheep(book).coats.filter((one) => one.seen).map((one) => one.coat);
+
+  it("counts what shows, not what is carried, and keeps those long gone", () => {
+    expect(seen({ animals: [record({ coat: "ph" })], coats: [{ stock: "pig", coat: "rs" }, { stock: "hen", coat: "hh" }] })).toEqual(["plain", "russet"]);
+  });
+
+  it("names a carrier only once its young have given it away, and only for a coat still missing", () => {
+    const book = (young: number, coats: { stock: string; coat: string }[] = []) => ({ animals: [record({ coat: "ph", young })], coats });
+    expect(sheep(book(0)).carriers).toEqual([]);
+    expect(sheep(book(1)).carriers).toEqual([{ unitId: "a", coat: "honey" }]);
+    expect(sheep(book(1, [{ stock: "pig", coat: "hh" }])).carriers).toEqual([]);
+  });
+
+  it("answers nothing where the book does not keep them", () => {
+    expect(coatsShown({ animals: [record()], coats: null })).toBeNull();
+  });
 });

@@ -1,0 +1,14 @@
+diff --git a/components/arcade/stackacres/use-farm-actions.ts b/components/arcade/stackacres/use-farm-actions.ts
+index f3f97e16..4c8747aa 100644
+--- a/components/arcade/stackacres/use-farm-actions.ts
++++ b/components/arcade/stackacres/use-farm-actions.ts
+@@ -280,7 +280,8 @@ export function useFarmActions({
+       let answered = false;
+       let sent: SentAction<Action> | undefined;
+       try {
+-        if (options?.after) await waitingRef.current.after(options.after);
++        // Not released when the page closes: a sowing that overtakes its bed is planted in the next free one.
++        if (options?.after) await options.after;
+         if (swingAhead) await waitingRef.current.after(swingAhead);
+         if (provisional) {
+           const resolved = await settleProvisionalTargets(requested);

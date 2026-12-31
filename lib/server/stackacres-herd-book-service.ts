@@ -14,7 +14,7 @@ import {
   type HerdRecord,
 } from "@/lib/stackacres/bloodlines";
 import type { UnitLife } from "@/lib/stackacres/units";
-import { keepStackAcresHerd, readStackAcresHerd, type NewHerdAnimal, type StoredHerd, type StoredHerdAnimal } from "./stackacres-herd-book-store";
+import { countStackAcresBatches, keepStackAcresHerd, readStackAcresHerd, type NewHerdAnimal, type StoredHerd, type StoredHerdAnimal } from "./stackacres-herd-book-store";
 import type { StoredStackAcresUnit } from "./stackacres-store";
 
 /**
@@ -61,9 +61,21 @@ export async function keepHerd(profileId: string, herd: StoredHerd | null, rows:
   });
 }
 
+/**
+ * Ages everyone whose batch was just collected. The batch is already the player's, so a failure here is logged and
+ * the animal simply works one batch longer.
+ */
+export async function ageByBatch(profileId: string, collected: readonly StoredStackAcresUnit[]): Promise<void> {
+  const unitIds = collected.filter(livesHere).map((row) => row.id);
+  if (unitIds.length === 0) return;
+  await countStackAcresBatches(profileId, unitIds).catch((error: unknown) =>
+    console.error("stackacres.herd_batch_count_failed", { profileId, unitIds, error }),
+  );
+}
+
 function toRecord(animal: StoredHerdAnimal): HerdRecord {
-  const { unitId, stock, name, bornOn, traits, coat, parents, generation, expecting, bredYear, young } = animal;
-  return { unitId, stock, name, bornOn, traits, coat, parents, generation, expecting, bredYear, young };
+  const { unitId, stock, name, bornOn, traits, coat, parents, generation, expecting, bredYear, young, batches } = animal;
+  return { unitId, stock, name, bornOn, traits, coat, parents, generation, expecting, bredYear, young, batches };
 }
 
 /** Everyone in the book, and anyone it has not been told of yet as they will be written in. */
@@ -76,23 +88,33 @@ export function recordsOf(herd: StoredHerd, rows: readonly StoredStackAcresUnit[
       .filter((row) => livesHere(row) && !known.has(row.id))
       .map((row) => {
         const { unitId, age, traits, coat } = arrivalOf(row);
-        return { unitId, stock: row.stock, name: null, bornOn: herd.days - age, traits, coat, parents: null, generation: 1, expecting: null, bredYear: null, young: 0 };
+        return { unitId, stock: row.stock, name: null, bornOn: herd.days - age, traits, coat, parents: null, generation: 1, expecting: null, bredYear: null, young: 0, batches: 0 };
       }),
   ];
 }
 
-function lifeOf(record: HerdRecord, days: number): UnitLife {
+function lifeOf(record: HerdRecord, days: number, rented: boolean): UnitLife {
+  // A rented one can be named, and that is all the book does for it: it goes back with its batch, so it does not
+  // grow old here, and an old one could never be said goodbye to.
+  if (rented) return { name: record.name, idle: null, grown: 1, bonus: 0, coat: "plain" };
   const stage = stageOf(record, days);
-  return { name: record.name, idle: stage === "young" || stage === "resting" ? stage : null, grown: grownShare(record, days), bonus: lineBonus(record, days), coat: coatOf(record.coat) };
+  return {
+    name: record.name,
+    idle: stage === "young" || stage === "resting" ? stage : null,
+    grown: grownShare(record, days),
+    bonus: lineBonus(record, days),
+    coat: coatOf(record.coat),
+    ...(stage === "young" && record.parents ? { mother: record.parents[0] } : {}),
+  };
 }
 
 /** The rows with what the book says of each laid over them. */
 export function withLives(rows: readonly StoredStackAcresUnit[], herd: StoredHerd | null): StoredStackAcresUnit[] {
   if (!herd) return [...rows];
-  const lives = new Map(recordsOf(herd, rows).map((record) => [record.unitId, lifeOf(record, herd.days)]));
+  const records = new Map(recordsOf(herd, rows).map((record) => [record.unitId, record]));
   return rows.map((row) => {
-    const life = lives.get(row.id);
-    return life ? { ...row, life } : row;
+    const record = records.get(row.id);
+    return record ? { ...row, life: lifeOf(record, herd.days, !row.permanent) } : row;
   });
 }
 
@@ -108,6 +130,9 @@ export function herdBookView(herd: StoredHerd | null, rows: readonly StoredStack
       years: Math.floor(ageOf(animal, animal.leftOn ?? herd.days) / FARM_YEAR),
       young: animal.young,
       generation: animal.generation,
+      parents: animal.parents,
     })),
+    ribbons: herd.ribbons,
+    coats: herd.coats,
   };
 }

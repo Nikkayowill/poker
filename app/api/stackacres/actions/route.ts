@@ -1,3 +1,4 @@
+import { GREENHOUSE_SLOT_CAP } from "@/lib/stackacres/greenhouse";
 import { NextRequest, NextResponse } from "next/server";
 import { DIRECTIONS } from "@/lib/stackacres/hunt-wind";
 import { MAX_ARROWS } from "@/lib/stackacres/hunt-shot";
@@ -18,6 +19,7 @@ import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_IDS } from "@/lib/stackacr
 import { FOOD_ITEMS } from "@/lib/stackacres/energy";
 import { LOUNGE_SNACK_ITEMS } from "@/lib/stackacres/lounge";
 import { COOK_STEPS, MAX_PRESSES } from "@/lib/stackacres/restaurant-cooking";
+import { HOUSE_ITEM_KINDS } from "@/lib/stackacres/house-layout";
 import { RESTAURANT_ITEM_KINDS } from "@/lib/stackacres/restaurant-layout";
 import { DISH_IDS, MENU_RULES, SHIFT_IDS } from "@/lib/stackacres/restaurant-menu";
 import { STAFF_ROLES } from "@/lib/stackacres/restaurant-shift";
@@ -46,11 +48,16 @@ import {
   nameStackAcresAnimalFor,
   pairStackAcresAnimalsFor,
   welcomeStackAcresYoungFor,
+  visitStackAcresStudFor,
+  enterStackAcresFairFor,
   settleStackAcresHerd,
   eatStackAcresFoodAction,
   buyStackAcresLounge,
   buyStackAcresLoungeRefreshment,
   collectStackAcresLoungeTill,
+  addStackAcresHouseItem,
+  clearStackAcresHouse,
+  placeStackAcresHouseItem,
   assignStackAcresRestaurantWorker,
   attendStackAcresRestaurant,
   buyStackAcresRestaurant,
@@ -70,6 +77,7 @@ import {
   stockStackAcresRestaurant,
   stockStackAcresLounge,
   settleStackAcresRain,
+  runStackAcresSiloFor,
   sleepStackAcres,
   beginStackAcresDay,
   retireStackAcresStock,
@@ -77,6 +85,7 @@ import {
   replantStackAcres,
   runStackAcresAction,
   stockStackAcres,
+  stockStackAcresGreenhouse,
   stockStackAcresGroup,
   toStackAcresErrorResponse,
   upgradeStackAcresTool,
@@ -147,6 +156,7 @@ import {
   removeStackAcresSoilTile,
   buyStackAcresSeed,
   giveStackAcresGift,
+  hearStackAcresStory,
   reachStackAcresQuestPlace,
 } from "@/lib/server/stackacres-service";
 import { stackAcresActionGate } from "@/lib/server/profile-store";
@@ -199,6 +209,8 @@ const bodySchema = z.discriminatedUnion("action", [
     action: z.literal("stock"),
     stock: stockSchema,
     inGreenhouse: z.boolean().optional(),
+    // With `inGreenhouse`: how many of its beds to sow.
+    beds: z.number().int().min(1).max(GREENHOUSE_SLOT_CAP).optional(),
     tx: soilCoord.optional(),
     ty: soilCoord.optional(),
     tiles: z.array(z.object(soilTile)).min(2).max(64).optional(),
@@ -214,6 +226,8 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("name-animal"), unitId: unitIdSchema, name: z.string().max(80) }),
   z.object({ action: z.literal("pair-animals"), unitId: unitIdSchema, withId: unitIdSchema }),
   z.object({ action: z.literal("welcome-young"), unitId: unitIdSchema }),
+  z.object({ action: z.literal("visit-stud"), unitId: unitIdSchema }),
+  z.object({ action: z.literal("enter-fair"), unitId: unitIdSchema }),
   z.object({ action: z.literal("feed-pen"), zone: z.enum(PEN_ZONE_IDS) }),
   // Set for a group-water drop; capped like `collect`.
   z.object({
@@ -288,6 +302,9 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("lounge-buy") }),
   z.object({ action: z.literal("lounge-stock"), item: z.string().max(32), quantity }),
   z.object({ action: z.literal("lounge-collect") }),
+  z.object({ action: z.literal("house-add"), kind: z.enum(HOUSE_ITEM_KINDS), ...roomTile }),
+  z.object({ action: z.literal("house-place"), id: z.string().min(1).max(48), to: z.object(roomTile).nullable() }),
+  z.object({ action: z.literal("house-clear") }),
   z.object({ action: z.literal("restaurant-work"), venue }),
   z.object({ action: z.literal("restaurant-buy"), venue }),
   z.object({ action: z.literal("restaurant-hire"), venue, name: shortName, role: z.enum(STAFF_ROLES) }),
@@ -322,6 +339,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("sleep") }),
   z.object({ action: z.literal("begin-day") }),
   z.object({ action: z.literal("settle-rain") }),
+  z.object({ action: z.literal("run-silo") }),
   z.object({ action: z.literal("place-machine"), kind: z.enum(MACHINE_KINDS) }),
   z.object({ action: z.literal("work") }),
   z.object({
@@ -392,6 +410,7 @@ const bodySchema = z.discriminatedUnion("action", [
     quantity: z.number().int().min(1).max(STACKACRES_SEED_BAGS_PER_PURCHASE),
   }),
   z.object({ action: z.literal("give-gift"), npc: z.enum(FRIENDSHIP_NPCS), item: z.enum(GIFTABLE_ITEMS) }),
+  z.object({ action: z.literal("hear-story"), npc: z.enum(FRIENDSHIP_NPCS), chapter: z.number().int().min(1).max(20) }),
   z.object({ action: z.literal("reach-quest-place"), placeId: z.enum(QUEST_PLACE_IDS) }),
 ]);
 
@@ -422,6 +441,9 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "build-greenhouse":
       return buildStackAcresGreenhouse(token, { tx: action.tx, ty: action.ty }, now);
     case "stock":
+      if (action.inGreenhouse && action.beds && action.beds > 1) {
+        return stockStackAcresGreenhouse(token, { stock: action.stock, beds: action.beds }, now);
+      }
       return action.tiles && action.tiles.length > 1
         ? stockStackAcresGroup(token, { stock: action.stock, tiles: action.tiles }, now)
         : stockStackAcres(
@@ -451,6 +473,10 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return pairStackAcresAnimalsFor(token, action, now);
     case "welcome-young":
       return welcomeStackAcresYoungFor(token, action, now);
+    case "visit-stud":
+      return visitStackAcresStudFor(token, action, now);
+    case "enter-fair":
+      return enterStackAcresFairFor(token, action, now);
     case "feed-pen":
       return feedStackAcresPen(token, action.zone, now);
     case "water":
@@ -479,6 +505,12 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return stockStackAcresLounge(token, { item: action.item, quantity: action.quantity }, now);
     case "lounge-collect":
       return collectStackAcresLoungeTill(token, now);
+    case "house-add":
+      return addStackAcresHouseItem(token, { kind: action.kind, tx: action.tx, ty: action.ty }, now);
+    case "house-place":
+      return placeStackAcresHouseItem(token, { id: action.id, to: action.to }, now);
+    case "house-clear":
+      return clearStackAcresHouse(token, now);
     case "restaurant-work":
       return workStackAcresKitchen(token, now, action.venue);
     case "restaurant-buy":
@@ -519,6 +551,8 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return beginStackAcresDay(token, now);
     case "settle-rain":
       return settleStackAcresRain(token, now);
+    case "run-silo":
+      return runStackAcresSiloFor(token, now);
     case "buy-hunting-tag":
       return buyStackAcresHuntingTag(token, now);
     case "start-hunt":
@@ -636,6 +670,8 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return buyStackAcresSeed(token, { crop: action.crop, quantity: action.quantity }, now);
     case "give-gift":
       return giveStackAcresGift(token, action.npc, action.item, now);
+    case "hear-story":
+      return hearStackAcresStory(token, action.npc, action.chapter, now);
     case "reach-quest-place":
       return reachStackAcresQuestPlace(token, action.placeId, now);
   }

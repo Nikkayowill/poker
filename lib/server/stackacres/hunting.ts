@@ -7,7 +7,7 @@ import "server-only";
 import { ensureProfile } from "../profile-store";
 import { afterBuyingTag, gameWeekOf, HUNTING_TAG_PRICE, tagLimitMessage } from "@/lib/stackacres/hunting-tags";
 import { readStackAcresHunt, writeStackAcresHunt } from "../stackacres-hunt-store";
-import { adjustStackAcresInventory, readStackAcresInventory } from "../stackacres-store";
+import { adjustStackAcresInventory, readStackAcresInventory, settleStackAcresHuntAtOnce } from "../stackacres-store";
 import {
   harvestYield,
   type HuntingWeapon,
@@ -28,9 +28,10 @@ import { drainedEnergy } from "@/lib/stackacres/fitness";
 import { HUNTING_STALK_ENERGY, TOO_TIRED_TO_HUNT } from "@/lib/stackacres/energy";
 import { randomInt, randomUUID } from "node:crypto";
 import { type Arrow, arrowsProblem, HUNT_MIN_STALK_MS, resolveArrows, type ShotParams } from "@/lib/stackacres/hunt-shot";
-import { FOUL_WORDS, MISS_WORDS, PART_WORDS } from "@/lib/stackacres/hunt-words";
+import { FOUL_WORDS, MISS_WORDS, PART_WORDS, woodsAreStill } from "@/lib/stackacres/hunt-words";
 import type { MachineItemId } from "@/lib/stackacres/machine-items";
 import {
+  adoptCommittedRevision,
   farmGameDay,
   grantSkillXp,
   moveStackAcresEnergy,
@@ -41,18 +42,19 @@ import {
   viewAfresh,
   lost,
 } from "./core";
-import { payForChange, undoUnlessSaved } from "./payments";
+import { payForChange, savedAtOnce, undoUnlessSaved } from "./payments";
 import type { StackAcresActionResult } from "./runner";
 
 /** How long the woods stay quiet after the arrows go wide. */
 const HUNT_SPOOKED_QUIET_MS = 60_000;
 
+/** After leaving, or losing them, without a shot. Shorter than a miss, so letting them be is never the worse choice. */
+const HUNT_LEFT_QUIET_MS = 20_000;
+
 /** After a young one or a wounding hit. */
 const HUNT_FOUL_QUIET_MS = 5 * 60_000;
 
 const HUNT_ATTEMPT_LIFETIME_MS = 10 * 60_000;
-
-const WOODS_ARE_STILL = "The woods are still. Give it a moment.";
 
 /** The tag goes on the shelf only after the week's count is written; if the shelf fails, Gold and count go back. */
 export async function buyStackAcresHuntingTag(
@@ -135,16 +137,16 @@ export async function startStackAcresHunt(
   const hunt = await readStackAcresHunt(profile.id);
   const { weapon } = input;
   if (!hunt.owned[weapon]) {
-    throw await refusal(profile.id, now, `You need a ${WEAPON_LABELS[weapon].toLowerCase()} for that. Ray sells it in the Barn, under Hunting.`);
+    throw await refusal(profile.id, now, `You need a ${WEAPON_LABELS[weapon].toLowerCase()} for that. The General Store sells it, under Hunting.`);
   }
   if (hunt.quietUntilMs > now.getTime()) {
-    throw await refusal(profile.id, now, WOODS_ARE_STILL);
+    throw await refusal(profile.id, now, woodsAreStill(hunt.quietUntilMs - now.getTime()));
   }
   // A trail still open was walked away from without a word: the same as leaving it, below. Without this a browser
   // could drop a bad shot unreported and start again at once.
   if (hunt.attempt && now.getTime() - hunt.attempt.startedAtMs <= HUNT_ATTEMPT_LIFETIME_MS) {
     await writeStackAcresHunt(profile.id, hunt.version, walkedAwayFrom(hunt, now), now).catch(() => false);
-    throw await refusal(profile.id, now, WOODS_ARE_STILL);
+    throw await refusal(profile.id, now, woodsAreStill(HUNT_LEFT_QUIET_MS));
   }
 
   const [skills, inventory, clockOffset] = await Promise.all([
@@ -236,6 +238,18 @@ export async function takeStackAcresShot(
       now,
     );
   const lost = async () => await refusal(profile.id, now, "That shot was already settled.");
+  const bigGame = isBigGame(species);
+  /** The trail closing, the tag and what comes home in one save. Null when this database can't. */
+  const settleAtOnce = async (quietMs: number, goods: readonly { item: MachineItemId; quantity: number }[], xp: number) => {
+    const quietUntilMs = quietMs > 0 ? now.getTime() + quietMs : hunt.quietUntilMs;
+    const tried = await savedAtOnce("hunt_shot", { profileId: profile.id, species }, (key) =>
+      settleStackAcresHuntAtOnce(profile.id, hunt.version, quietUntilMs, { tag: bigGame, goods, xp }, key),
+    );
+    if (!tried) throw new StackAcresRequestError("Couldn't confirm that shot. Look in your pack before you hunt again.", 500);
+    if (tried.saved === "moved") throw await lost();
+    if (tried.saved) adoptCommittedRevision(tried.saved.revision);
+    return tried.saved;
+  };
 
   const scored = { zone: landed.zone, species, stalk: input.stalk, shot: landed.score };
   if (landed.zone === "miss") {
@@ -247,9 +261,10 @@ export async function takeStackAcresShot(
   }
 
   if (landed.foul) {
-    if (!(await settle(HUNT_FOUL_QUIET_MS))) throw await lost();
     // It was taken all the same, so the tag goes with it.
-    const spent = isBigGame(species) && (await adjustStackAcresInventory(profile.id, "hunting_tag", -1)) !== null;
+    const together = await settleAtOnce(HUNT_FOUL_QUIET_MS, [], 0);
+    if (!together && !(await settle(HUNT_FOUL_QUIET_MS))) throw await lost();
+    const spent = together ? together.tag : bigGame && (await adjustStackAcresInventory(profile.id, "hunting_tag", -1)) !== null;
     const where = landed.foul === "wounded" && landed.part ? `${PART_WORDS[landed.part]} ` : "";
     const words = `${where}${FOUL_WORDS[landed.foul]}${spent ? " Your tag is spent." : ""}`;
     return { ...(await view(profile, now)), shot: { ...scored, foul: landed.foul, spooked: words, xp: 0 } };
@@ -257,19 +272,20 @@ export async function takeStackAcresShot(
 
   // Every hit that is not a heart or lung shot was a foul, above.
   const quality = landed.zone as ShotQuality;
-  if (!(await settle(0))) throw await lost();
-
-  if (isBigGame(species)) {
-    const left = await adjustStackAcresInventory(profile.id, "hunting_tag", -1);
-    if (left === null) {
-      return {
-        ...(await view(profile, now)),
-        shot: { ...scored, spooked: "You had no tag left, so you let it go.", xp: 0 },
-      };
-    }
-  }
-
   let harvest = harvestYield(species, quality);
+  const xp = huntingXp(species, quality);
+  const noTag = async () => ({
+    ...(await view(profile, now)),
+    shot: { ...scored, spooked: "You had no tag left, so you let it go.", xp: 0 },
+  });
+
+  const home = [{ item: harvest.item, quantity: harvest.quantity }, { item: "pelt" as const, quantity: harvest.pelts }];
+  const together = await settleAtOnce(0, home.filter(({ quantity }) => quantity > 0), xp);
+  if (together) return bigGame && !together.tag ? noTag() : { ...(await view(profile, now)), shot: { ...scored, harvest, xp } };
+
+  if (!(await settle(0))) throw await lost();
+  if (bigGame && (await adjustStackAcresInventory(profile.id, "hunting_tag", -1)) === null) return noTag();
+
   const bagged = async (item: MachineItemId) => ((await readStackAcresInventory(profile.id))[item] ?? 0) > (held[item] ?? 0);
   // A fox or a coyote is taken for its pelt alone, so there the pelt is the write that has to land.
   const [first, count] = harvest.quantity > 0 ? [harvest.item, harvest.quantity] : (["pelt", harvest.pelts] as const);
@@ -277,7 +293,7 @@ export async function takeStackAcresShot(
     await adjustStackAcresInventory(profile.id, first, count);
   } catch (error) {
     await undoUnlessSaved(error, () => bagged(first), async () => {
-      if (isBigGame(species)) await adjustStackAcresInventory(profile.id, "hunting_tag", 1);
+      if (bigGame) await adjustStackAcresInventory(profile.id, "hunting_tag", 1);
     });
   }
   if (harvest.quantity > 0 && harvest.pelts > 0) {
@@ -289,19 +305,18 @@ export async function takeStackAcresShot(
       if (!(await bagged("pelt").catch(() => false))) harvest = { ...harvest, pelts: 0 };
     }
   }
-  const xp = huntingXp(species, quality);
   await grantSkillXp(profile.id, "hunting", xp);
   return { ...(await view(profile, now)), shot: { ...scored, harvest, xp } };
 }
 
 /** The hunt with its open trail closed and the woods quiet for as long as a miss leaves them. */
 function walkedAwayFrom<T extends { attempt: unknown; quietUntilMs: number }>(hunt: T, now: Date): T {
-  return { ...hunt, attempt: null, quietUntilMs: Math.max(hunt.quietUntilMs, now.getTime() + HUNT_SPOOKED_QUIET_MS) };
+  return { ...hunt, attempt: null, quietUntilMs: Math.max(hunt.quietUntilMs, now.getTime() + HUNT_LEFT_QUIET_MS) };
 }
 
 /**
- * Leaving a trail, or losing the animals. It costs the stalk's energy, already spent, and the wait a miss costs:
- * the server cannot tell a hunter who let them be from a browser that saw its shot go wrong and did not say so.
+ * Leaving a trail, or losing the animals. It costs the stalk's energy, already spent, and a short wait. The server
+ * cannot tell a hunter who let them be from a browser that hid a bad shot, but the energy is the real price either way.
  */
 export async function abandonStackAcresHunt(token: string, attemptId: string | undefined, now = new Date()): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);

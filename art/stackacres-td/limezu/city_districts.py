@@ -122,8 +122,10 @@ def frontage(tag, pic, x, y, door=None):
     props.append(dict(**frame(tag.replace(':','-'),pic),x=x,y=y,blocks=blocks,tag=tag))
     if door is not None:
         area['zones'].append(dict(tag='door:'+tag.split(':')[1],x=door-8,y=y-16,w=16,h=16))
-    for dx in (-pic.width//4,pic.width//4):
-        area['lights'].append(dict(kind='window',x=x+dx,y=y-63))
+    # The mill's blades turn here. The nearby streetlamp supplies its own light.
+    if tag != 'mill':
+        for dx in (-pic.width//4,pic.width//4):
+            area['lights'].append(dict(kind='window',x=x+dx,y=y-63))
 
 
 def shop(tag,x,y,door=None):
@@ -806,7 +808,8 @@ starts = dict(mabel=(763,734),cora=(911,722),priya=(1016,722),lena=(1010,639),
 area['npcs'] = [dict(name=n,x=x,y=y) for n,(x,y) in starts.items()]
 for p in props:
     if p['frame']=='district-Street_Lamp_2':
-        area['lights'].append(dict(kind='lamp',x=p['x'],y=p['y']-46))
+        # On the bulb, which hangs left of the post. A big tree hides the lamp at 1240, so it gets no glow.
+        if p['x']!=1240: area['lights'].append(dict(kind='lamp',x=p['x']-8,y=p['y']-40))
 
 # Keep walkable scenery in decor. Solid props use the native props sheet
 # and the city's cached alpha hit masks. Never duplicate a shared frame.

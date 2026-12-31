@@ -1,8 +1,8 @@
 import "server-only";
 import { heldMemory } from "./stackacres-memory";
 
-import { randomUUID } from "node:crypto";
-import type { CoatPair, Traits } from "@/lib/stackacres/bloodlines";
+import type { CoatHad, CoatPair, Traits } from "@/lib/stackacres/bloodlines";
+import type { Ribbon } from "@/lib/stackacres/stud-and-fair";
 import { createStackAcresUnit, getStackAcresUnit, listStackAcresUnits, type StoredStackAcresUnit } from "./stackacres-store";
 import { adminClient } from "./supabase-admin";
 
@@ -27,6 +27,7 @@ export interface StoredHerdAnimal {
   expecting: { withId: string; dueOn: number } | null;
   bredYear: number | null;
   young: number;
+  batches: number;
   leftOn: number | null;
 }
 
@@ -36,6 +37,10 @@ export interface StoredHerd {
   lastDay: number | null;
   animals: StoredHerdAnimal[];
   gone: StoredHerdAnimal[];
+  /** Farm fair results, newest first, or null while the stud and the fair are not open here. */
+  ribbons: Ribbon[] | null;
+  /** Every coat pair the farm has had, by kind, or null where the read does not answer them. */
+  coats: CoatHad[] | null;
 }
 
 /** An animal the book has not met: how old it is, and what it is made of. */
@@ -50,6 +55,8 @@ interface MemoryHerd {
   days: number;
   lastDay: number | null;
   book: Map<string, StoredHerdAnimal>;
+  ribbons?: Ribbon[];
+  welcomes?: Promise<void>;
 }
 
 const memoryHerds = heldMemory("Herds", () => new Map<string, MemoryHerd>());
@@ -57,6 +64,12 @@ const memoryHerds = heldMemory("Herds", () => new Map<string, MemoryHerd>());
 /** Test seam only. */
 export function __resetStackAcresHerdsForTest(): void {
   memoryHerds.clear();
+}
+
+/** Test seam only: gives one animal this many batches more, as if they had been collected. */
+export function __giveStackAcresBatchesForTest(profileId: string, unitId: string, batches: number): void {
+  const animal = memoryHerds.get(profileId)?.book.get(unitId);
+  if (animal) animal.batches += batches;
 }
 
 /** Test seam only: moves a farm's herd days on, as if the player had been there for them. */
@@ -93,17 +106,21 @@ function animalFrom(row: Raw): StoredHerdAnimal {
     expecting: withId !== null && dueOn !== null ? { withId, dueOn } : null,
     bredYear: int("bred_year"),
     young: Number(row.young),
+    // Absent until the migration that counts them is applied, and then no grown animal ages.
+    batches: Number(row.batches ?? 0),
     leftOn: int("left_on"),
   };
 }
 
 function herdFrom(data: unknown): StoredHerd {
-  const raw = data as { days: number; last_day: number | string | null; animals: Raw[]; gone: Raw[] };
+  const raw = data as { days: number; last_day: number | string | null; animals: Raw[]; gone: Raw[]; ribbons?: Raw[]; coats?: Raw[] };
   return {
     days: Number(raw.days),
     lastDay: raw.last_day === null ? null : Number(raw.last_day),
     animals: raw.animals.map(animalFrom),
     gone: raw.gone.map(animalFrom),
+    ribbons: raw.ribbons?.map((row) => ({ season: Number(row.season), stock: String(row.stock), unitId: String(row.unit_id), name: String(row.name), place: Number(row.place) })) ?? null,
+    coats: raw.coats?.map((row) => ({ stock: String(row.stock), coat: String(row.coat) })) ?? null,
   };
 }
 
@@ -112,11 +129,17 @@ const KEPT = new Set(["hen", "pig", "cattle"]);
 
 function fromMemory(herd: MemoryHerd | undefined): StoredHerd {
   const all = [...(herd?.book.values() ?? [])].map((animal) => structuredClone(animal));
+  const coats = new Map<string, CoatHad>();
+  for (const { stock, coat } of all) {
+    if (KEPT.has(stock)) coats.set(`${stock}:${coat}`, { stock, coat });
+  }
   return {
     days: herd?.days ?? 0,
     lastDay: herd?.lastDay ?? null,
     animals: all.filter((animal) => animal.leftOn === null),
     gone: all.filter((animal) => animal.leftOn !== null && KEPT.has(animal.stock)).reverse().slice(0, GONE_SHOWN),
+    ribbons: [...(herd?.ribbons ?? [])].sort((a, b) => b.season - a.season || a.stock.localeCompare(b.stock)).slice(0, GONE_SHOWN),
+    coats: [...coats.values()].sort((a, b) => a.stock.localeCompare(b.stock) || a.coat.localeCompare(b.coat)),
   };
 }
 
@@ -147,7 +170,7 @@ export async function keepStackAcresHerd(profileId: string, day: number, arrival
       const unit = units.get(unitId);
       if (!unit || herd.book.has(unitId)) continue;
       herd.book.set(unitId, {
-        unitId, stock: unit.stock, name: null, bornOn: herd.days - age, traits, coat, parents: null, generation: 1, expecting: null, bredYear: null, young: 0, leftOn: null,
+        unitId, stock: unit.stock, name: null, bornOn: herd.days - age, traits, coat, parents: null, generation: 1, expecting: null, bredYear: null, young: 0, batches: 0, leftOn: null,
       });
     }
     for (const animal of herd.book.values()) {
@@ -165,6 +188,20 @@ export async function keepStackAcresHerd(profileId: string, day: number, arrival
     throw new Error(`Could not keep the herd book: ${error.message}`);
   }
   return herdFrom(data);
+}
+
+/** One more batch for each of these. One the book has not met is passed over: it is written in with none given. */
+export async function countStackAcresBatches(profileId: string, unitIds: readonly string[]): Promise<void> {
+  const supabase = adminClient();
+  if (!supabase) {
+    for (const unitId of unitIds) {
+      const animal = memoryHerds.get(profileId)?.book.get(unitId);
+      if (animal && animal.leftOn === null) animal.batches += 1;
+    }
+    return;
+  }
+  const { error } = await supabase.rpc("count_homestead_batches", { p_profile_id: profileId, p_units: unitIds });
+  if (error && !isMissing(error)) throw new Error(`Could not count the batches: ${error.message}`);
 }
 
 /** False when there is no such animal here. `name` is already cleaned, and null puts back the one it came with. */
@@ -206,6 +243,7 @@ export async function pairStackAcresAnimals(profileId: string, carrierId: string
 }
 
 interface NewYoung {
+  unitId: string;
   stake: number;
   yieldQuantity: number;
   startedAt: Date;
@@ -224,29 +262,35 @@ export async function welcomeStackAcresYoung(
   const supabase = adminClient();
   if (!supabase) {
     const herd = memoryHerds.get(profileId);
-    const parent = herd?.book.get(carrier.id);
-    if (!herd || !parent?.expecting || parent.leftOn !== null || parent.expecting.dueOn > herd.days) return "not-due";
-    const units = await listStackAcresUnits(profileId);
-    if (units.filter((unit) => unit.stock === carrier.stock).length >= cap) return "no-room";
-    const { withId } = parent.expecting;
-    const other = herd.book.get(withId);
-    const unit = await createStackAcresUnit(profileId, {
-      stock: carrier.stock, stake: young.stake, yieldQuantity: young.yieldQuantity, startedAt: young.startedAt, readyAt: young.readyAt, lastFedAt: young.startedAt, lastWateredAt: null, permanent: true,
+    if (!herd) return "not-due";
+    // SQL locks the parent and checks capacity on insert. Queue welcomes per farm so the next
+    // one sees both the new unit and its parent's updated page, even for different parents.
+    const run = (herd.welcomes ?? Promise.resolve()).then(async () => {
+      const parent = herd.book.get(carrier.id);
+      if (!parent?.expecting || parent.leftOn !== null || parent.expecting.dueOn > herd.days) return "not-due" as const;
+      const units = await listStackAcresUnits(profileId);
+      if (units.filter((unit) => unit.stock === carrier.stock).length >= cap) return "no-room" as const;
+      const { withId } = parent.expecting;
+      const other = herd.book.get(withId);
+      const unit = await createStackAcresUnit(profileId, {
+        id: young.unitId, stock: carrier.stock, stake: young.stake, yieldQuantity: young.yieldQuantity, startedAt: young.startedAt, readyAt: young.readyAt, lastFedAt: young.startedAt, lastWateredAt: null, permanent: true,
+      });
+      herd.book.set(unit.id, {
+        unitId: unit.id, stock: unit.stock, name: null, bornOn: herd.days, traits: young.traits, coat: young.coat, parents: [carrier.id, withId],
+        generation: Math.max(parent.generation, other?.generation ?? 1) + 1, expecting: null, bredYear: null, young: 0, batches: 0, leftOn: null,
+      });
+      parent.expecting = null;
+      parent.young += 1;
+      if (other) other.young += 1;
+      return { unitId: unit.id };
     });
-    herd.book.set(unit.id, {
-      unitId: unit.id, stock: unit.stock, name: null, bornOn: herd.days, traits: young.traits, coat: young.coat, parents: [carrier.id, withId],
-      generation: Math.max(parent.generation, other?.generation ?? 1) + 1, expecting: null, bredYear: null, young: 0, leftOn: null,
-    });
-    parent.expecting = null;
-    parent.young += 1;
-    if (other) other.young += 1;
-    return { unitId: unit.id };
+    herd.welcomes = run.then(() => undefined, () => undefined);
+    return run;
   }
-  const unitId = randomUUID();
   const { data, error } = await supabase.rpc("welcome_homestead_young", {
     p_profile_id: profileId,
     p_carrier: carrier.id,
-    p_unit_id: unitId,
+    p_unit_id: young.unitId,
     p_stake: young.stake,
     p_yield: young.yieldQuantity,
     p_started_at: young.startedAt.toISOString(),
@@ -260,5 +304,55 @@ export async function welcomeStackAcresYoung(
     if (error.code === "23514" && /cap reached/.test(error.message)) return "no-room";
     throw new Error(`Could not bring the young one home: ${error.message}`);
   }
-  return data === true ? { unitId } : "not-due";
+  return data === true ? { unitId: young.unitId } : "not-due";
+}
+
+/** Writes a pairing with the visiting sire that the caller has checked and been paid for. False when it can't be. */
+export async function pairStackAcresStud(profileId: string, carrierId: string, studId: string, carryDays: number, year: number): Promise<boolean> {
+  const supabase = adminClient();
+  if (!supabase) {
+    if ((await getStackAcresUnit(profileId, carrierId)) === null) return false;
+    // Check and reserve the carrier without yielding to a competing visit.
+    const herd = memoryHerds.get(profileId);
+    const carrier = herd?.book.get(carrierId);
+    if (!herd || !carrier || carrier.leftOn !== null || carrier.expecting !== null || carrier.bredYear === year) return false;
+    if (herd.book.has(studId)) return false;
+    carrier.bredYear = year;
+    carrier.expecting = { withId: studId, dueOn: herd.days + carryDays };
+    return true;
+  }
+  const { data, error } = await supabase.rpc("pair_homestead_stud", {
+    p_profile_id: profileId,
+    p_carrier: carrierId,
+    p_stud: studId,
+    p_carry_days: carryDays,
+    p_year: year,
+  });
+  if (error) throw new Error(`Could not send for him: ${error.message}`);
+  return data === true;
+}
+
+/** False when this kind has been entered this season, and nothing was written. */
+export async function enterStackAcresFair(profileId: string, entry: Ribbon & { score: number }): Promise<boolean> {
+  const supabase = adminClient();
+  if (!supabase) {
+    const herd = memoryHerds.get(profileId);
+    if (!herd) return false;
+    herd.ribbons ??= [];
+    if (herd.ribbons.some((ribbon) => ribbon.season === entry.season && ribbon.stock === entry.stock)) return false;
+    const { season, stock, unitId, name, place } = entry;
+    herd.ribbons.push({ season, stock, unitId, name, place });
+    return true;
+  }
+  const { data, error } = await supabase.rpc("enter_homestead_fair", {
+    p_profile_id: profileId,
+    p_season: entry.season,
+    p_stock: entry.stock,
+    p_unit_id: entry.unitId,
+    p_name: entry.name,
+    p_place: entry.place,
+    p_score: entry.score,
+  });
+  if (error) throw new Error(`Could not enter the fair: ${error.message}`);
+  return data === true;
 }

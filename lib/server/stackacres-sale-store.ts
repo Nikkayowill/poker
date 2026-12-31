@@ -6,7 +6,11 @@ import { creditGoldByProfileLedgered } from "./profile-store";
 import { currentStackAcresSaveSlot } from "./stackacres-save-slot-context";
 import { adjustStackAcresInventory, takeStackAcresUpkeep } from "./stackacres-store";
 import { adminClient } from "./supabase-admin";
+import { isStackAcresCrop } from "@/lib/stackacres/catalogue";
+import { CROP_FULL_PAY_GOLD, CROP_PAY_AFTER_PERCENT, cropSaleGold } from "@/lib/stackacres/crop-pay";
+import { addCropGoldInMemory, cropGoldInMemory } from "./stackacres-player-limits";
 import type { MachineItemId } from "@/lib/stackacres/machine-items";
+import { SETTLE_PAGE, settleOwed } from "./stackacres-settle";
 
 /**
  * Recording a sale moves the goods and writes a receipt in one step. Paying it is separate and keyed on the
@@ -51,7 +55,11 @@ async function recordInMemory(sale: SaleRequest): Promise<SaleRecord> {
     return same ? { kind: "replay", receipt: prior } : { kind: "conflict" };
   }
   if ((await adjustStackAcresInventory(sale.farmProfileId, sale.item, -sale.quantity)) === null) return { kind: "short" };
-  const gross = sale.price * sale.quantity;
+  const crop = isStackAcresCrop(sale.item);
+  const gross = crop
+    ? cropSaleGold(sale.price, sale.quantity, cropGoldInMemory(sale.farmProfileId, sale.day))
+    : sale.price * sale.quantity;
+  if (crop) addCropGoldInMemory(sale.farmProfileId, sale.day, gross);
   const upkeep = await takeStackAcresUpkeep(sale.farmProfileId, sale.day, sale.fee, gross);
   const receipt: SaleReceipt = {
     id: randomUUID(), profile_id: sale.farmProfileId, key: sale.key, buyer: sale.buyer, item: sale.item,
@@ -69,7 +77,8 @@ export async function recordStackAcresSale(sale: SaleRequest): Promise<SaleRecor
     queues.set(sale.farmProfileId, turn.catch(() => undefined));
     return turn;
   }
-  const { data, error } = await db.rpc("record_stackacres_sale", {
+  const crop = isStackAcresCrop(sale.item);
+  const { data, error } = await db.rpc("record_stackacres_sale_v2", {
     p_farm: sale.farmProfileId,
     p_generation: currentStackAcresSaveSlot()?.generation || null,
     p_key: sale.key,
@@ -79,6 +88,8 @@ export async function recordStackAcresSale(sale: SaleRequest): Promise<SaleRecor
     p_price: sale.price,
     p_day: sale.day,
     p_fee: sale.fee,
+    p_crop_full: crop ? CROP_FULL_PAY_GOLD : null,
+    p_crop_percent: crop ? CROP_PAY_AFTER_PERCENT : null,
   });
   if (error || !data) throw new Error(`Could not record that sale: ${error?.message ?? "no answer"}`);
   return data as SaleRecord;
@@ -113,31 +124,22 @@ export async function stackAcresWalletOf(farmProfileId: string): Promise<string>
 /** Pays every recorded sale still waiting, for one farm or (the nightly job) all of them. Throws if any fails. */
 export async function settlePendingStackAcresSales(farmProfileId?: string): Promise<{ found: number; paid: number }> {
   const db = adminClient();
-  let found = 0;
-  let paid = 0;
-  for (;;) {
-    let pending: SaleReceipt[];
-    if (!db) {
-      pending = [...receipts.values()].filter((r) => !r.paid_at && (!farmProfileId || r.profile_id === farmProfileId));
-    } else {
-      let query = db.from("stackacres_sale_receipts").select("*").is("paid_at", null).order("created_at").limit(500);
+  const { found, paid, unpaid } = await settleOwed<SaleReceipt>(
+    async (skip) => {
+      if (!db) {
+        const owed = [...receipts.values()].filter((r) => !r.paid_at && (!farmProfileId || r.profile_id === farmProfileId));
+        return owed.slice(skip, skip + SETTLE_PAGE);
+      }
+      let query = db.from("stackacres_sale_receipts").select("*").is("paid_at", null)
+        .order("created_at").order("id").range(skip, skip + SETTLE_PAGE - 1);
       if (farmProfileId) query = query.eq("profile_id", farmProfileId);
       const { data, error } = await query;
       if (error) throw new Error(`Could not load waiting sales: ${error.message}`);
-      pending = (data ?? []) as SaleReceipt[];
-    }
-    let pagePaid = 0;
-    for (const receipt of pending) {
-      try {
-        await payStackAcresSale(receipt, await stackAcresWalletOf(receipt.profile_id));
-        pagePaid += 1;
-      } catch (error) {
-        console.error("stackacres.sale_payment_failed", { receipt: receipt.id, error });
-      }
-    }
-    found += pending.length;
-    paid += pagePaid;
-    if (pagePaid < pending.length) throw new Error("Some sales are still waiting to be paid.");
-    if (!db || pending.length < 500) return { found, paid };
-  }
+      return (data ?? []) as SaleReceipt[];
+    },
+    async (receipt) => payStackAcresSale(receipt, await stackAcresWalletOf(receipt.profile_id)),
+    (receipt, error) => console.error("stackacres.sale_payment_failed", { receipt: receipt.id, error }),
+  );
+  if (unpaid) throw new Error("Some sales are still waiting to be paid.");
+  return { found, paid };
 }

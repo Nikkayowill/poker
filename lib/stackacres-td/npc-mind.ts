@@ -69,6 +69,11 @@ const PASS_MARGIN = 2;
 /** Someone in the way is waited for, but never for longer than this. */
 const WAIT_AT_MOST_MS = 2500;
 const THEN_PUSH_ON_MS = 1500;
+/** Feet don't turn faster than this, so a squeeze between two people never spins anyone round. */
+const TURN_AT_MOST_MS = 250;
+/** After a step that only undoes the last one, what is drawn eases along instead of trembling. */
+const SHAKY_FOR_MS = 500;
+const SHAKY_EASE_MS = 90;
 const YIELD_REACH = 22;
 const YIELD_COOLDOWN_MS = 5000;
 
@@ -138,6 +143,11 @@ export class Mind {
   private side = 0;
   /** Where they are shuffling to, off someone they ended up on top of. */
   private refuge: Point | null = null;
+  /** The offset as drawn, which evens out steps that undo each other. */
+  private drawn: Point = { x: 0, y: 0 };
+  private shoved: Point = { x: 0, y: 0 };
+  private shakyUntil = 0;
+  private turnedAt = Number.NEGATIVE_INFINITY;
   private energy = 1;
   private socialNeed = 0;
 
@@ -165,6 +175,10 @@ export class Mind {
     this.squeezed = false;
     this.side = 0;
     this.refuge = null;
+    this.drawn = { x: 0, y: 0 };
+    this.shoved = { x: 0, y: 0 };
+    this.shakyUntil = 0;
+    this.turnedAt = Number.NEGATIVE_INFINITY;
     this.energy = 1;
     this.socialNeed = 0;
   }
@@ -372,16 +386,25 @@ export class Mind {
       facing = pose.facing;
       anim = pose.doing;
     }
+    if (prev && anim === "walk" && facing !== this.facing && now - this.turnedAt < TURN_AT_MOST_MS) facing = this.facing;
+    if (facing !== this.facing) this.turnedAt = now;
     this.tracking = tracking;
     if (!tracking) this.pending = null;
     this.facing = facing;
     this.prev = pose;
 
+    const shove = { x: this.offset.x - from.x, y: this.offset.y - from.y };
+    if (shove.x * this.shoved.x + shove.y * this.shoved.y < -0.1) this.shakyUntil = now + SHAKY_FOR_MS;
+    this.shoved = shove;
+    const ease = prev && now < this.shakyUntil ? Math.min(1, dt / SHAKY_EASE_MS) : 1;
+    this.drawn = { x: this.drawn.x + (this.offset.x - this.drawn.x) * ease, y: this.drawn.y + (this.offset.y - this.drawn.y) * ease };
+    if (!f.open({ x: pose.x + this.drawn.x, y: pose.y + this.drawn.y })) this.drawn = this.offset;
+
     const tempo = this.temper.tempo * (f.night ? 0.75 : 1);
     return {
       area: pose.area,
-      x: pose.x + this.offset.x,
-      y: pose.y + this.offset.y,
+      x: pose.x + this.drawn.x,
+      y: pose.y + this.drawn.y,
       facing,
       anim,
       walkSpeed: strolling ? MEET_PACE : sidestepping ? SIDESTEP_PACE * 0.7 : anim === "walk" ? pose.speed * this.rate : 0,

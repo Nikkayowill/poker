@@ -4,8 +4,11 @@ import {
   HERD_TEMPERS,
   bellPull,
   largestBunch,
+  dogSkill,
   newHerdAnimal,
+  newHerdDog,
   pressureAt,
+  shapeAt,
   stepHerd,
   temperOf,
   type HerdAnimal,
@@ -116,6 +119,92 @@ describe("living", () => {
     expect(clearance(herd[0], herd[1])).toBeGreaterThan(0.9);
   });
 
+  it("keeps a young one by its mother, where one without her wanders off", () => {
+    const apart = (motherId: string | null) => {
+      const roam = { x: 40, y: 40, w: 320, h: 240 };
+      const mother = animal({ x: 80, y: 80, roam }, "cattle", "bold");
+      const calf = animal({ x: 320, y: 240, roam, motherId, shape: shapeAt("cattle", 0.6) }, "cattle", "curious");
+      let total = 0;
+      let count = 0;
+      const scene = around();
+      run([mother, calf], scene, 180_000, seeded(4), () => {
+        if (scene.now < 30_000) return;
+        total += Math.hypot(mother.x - calf.x, mother.y - calf.y);
+        count += 1;
+      });
+      return total / count;
+    };
+    const mother = animal({}, "cattle", "bold").id;
+    expect(apart(mother)).toBeLessThan(65);
+    expect(apart(null)).toBeGreaterThan(90);
+  });
+
+  it("never brings a young one through the fence between it and its mother", () => {
+    const mother = animal({ x: 260 }, "pig", "bold");
+    const lamb = animal({ motherId: mother.id, shape: shapeAt("pig", 0.6) }, "pig", "curious");
+    const open = (x: number) => x < 226 || x > 234;
+    run([mother, lamb], around({ open }), 60_000, seeded(6), () => expect(lamb.x).toBeLessThan(230));
+  });
+
+  it("leaves nobody standing inside another in a pen too tight to wander in", () => {
+    let inside = 0;
+    let looks = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const roam = { x: 200, y: 200, w: 32, h: 96 };
+      const r = seeded(seed);
+      const herd = [0, 1, 2].map((n) => animal({ x: 208 + r() * 16, y: 208 + r() * 80, roam }, "pig", "bold", n));
+      const scene = around();
+      run(herd, scene, 60_000, r, () => {
+        if (scene.now < 4000) return;
+        for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) {
+          looks += 1;
+          if (clearance(herd[a], herd[b]) < 0.75) inside += 1;
+        }
+      });
+    }
+    expect(inside / looks).toBeLessThan(0.01);
+  });
+
+  /** How far each is from the closest of its own kind, on average, once they have had a while. */
+  const apart = (over: Partial<HerdSurroundings>, open: HerdSurroundings["open"] = () => true) => {
+    let sum = 0;
+    let least = Number.POSITIVE_INFINITY;
+    const roam = { x: 100, y: 100, w: 200, h: 140 };
+    for (const seed of [1, 2, 3, 4]) {
+      const r = seeded(seed);
+      const herd = [[110, 110], [285, 115], [112, 230], [288, 228], [200, 170]].map(([x, y], n) => newHerdAnimal({ id: `g${seed}-${n}`, kind: "pig", at: { x, y }, roam }));
+      run(herd, around({ ...over, open }), 90_000, r);
+      for (const a of herd) {
+        const mates = herd.filter((other) => other !== a);
+        sum += Math.min(...mates.map((other) => Math.hypot(other.x - a.x, other.y - a.y))) / 20;
+        least = Math.min(least, ...mates.map((other) => clearance(a, other)));
+        expect(open(a.x, a.y)).toBe(true);
+      }
+    }
+    return { mean: sum, least };
+  };
+
+  it("draws in to its own kind for the night and in the rain, without lying on anybody", () => {
+    const day = apart({ hour: 12 });
+    const night = apart({ hour: 23 });
+    const rain = apart({ hour: 12, raining: true });
+    expect(night.mean).toBeLessThan(35);
+    expect(night.least).toBeGreaterThan(0.75);
+    expect(night.mean).toBeLessThan(day.mean * 0.75);
+    expect(rain.mean).toBeLessThan(day.mean * 0.8);
+  });
+
+  it("finds a way to lie by one with a tree between them", () => {
+    const roam = { x: 100, y: 100, w: 200, h: 140 };
+    const herd = [150, 221].map((x, n) => newHerdAnimal({ id: `h${n}`, kind: "pig", at: { x, y: 170 }, roam }));
+    run(herd, around({ hour: 23, open: (x, y) => Math.hypot(x - 186, y - 170) > 6 }), 40_000);
+    expect(Math.hypot(herd[0].x - herd[1].x, herd[0].y - herd[1].y)).toBeLessThan(50);
+  });
+
+  it("does not leave its own pen to do it", () => {
+    apart({ hour: 23 }, (x) => Math.abs(x - 240) > 6);
+  });
+
   it("still gets to him with another one stood in the way", () => {
     const a = animal();
     const b = animal({ x: 226 }, "pig", "bold", 1);
@@ -189,11 +278,38 @@ describe("rounding up", () => {
 
   it("has the dog bring a stray back to the bunch", () => {
     const herd = [animal({ x: 200, y: 200 }), animal({ x: 220, y: 206 }, "pig", "bold", 1), animal({ x: 206, y: 220 }, "pig", "bold", 2), animal({ x: 330, y: 210 }, "pig", "bold", 3)];
-    const up = roundUp(herd, { dogs: [{ id: "d", x: 160, y: 200, vx: 0, vy: 0 }] });
+    const up = roundUp(herd, { dogs: [newHerdDog("d", { x: 160, y: 200 })] });
     const before = 330 - 210;
     run(herd, around({ farmer: { x: 100, y: 205 }, roundUp: up }), 6000, seeded(9));
     const near = Math.min(...herd.slice(0, 3).map((a) => Math.hypot(a.x - herd[3].x, a.y - herd[3].y)));
     expect(near).toBeLessThan(before * 0.6);
+  });
+
+  it.each([60, 20, 12])("has the dog work a herd by a fence without turning back and forth, at %i frames a second", (fps) => {
+    const ms = 1000 / fps;
+    const herd = [0, 1, 2, 3, 4].map((n) => animal({ x: 60 + n * 26, y: 40 + (n % 2) * 22 }, n < 3 ? "pig" : "hen", "bold", n));
+    const dog = newHerdDog("d", { x: 20, y: 150 });
+    // The far side of the herd from him is over the fence.
+    const open = (x: number, y: number) => x > 0 && y > 0 && x < 320 && y < 220;
+    const scene = around({ open, farmer: { x: 120, y: 190 }, roundUp: roundUp(herd, { dogs: [dog] }) });
+    let shown: FourWay = "down";
+    let before: FourWay | null = null;
+    let turnedAt = 0;
+    let backAndForth = 0;
+    for (let t = 0; t < 30_000; t += ms) {
+      scene.now = t;
+      scene.farmer = { x: 120 + 70 * Math.sin(t / 4000), y: 190 };
+      stepHerd(herd, scene, ms, seeded(5));
+      expect(open(dog.x, dog.y)).toBe(true);
+      const now = fourWay(dog.facing.x, dog.facing.y, shown);
+      if (now === shown) continue;
+      if (now === before && t - turnedAt < 300) backAndForth += 1;
+      before = shown;
+      shown = now;
+      turnedAt = t;
+    }
+    expect(backAndForth).toBeLessThanOrEqual(2);
+    expect(largestBunch(herd, scene.roundUp?.ids ?? new Set()).together).toBe(5);
   });
 
   it("brings a whole farm to the bell without one walking through another, or dithering", () => {
@@ -222,7 +338,7 @@ describe("rounding up", () => {
 
   it("keeps up with a full farm inside a phone's frame", () => {
     const herd = Array.from({ length: 40 }, (_, i) => animal({ x: 200 + (i % 8) * 22, y: 200 + Math.floor(i / 8) * 22 }, i % 2 ? "pig" : "cattle", "bold", i));
-    const scene = around({ farmer: { x: 180, y: 220 }, farmerSpeed: 72, roundUp: roundUp(herd, { dogs: [{ id: "d", x: 160, y: 200, vx: 0, vy: 0 }] }) });
+    const scene = around({ farmer: { x: 180, y: 220 }, farmerSpeed: 72, roundUp: roundUp(herd, { dogs: [newHerdDog("d", { x: 160, y: 200 })] }) });
     const start = performance.now();
     run(herd, scene, 33 * 600);
     // 600 frames. A phone is several times slower than this machine and has 16 ms a frame.
@@ -232,4 +348,36 @@ describe("rounding up", () => {
 
 it("gives every kind a flight zone wider than the room it keeps", () => {
   for (const kind of Object.values(HERD_KINDS)) expect(kind.flightZone).toBeGreaterThan(kind.room);
+});
+
+describe("fences it cannot be tricked past", () => {
+  // Two pieces touching only at a corner, with the animal inside the angle. The server counts that as closed.
+  const SQUARE = 16;
+  const corner = new Set(["13,12", "12,13"]);
+  const open = (x: number, y: number) => !corner.has(`${Math.floor(x / SQUARE)},${Math.floor(y / SQUARE)}`);
+
+  it("is not driven through two pieces that only meet at a corner", () => {
+    const sheep = animal({ x: 200, y: 200 });
+    // He comes at it from up and left, so it flees down and right, at the join.
+    const scene = around({ open, farmer: { x: 170, y: 170 }, farmerSpeed: 80 });
+    scene.roundUp = roundUp([sheep]);
+    run([sheep], scene, 4000, seeded(3), (s) => {
+      s.farmer = { x: Math.min(sheep.x - 24, 200), y: Math.min(sheep.y - 24, 200) };
+    });
+    expect(Math.floor(sheep.x / SQUARE) >= 13 && Math.floor(sheep.y / SQUARE) >= 13).toBe(false);
+  });
+
+  it("steps off a square something was put down on", () => {
+    const sheep = animal({ x: 196, y: 200, home: { x: 170, y: 200 } });
+    const scene = around({ open: (x, y) => !(Math.floor(x / SQUARE) === 12 && Math.floor(y / SQUARE) === 12) });
+    run([sheep], scene, 100);
+    expect(scene.open(sheep.x, sheep.y)).toBe(true);
+    expect(sheep.x).toBeLessThan(192);
+  });
+});
+
+describe("a dog's practice", () => {
+  it("builds over ten round-ups and no further", () => {
+    expect([dogSkill(0), dogSkill(5), dogSkill(10), dogSkill(40)]).toEqual([0, 0.5, 1, 1]);
+  });
 });

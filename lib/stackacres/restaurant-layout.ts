@@ -56,7 +56,7 @@ export const RESTAURANT_ITEMS: Readonly<Record<RestaurantItemKind, RestaurantIte
   "chair-dark": working("chair", "Walnut Chair", "Goes at either end of a table.", 1, 140, 16, 1),
   "booth-tan": working("chair", "Tan Booth Seat", "A high-backed seat for either end of a table.", 1, 220, 12, 1),
   "booth-lilac": working("chair", "Lilac Booth Seat", "A soft high-backed seat for either end of a table.", 1, 220, 12, 1),
-  stove: working("stove", "Stove", "One pan at a time. A second cook needs a second stove.", 1, 900, 4),
+  stove: working("stove", "Stove", "One pan at a time. One stove keeps up with about two cooks.", 1, 900, 4),
   "prep-board": working("prep", "Prep Board", "Where dishes get chopped.", 2, 500, 4),
   "pass-counter": working("pass", "Pass-Through Counter", "Plates go up here for a server to take.", 2, 500, 3),
   topiary: decor("Topiary", "A clipped bush in a clay pot.", 1, 1, "floor", 180, 6, 2),

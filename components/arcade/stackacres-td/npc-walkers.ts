@@ -1,5 +1,7 @@
+import { gatheringNow } from "@/lib/stackacres/gatherings";
+import { gatheringHeart } from "@/lib/stackacres-td/gathering-dressing";
 import Phaser from "phaser";
-import { INSTITUTION_IDS } from "@/lib/stackacres/institutions";
+import { INSTITUTION_IDS, type CommunitySupply } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
 import { preparePaths, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import { offTheRoad } from "@/lib/stackacres-td/town-car";
@@ -7,7 +9,8 @@ import { inView, type CityView } from "./city-view";
 import type { Fisher } from "./angler-rig";
 import { Mind, NOTICE_REACH, GREET_REACH, pickChat, facingToward, type Other } from "@/lib/stackacres-td/npc-mind";
 import { composeChat, talkers, type Chat, type Topic } from "@/lib/stackacres-td/npc-talk";
-import { TownTalk, type Ask, type Moment, type Nearby } from "@/lib/stackacres-td/town-talk";
+import { TownTalk, type Moment, type Nearby } from "@/lib/stackacres-td/town-talk";
+import { closedForGathering } from "@/lib/stackacres-td/gathering-dressing";
 import {
   areaMapOf,
   daySeed,
@@ -26,9 +29,13 @@ import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { mulberry32 } from "@/lib/seeded-random";
 
 const WALK_TIMED_FOR = 40;
+/** Where the hands are, from the feet, for each way someone can face. */
+const HANDS: Record<Dir, Point> = { down: { x: 0, y: -6 }, up: { x: 0, y: -13 }, left: { x: -8, y: -8 }, right: { x: 8, y: -8 } };
 const CHAT_CHECK_MS = 1000;
 const GREET_COOLDOWN_MS = 90_000;
 const PASSING_REACH = 40;
+/** How far from the middle of a gathering someone still counts as at it, in map pixels. */
+const GATHERING_REACH = 190;
 const PASSING_COOLDOWN_MS = 70_000;
 const NEARBY_REACH = 150;
 const OVERHEAR_REACH = 120;
@@ -115,6 +122,11 @@ export class NpcWalkers {
     this.townTalk.setDay(day);
   }
 
+  /** The area someone's day has them in now, whether or not it is the one on screen. */
+  areaOf(name: string): string | undefined {
+    return this.pose(name, this.lastDay, this.lastHour, true)?.area;
+  }
+
   private placeOf(name: string, day: number, hour: number): string | undefined {
     if (!this.schedule.routines[name]) return undefined;
     const kept = stationNameOn((d) => this.plan(name, d), day * 24 + hour);
@@ -122,17 +134,17 @@ export class NpcWalkers {
     return tail || undefined;
   }
 
-  answerFarmer(name: string, ask: Ask): { text: string; done: boolean } | null {
-    const me = this.lastShown.find((p) => p.name === name);
-    const nearby: Nearby[] = me
-      ? this.lastShown
-          .filter((p) => p.name !== name && Math.hypot(p.x - me.x, p.y - me.y) < NEARBY_REACH)
-          .map((p) => ({ name: p.name, doing: p.doing, place: this.placeOf(p.name, this.lastDay, this.lastHour) }))
-      : [];
-    return this.townTalk.answer(name, ask, this.momentFor(name, nearby, true));
+  /** In among what is set out in the square for the gathering that is on, and not still walking in. */
+  private atGathering(name: string): boolean {
+    const gathering = gatheringNow(this.lastDay, this.lastHour, this.rainyDays.has(this.lastDay));
+    if (!gathering) return false;
+    const pose = this.pose(name, this.lastDay, this.lastHour, false);
+    const heart = gatheringHeart(gathering.id);
+    return pose?.area === "city" && Math.hypot(pose.x - heart.x, pose.y - heart.y) < GATHERING_REACH;
   }
 
   private momentFor(name: string, nearby: Nearby[], farmerNear: boolean, partner?: string): Moment {
+    const supplied = this.supplied();
     return {
       hour: this.lastHour,
       day: this.lastDay,
@@ -140,10 +152,33 @@ export class NpcWalkers {
       nearby,
       farmerNear,
       metToday: partner ? this.townTalk.metTimes(name, partner) : 0,
+      atGathering: this.atGathering(name) && (!partner || this.atGathering(partner)),
       shelvesBare: this.shelvesBare,
       rainy: this.rainyDays.has(this.lastDay),
+      revival: this.revival,
+      delivered: supplied.shelter + supplied.grocery,
+      chapters: this.chaptersOf,
     };
   }
+
+  /** Set by the scene: what the farmer has sent the town through the Supply Board. */
+  supplied: () => CommunitySupply = () => ({ shelter: 0, grocery: 0 });
+
+  /** Set by the scene: who is walking out to the farm on this day, if anyone. */
+  visitorOn: (day: number) => string | null = () => null;
+
+  /** Asked for every person on every frame, so the answer is kept for a second. */
+  private visitor(day: number): string | null {
+    const now = performance.now();
+    if (this.visitKept && this.visitKept.day === day && now - this.visitKept.at < 1000) return this.visitKept.name;
+    this.visitKept = { day, at: now, name: this.visitorOn(day) };
+    return this.visitKept.name;
+  }
+
+  private visitKept: { day: number; at: number; name: string | null } | null = null;
+
+  /** Set by the scene: how much of someone's own story has changed their day. */
+  chaptersOf: (name: string) => number = () => 0;
 
   shelvesBare = false;
 
@@ -211,6 +246,8 @@ export class NpcWalkers {
 
   clear(): void {
     for (const mind of this.minds.values()) mind.reset();
+    for (const image of this.carried.values()) if (image.active) image.destroy();
+    this.carried.clear();
     this.keys.clear();
     this.conversations = [];
     this.talk = null;
@@ -235,7 +272,10 @@ export class NpcWalkers {
       this.stale = false;
       this.plans.clear();
     }
-    const key = `${name}:${day}`;
+    const routine = this.schedule.routines[name];
+    const chapters = routine.settled ? this.chaptersOf(name) : 0;
+    const visiting = this.varied && routine.visit !== undefined && this.visitor(day) === name;
+    const key = `${name}:${day}:${chapters}:${visiting ? 1 : 0}`;
     const kept = this.plans.get(key);
     if (kept && (kept.ground === this.ground || this.planned >= PLAN_MS_PER_FRAME)) return kept.plan;
     const began = performance.now();
@@ -248,10 +288,10 @@ export class NpcWalkers {
       }
       areas[area] = base;
     }
-    this.ownStations ??= ownStations(this.schedule.routines, this.schedule.stations, areas);
+    this.ownStations ??= ownStations(this.schedule.routines, this.schedule.stations, areas, closedForGathering);
     for (const [area, grid] of this.grids) if (areas[area]) areas[area] = { ...areas[area], grid };
     if (this.live?.area === "city") areas.city = { ...areas.city, route: this.cityPaths };
-    const plan = planDay(this.schedule.routines[name], this.ownStations.get(name)!, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined, this.varied && this.rainyDays.has(day), this.varied ? this.revival : undefined);
+    const plan = planDay(routine, this.ownStations.get(name)!, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined, this.varied && this.rainyDays.has(day), this.varied ? this.revival : undefined, this.varied ? chapters : 0, visiting);
     this.plans.delete(key);
     this.plans.set(key, { plan, ground: this.ground });
     this.planned += performance.now() - began;
@@ -307,6 +347,7 @@ export class NpcWalkers {
 
     const shown: { name: string; x: number; y: number; mind: Mind; doing: string }[] = [];
     const fishing: Fisher[] = [];
+    const carrying = new Set<string>();
     for (const name of this.names()) {
       const node = nodes.get(name);
       if (!node) continue;
@@ -396,7 +437,14 @@ export class NpcWalkers {
 
       // Town sheets lack the farmer's chore clips, and retrying a missing clip every frame floods the WebView
       // console.
-      const requested = `${look.anim}_${look.facing}`;
+      // Both hands out, as for a shopping cart, with the thing drawn in them. Sheets without that walk just walk.
+      const hands = `basket_${look.facing}`;
+      const inHands = (look.anim === "walk" || look.anim === "idle") && node.sprite.anims.exists(hands) ? seen.carrying : undefined;
+      if (inHands) {
+        carrying.add(name);
+        this.holdOut(name, node, inHands, look.facing);
+      }
+      const requested = inHands && look.anim === "walk" ? hands : `${look.anim}_${look.facing}`;
       const reach = `reach_${look.facing}`;
       const key = !cityView || node.sprite.anims.exists(requested) ? requested
         : look.anim !== "sit" && node.sprite.anims.exists(reach) ? reach : `idle_${look.facing}`;
@@ -405,12 +453,12 @@ export class NpcWalkers {
       if (!this.hooked.has(node.sprite)) {
         this.hooked.add(node.sprite);
         node.sprite.on(Phaser.Animations.Events.ANIMATION_REPEAT, (anim: Phaser.Animations.Animation) => {
-          if (!anim.key.startsWith("walk_") && !anim.key.startsWith("idle_") && !anim.key.startsWith("sit_")) node.sprite.anims.repeatDelay = this.mind(name).choreRest();
+          if (!anim.key.startsWith("walk_") && !anim.key.startsWith("basket_") && !anim.key.startsWith("idle_") && !anim.key.startsWith("sit_")) node.sprite.anims.repeatDelay = this.mind(name).choreRest();
         });
       }
       if (key !== this.keys.get(name) || !node.sprite.anims.isPlaying) {
         const current = node.sprite.anims.currentAnim;
-        const localFrame = current?.key.startsWith("walk_") && node.sprite.anims.currentFrame
+        const localFrame = (current?.key.startsWith("walk_") || current?.key.startsWith("basket_")) && node.sprite.anims.currentFrame
           ? current.frames.indexOf(node.sprite.anims.currentFrame)
           : -1;
         const turning = look.anim === "walk" && localFrame >= 0;
@@ -429,6 +477,7 @@ export class NpcWalkers {
       }
     }
 
+    for (const [name, image] of this.carried) if (!carrying.has(name) && image.active) image.setVisible(false);
     this.fishing = fishing;
     this.lastShown = shown.map(({ name, x, y, doing }) => ({ name, x, y, doing }));
     if (!reducedMotion && !night && now >= this.nextChatCheck) {
@@ -553,6 +602,20 @@ export class NpcWalkers {
     const next = { x: now.x + dx * k, y: now.y + dy * k };
     this.lifts.set(node, next);
     return next;
+  }
+
+  private carried = new Map<string, Phaser.GameObjects.Image>();
+
+  /** Draws what someone is carrying at their hands: in front of them, or behind when they walk away. */
+  private holdOut(name: string, node: WalkerNode, kind: string, facing: Dir): void {
+    let image = this.carried.get(name);
+    if (!image?.active) {
+      image = node.sprite.scene.add.image(0, 0, "yard-decor", kind).setOrigin(0.5, 1).setScale(0.75);
+      this.carried.set(name, image);
+    }
+    if (image.frame.name !== kind) image.setFrame(kind);
+    const at = HANDS[facing];
+    image.setPosition(node.sprite.x + at.x, node.sprite.y + at.y).setDepth(node.sprite.depth + (facing === "up" ? -0.5 : 0.5)).setVisible(true);
   }
 
   private place(node: WalkerNode, x: number, y: number, lift: Point = { x: 0, y: 0 }): void {

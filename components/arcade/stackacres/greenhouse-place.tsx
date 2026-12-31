@@ -82,7 +82,7 @@ export function useGreenhousePlace({ active, greenhouse, ground, gold, unlimited
 
   const begin = useCallback(() => {
     setNotice(null);
-    // The plans are in the Workshop and the spot is outside. The outline waits until he is through the door.
+    // The plans are in the Workshop. The outline appears after returning to the Homestead.
     const farmer = active ? farmerTile() : stepOutside();
     if (!active && !farmer) return;
     const want = farmer

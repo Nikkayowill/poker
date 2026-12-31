@@ -41,7 +41,8 @@ farm screen (React) ──intent──▶ /api/stackacres/actions ──▶ serv
 6. That function applies the rules from `lib/stackacres/` and writes through a store in `lib/server/`. Every
    answer is the whole farm view (`StackAcresView`, built by `view` in `lib/server/stackacres/core.ts`).
 7. The screen replaces its guess with the answer. If the request is lost it is retried with the same key
-   (`action-retry.ts`, `sent-actions.ts`). Queued actions finish before the player can sleep or leave.
+   (`action-retry.ts`, `sent-actions.ts`). A resend that arrives while the first is still running is answered
+   `stillSaving`, and the key is kept. Queued actions finish before the player can sleep or leave.
 
 Another device learns of a change through a Supabase broadcast that carries only a revision number
 (`lib/stackacres/farm-channel.ts`); it then refetches. The broadcast never carries farm data.
@@ -64,12 +65,27 @@ The browser is never trusted with Gold, goods, clocks or outcomes. Time comes fr
 | `app/api/stackacres/` | The HTTP routes: read the farm, run an action, save slots, wardrobe, fishing book, playtime, the bite |
 | `app/(lobby)/games/stackacres/` | The page, and the screen shown when the farm page breaks |
 | `components/arcade/stackacres/` | The React screen: `stackacres-play-screen.tsx` (title and save slots), `stackacres-farm.tsx` (the farm), `farm-response.ts` (what the API answers), `use-farm-actions.ts` (sending an action and reacting to the answer), `use-field-work.ts`, `use-fishing-catch.ts`, `farm-action-result.ts` (what an action answers to the sheet that sent it), small shared parts (`sheet-scrim.tsx`, `action-note.tsx`, `use-server-now.ts`), and one file per sheet, panel and mini game, such as `ray-shop.tsx` and `seed-seller-sheet.tsx` |
-| `components/arcade/stackacres-td/` | The Phaser map: `scene.ts` is the scene, `scene-settings.ts` its reaches, timings and art keys, `topdown-world.tsx` mounts it for React |
+| `components/arcade/stackacres-td/` | The Phaser map: `scene.ts` is the scene, `scene-settings.ts` its reaches, timings and art keys, `topdown-world.tsx` mounts it for React. `input-blocked.ts` says when a screen has taken the controls; `joystick.tsx`, `use-key.tsx` and `desktop-controls.tsx` all ask it. `control-prefs.ts` keeps which side the thumb stick is on; `gamepad-controls.tsx` and `gamepad-poll.ts` are a controller's way in. In `components/arcade/stackacres/`, `use-dialog-focus.ts` keeps the keyboard inside an open sheet and `use-keyboard-room.ts` lifts a sheet clear of a phone's keyboard |
 | `lib/audio/stackacres-*.ts` | Music, ambience and sound effects |
 | `app/styles/52-stackacres.css`, `63` to `73` | The farm's styles. The numbers are the cascade order |
 | `public/stackacres-td/`, `public/audio/stackacres/` | Shipped art and sound. `art/stackacres-td/` holds the scripts that make the art |
 | `supabase/migrations/` | Schema history. Add a new file; never edit an applied one |
 | `tests/e2e/stackacres-*.spec.ts` | Browser tests, run only when asked (see below) |
+
+### Light and weather on the map
+
+All cosmetic: none of it reads or changes the save. The farm screen tells the map what today's forecast is as one
+word (`sky` in `world-contract.ts`); `sky.ts` says what each forecast looks like. Each layer is built on entering an area and has its rules in a
+pure file beside the tests. The look they aim for is in [art direction](stackacres-art-direction.md).
+
+| Layer in `components/arcade/stackacres-td/` | Rules in `lib/stackacres-td/` | What it draws |
+|---|---|---|
+| `daylight-layer.ts` | `daylight.ts` | The tint for the hour, lamp glows, moths and sparks. When each light comes on |
+| `night-windows.ts` | `window-glass.ts` | Lit window glass found in the building art, light on the ground, and what hides them |
+| `sunlight-layer.ts` | `daylight.ts` | Sun shafts, cloud shade, sunlit treetops |
+| `rain-layer.ts` | `sky.ts`, `ambient.ts` | Rain, storms and snow, splashes, rings on water, puddles |
+| `cold-breath.ts` | `sky.ts` | The farmer's breath on a frosty day |
+| `ambient-life.ts` | `ambient.ts`, `sky.ts` | Butterflies, birds, fireflies, fish, leaves, morning mist, frost |
 
 ### The service, module by module
 
@@ -92,6 +108,7 @@ All in `lib/server/stackacres/`. `core` imports no sibling; the rest import `cor
 | `town-life.ts` | Gifts, the gym, rent, homes, town repairs |
 | `grocery.ts`, `restaurant.ts`, `lounge.ts` | The three businesses a player can own |
 | `fishing-and-food.ts`, `hunting.ts` | The catch and eating; the hunt |
+| `house.ts` | The furniture in the player's house |
 | `hired-hand.ts`, `day.ts` | Earl; sleep and rain |
 
 ## Adding or changing an action
@@ -113,6 +130,7 @@ where Gold enters and where it leaves.
 |---|---|
 | `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm test` | Always. CI runs these and a build |
 | `pnpm test:acres` | Changes to saves, retries, access or payments |
+| `pnpm test:acres:db` | Changes to migrations, save slots, payments or Gold. See [recovery testing](stackacres-recovery-testing.md) |
 | `pnpm test:acres:integrity` | Serious risk to saves or money. Browser tests on the in-memory server, five minutes at most |
 | `STACKACRES_BROWSER=1 pnpm exec playwright test <one spec>` | One browser spec, when a change needs it |
 
@@ -124,26 +142,42 @@ is only credited as a refund"; they read every module in `lib/server/stackacres/
 
 ## Making it faster
 
-Measure before and after; do not guess.
+Measure before and after; do not guess. [Measuring StackAcres](stackacres-performance-benchmarks.md) has the
+commands and what each number means. [The audit of 30 December](stackacres-performance-audit.md) has what was
+found, what was fixed and what is still unknown.
 
 - **The map and the screen.** `tests/e2e/stackacres-perf-probe.spec.ts` only runs when `PERF_OUT` names a file:
   `STACKACRES_BROWSER=1 PERF_OUT=/tmp/perf.json pnpm exec playwright test stackacres-perf-probe --trace off`.
-  It writes what the farm downloads, a CPU profile standing still and walking, and how often each farm function
-  and component runs a second. Compare two runs; the numbers are from the dev build.
+  It writes frame times, Phaser's own update and render time, what is drawn, how much memory the pictures take,
+  what the farm downloads, and with the profiler on, where the time goes. Compare two sets of runs with
+  `pnpm perf:acres:compare`. The numbers are from the dev build.
+- **What is left behind.** `tests/e2e/stackacres-perf-lifecycle.spec.ts` walks the same rounds over and over and
+  counts what the page still holds; `PERF_MINUTES=30` plays one long session.
 - **The database.** `pg_stat_statements` on the live project says what is slow. On 2026-12-29 nothing was: the
   whole-farm read (`stackacres_read_batch`) took about 5 ms inside the database and the rest 1 to 2 ms.
-- **What the first measurement found (2026-12-29).** The farm's own code is a small part of a frame; most of the
-  time is Phaser drawing. Walking re-renders the farm screen about five times a second, once for each new square
-  in front of the farmer; that is by design. The one real hotspot was butterflies with no meadow near the view
-  rescanning every meadow tile on every frame, now fixed in `ambient-life.ts`.
-- **The city and the Far Field (2026-12-29).** `PERF_AREAS=city,empire` measures them too. Scenery that is off
-  screen is skipped (`cullScenery` in `city-view.ts`), now on the Far Field as well as in the city, where about
-  one prop in seven is near the screen. The check works out an image's size once, not on every frame, and goes
-  by where the image is drawn: tree crowns are anchored at the trunk, and by their anchor alone they were being
-  skipped while still in view. The probe's `wrongly-skipped-*` list should stay empty.
+- **The farm's own code is a small part of a frame.** About one millisecond standing still; most of the rest is
+  the graphics card drawing. The square ahead of the farmer is kept out of React's state
+  (`square-ahead.ts`): walking re-renders the farm screen only when the Use key's plan changes. Put nothing the map
+  reports on every step or frame into the screen's state.
+- **Scenery off screen is not drawn** (`scenery-grid.ts`). Still scenery is sorted into squares when a map is
+  built, and switched on and off as the screen crosses them, in every outdoor place. A new prop gets this for
+  free by being in `propImages`. Anything that travels must not be added to the grid: give it `cullScenery` in
+  `city-view.ts`, which asks every frame. The probe's `wrongly-skipped-*` list should stay empty.
+- **Character sheets are packed** (`art/stackacres-td/limezu/trim_characters.py`). A frame is cut to the pixels it
+  draws and its `.json` says where it sits in the 80 by 80 cell. Read frames through the `.json`, never by grid
+  arithmetic, except `farmer` and `iris`, which stay grids. The opening film has its own grid copy of Ray. A stylesheet cannot read the `.json`, so a
+  character shown from one must be added to the script's grid list.
+- **The map's art is asked for by hash, and kept** (`lib/stackacres-td/art-version.ts`). `next.config.ts` hashes
+  every file under `public/stackacres-td` at build time; the scene's loader adds `?v=<hash>` to what it loads, and
+  only a request with `v` is answered as safe to keep. Production builds only. Art loaded some other way should go
+  through `versionedArt` too. Never set a long cache on an address that does not change with its file.
+- **A running Web Animation keeps its element alive after the element is removed**, and whatever its handlers
+  reach. An endless one must be cancelled when its element goes (`gate-pointers.ts`). One was keeping the whole
+  map, its pictures and its WebGL context alive after every return to the home screen.
 - **Measured and left.** Rain re-sorts every object each frame, because each splash is drawn in front of or
   behind things by where it lands. Wildlife on the Far Field does the same while it walks. Rounding its depth
-  was tried and measured: no gain, so it was put back.
+  was tried and measured: no gain, so it was put back. Reusing rain's splash images was tried and measured: no
+  gain, so it was taken out.
 - **The lever left for a busy day.** A farm view is one batch call plus about fifteen separate table reads for
   tables newer than the batch. Folding them into `stackacres_read_batch` would cut requests, not time, so it was
   left until traffic asks for it.
@@ -154,7 +188,7 @@ Measure before and after; do not guess.
 |---|---|
 | homestead | The game's old name. Nearly every table is `homestead_*`; do not rename them. Also the home map area |
 | td | Top-down, the map. Not tower defense |
-| empire | The stored id of the Far Field area and its buildings (`empire-buildings.ts`, `empire_buildings`) |
+| empire | The stored id of the Far Field area and its buildings (`empire-buildings.ts`, `empire_buildings`). Trees and yard pieces (`yard-decor.ts`) share that table |
 | zones, sectors, districts | One thing under three names: the four rectangles of the Homestead (`zones.ts`). A sector is a zone seen as land to open; district is the word in the UI |
 | acres | Eight 6 by 6 blocks of wild land around the Homestead that can be bought (`acres.ts`) |
 | unit | One row for one bed's crop or one animal (`units.ts`, `homestead_units`) |
@@ -165,6 +199,8 @@ Measure before and after; do not guess.
 | supply bus | The town truck that leaves every third day with what the player loaded |
 | contracts | Supply Board orders (`contracts.ts`) |
 | chapters, journal, first-days, farm-board | Four different guides: building milestones; a "what now" list that stores nothing; the new-farm checklist; three daily jobs that pay Gold. The Farm Board counts `FarmEvent`s (`farm-events.ts`, `farm-objectives.ts`) that the server records as actions land |
+| goal | The next step on Ray's tag beside the Map button (`goal.ts`, `stackacres-goal-tag.tsx`). Worked out from the first-days list, the journal and the farm each time, never saved. Its place drives the gate signs (`gate-pointers.ts`) and the mark on the map sheet |
+| early-night | The one bedtime from noon on a new farm (`early-night.ts`). `day.ts` on the server decides, and keeps the "once" in the secret ledger |
 | exchange | Only a helper for the UTC day key now. The Gold exchange it was named for is gone |
 | mill | The machine's stored kind. On screen it is the Feed Grinder. "The Mill" in the city is a building |
 | river | `river_*` cookies and the `__riverRoom…` global are from the app's first name. Leave them |

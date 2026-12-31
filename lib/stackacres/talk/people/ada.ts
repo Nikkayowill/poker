@@ -1,4 +1,4 @@
-import { below, collecting, has, rainy, repairable, stage, type Persona } from "../types";
+import { below, collecting, has, hasDog, heard, news, rainy, repairable, stage, type Persona } from "../types";
 
 export const ADA: Persona = {
   asks: { general: "You alright?", story: "What's your deal?" },
@@ -9,6 +9,13 @@ export const ADA: Persona = {
     away: ["Thought you'd quit on this town. Everyone does.", "Oh. You're alive. Cool."],
   },
   general: [
+    { say: "Ned sent a little coat over. It was gone in a day. He asked if it fit and pretended not to care.", when: news("ned", 4, 1) },
+    { say: "I do afternoons at the playground now, with Kito's lot. I stand by the fence. Somebody always ends up standing next to me.", when: heard("ada", 4) },
+    { say: "Gemma's coats have a secret pocket. I'm not telling you where. That's the whole point.", when: heard("gemma", 2) },
+    { say: "Rhea leaves bread on the bridge wall for some kid. She thinks nobody's noticed. Everybody's noticed.", when: heard("rhea", 3) },
+    { say: "Kito showed me his nieces' and nephews' drawings. One's a goat. He thinks it's him.", when: heard("kiko", 2) },
+    { say: "The shelter's done. All of it. It doesn't feel like a place you end up any more. Whatever. It's nice.", when: stage("shelter", 3) },
+    { say: "Kito put me on the treadmill. I hate it. I went back twice.", when: stage("gym", 2) },
     "I'm fine. Really. Stop looking at me like that.",
     "Hall's got the good radiator. I got here first.",
     "Gemma made me try on a coat. It's actually warm. Don't tell her.",
@@ -17,6 +24,7 @@ export const ADA: Persona = {
     "Mateo slips me day-old bread. Still good.",
     "Everyone here talks too much. Except Umar.",
     "I don't do lectures. I do biscuits.",
+    { say: "The gym smells like feet. I go every day.", when: stage("gym", 1) },
   ],
   needs: [
     { say: "Is that stew? Don't wave it around if it's not for me.", when: has("stew", "pot_pie") },
@@ -35,5 +43,35 @@ export const ADA: Persona = {
     { say: "Honestly? This town's the first place I've wanted to stay.", minTalks: 9 },
   ],
   gift: ["For me? If this is charity I'm walking away. Okay, let me see.", "You didn't have to. Fine. Show me."],
+  friend: {
+    hello: ["Oh, it's you. Good. I mean, whatever.", "Saved you half a biscuit. Don't make it weird."],
+    close: ["There you are. I was about to be bored."],
+    home: ["You came back. People say they will. You did."],
+    story: ["I put your name on my form. Emergency contact. It's just a form.", "I lost someone last year. I'm still mad at him. I still miss him. Both. Don't say anything.", "Rhea listens, and she doesn't write it down. First badge that ever did that."],
+  },
+  thanks: {
+    loved: ["This is actually my favourite. How'd you know? Never mind. Thanks.", "Okay. That's really good. There's something in my eye. Shut up."],
+    liked: ["That's decent. Thanks. I mean it."],
+    neutral: ["Uh. Sure. Thanks. I'm more of a biscuits person."],
+    already: "You already gave me something today. I'm not a charity. Come back tomorrow.",
+  },
+  recalls: {
+    loved: "I kept thinking about {gift}. Don't make it weird.",
+    first: "First thing you ever gave me was {gift}. I thought you wanted something. You didn't.",
+  },
+  repairs: {
+    shelter: "You paid for {round} on the shelter. I'm not going to make a thing of it. But I know it was you.",
+    gym: "Kito told me who paid for {round} at the gym. He would not shut up about it. So. Thanks.",
+  },
+  visit: {
+    call: "Hey. It's Ada. Your gate was open. I'm not snooping. I'm looking.",
+    hello: ["So this is it. It's bigger than I thought. Quieter, too. I get why you like it.", { say: "You've got eggs on you. From here? Okay. That's actually cool.", when: has("eggs") }, { say: "You've got a dog. Does it bite? I'm not scared. Just asking.", when: hasDog }],
+  },
+  gatherings: {
+    planting: "They hand out seeds at this thing. I took some. Don't know why. Might plant them.",
+    river: "Everyone's got their feet in the river like kids. ...It's cold. It's nice.",
+    harvest: "It's fine. It's a lot of people. ...The food's good. I'm staying a bit.",
+    longnight: "Everybody stays out till winter's over. It's dumb. I've got cocoa. I'm staying.",
+  },
   bye: ["Okay. Bye.", "I'm done talking now.", "See you. Or not. Whatever.", "Thanks. For stopping."],
 };

@@ -7,6 +7,11 @@ export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
+  // Not verified here: the password page uses the token only when the player saves.
+  const tokenHash = searchParams.get("token_hash");
+  if (tokenHash) {
+    return NextResponse.redirect(`${origin}/auth/reset-password?${new URLSearchParams({ token_hash: tokenHash })}`);
+  }
   const code = searchParams.get("code");
   const authError = searchParams.get("error_description") ?? searchParams.get("error");
 

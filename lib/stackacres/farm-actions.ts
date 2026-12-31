@@ -31,10 +31,12 @@ import type { PathKind } from "./cobblestone";
 import type { QuestPlaceId } from "./farm-events";
 import { EMPIRE_BUILDINGS, type BuildingArea, type EmpireBuildingKind } from "./empire-buildings";
 import type { GroceryItemKind } from "./grocery-layout";
+import type { HouseItemKind } from "./house-layout";
 import type { RestaurantItemKind } from "./restaurant-layout";
 import type { DishId, ShiftId, Venue } from "./restaurant-menu";
 import type { CookStep } from "./restaurant-cooking";
 import type { StaffRole } from "./restaurant-shift";
+import { isYardDecor } from "./yard-decor";
 
 export type Action =
   | { action: "expand-capacity"; stock: StackAcresStock }
@@ -43,6 +45,8 @@ export type Action =
       action: "stock";
       stock: StackAcresStock;
       inGreenhouse?: boolean;
+      /** With `inGreenhouse`: how many of its beds to sow. */
+      beds?: number;
       tx?: number;
       ty?: number;
       tiles?: { tx: number; ty: number }[];
@@ -57,6 +61,8 @@ export type Action =
   | { action: "name-animal"; unitId: string; name: string }
   | { action: "pair-animals"; unitId: string; withId: string }
   | { action: "welcome-young"; unitId: string }
+  | { action: "visit-stud"; unitId: string }
+  | { action: "enter-fair"; unitId: string }
   // Feeds the hungry animals in one pen, a serving each, as far as the feed
   // goes. What dropping the feed scoop on a trough sends.
   | { action: "feed-pen"; zone: ZoneId }
@@ -160,10 +166,15 @@ export type Action =
   | { action: "grocery-place"; id: string; tx: number; ty: number }
   | { action: "grocery-store"; id: string }
   | { action: "buy-seed"; crop: StackAcresCrop; quantity: number }
+  | { action: "house-add"; kind: HouseItemKind; tx: number; ty: number }
+  | { action: "house-place"; id: string; to: { tx: number; ty: number } | null }
+  | { action: "house-clear" }
   | { action: "sleep" }
   | { action: "begin-day" }
   | { action: "settle-rain" }
+  | { action: "run-silo" }
   | { action: "give-gift"; npc: NpcId; item: MachineItemId }
+  | { action: "hear-story"; npc: NpcId; chapter: number }
   | { action: "reach-quest-place"; placeId: QuestPlaceId };
 
 const COLLECT_INTENT_PREFIX = "collect:";
@@ -211,6 +222,8 @@ export function intentOf(body: Action): string {
     return `place-soil-tile:${body.tiles.map((tile) => `${tile.tx},${tile.ty}`).join(";")}`;
   }
   if (body.action === "restaurant-furnish") return `${body.action}:${body.kind}:${body.tx},${body.ty}`;
+  if (body.action === "house-add") return `${body.action}:${body.kind}:${body.tx},${body.ty}`;
+  if (body.action === "house-place") return `house-item:${body.id}:${body.to ? `${body.to.tx},${body.to.ty}` : "away"}`;
   if (body.action === "restaurant-place") return `restaurant-item:${body.id}`;
   if (body.action === "restaurant-hire" || body.action === "restaurant-assign" || body.action === "restaurant-fire") return `restaurant-staff:${body.name}`;
   if (body.action === "restaurant-menu") return `${body.action}:${body.shift}`;
@@ -220,6 +233,7 @@ export function intentOf(body: Action): string {
   if (body.action === "grocery-hire" || body.action === "grocery-fire") return `grocery-staff:${body.name}`;
   if ("sector" in body) return `${body.action}:${body.sector}`;
   // Before the generic "item" branch: a gift carries `item` but no `quantity`.
+  if (body.action === "hear-story") return `${body.action}:${body.npc}:${body.chapter}`;
   if ("npc" in body) return `${body.action}:${body.npc}:${body.item}`;
   if (body.action === "eat" || body.action === "buy-lounge-refreshment") return `${body.action}:${body.item}`;
   if ("item" in body) return `${body.action}:${body.item}:${body.quantity}`;
@@ -258,7 +272,7 @@ export function purchaseCueText(body: Action): string | null {
     case "build-greenhouse":
       return "Greenhouse raised!";
     case "buy-building":
-      return `${EMPIRE_BUILDINGS[body.kind].label} built!`;
+      return isYardDecor(body.kind) ? null : `${EMPIRE_BUILDINGS[body.kind].label} built!`;
     case "buy-cat":
       return "Your cat is home.";
     case "buy-dog":

@@ -1,7 +1,7 @@
 import "server-only";
 
 /**
- * Daily land upkeep, building the Greenhouse, more room for stock, and the tools bought from Ray.
+ * Daily land upkeep, building the Greenhouse, more room for stock, and the tools bought in town.
  */
 
 import { ensureProfile, spendGoldByProfileLedgered } from "../profile-store";
@@ -12,7 +12,6 @@ import {
   listStackAcresUnits,
   readStackAcresAxeLevel,
   readStackAcresCapacity,
-  readStackAcresCropFieldsUnlocked,
   readStackAcresCutters,
   readStackAcresGreenhouse,
   readStackAcresInfluence,
@@ -26,7 +25,6 @@ import {
   listStackAcresLandObstacleStates,
 } from "../stackacres-store";
 import { listStackAcresAcres } from "../stackacres-acre-store";
-import { unlockedPlotCount } from "@/lib/stackacres/sectors";
 import { boughtAcreCount } from "@/lib/stackacres/acres";
 import {
   GREENHOUSE_PROBLEM_MESSAGES,
@@ -85,18 +83,11 @@ export async function payStackAcresUpkeep(
 ): Promise<StackAcresView & { upkeepCharged: number }> {
   const profile = await ensureProfile(token);
   const day = stackacresUpkeepDay(now);
-  const [upkeepPaid, { sectors }, capacity, cropFieldsUnlocked, acres] = await Promise.all([
+  const [upkeepPaid, acres] = await Promise.all([
     readStackAcresUpkeep(profile.id, day),
-    readLand(profile.id),
-    readStackAcresCapacity(profile.id),
-    readStackAcresCropFieldsUnlocked(profile.id),
     listStackAcresAcres(profile.id),
   ]);
-  const due = stackacresUpkeepDue(
-    unlockedPlotCount(sectors, capacity, cropFieldsUnlocked),
-    upkeepPaid,
-    boughtAcreCount(acres),
-  );
+  const due = stackacresUpkeepDue(boughtAcreCount(acres), upkeepPaid);
   const charge = profile.unlimitedGold ? due : Math.min(due, Math.max(0, profile.goldBalance));
   if (charge <= 0) return { ...(await view(profile, now)), upkeepCharged: 0 };
 
@@ -217,7 +208,7 @@ export async function expandStackAcresCapacity(
   }
 
   const price = stackacresCapacityPrice(stock);
-  const { refund: refundMaterials } = await spendStackAcresMaterials(
+  const held = await spendStackAcresMaterials(
     profile.id,
     stackacresCapacityMaterials(stock),
     now,
@@ -236,7 +227,7 @@ export async function expandStackAcresCapacity(
       }
     },
     landed: async () => ((await readStackAcresCapacity(profile.id))[stock] ?? 0) > extraSlots,
-    giveBack: refundMaterials,
+    held,
   });
 
   return viewAfresh(token, now);
@@ -299,7 +290,7 @@ export async function upgradeStackAcresAxe(
   };
   const landed = async () => (await readStackAcresAxeLevel(profile.id)) === next;
   if (pay === "materials") {
-    const { refund } = await spendStackAcresMaterials(
+    const held = await spendStackAcresMaterials(
       profile.id,
       def.materials,
       now,
@@ -309,10 +300,11 @@ export async function upgradeStackAcresAxe(
       await change();
     } catch (error) {
       if (error instanceof StackAcresRequestError || !(await landed().catch(() => false))) {
-        await refund();
+        await held.refund();
         throw await withRound(profile.id, now, error);
       }
     }
+    await held.used();
   } else {
     await payForChange(profile.id, now, {
       gold: def.gold,
@@ -331,12 +323,12 @@ export async function buyStackAcresCutter(
   now = new Date(),
 ): Promise<StackAcresView & { boughtCutter: StackAcresBuyableCutter }> {
   if (!isStackAcresBuyableCutter(cutterInput) || isUnbuiltCutter(cutterInput)) {
-    throw new StackAcresRequestError("Ray doesn't sell that.", 400);
+    throw new StackAcresRequestError("That cutter is unavailable.", 400);
   }
   const cutter = cutterInput;
   const def = stackacresCutterDef(cutter);
   const listPrice = def.price;
-  if (listPrice === null) throw new StackAcresRequestError("Ray doesn't sell that.", 400);
+  if (listPrice === null) throw new StackAcresRequestError("That cutter is unavailable.", 400);
   const profile = await ensureProfile(token);
 
   if ((await readStackAcresCutters(profile.id)).includes(cutter)) {

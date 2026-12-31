@@ -187,6 +187,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  margin: 0;
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;
@@ -220,7 +221,8 @@
 
 /* Gold keeps the plain tag; the coin icon says what it is. */
 
-.sa-music-toggle {
+.sa-music-toggle,
+.sa-fullscreen-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -468,6 +470,7 @@
 .sa-theme .floor-back,
 .sa-theme .htp-trigger,
 .sa-music-toggle,
+.sa-fullscreen-toggle,
 .sa-belt-slot,
 .sa-use-key,
 .sa-kit-key,
@@ -484,6 +487,7 @@
 .sa-theme .floor-back:active,
 .sa-theme .htp-trigger:active,
 .sa-music-toggle:active,
+.sa-fullscreen-toggle:active,
 .sa-belt-slot:active,
 .sa-buy-btn:not(:disabled):active,
 .sa-gel-token:not(:disabled):active,
@@ -499,6 +503,7 @@
 .sa-theme .floor-back:focus-visible,
 .sa-theme .htp-trigger:focus-visible,
 .sa-music-toggle:focus-visible,
+.sa-fullscreen-toggle:focus-visible,
 .sa-belt-slot:focus-visible,
 .sa-use-key:focus-visible,
 .sa-kit-key:focus-visible,
@@ -956,8 +961,12 @@
 
 .sa-gift-dialogue-close {
   position: absolute;
-  right: 8px;
-  top: 6px;
+  /* As on the story card: without this the speech covers the X and takes the tap. */
+  z-index: 1;
+  right: -4px;
+  top: -8px;
+  width: 44px;
+  height: 44px;
   border: 0;
   background: none;
   font-size: 16px;
@@ -1033,11 +1042,28 @@
   color: var(--sa-ink-soft);
 }
 
+.sa-gift-dialogue-progress.is-closer {
+  font-weight: 800;
+  color: var(--sa-ink);
+}
+
 .sa-gift-dialogue-keepsakes-held {
   margin: 0 0 10px;
   font-size: 18px;
   display: flex;
   gap: 4px;
+}
+
+.sa-gift-dialogue-terms {
+  margin: 0 0 10px;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.sa-gift-dialogue-terms p {
+  margin: 0;
 }
 
 .sa-gift-dialogue-actions {
@@ -1843,16 +1869,6 @@
   margin-top: 2px;
 }
 
-/* A livestock pen whose land is not cleared yet: the animal's badge greyed
-   beside its name, and a button that opens that land's clearing sheet. */
-.sa-locked-pen h3 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.sa-locked-pen h3 > * { filter: grayscale(1); }
-.sa-locked-pen .sa-cta { margin-top: 12px; }
-
 /* ---- the equipment rack ---------------------------------------------- */
 
 /* What is currently in hand, above the shelf's one buyable rung. */
@@ -1988,25 +2004,27 @@
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
 }
 
-.sa-greenhouse-empty-slot {
-  gap: 6px;
-}
-
-.sa-greenhouse-empty-slot {
-  opacity: 1;
-  border-color: var(--sa-glass-line);
-  background: var(--sa-glass-fill-quiet);
-}
-.sa-greenhouse-empty-hint {
-  max-width: 18ch;
+/* Stays put while the beds scroll: on a short phone six of them are taller than the sheet. */
+.sa-greenhouse-all { position: sticky; z-index: 1; top: 0; display: flex; gap: 8px; margin: 0 0 10px; }
+.sa-greenhouse-modal .htp-body ul { padding: 0; }
+.sa-greenhouse-all .sa-cta { flex: 1; min-height: 40px; }
+.sa-greenhouse-sow { margin-top: 14px; }
+.sa-greenhouse-sow h3 { margin: 0 0 6px; font-size: 14px; }
+.sa-greenhouse-sow p { margin: 0; color: var(--sa-ink-soft); font-size: 12px; }
+.sa-greenhouse-sow ul { margin: 0; padding: 0; list-style: none; }
+.sa-greenhouse-sow li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
   color: var(--sa-ink-soft);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.25;
+  font-size: 12px;
 }
+.sa-greenhouse-sow li + li { border-top: 1px solid var(--sa-paint-line-soft); }
+.sa-greenhouse-sow li > span { flex: 1; }
+.sa-greenhouse-sow strong { display: block; color: var(--sa-ink); font-size: 13px; }
+.sa-greenhouse-sow .sa-cta { flex: none; width: auto; min-width: 72px; min-height: 40px; padding: 6px 10px; font-size: 12.5px; }
 
-.sa-greenhouse-sow-btn,
-.sa-greenhouse-empty-slot .sa-cta,
 .sa-greenhouse-slots .sa-cta {
   margin-top: 4px;
   min-height: 34px;
@@ -2117,7 +2135,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-left: var(--sa-swipe-thumb);
+  /* Clear of the thumb at rest, so a label that wraps on a narrow card is still read whole. */
+  padding: 0 8px 0 calc(var(--sa-swipe-thumb) + 2 * var(--sa-swipe-inset) + 4px);
+  text-align: center;
+  line-height: 1.2;
   color: var(--sa-ink);
   font-family: var(--sa-font);
   font-size: 16px;
@@ -2650,11 +2671,7 @@
 
 /* Motion in the DOM layer is the toast, the drawer, the sheet and the splash prompt; the map's own
    motion (animals, the ripe bob) is switched off inside the scene from the same media query. */
-/* ---- uncleared land --------------------------------------------------- */
-
-/* Three of the four districts start under wild growth (lib/stackacres/ sectors.ts). */
-
-/* The clearing offer. */
+/* The small heading over a sheet's title. */
 .sa-clear-kicker {
   display: flex;
   align-items: center;
@@ -2667,104 +2684,8 @@
   text-transform: uppercase;
 }
 
-.sa-clear-blurb {
-  margin: 12px 0 0;
-  color: var(--sa-ink-soft);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.4;
-  text-wrap: pretty;
-}
-
-/* What is under the growth. The one line on this sheet that is selling
-   something, so it gets the ink and the weight the blurb above it does not. */
-.sa-clear-promise {
-  margin: 8px 0 0;
-  color: var(--sa-ink);
-  font-size: 16px;
-  font-weight: 800;
-  line-height: 1.35;
-  text-wrap: pretty;
-}
-
-/* The corn tint, like every other Gold price on this surface. */
-.sa-clear-price {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 14px 0 0;
-  padding: 11px 14px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-tint-corn);
-  box-shadow: var(--sa-paint-rim-sm);
-  color: var(--sa-lit-corn);
-}
-
-.sa-clear-price strong {
-  font-size: 22px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.sa-clear-price span {
-  font-size: 14px;
-  font-weight: 700;
-}
-
 /* A pen slot's timber, beside its Gold, on the Expand button. */
 .sa-buy-price .is-short { color: var(--sa-ink); font-weight: 800; }
-
-/* The checklist. Every line comes from `sectorClearCheck`, which the server
-   calls too -- see the modal's own header on why the wording lives there. */
-.sa-clear-reqs {
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.sa-clear-req {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  border: 2px solid var(--sa-paint-line-soft);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-paint-fill-quiet);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2);
-  color: var(--sa-ink);
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.3;
-  text-wrap: pretty;
-}
-
-/* Met lines go leaf, unmet lines stay plain. Colour is carried by the MARK rather than by the
-   row's own text, so an unmet requirement never reads as an error -- it is a thing still to do,
-   and most of them are met in the ordinary course of playing. */
-.sa-clear-req.is-met { background: var(--sa-tint-leaf); }
-
-.sa-clear-req-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  flex: none;
-  border: 2px solid var(--sa-paint-line-soft);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-paint-fill-quiet);
-  color: var(--sa-ink);
-}
-
-.sa-clear-req.is-met .sa-clear-req-mark {
-  background: var(--sa-tint-leaf);
-  box-shadow: inset 0 0 0 1px var(--sa-leaf);
-  color: var(--sa-lit-leaf);
-}
 
 .sa-contracts-standing {
   display: flex;
@@ -3185,6 +3106,7 @@
 
 .sa-workshop-recipe-item.is-short em { color: var(--sa-ink); font-weight: 800; }
 .sa-workshop-recipe-out { white-space: nowrap; }
+.sa-workshop-recipe-worth { flex-basis: 100%; }
 .sa-workshop-recipe-arrow { color: var(--sa-ink-soft); }
 
 /* What a machine costs to build, and what the player already has of it.
@@ -3306,7 +3228,8 @@
 
   .sa-theme .floor-bar { padding-bottom: 6px; }
   .sa-theme .gold-balance.floor-wallet,
-  .sa-music-toggle { font-size: 13.5px; }
+  .sa-music-toggle,
+  .sa-fullscreen-toggle { font-size: 13.5px; }
   .sa-theme .floor-back,
   .sa-theme .htp-trigger { font-size: 13.5px; }
 
@@ -3687,6 +3610,7 @@
 .sa-build-cost > span.is-short { color: var(--sa-ember-ink); }
 .sa-build-cost .sa-px { width: 18px; height: 18px; }
 .sa-build-stored { font-weight: 700; }
+.sa-build-note { margin: 0 0 8px; font-size: 13px; }
 .sa-build-item .sa-cta { min-height: 44px; padding: 0 6px 2px; font-size: 14px; }
 
 /* ---- the city grocery (grocery-desk.tsx, grocery-arrange.tsx) ----------- */
@@ -3724,6 +3648,7 @@
 }
 .sa-grocery-till { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
 .sa-grocery-till > .sa-grocery-foot { grid-column: 1 / -1; }
+.sa-grocery-till.is-stock > * { grid-column: 1 / -1; }
 .sa-grocery-till-card { display: grid; justify-items: start; gap: 2px; }
 .sa-grocery-till-amount {
   display: flex;
@@ -3876,7 +3801,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin: 4px 0 0;
+  margin: 4px 12px 0 0;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.05em;
@@ -3929,6 +3854,18 @@
 .sa-journal-tab.is-on { color: var(--sa-ink); background: var(--sa-paint-fill-ctl); border-color: var(--sa-ink); }
 .sa-journal-tab-dot { position: absolute; width: 8px; height: 8px; border-radius: 50%; }
 .sa-journal-panel { display: grid; gap: 12px; }
+.sa-people { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 1000px) { .sa-people { grid-template-columns: 1fr 1fr; } }
+.sa-people li {
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 10px; border: 2px solid var(--sa-trim-2); border-radius: 10px;
+}
+.sa-people li.has-news { border-color: var(--sa-ink); background: var(--sa-paint-fill-ctl); }
+.sa-people-name { font-weight: 800; color: var(--sa-ink); }
+.sa-people-standing { font-size: 12px; font-weight: 800; color: var(--sa-ink); text-align: right; }
+.sa-people-about, .sa-people-detail, .sa-people-story, .sa-people .sa-journal-meter { grid-column: 1 / -1; }
+.sa-people-about, .sa-people-detail { font-size: 12px; color: var(--sa-ink-soft); }
+.sa-people-heading { margin: 16px 0 0; font-size: 15px; font-weight: 800; color: var(--sa-ink); }
+.sa-people-story { font-size: 12px; font-weight: 700; color: var(--sa-ink); }
 .sa-journal-order {
   display: grid; gap: 4px; padding: 10px 12px; border: 2px solid var(--sa-ink); border-radius: 10px; background: var(--sa-paint-fill-ctl);
 }
@@ -3989,7 +3926,8 @@
 .sa-theme .htp-trigger,
 .sa-theme .gold-balance.floor-wallet,
 .sa-energy,
-.sa-music-toggle {
+.sa-music-toggle,
+.sa-fullscreen-toggle {
   border: 10px solid transparent;
   border-image: var(--sa-9-chip) 5 fill / 10px stretch;
   border-radius: 0;
@@ -4002,10 +3940,12 @@
 .sa-theme .htp-trigger,
 .sa-theme .gold-balance.floor-wallet,
 .sa-energy { padding: 0 4px 2px; }
-.sa-music-toggle { padding: 0 0 2px; }
+.sa-music-toggle,
+.sa-fullscreen-toggle { padding: 0 0 2px; }
 .sa-theme .floor-back:active,
 .sa-theme .htp-trigger:active,
-.sa-music-toggle:active {
+.sa-music-toggle:active,
+.sa-fullscreen-toggle:active {
   border-image-source: var(--sa-9-chip-down);
   box-shadow: none;
   transform: translateY(1px);
@@ -4183,7 +4123,8 @@
   .sa-theme .htp-trigger,
   .sa-theme .gold-balance.floor-wallet,
   .sa-energy { min-height: 40px; }
-  .sa-music-toggle { width: 40px; min-height: 40px; }
+  .sa-music-toggle,
+  .sa-fullscreen-toggle { width: 40px; min-height: 40px; }
 }
 
 /* The Resource Guide: a list of what you hold, then one item's uses and sources. */
@@ -4381,6 +4322,9 @@
 
 /* A hog or steer's weight: its own row under the card, so the three
    columns above keep their widths. */
+.sa-barn-weight:empty { display: none; }
+.sa-barn-weight p { margin: 0; }
+.sa-barn-weight p + p { margin-top: 2px; }
 .sa-barn-weight {
   grid-column: 1 / -1;
   margin: 0;
@@ -4470,12 +4414,14 @@
 .sa-theme .gold-balance.floor-wallet,
 .sa-energy,
 .sa-music-toggle,
+.sa-fullscreen-toggle,
 .sa-clock {
   box-sizing: border-box;
   height: var(--hud-u);
   min-height: var(--hud-u);
 }
-.sa-music-toggle { width: var(--hud-u); }
+.sa-music-toggle,
+.sa-fullscreen-toggle { width: var(--hud-u); }
 
 /* The clock is a tag in the row like Energy and Gold, not a glass pill under it. */
 .sa-clock {
@@ -5299,6 +5245,7 @@
 .sa-forecast .sa-store-close { float: right; }
 .sa-forecast h2 { margin: 4px 0 14px; font-size: 18px; }
 .sa-forecast p { margin: 8px 0 0; }
+.sa-forecast .sa-forecast-gathering { margin: -6px 0 12px; font-weight: 800; }
 .sa-forecast table { width: 100%; border-collapse: collapse; font-size: clamp(11px, 2vw, 14px); }
 .sa-forecast tr { border-bottom: 1px solid var(--sa-paint-line-soft); }
 .sa-forecast th, .sa-forecast td { padding: 4px 2px; text-align: center; }

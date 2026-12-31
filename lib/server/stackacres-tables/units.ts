@@ -1,4 +1,6 @@
+import { GREENHOUSE_SLOT_CAP } from "@/lib/stackacres/greenhouse";
 import "server-only";
+import type { HerdMoved } from "@/lib/stackacres/herd-risk";
 
 /**
  * Beds' crops and animals (`homestead_units`): reading, creating, collecting, feeding, watering and care. Also the
@@ -40,7 +42,7 @@ export function __stackacresHarvestsForTest(): readonly StackAcresHarvestEntry[]
 }
 
 const UNIT_COLUMNS =
-  "id, profile_id, stock, status, stake, yield_quantity, started_at, ready_at, last_fed_at, last_watered_at, grow_days, days_grown, settled_day, watered_day, muck_fee, permanent, version, created_at, housed_in, soil_slot, feed_bonus, map_tx, map_ty, cared_on, care_streak, care_bonus";
+  "id, profile_id, stock, status, stake, yield_quantity, started_at, ready_at, last_fed_at, last_watered_at, grow_days, days_grown, settled_day, watered_day, muck_fee, permanent, version, created_at, housed_in, soil_slot, feed_bonus, map_tx, map_ty, moved_on, moved_lost, cared_on, care_streak, care_bonus";
 
 export interface UnitDbRow {
   id: string;
@@ -66,6 +68,8 @@ export interface UnitDbRow {
   feed_bonus: number | string;
   map_tx?: number | string | null;
   map_ty?: number | string | null;
+  moved_on?: string | null;
+  moved_lost?: boolean | null;
   /** Optional: rows from before the barn-routine migration have no such key. */
   cared_on?: string | null;
   care_streak?: number | string | null;
@@ -103,6 +107,8 @@ function fromRow(row: UnitDbRow): StoredStackAcresUnit {
     feedBonus: Number(row.feed_bonus),
     mapTx: row.map_tx === null || row.map_tx === undefined ? null : Number(row.map_tx),
     mapTy: row.map_ty === null || row.map_ty === undefined ? null : Number(row.map_ty),
+    movedOn: row.moved_on ? String(row.moved_on).slice(0, 10) : null,
+    movedLost: row.moved_lost === true,
     // Sliced so a driver that returns a full timestamp cannot make every day comparison false.
     caredOn: row.cared_on ? String(row.cared_on).slice(0, 10) : null,
     careStreak: row.care_streak === null || row.care_streak === undefined ? 0 : Number(row.care_streak),
@@ -119,6 +125,14 @@ export class SoilSlotConflictError extends Error {
   constructor() {
     super("That soil slot was just taken by another sow.");
     this.name = "SoilSlotConflictError";
+  }
+}
+
+/** The Greenhouse's last bed went to another sow. The database's trigger says the same. */
+export class GreenhouseFullError extends Error {
+  constructor() {
+    super(`The Greenhouse is full: ${GREENHOUSE_SLOT_CAP} of ${GREENHOUSE_SLOT_CAP} slots already growing.`);
+    this.name = "GreenhouseFullError";
   }
 }
 
@@ -218,6 +232,10 @@ export async function createStackAcresUnit(
       );
       if (taken) throw new SoilSlotConflictError();
     }
+    if (housedIn === "greenhouse") {
+      const housed = [...memoryUnits.values()].filter((existing) => existing.profileId === profileId && existing.housedIn === "greenhouse");
+      if (housed.length >= GREENHOUSE_SLOT_CAP) throw new GreenhouseFullError();
+    }
     const unit: StoredStackAcresUnit = {
       id: entry.id ?? randomUUID(),
       profileId,
@@ -281,12 +299,14 @@ export async function createStackAcresUnit(
 
 /**
  * Never bumps `version`: where an animal stands is not part of a settlement, so a collect racing a placement must
- * not fail. The database's unique index settles two racing placements.
+ * not fail. The database's unique index settles two racing placements. `moved` is left out when nobody moved it: a
+ * newborn stood by its mother, or one lifted for a moment while a round-up settles.
  */
 export async function setStackAcresUnitPosition(
   profileId: string,
   unitId: string,
   position: { tx: number; ty: number } | null,
+  moved?: HerdMoved,
 ): Promise<"ok" | "taken" | "missing"> {
   const supabase = adminClient();
   if (!supabase) {
@@ -300,11 +320,16 @@ export async function setStackAcresUnitPosition(
     }
     unit.mapTx = position ? position.tx : null;
     unit.mapTy = position ? position.ty : null;
+    if (moved) Object.assign(unit, moved);
     return "ok";
   }
   const { data, error } = await supabase
     .from("homestead_units")
-    .update({ map_tx: position ? position.tx : null, map_ty: position ? position.ty : null })
+    .update({
+      map_tx: position ? position.tx : null,
+      map_ty: position ? position.ty : null,
+      ...(moved ? { moved_on: moved.movedOn, moved_lost: moved.movedLost } : {}),
+    })
     .eq("id", unitId)
     .eq("profile_id", profileId)
     .select("id");
@@ -462,14 +487,14 @@ function collectableInMemory(current: StoredStackAcresUnit, now: Date): StoredSt
 }
 
 /**
- * Settles a ready unit once. `restart` set: owned stock starts its next cycle, `last_fed_at` untouched so it
- * cannot be used as a free feed. `muckFee` set: the unit turns mucked. Neither: the row is removed.
+ * Settles a ready unit once. `restart` set: owned stock starts its next cycle, with `fedAt` from
+ * `restartedFedAt` so it cannot be used as a free feed. `muckFee` set: the unit turns mucked. Neither: the row is removed.
  */
 export async function collectStackAcresUnit(
   current: StoredStackAcresUnit,
   now: Date,
   muckFee: number | null,
-  restart: { readyAt: Date; wateredAt: Date | null; crop?: CropDays | null } | null,
+  restart: { readyAt: Date; wateredAt: Date | null; fedAt: string | null; crop?: CropDays | null } | null,
 ): Promise<StoredStackAcresUnit | null> {
   const supabase = adminClient();
   const version = current.version + 1;
@@ -488,6 +513,7 @@ export async function collectStackAcresUnit(
       status: "working",
       startedAt: now.toISOString(),
       readyAt: restart.readyAt.toISOString(),
+      lastFedAt: restart.fedAt,
       lastWateredAt: restart.wateredAt === null ? null : restart.wateredAt.toISOString(),
       ...(restart.crop
         ? {
@@ -515,6 +541,7 @@ export async function collectStackAcresUnit(
         status: "working",
         started_at: next.startedAt,
         ready_at: next.readyAt,
+        last_fed_at: next.lastFedAt,
         last_watered_at: next.lastWateredAt,
         ...(restart.crop
           ? {

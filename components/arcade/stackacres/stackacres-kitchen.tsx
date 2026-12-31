@@ -2,7 +2,7 @@
 
 import { isDish, type DishId } from "@/lib/stackacres/restaurant-menu";
 import { Fragment, useState } from "react";
-import { ENERGY_MAX, FOOD_ENERGY, FOOD_ITEMS, type FoodItem } from "@/lib/stackacres/energy";
+import { COOKING_ENERGY_PER_BATCH, TOO_TIRED_TO_COOK, ENERGY_MAX, FOOD_ENERGY, FOOD_ITEMS, isFoodItem, type FoodItem } from "@/lib/stackacres/energy";
 import { MACHINE_CATALOGUE, isMachineDone, machineProgress, type MachineKind } from "@/lib/stackacres/machines";
 import type { MachineView } from "@/lib/stackacres/optimistic-actions";
 import { machineItemIcon, machineItemLabel, type MachineItemId } from "@/lib/stackacres/machine-items";
@@ -16,7 +16,7 @@ import {
   type RecipeId,
 } from "@/lib/stackacres/recipes";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
-import { cookableFirst, recipeIngredients, whereToGet } from "@/lib/stackacres/recipe-uses";
+import { cookableFirst, recipeIngredients, recipeWorthLine, whereToGet } from "@/lib/stackacres/recipe-uses";
 import { flourFor, type FlourChoices } from "@/lib/stackacres/flour-choice";
 import { FlourSummary, FlourImpact } from "./flour-choices";
 import { BuildCostLines } from "./build-cost-lines";
@@ -56,6 +56,8 @@ export interface StackAcresKitchenProps {
   note: string | null;
   onNote: (note: string | null) => void;
   onHandCook?: (dish: DishId, practice: boolean) => void;
+  /** What a good does for the open town order. */
+  orderFor: (item: MachineItemId) => string | null;
   energy: number;
   inventory: StackAcresInventory;
   machines: readonly MachineView[];
@@ -88,6 +90,7 @@ export function StackAcresKitchen({
   note,
   onNote: setNote,
   onHandCook,
+  orderFor,
   energy,
   inventory,
   machines,
@@ -189,8 +192,10 @@ export function StackAcresKitchen({
                 )}
                 {(menu.get(kind) ?? recipesForMachine(kind)).map((recipe) => (
                   <KitchenRecipe
+                    energy={energy}
                     key={recipe}
                     flour={flour}
+                    order={orderFor(RECIPE_CATALOGUE[recipe].output.item)}
                     recipe={recipe}
                     onHandCook={onHandCook}
                     inventory={inventory}
@@ -251,6 +256,8 @@ export function StackAcresKitchen({
 }
 
 interface KitchenRecipeProps {
+  energy: number;
+  order: string | null;
   flour: FlourChoices;
   onHandCook: StackAcresKitchenProps["onHandCook"];
   recipe: RecipeId;
@@ -260,11 +267,14 @@ interface KitchenRecipeProps {
   onMake: (batches: number) => void;
 }
 
-function KitchenRecipe({ recipe, flour, inventory, inUse, busy, onMake, onHandCook }: KitchenRecipeProps) {
+function KitchenRecipe({ energy, order, recipe, flour, inventory, inUse, busy, onMake, onHandCook }: KitchenRecipeProps) {
   const ingredients = recipeIngredients(recipe, inventory);
   const ready = ingredients.every((ingredient) => ingredient.missing === 0);
   const def = RECIPE_CATALOGUE[recipe];
-  const batches = batchesAvailable(recipe, (item) => inventoryQuantity(inventory, item));
+  const costPerBatch = isDish(recipe) ? COOKING_ENERGY_PER_BATCH : 0;
+  const tired = energy < costPerBatch;
+  const batches = Math.min(batchesAvailable(recipe, (item) => inventoryQuantity(inventory, item)),
+    costPerBatch ? Math.floor(energy / costPerBatch) : Infinity);
   const pending = busy(`process:${recipe}`);
   const cost = ready && !inUse && (flour.order || flour.bakery) ? flourFor(recipe) : 0;
   const preview = cost ? `sa-flour-${recipe}` : undefined;
@@ -279,8 +289,11 @@ function KitchenRecipe({ recipe, flour, inventory, inUse, busy, onMake, onHandCo
       </h3>
       <p className="sa-kitchen-where">
         {MACHINE_CATALOGUE[def.machine].label}
-        {!isInstantRecipe(recipe) && ` · ${Math.round(def.processingMs / 1000)}s`}
+        {inUse ? " · In use" : !isInstantRecipe(recipe) && ` · ${Math.round(def.processingMs / 1000)}s`}
+        {isFoodItem(def.output.item) && ` · +${FOOD_ENERGY[def.output.item]} energy when eaten${def.output.quantity > 1 ? " each" : ""}`}
       </p>
+      {costPerBatch > 0 && <p className="sa-stock-terms">{tired ? TOO_TIRED_TO_COOK : `Cooking costs ${costPerBatch} energy per batch.`}</p>}
+      {order && <p className="sa-kitchen-opens">{order}</p>}
       <ul className="sa-kitchen-ingredients">
         {ingredients.map((ingredient) => {
           const where = whereToGet(ingredient);
@@ -295,20 +308,21 @@ function KitchenRecipe({ recipe, flour, inventory, inUse, busy, onMake, onHandCo
           );
         })}
       </ul>
+      <p className="sa-stock-terms">{recipeWorthLine(recipe)}</p>
       {preview && <FlourImpact choices={flour} amount={cost} id={preview} />}
-      <button type="button" className="sa-cta" aria-describedby={preview} disabled={pending || inUse || !ready} onClick={() => onMake(1)}>
+      <button type="button" className="sa-cta" aria-describedby={preview} disabled={pending || inUse || !ready || tired} onClick={() => onMake(1)}>
         {RECIPE_VERB[recipe]} {def.label}
       </button>
       {isDish(recipe) && onHandCook && (
         <button type="button" className="sa-restaurant-pick" disabled={pending} aria-describedby={preview}
-          onClick={() => onHandCook(recipe, !ready || inUse)}>
-          {ready && !inUse ? "Cook by hand" : "Practice free"}
+          onClick={() => onHandCook(recipe, !ready || inUse || tired)}>
+          {ready && !inUse && !tired ? "Cook by hand" : "Practice free"}
         </button>
       )}
       {preview && batches > 1 && <FlourImpact choices={flour} amount={flourFor(recipe, batches)} id={`${preview}-all`} />}
       {batches > 1 && (
         <button type="button" className="sa-cta" aria-describedby={preview && `${preview}-all`} disabled={pending || inUse} onClick={() => onMake(batches)}>
-          {RECIPE_VERB[recipe]} all · {machineItemLabel(def.output.item, def.output.quantity * batches)}
+          {RECIPE_VERB[recipe]} {costPerBatch ? `${batches} batches (−${batches * costPerBatch} energy)` : "all"} · {machineItemLabel(def.output.item, def.output.quantity * batches)}
         </button>
       )}
     </div>

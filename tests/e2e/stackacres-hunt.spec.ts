@@ -1,6 +1,7 @@
 import type { HuntAimOptions } from "@/components/arcade/stackacres-td/hunt-aim-scene";
 import {
   arrowsProblem,
+  HUNT_MIN_STALK_MS,
   dropAt,
   driftFor,
   flightMsFor,
@@ -68,6 +69,8 @@ async function goHunting(context: BrowserContext, page: Page) {
 
 /** Skips the walk along the prints: he is stood within bowshot of a grown animal, then picks it out by hand. */
 async function drawOnAnAnimal(page: Page) {
+  // Teleporting skips the stalk. Let the same minimum time pass as on a real walk.
+  await page.waitForTimeout(HUNT_MIN_STALK_MS);
   await page.waitForFunction(() => {
     const world = window as unknown as Handle & { __movedAt?: number };
     const { scene } = world.__stackacres;
@@ -131,11 +134,8 @@ function planShot(params: ShotParams, from: number): { at: Point; releaseMs: num
   throw new Error(`a ${params.species} that never stands still long enough for a shot`);
 }
 
-test("a hunt played through brings home what the shot showed, and keeps it", async ({ context, page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await goHunting(context, page);
-  await drawOnAnAnimal(page);
-
+/** Holds, aims and looses one clean shot, and hands back the request that settles it. */
+async function shootClean(page: Page) {
   const opened = await aimState(page);
   const plan = planShot(opened.options, opened.clock + HELD_MS + 1_500);
   await page.waitForFunction(([key, when]) =>
@@ -161,6 +161,15 @@ test("a hunt played through brings home what the shot showed, and keeps it", asy
   [AIM_KEY, plan.releaseMs] as const, { polling: "raf" });
   const settled = page.waitForResponse((response) => response.request().postData()?.includes('"take-shot"') ?? false);
   await page.mouse.up();
+  return { opened, settled };
+}
+
+test("a hunt played through brings home what the shot showed, and keeps it", async ({ context, page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await goHunting(context, page);
+  await drawOnAnAnimal(page);
+
+  const { opened, settled } = await shootClean(page);
 
   const response = await settled;
   expect(response.ok(), await response.text()).toBe(true);
@@ -188,6 +197,23 @@ test("a hunt played through brings home what the shot showed, and keeps it", asy
   await page.reload();
   await openSave(page, { hour: 11 });
   expect(await larder()).toEqual({ meat: quantity, pelts });
+});
+
+test("a shot the farm is still saving is not reported as lost", async ({ context, page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await goHunting(context, page);
+  await drawOnAnAnimal(page);
+  // What a slow first request gets back: the farm as it was read, marked as not finished.
+  await page.route("**/api/stackacres/actions", async (route) => {
+    if (!route.request().postData()?.includes('"take-shot"')) return route.fallback();
+    const farm = await (await context.request.get("/api/stackacres")).json();
+    await route.fulfill({ json: { ...farm, stillSaving: true } });
+  });
+  await shootClean(page);
+
+  const verdict = page.getByRole("dialog", { name: "How the hunt went" });
+  await expect(verdict).toContainText("Your shot is kept", { timeout: 30_000 });
+  await expect(verdict).not.toContainText("Nothing was brought home");
 });
 
 test("turning the phone upright mid-shot and back does not strand the hunter", async ({ browser }) => {

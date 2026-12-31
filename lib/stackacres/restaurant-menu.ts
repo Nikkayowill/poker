@@ -57,6 +57,28 @@ export function deliveryPrice(item: MachineItemId): number | null {
   return isIngredient(item) && DELIVERED.has(item) ? Math.ceil(machineItemSellPrice(item) * MENU_RULES.deliveryMarkup) : null;
 }
 
+/** What one plate's ingredients cost delivered, or null when the Market doesn't carry one of them. */
+export function deliveredCost(dish: DishId): number | null {
+  let total = 0;
+  for (const { item, quantity } of dishInputs(dish)) {
+    const each = deliveryPrice(item);
+    if (each === null) return null;
+    total += each * quantity;
+  }
+  return total;
+}
+
+/** What a menu loses when its food is delivered, or null when nothing on it would. Fish and game are never delivered. */
+export function deliveryLossLine(menu: readonly DishId[]): string | null {
+  const losing = [...new Set(menu)].flatMap((dish) => {
+    const cost = deliveredCost(dish);
+    return cost !== null && cost > dishPrice(dish)
+      ? [`${dishLabel(dish)} costs ${cost.toLocaleString()} and sells for ${dishPrice(dish).toLocaleString()}`]
+      : [];
+  });
+  return losing.length === 0 ? null : `Delivered food loses Gold, before tips. ${losing.join(". ")}.`;
+}
+
 export type Fridge = Partial<Record<MachineItemId, number>>;
 
 export function fridgeTotal(fridge: Fridge): number {
@@ -65,6 +87,16 @@ export function fridgeTotal(fridge: Fridge): number {
 
 export function platesLeft(fridge: Fridge, dish: DishId): number {
   return Math.min(...dishInputs(dish).map((input) => Math.floor((fridge[input.item] ?? 0) / input.quantity)));
+}
+
+/** What the barn would add to a dish: plates beyond what the fridge makes alone, or what one plate still lacks with both. */
+export function platesFromFarm(fridge: Fridge, barn: Fridge, dish: DishId): { more: number; missing: readonly RecipeInput[] } {
+  const both: Fridge = {};
+  for (const { item } of dishInputs(dish)) both[item] = (fridge[item] ?? 0) + (barn[item] ?? 0);
+  const missing = dishInputs(dish)
+    .map(({ item, quantity }) => ({ item, quantity: quantity - (both[item] ?? 0) }))
+    .filter(({ quantity }) => quantity > 0);
+  return { more: platesLeft(both, dish) - platesLeft(fridge, dish), missing };
 }
 
 export function takeIngredients(fridge: Fridge, dish: DishId): Fridge | null {

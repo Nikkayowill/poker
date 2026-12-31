@@ -4,14 +4,17 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import clsx from "clsx";
 import { panelSound } from "@/lib/audio/stackacres-sfx";
 import type { Action } from "@/lib/stackacres/farm-actions";
+import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import type { Cell } from "@/lib/stackacres/grocery-layout";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
-import { inService, restaurantStatus, settleRestaurant, type RestaurantState, type RestaurantStatus, type RestaurantView } from "@/lib/stackacres/restaurant";
+import { inService, restaurantStatus, restaurantTillPay, settleRestaurant, type RestaurantState, type RestaurantStatus, type RestaurantView } from "@/lib/stackacres/restaurant";
 import { COOK_MIN_MS, type CookStep } from "@/lib/stackacres/restaurant-cooking";
 import { restaurantPlan } from "@/lib/stackacres/restaurant-layout";
+import { awayForecast, fridgeWarning, whyGuestsLeft } from "@/lib/stackacres/restaurant-guests";
 import { managerCanWork, managerFixLabel, managerGreeting, managerShiftOffer } from "@/lib/stackacres/restaurant-manager";
 import { dishLabel, platePicture, type Venue } from "@/lib/stackacres/restaurant-menu";
-import { EMPLOYEE_PATIENCE, SERVICE, YOU, carriedPlate, cookSeed, plateToPickUp, shiftAt, ticketFor, ticketStatus, type Ticket, type TicketStatus } from "@/lib/stackacres/restaurant-shift";
+import { roundNote } from "@/lib/stackacres/cooking-feedback";
+import { EMPLOYEE_PATIENCE, MAX_PAID_ORDERS, SERVICE, YOU, carriedPlate, cookSeed, plateToPickUp, shiftAt, ticketFor, ticketStatus, type Ticket, type TicketStatus } from "@/lib/stackacres/restaurant-shift";
 import { RestaurantPicture } from "./grocery-art";
 import { useRestaurantArrange } from "./restaurant-arrange";
 import { BakeryGame, BakeryReceipt } from "./bakery-game";
@@ -84,6 +87,20 @@ interface RestaurantShell {
 }
 
 const MANAGER_LINES = { greeting: managerGreeting, offer: managerShiftOffer };
+const MANAGER_VISITS_KEY = "sa-marlowe-visits";
+
+/** How many times Marlowe has greeted the farmer on this device before now. Counts this one for next time. */
+function greetedByManager(): number {
+  try {
+    const before = Number(window.localStorage.getItem(MANAGER_VISITS_KEY)) || 0;
+    window.localStorage.setItem(MANAGER_VISITS_KEY, String(before + 1));
+    return before;
+  } catch {
+    return 0;
+  }
+}
+
+const farmDay = (farmNow: number) => Math.floor(farmNow / STACKACRES_DAY_MS);
 
 export function useRestaurant({
   view,
@@ -128,6 +145,7 @@ export function useRestaurant({
   const [notice, setNotice] = useState<string | null>(null);
   const [managerTalk, setManagerTalk] = useState<keyof typeof MANAGER_LINES | null>(null);
   const [checkedIn, setCheckedIn] = useState(false);
+  const [managerVisits, setManagerVisits] = useState(0);
   const employee = Boolean(state?.shift.employee);
   // A paid worker was taken on at the door, so there is nobody left to ask.
   const managerApproved = checkedIn || employee;
@@ -138,17 +156,27 @@ export function useRestaurant({
   const stateRef = useRef(state);
   const cookingRef = useRef(cooking);
   const activeBefore = useRef(false);
+  const greeted = useRef(false);
   useLayoutEffect(() => {
     stateRef.current = state;
     cookingRef.current = cooking;
   });
 
+  const live = useMemo(() => (state ? settleRestaurant(state, now) : null), [state, now]);
   const managerContext = useMemo(() => ({
-    status: state ? restaurantStatus(state, now) : { title: "Closed", fix: "The manager is still setting up." },
-    staffCount: state?.staff.length ?? 0,
-    hasOpenOrders: Boolean(state?.shift.tickets.length || state?.shift.waiting.length),
-    employeeShift: Boolean(state?.shift.employee),
-  }), [now, state]);
+    status: live ? restaurantStatus(live, now) : { title: "Closed", fix: "The manager is still setting up." },
+    staffCount: live?.staff.length ?? 0,
+    hasOpenOrders: Boolean(live?.shift.tickets.length || live?.shift.waiting.length),
+    employeeShift: Boolean(live?.shift.employee),
+    business: live && !live.shift.employee
+      ? { served: live.shift.served, lost: live.shift.lost, pay: restaurantTillPay(live.till), why: whyGuestsLeft(live.shift),
+          warning: managerTalk === "greeting" ? fridgeWarning(awayForecast(live, now)) : null }
+      : undefined,
+    owner: Boolean(view?.owned),
+    visits: managerVisits,
+    tillPay: live ? restaurantTillPay(live.till) : 0,
+    ownsMarket: Boolean(businesses.grocery?.owned),
+  }), [now, live, managerTalk, view?.owned, managerVisits, businesses.grocery?.owned]);
   // Worded as the room stands now, so a clock or a fridge that moves on is not talked about as it was.
   const managerLine = managerTalk && MANAGER_LINES[managerTalk](managerContext);
   const askManagerForShift = useCallback(() => {
@@ -169,12 +197,16 @@ export function useRestaurant({
     }
     if (activeBefore.current) return;
     activeBefore.current = true;
+    // A worker coming back in mid-shift has met Marlowe already.
+    if (employee && greeted.current) return;
+    greeted.current = true;
     const timer = window.setTimeout(() => {
       setCheckedIn(false);
+      setManagerVisits(greetedByManager());
       setManagerTalk("greeting");
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [active]);
+  }, [active, employee]);
 
   const attendedAt = useRef(Number.NEGATIVE_INFINITY);
   useEffect(() => {
@@ -202,7 +234,10 @@ export function useRestaurant({
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const live = useMemo(() => (state ? settleRestaurant(state, now) : null), [state, now]);
+  // A paid order the clock has taken. It stays named until the next one or the next day, so it does not just vanish.
+  const expired = employee && live
+    ? state?.shift.tickets.find((ticket) => ticket.step !== "eat" && farmDay(ticket.orderedAt) === farmDay(now) && !live.shift.tickets.some((left) => left.id === ticket.id)) ?? null
+    : null;
   const serving = live !== null && inService(live, now);
   const arrange = useRestaurantArrange({ active: active && !!view?.owned, serving, state, gold, unlimitedGold, act, farmerTile });
 
@@ -213,13 +248,15 @@ export function useRestaurant({
       from.over = true;
       const saved = stateRef.current;
       const mine = saved?.shift.tickets.find(t => t.id === from.ticket && t.step === from.step && t.by === YOU);
+      // The station's clock already put it back. Asking again only earns a refusal.
+      if (mine?.until && mine.until <= farmNow()) return;
       const round = saved && mine ? cookSeed(saved.seed, mine) : undefined;
       // A quick return to the station must wait for the earlier claim to clear.
       handingIn.current = from.taken.then(taken => taken.ok
         ? act({ action: "restaurant-drop", ticket: from.ticket, round })
         : null);
     },
-    [act],
+    [act, farmNow],
   );
   const closeCooking = useCallback(() => {
     if (cookingRef.current) walkAway(cookingRef.current);
@@ -278,6 +315,8 @@ export function useRestaurant({
           setNotice(result.message);
           setCooking(was => was === round ? null : was);
         } else if (!presses.length && state?.shift.employee) setNotice("Play the round to earn wages. Try the station again.");
+        // An owner's round closes by itself, so what it scored is said in the room.
+        else if (seed !== undefined && !state?.shift.employee) setNotice(roundNote(round.step, seed, presses, round.order.dish));
         return result.ok;
       });
     handingIn.current = saving;
@@ -368,7 +407,7 @@ export function useRestaurant({
           {state.till.takings ? `Collect ${state.till.takings} Gold` : "Shift board"}
         </button>
       )}
-      {active && live && !arrange.buildMode && <RoomStrip state={live} now={now} notice={notice} working={managerApproved}
+      {active && live && !arrange.buildMode && <RoomStrip state={live} now={now} notice={notice} expired={expired} working={managerApproved}
         pinned={pinned} onPin={id => setPinned(id === pinned ? null : id)} />}
       {managerLine && active && (
         <div className="sa-dock">
@@ -438,7 +477,8 @@ export function useRestaurant({
           onClose={() => setReceipt(null)}
           onAction={async action => {
             const result = await act({ action });
-            setReceipt(null);
+            // Collecting wages leaves the next order one tap away.
+            if (action === "restaurant-work" || !result.ok) setReceipt(null);
             if (!result.ok) setNotice(result.message);
             else if (result.restaurantPaid) setNotice(`Collected ${result.restaurantPaid} Gold.`);
           }}
@@ -476,8 +516,8 @@ export function useRestaurant({
   return { scene, ghost: arrange.ghost, buildMode: arrange.buildMode, onBuildTap: arrange.onBuildTap, cancel: arrange.cancel, onTap, onStaffTap, ui };
 }
 
-function RoomStrip({ state, now, notice, working, pinned, onPin }: {
-  state: RestaurantState; now: number; notice: string | null; working: boolean;
+function RoomStrip({ state, now, notice, expired, working, pinned, onPin }: {
+  state: RestaurantState; now: number; notice: string | null; expired: Ticket | null; working: boolean;
   pinned: string | null; onPin: (id: string) => void;
 }) {
   const { employee, venue } = state.shift;
@@ -496,6 +536,7 @@ function RoomStrip({ state, now, notice, working, pinned, onPin }: {
     const station = open[0].step === "prep" ? "prep board" : open[0].step === "cook" ? (bakery ? "oven" : "stove") : (bakery ? "bakery counter" : "pass-through counter");
     hint = `${dishLabel(open[0].dish)} · Use the ${station}.`;
   }
+  if (expired) hint = `${guestName(expired.guest)} couldn’t wait any longer, so that order is gone. It still counts toward your ${MAX_PAID_ORDERS} for the day.`;
   if (selected) hint = `${dishLabel(selected.dish)} first at the ${selected.step === "prep" ? "prep board" : selected.step === "cook" ? "stove" : "counter"}.`;
   if (ready) hint = bakery ? "Pick up the box at the counter." : "Pick up the order at the pass-through counter.";
   if (carried) {

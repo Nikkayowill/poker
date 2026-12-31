@@ -25,7 +25,7 @@ import {
   pickUpEmpireBuilding as pickUpEmpireBuildingRow,
   placeEmpireBuilding as placeEmpireBuildingRow,
 } from "../stackacres-empire-building-store";
-import { BUILDING_IN_THE_WAY, builtSquares, offLimitsGround, takenGround } from "@/lib/stackacres/building-ground";
+import { BUILDING_IN_THE_WAY, builtSquares, groundTakenFor, offLimitsGround } from "@/lib/stackacres/building-ground";
 import { greenhouseCovers, greenhouseSquares } from "@/lib/stackacres/greenhouse-site";
 import { mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import { PATH_IN_THE_WAY } from "@/lib/stackacres/cobblestone";
@@ -40,8 +40,9 @@ import {
   listStackAcresGuardDogs,
   moveStackAcresGuardDog as moveGuardDogRow,
 } from "../stackacres-guard-dog-store";
-import { HERD_PLACEMENT_MESSAGES, herdKey, herdPlacementProblem, herdSquares, isHerdStock } from "@/lib/stackacres/herd";
-import { farFieldObstacleOnMapTile } from "@/lib/stackacres/far-field-obstacles";
+import { ANIMAL_IN_THE_WAY, HERD_PLACEMENT_MESSAGES, herdKey, herdSquares, isHerdStock } from "@/lib/stackacres/herd";
+import { herdGroundCheck, type HerdGroundProblem, herdLandings } from "@/lib/stackacres/herd-ground";
+import { herdMoved } from "@/lib/stackacres/herd-risk";
 import { cropFieldObstacleOnMapTile, OVERGROWN_SQUARE } from "@/lib/stackacres/crop-field-obstacles";
 import {
   DOG_PLACEMENT_MESSAGES,
@@ -61,6 +62,7 @@ import {
   EMPIRE_BUILDINGS,
   type EmpireBuildingKind,
   isEmpireBuildingKind,
+  isFree,
   isPlaced,
   isSoldIn,
   layoutFingerprint,
@@ -73,6 +75,7 @@ import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import { acreById, acreGate, acreGateMessage, acrePrice, isAcreId } from "@/lib/stackacres/acres";
 import { handOverCareGift } from "./animals";
 import {
+  herdAwayFor,
   refusal,
   snapshots,
   StackAcresRequestError,
@@ -85,6 +88,8 @@ import { ledgerScope, payForChange, spendStackAcresMaterials } from "./payments"
 import type { StackAcresActionResult } from "./runner";
 
 export const FENCE_IN_THE_WAY = "There's a fence there.";
+
+const SPRINKLER_IN_THE_WAY = "There's a sprinkler there.";
 
 export const GREENHOUSE_IN_THE_WAY = "The Greenhouse is in the way.";
 
@@ -117,11 +122,12 @@ export async function placeStackAcresFencePiece(
     throw await refusal(profile.id, now, "There's a bed there.");
   }
   if (sprinklers.some((sprinkler) => sprinkler.tx === sx && sprinkler.ty === sy)) {
-    throw await refusal(profile.id, now, "There's a sprinkler there.");
+    throw await refusal(profile.id, now, SPRINKLER_IN_THE_WAY);
   }
   if (paths.some((piece) => piece.tx === tx && piece.ty === ty)) {
     throw await refusal(profile.id, now, PATH_IN_THE_WAY);
   }
+  if (await animalStandsOn(profile.id, tx, ty)) throw await refusal(profile.id, now, ANIMAL_IN_THE_WAY);
   const outcome = await placeFenceRow(profile.id, tx, ty);
   if (outcome === "short") throw await refusal(profile.id, now, FENCE_NEEDS_WOOD, 400);
   if (outcome === "full") throw await refusal(profile.id, now, FENCE_FULL);
@@ -139,6 +145,14 @@ export async function removeStackAcresFencePiece(
   return view(profile, now);
 }
 
+const HERD_GROUND_MESSAGES: Record<HerdGroundProblem, string> = {
+  ...HERD_PLACEMENT_MESSAGES,
+  overgrown: OVERGROWN_SQUARE,
+  building: BUILDING_IN_THE_WAY,
+  sprinkler: SPRINKLER_IN_THE_WAY,
+  greenhouse: GREENHOUSE_IN_THE_WAY,
+};
+
 export async function placeStackAcresAnimal(
   token: string,
   input: { unitId: string; tx: number; ty: number; area?: "homestead" | "empire" },
@@ -147,45 +161,19 @@ export async function placeStackAcresAnimal(
   const profile = await ensureProfile(token);
   const area = input.area ?? "homestead";
   const mapTx = area === "empire" ? FAR_FIELD_MAP_X + input.tx : input.tx;
-  const [units, beds, fences, dogs, greenhouse, buildings, obstacleStates] = await Promise.all([
-    listStackAcresUnits(profile.id),
-    listStackAcresSoilTiles(profile.id),
-    listStackAcresFences(profile.id),
-    listStackAcresGuardDogs(profile.id),
-    readStackAcresGreenhouse(profile.id),
-    listEmpireBuildings(profile.id),
-    listStackAcresLandObstacleStates(profile.id),
-  ]);
+  const { units, fences, dogs, problemAt } = await herdGroundFor(profile.id, area);
   const unit = units.find((candidate) => candidate.id === input.unitId);
   if (!unit || !isHerdStock(unit.stock)) throw new StackAcresRequestError("That isn't one of your animals.", 404);
   await requireLivestockBuilding(profile.id, unit.stock);
-  const obstacle = area === "empire" ? farFieldObstacleOnMapTile(input.tx, input.ty) : cropFieldObstacleOnMapTile(input.tx, input.ty);
-  if (obstacle && !obstacleStates[obstacle.id]?.clearedAt) throw await refusal(profile.id, now, OVERGROWN_SQUARE);
-
-  if (builtSquares(buildings).has(`${mapTx},${input.ty}`)) {
-    throw await refusal(profile.id, now, BUILDING_IN_THE_WAY);
-  }
 
   // A dog's square counts as an animal's: nothing stands on the dog.
-  const problem = herdPlacementProblem(mapTx, input.ty, {
-    beds: new Set(
-      beds.map((bed) => {
-        const { mx, my } = soilToMapTile(bed.tx, bed.ty);
-        return herdKey(mx, my);
-      }),
-    ),
-    fences: new Set(fences.map((piece) => herdKey(piece.tx, piece.ty))),
-    animals: new Set([...herdSquares(units, unit.id), ...dogSquares(dogs)]),
-  }, area);
+  const problem = problemAt(mapTx, input.ty, new Set([...herdSquares(units, unit.id), ...dogSquares(dogs)]));
   if (problem) {
-    throw await refusal(profile.id, now, HERD_PLACEMENT_MESSAGES[problem], problem === "off_yard" ? 400 : 409);
+    throw await refusal(profile.id, now, HERD_GROUND_MESSAGES[problem], problem === "off_yard" ? 400 : 409);
   }
 
-  if (area === "homestead" && greenhouseCovers(greenhouse, mapTx, input.ty)) {
-    throw await refusal(profile.id, now, GREENHOUSE_IN_THE_WAY);
-  }
-
-  const outcome = await setStackAcresUnitPosition(profile.id, unit.id, { tx: mapTx, ty: input.ty });
+  const missing = await herdAwayFor(profile.id, units, now, fences, dogs);
+  const outcome = await setStackAcresUnitPosition(profile.id, unit.id, { tx: mapTx, ty: input.ty }, herdMoved(unit, missing.has(unit.id), now.getTime()));
   if (outcome === "missing") throw new StackAcresRequestError("That isn't one of your animals.", 404);
   if (outcome === "taken") {
     throw await refusal(profile.id, now, HERD_PLACEMENT_MESSAGES.occupied);
@@ -193,33 +181,24 @@ export async function placeStackAcresAnimal(
   return view(profile, now);
 }
 
-/** The ground of one map as the herd is set down on it, and whether a square will take an animal with `held` already taken. */
+/** The ground of one map as the herd is set down on it, and what is wrong with a square with `held` already taken. */
 async function herdGroundFor(profileId: string, area: "homestead" | "empire") {
-  const [units, beds, fences, dogs, greenhouse, buildings, obstacleStates] = await Promise.all([
+  const [units, beds, sprinklers, fences, dogs, greenhouse, buildings, obstacleStates] = await Promise.all([
     listStackAcresUnits(profileId),
     listStackAcresSoilTiles(profileId),
+    listStackAcresSprinklers(profileId),
     listStackAcresFences(profileId),
     listStackAcresGuardDogs(profileId),
     readStackAcresGreenhouse(profileId),
     listEmpireBuildings(profileId),
     listStackAcresLandObstacleStates(profileId),
   ]);
-  const built = builtSquares(buildings);
-  const bedKeys = new Set(
-    beds.map((bed) => {
-      const { mx, my } = soilToMapTile(bed.tx, bed.ty);
-      return herdKey(mx, my);
-    }),
+  const problemAt = herdGroundCheck(
+    { beds, sprinklers, fences, greenhouse, built: builtSquares(buildings), cleared: clearedObstacleIds(obstacleStates) },
+    area,
   );
-  const fenceKeys = new Set(fences.map((piece) => herdKey(piece.tx, piece.ty)));
-  const fits = (tx: number, ty: number, held: ReadonlySet<string>): boolean => {
-    if (built.has(`${tx},${ty}`)) return false;
-    if (area === "homestead" && greenhouseCovers(greenhouse, tx, ty)) return false;
-    const obstacle = area === "empire" ? farFieldObstacleOnMapTile(tx - FAR_FIELD_MAP_X, ty) : cropFieldObstacleOnMapTile(tx, ty);
-    if (obstacle && !obstacleStates[obstacle.id]?.clearedAt) return false;
-    return herdPlacementProblem(tx, ty, { beds: bedKeys, fences: fenceKeys, animals: held }, area) === null;
-  };
-  return { units, dogs, fits };
+  const fits = (tx: number, ty: number, held: ReadonlySet<string>) => problemAt(tx, ty, held) === null;
+  return { units, fences, dogs, problemAt, fits };
 }
 
 /** How far from its parent a young one may be set down, in squares. */
@@ -270,7 +249,8 @@ export async function settleStackAcresHerd(
   const profile = await ensureProfile(token);
   const area = input.area ?? "homestead";
   const offset = area === "empire" ? FAR_FIELD_MAP_X : 0;
-  const { units, dogs, fits: fitsGround } = await herdGroundFor(profile.id, area);
+  const { units, fences, dogs, fits } = await herdGroundFor(profile.id, area);
+  const missing = await herdAwayFor(profile.id, units, now, fences, dogs);
 
   const byId = new Map(units.map((unit) => [unit.id, unit]));
   const moving = new Map<string, { unit: StoredStackAcresUnit; tx: number; ty: number }>();
@@ -281,32 +261,11 @@ export async function settleStackAcresHerd(
   for (const stock of new Set([...moving.values()].map(({ unit }) => unit.stock))) await requireLivestockBuilding(profile.id, stock);
 
   // Everyone who is staying put holds their square; everyone being settled has let go of theirs.
-  const held = new Set([
+  const standing = new Set([
     ...herdSquares(units.filter((unit) => !moving.has(unit.id))),
     ...dogSquares(dogs),
   ]);
-  const landing: { unit: StoredStackAcresUnit; tx: number; ty: number }[] = [];
-  const leaveBe = (move: { unit: StoredStackAcresUnit }) => {
-    if (move.unit.mapTx != null && move.unit.mapTy != null) held.add(herdKey(move.unit.mapTx, move.unit.mapTy));
-  };
-  const fits = ({ tx, ty }: { tx: number; ty: number }) => fitsGround(tx, ty, held);
-  // Whoever cannot land keeps the square they had, so nobody else may take it. That can turn down one more, so go round until it stops.
-  let waiting = [...moving.values()];
-  for (let turned = true; turned; ) {
-    turned = false;
-    waiting = waiting.filter((move) => {
-      if (fits(move)) return true;
-      leaveBe(move);
-      turned = true;
-      return false;
-    });
-  }
-  for (const move of waiting) {
-    const key = herdKey(move.tx, move.ty);
-    if (held.has(key)) continue;
-    held.add(key);
-    landing.push(move);
-  }
+  const landing = herdLandings([...moving.values()], standing, fits);
   if (landing.length === 0) {
     throw new StackAcresRequestError("There's no clear ground here for them.", 409, { round: await snapshots(profile.id, now) });
   }
@@ -323,7 +282,7 @@ export async function settleStackAcresHerd(
       outcome:
         move.unit.mapTx === move.tx && move.unit.mapTy === move.ty
           ? ("ok" as const)
-          : await setStackAcresUnitPosition(profile.id, move.unit.id, { tx: move.tx, ty: move.ty }),
+          : await setStackAcresUnitPosition(profile.id, move.unit.id, { tx: move.tx, ty: move.ty }, herdMoved(move.unit, missing.has(move.unit.id), now.getTime())),
     })),
   );
   const settled = outcomes.filter(({ outcome }) => outcome === "ok").map(({ move }) => move.unit);
@@ -355,7 +314,8 @@ export async function pickUpStackAcresAnimal(
   const units = await listStackAcresUnits(profile.id);
   const unit = units.find((candidate) => candidate.id === input.unitId);
   if (!unit || !isHerdStock(unit.stock)) throw new StackAcresRequestError("That isn't one of your animals.", 404);
-  const outcome = await setStackAcresUnitPosition(profile.id, unit.id, null);
+  const missing = await herdAwayFor(profile.id, units, now);
+  const outcome = await setStackAcresUnitPosition(profile.id, unit.id, null, herdMoved(unit, missing.has(unit.id), now.getTime()));
   if (outcome === "missing") throw new StackAcresRequestError("That isn't one of your animals.", 404);
   return view(profile, now);
 }
@@ -364,15 +324,26 @@ const ACRE_ALREADY_OWNED = "You already own that acre.";
 
 const ACRE_PRICE_MOVED = "Another acre was just bought, so this one's price went up. Try again.";
 
+/** A herd animal or a dog on this square. A fence, a sprinkler or a bed put down on one would leave it nowhere to stand. */
+export async function animalStandsOn(profileId: string, tx: number, ty: number): Promise<boolean> {
+  return (await animalSquares(profileId)).has(herdKey(tx, ty));
+}
+
+export async function animalSquares(profileId: string): Promise<Set<string>> {
+  const [units, dogs] = await Promise.all([listStackAcresUnits(profileId), listStackAcresGuardDogs(profileId)]);
+  return new Set([...herdSquares(units), ...dogSquares(dogs)]);
+}
+
 async function dogSquareProblem(
   profileId: string,
   tx: number,
   ty: number,
   exceptDogId: string | null,
 ): Promise<{ problem: ReturnType<typeof dogPlacementProblem>; dogs: GuardDog[] }> {
-  const [units, beds, fences, dogs, greenhouse, buildings] = await Promise.all([
+  const [units, beds, sprinklers, fences, dogs, greenhouse, buildings] = await Promise.all([
     listStackAcresUnits(profileId),
     listStackAcresSoilTiles(profileId),
+    listStackAcresSprinklers(profileId),
     listStackAcresFences(profileId),
     listStackAcresGuardDogs(profileId),
     readStackAcresGreenhouse(profileId),
@@ -381,6 +352,10 @@ async function dogSquareProblem(
   const debris = cropFieldObstacleOnMapTile(tx, ty);
   if (debris && !(await listStackAcresLandObstacleStates(profileId))[debris.id]?.clearedAt) return { problem: "off_yard", dogs };
   const glass = greenhouse ? greenhouseSquares(greenhouse).map((square) => herdKey(square.tx, square.ty)) : [];
+  const sprinkled = sprinklers.map((at) => {
+    const { mx, my } = soilToMapTile(at.tx, at.ty);
+    return herdKey(mx, my);
+  });
   const problem = dogPlacementProblem(tx, ty, {
     beds: new Set(
       beds.map((bed) => {
@@ -389,7 +364,7 @@ async function dogSquareProblem(
       }),
     ),
     fences: new Set(fences.map((piece) => herdKey(piece.tx, piece.ty))),
-    animals: new Set([...herdSquares(units), ...dogSquares(dogs, exceptDogId), ...glass, ...builtSquares(buildings)]),
+    animals: new Set([...herdSquares(units), ...dogSquares(dogs, exceptDogId), ...glass, ...builtSquares(buildings), ...sprinkled]),
   });
   return { problem, dogs };
 }
@@ -475,7 +450,7 @@ export async function moveStackAcresGuardDog(
   return view(profile, now);
 }
 
-async function occupiedBuildingKeys(profileId: string, area: BuildingArea): Promise<Set<string>> {
+async function occupiedBuildingKeys(profileId: string, kind: EmpireBuildingKind, area: BuildingArea): Promise<Set<string>> {
   const [beds, sprinklers, fences, paths, dogs, units, greenhouse, obstacles] = await Promise.all([
     listStackAcresSoilTiles(profileId),
     listStackAcresSprinklers(profileId),
@@ -486,7 +461,7 @@ async function occupiedBuildingKeys(profileId: string, area: BuildingArea): Prom
     readStackAcresGreenhouse(profileId),
     listStackAcresLandObstacleStates(profileId),
   ]);
-  return takenGround(area, { beds, sprinklers, fences, paths, dogs, units, greenhouse, cleared: clearedObstacleIds(obstacles) });
+  return groundTakenFor(kind, area, { beds, sprinklers, fences, paths, dogs, units, greenhouse, cleared: clearedObstacleIds(obstacles) });
 }
 
 async function offLimitsForFarm(profileId: string, area: BuildingArea): Promise<Set<string>> {
@@ -514,11 +489,13 @@ async function placeEmpireBuildingChecked(
   for (let attempt = 0; attempt < 4; attempt++) {
     const owned = await listEmpireBuildings(profileId);
     if (id !== null && !owned.some((b) => b.id === id)) return { status: 404, message: "That building isn't yours." };
-    const beds = await occupiedBuildingKeys(profileId, area);
+    // A free piece in storage goes out before a new one is made, so storage never piles up.
+    const use = id ?? (isFree(kind) ? owned.find((b) => b.kind === kind && b.area === area && !isPlaced(b))?.id : undefined) ?? null;
+    const beds = await occupiedBuildingKeys(profileId, kind, area);
     const offLimits = await offLimitsForFarm(profileId, area);
-    const problem = placementProblemForArea(area, kind, tx, ty, owned.filter(isPlaced), id, [], beds, offLimits);
+    const problem = placementProblemForArea(area, kind, tx, ty, owned.filter(isPlaced), use, [], beds, offLimits);
     if (problem) return { status: 409, message: PLACEMENT_MESSAGES[problem] };
-    const outcome = await placeEmpireBuildingRow(profileId, id, kind, area, tx, ty, layoutFingerprint(owned));
+    const outcome = await placeEmpireBuildingRow(profileId, use, kind, area, tx, ty, layoutFingerprint(owned));
     if (typeof outcome === "object") return outcome;
     if (outcome === "overlap") return { status: 409, message: PLACEMENT_MESSAGES.overlap };
     if (outcome === "missing") return { status: 404, message: "That building isn't yours." };
@@ -526,7 +503,7 @@ async function placeEmpireBuildingChecked(
   return { status: 409, message: "Something else moved. Try again." };
 }
 
-/** Materials leave first, then Gold, then the building is written. */
+/** Materials leave first, then Gold, then the building is written. A free piece only has the last of those. */
 export async function buyEmpireBuilding(
   token: string,
   input: { kind: string; area?: BuildingArea; tx: number; ty: number },
@@ -540,13 +517,18 @@ export async function buyEmpireBuilding(
   if (!isSoldIn(kind, area)) throw await refusal(profile.id, now, `The ${def.label} isn't for sale here.`);
   const tx = Math.trunc(input.tx);
   const ty = Math.trunc(input.ty);
+  if (isFree(kind)) {
+    const outcome = await placeEmpireBuildingChecked(profile.id, null, kind, area, tx, ty);
+    if (!("placed" in outcome)) throw await refusal(profile.id, now, outcome.message, outcome.status);
+    return view(profile, now);
+  }
   const before = await listEmpireBuildings(profile.id);
-  const beds = await occupiedBuildingKeys(profile.id, area);
+  const beds = await occupiedBuildingKeys(profile.id, kind, area);
   const offLimits = await offLimitsForFarm(profile.id, area);
   const problem = placementProblemForArea(area, kind, tx, ty, before.filter(isPlaced), null, [], beds, offLimits);
   if (problem) throw await refusal(profile.id, now, PLACEMENT_MESSAGES[problem]);
 
-  const { refund: refundMaterials } = await spendStackAcresMaterials(
+  const held = await spendStackAcresMaterials(
     profile.id,
     def.materials,
     now,
@@ -564,7 +546,7 @@ export async function buyEmpireBuilding(
     landed: async () =>
       (await listEmpireBuildings(profile.id))
         .some((b) => b.kind === kind && b.area === area && b.tx === tx && b.ty === ty && !before.some((old) => old.id === b.id)),
-    giveBack: refundMaterials,
+    held,
   });
   return viewAfresh(token, now);
 }
@@ -603,7 +585,7 @@ export async function buyStackAcresAcre(
   }
   const price = acrePrice(owned.length);
 
-  const { refund: refundMaterials } = await spendStackAcresMaterials(
+  const held = await spendStackAcresMaterials(
     profile.id,
     [
       { item: "wood", quantity: price.wood },
@@ -623,7 +605,7 @@ export async function buyStackAcresAcre(
       }
     },
     landed: async () => (await listStackAcresAcres(profile.id)).some((entry) => entry.id === acreId),
-    giveBack: refundMaterials,
+    held,
   });
   return viewAfresh(token, now);
 }

@@ -32,6 +32,7 @@ export {
 export {
   buyStackAcresStock,
   stockStackAcres,
+  stockStackAcresGreenhouse,
   stockStackAcresGroup,
   retireStackAcresStock,
   claimStackAcresStarterSeeds,
@@ -46,6 +47,8 @@ export {
   nameStackAcresAnimalFor,
   pairStackAcresAnimalsFor,
   welcomeStackAcresYoungFor,
+  visitStackAcresStudFor,
+  enterStackAcresFairFor,
 } from "./stackacres/animals";
 export {
   waterStackAcres,
@@ -66,6 +69,7 @@ export {
 export {
   sleepStackAcres,
   settleStackAcresRain,
+  runStackAcresSiloFor,
   beginStackAcresDay,
 } from "./stackacres/day";
 export {
@@ -121,6 +125,7 @@ export {
   dropStackAcresCooking,
   collectStackAcresRestaurantTill,
 } from "./stackacres/restaurant";
+export { addStackAcresHouseItem, clearStackAcresHouse, placeStackAcresHouseItem } from "./stackacres/house";
 export {
   workStackAcresLand,
   chopStackAcresWoodTree,
@@ -131,6 +136,7 @@ export {
 export {
   reachStackAcresQuestPlace,
   giveStackAcresGift,
+  hearStackAcresStory,
   workOutAtGym,
   settleStackAcresRent,
   buyStackAcresHome,

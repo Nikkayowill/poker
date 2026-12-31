@@ -7,7 +7,7 @@
  * landed, not WHAT it is. Icons and sell prices live with every other inventory item in
  * ./machine-items.ts.
  *
- * Two waters: the Homestead lake and the City's harbour. Each has its own fish in four
+ * Two waters: the inland lake pool and the City's harbour pool. Each has its own fish in four
  * rarities, and a few only bite at one end of the day. A cast rolls a rarity first (from
  * how far it was thrown and whether it was baited) and then one of that rarity's fish, so
  * adding a fish never changes how often a rare one comes up or what a cast is worth.
@@ -64,8 +64,8 @@ export const FISHING_WATERS = ["lake", "harbour"] as const;
 export type FishingWater = (typeof FISHING_WATERS)[number];
 
 export const WATER_LABEL: Readonly<Record<FishingWater, string>> = {
-  lake: "Homestead lake",
-  harbour: "City harbour",
+  lake: "Homestead lake, creek & Far Field",
+  harbour: "City river & harbour",
 };
 
 export const FISH_RARITIES = ["common", "uncommon", "rare", "legendary"] as const;

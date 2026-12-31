@@ -7,6 +7,7 @@ import type { SentAction } from "@/lib/stackacres/sent-actions";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import type { BeltTool } from "@/lib/stackacres/toolbelt";
 import type { GiftOutcome, KeepsakeId, NpcId } from "@/lib/stackacres/friendship";
+import type { MachineItemId } from "@/lib/stackacres/machine-items";
 
 export function settleable(): { promise: Promise<void>; settle: () => void } {
   let settle = () => {};
@@ -54,6 +55,7 @@ export type GiftDialogueState =
   | {
       phase: "result";
       npc: NpcId;
+      item: MachineItemId;
       outcome: GiftOutcome | "insufficient-item";
       grantedKeepsake: KeepsakeId | null;
     };

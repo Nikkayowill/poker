@@ -4,7 +4,7 @@ import { MAX_STOCKERS, STARTING_CREW, storePerson, type StorePerson } from "@/li
 import { settleGrocery, type Procurement } from "./grocery-orders";
 import { npcStock } from "./regional-supply";
 import { applicantsFor } from "./grocery-crew";
-import { freshTill, groceryRates, groceryStockQuantity, groceryStockRetailValue, GROCERY_STOCK_BINS, type GroceryRates, type GroceryStock, type GroceryStockBin, type GroceryTill } from "./grocery-economy";
+import { GROCERY_ECONOMY, freshTill, groceryRates, hourEstimate, groceryStockQuantity, groceryStockRetailValue, GROCERY_STOCK_BINS, type GroceryRates, type GroceryStock, type GroceryStockBin, type GroceryTill } from "./grocery-economy";
 import { DEFAULT_GROCERY_LAYOUT, layoutCapacity, type GroceryPlacement } from "./grocery-layout";
 
 export function groceryFreeTakeOverEnabled(): boolean {
@@ -24,6 +24,8 @@ export interface GroceryState {
 
 export interface GroceryView {
   owned: boolean;
+  /** How far the farm's clock runs from real time, for running orders forward to the dawns they land on. */
+  clockOffset: number;
   day: number;
   supplierProfile: string;
   staff: string[];
@@ -54,14 +56,17 @@ export function newGroceryState(now: Date): Omit<GroceryState, "version"> {
 
 export function groceryView(state: GroceryState | null, profileId: string, now: Date, elsewhere: readonly string[] = [], day = 0, offset = 0): GroceryView {
   const shown = state ? (state.supply ? settleGrocery(state, profileId, now, offset) : state) : { ...newGroceryState(now), stock: npcStock(profileId, day), version: 0 };
+  // Counted as it stands. The stock and till below are the saved ones, which the desk carries forward itself.
+  const stock = state ? settleGrocery(state, profileId, now, offset).stock : shown.stock;
   return {
     owned: state !== null,
+    clockOffset: offset,
     day, supplierProfile: profileId, supply: shown.supply,
     staff: shown.staff,
     layout: shown.layout,
     stock: shown.stock,
-    stockBins: Object.fromEntries(GROCERY_STOCK_BINS.map((bin) => [bin, groceryStockQuantity(shown.stock, bin)])) as Record<GroceryStockBin, number>,
-    stockRetailValue: groceryStockRetailValue(shown.stock),
+    stockBins: Object.fromEntries(GROCERY_STOCK_BINS.map((bin) => [bin, groceryStockQuantity(stock, bin)])) as Record<GroceryStockBin, number>,
+    stockRetailValue: groceryStockRetailValue(stock),
     applicants: applicantsFor(profileId, now.toISOString().slice(0, 10), [...shown.staff, ...elsewhere]).map((person) => person.name),
     rates: groceryRates(shown.staff, layoutCapacity(shown.layout)),
     till: shown.till,
@@ -81,4 +86,37 @@ export function noPostFor(person: StorePerson, state: { staff: readonly string[]
   }
   if (person.job === "stocker" && alike >= MAX_STOCKERS) return `The stockroom has room for ${MAX_STOCKERS} stockers.`;
   return null;
+}
+
+/** Whether goods are on the way or set to reorder, so the shelves won't stay as they are. */
+export function hasOrders(supply: Procurement | undefined): boolean {
+  return supply !== undefined && (supply.pending.length > 0 || supply.automatic.length > 0);
+}
+
+/**
+ * What hiring this person adds to one full till, or takes off it, with what is on the shelves now and what is on order.
+ * A produce clerk beside empty produce islands is only a wage. Orders are paid from the till, so with any standing the
+ * whole shop is run forward the way the server settles it.
+ */
+export function hireEffect(
+  person: Pick<StorePerson, "name">,
+  state: { staff: readonly string[]; layout: readonly GroceryPlacement[]; stock: GroceryStock } & Partial<Pick<GroceryView, "supply" | "till" | "supplierProfile" | "clockOffset">>,
+  now = new Date(0),
+): number {
+  const { supply, till } = state;
+  if (hasOrders(supply) && till) {
+    const full = new Date(now.getTime() + GROCERY_ECONOMY.tillHoldsHours * 3_600_000);
+    const net = (staff: readonly string[]) => {
+      const from: GroceryState = {
+        staff: [...staff], layout: [...state.layout], stock: state.stock, supply, collected: 0, loanOwed: 0, version: 0,
+        till: { ...till, since: now.toISOString(), openedAt: now.toISOString() },
+      };
+      const end = settleGrocery(from, state.supplierProfile ?? "", full, state.clockOffset ?? 0).till;
+      return end.takings - end.wages;
+    };
+    return Math.round(net([...state.staff, person.name]) - net(state.staff));
+  }
+  const capacity = layoutCapacity(state.layout);
+  const net = (staff: readonly string[]) => hourEstimate(state.stock, groceryRates(staff, capacity), GROCERY_ECONOMY.tillHoldsHours).net;
+  return Math.round(net([...state.staff, person.name]) - net(state.staff));
 }

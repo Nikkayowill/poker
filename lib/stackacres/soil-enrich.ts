@@ -16,6 +16,13 @@ export function isSoilEnrichingItem(item: string): boolean {
   return SOIL_ENRICHING_CROPS.some((stock) => STACKACRES_YIELDS[stock].item === item);
 }
 
+/** Said as the beans come in: the bed only turns a little greener, which is easy to miss. */
+export function enrichedLine(picked: readonly StackAcresStock[]): string | null {
+  const beds = picked.filter(enrichesSoil).length;
+  if (beds === 0) return null;
+  return `The beans fed ${beds === 1 ? "that bed" : `${beds} beds`}. The next crop there grows faster, if it takes 3 days or more.`;
+}
+
 export function isSoilTileEnriched(tile: Pick<SoilTile, "enriched">): boolean {
   return tile.enriched === true;
 }

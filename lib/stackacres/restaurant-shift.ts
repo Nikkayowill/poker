@@ -131,6 +131,19 @@ export interface Shift {
   busyUntil: number;
   served: number;
   lost: number;
+  /** Why the lost ones left. Older tills with unexplained losses stay without it until collection. */
+  hungry?: Hungry;
+}
+
+export interface Hungry {
+  /** The fridge could make nothing on the menu. */
+  food: number;
+  /** They waited too long, or the doors shut on them. */
+  slow: number;
+  /** Came while the menu was empty. */
+  menu?: number;
+  /** Came while the owner was out and nobody was hired to cook. */
+  cook?: number;
 }
 
 export interface ShiftTill {
@@ -241,13 +254,18 @@ export function crewPace({ plan, staff }: Pick<ShiftInput, "plan" | "staff">): {
   return { perHour: least.perHour * SERVICE.awayPace, heldBy: least.heldBy };
 }
 
-export function wagesPerOpenHour(staff: readonly RestaurantHire[]): number {
-  const open = SHIFTS.lunch.closes - SHIFTS.lunch.opens + SHIFTS.dinner.closes - SHIFTS.dinner.opens;
-  const perDay = staff.reduce((sum, hire) => {
+/** The crew's wages for a real hour, averaged over open and closed hours. */
+export function wagesPerRealHour(staff: readonly RestaurantHire[]): number {
+  return staff.reduce((sum, hire) => {
     const person = storePerson(hire.name);
     return sum + (person ? hourlyWage(person) : 0);
-  }, 0) * (STACKACRES_DAY_MS / 3_600_000);
-  return perDay / open;
+  }, 0);
+}
+
+export function wagesPerOpenHour(staff: readonly RestaurantHire[], venue?: Venue): number {
+  const { lunch, dinner } = hoursFor(venue);
+  const open = lunch.closes - lunch.opens + dinner.closes - dinner.opens;
+  return (wagesPerRealHour(staff) * (STACKACRES_DAY_MS / 3_600_000)) / open;
 }
 
 export function tipRate(ambiance: number): number {
@@ -313,6 +331,7 @@ class Run {
   private readonly caseSales: Shift["caseSales"];
   private served: number;
   private lost: number;
+  private readonly hungry: Shift["hungry"];
   private busyUntil: number;
 
   constructor(private readonly was: ShiftState, private readonly input: ShiftInput) {
@@ -327,6 +346,8 @@ class Run {
     }
     this.served = was.shift.served;
     this.lost = was.shift.lost;
+    if (was.shift.hungry) this.hungry = { ...was.shift.hungry };
+    else if (!was.shift.lost) this.hungry = { food: 0, slow: 0 };
     this.busyUntil = was.shift.busyUntil;
   }
 
@@ -337,6 +358,7 @@ class Run {
         ...(this.was.shift.display && { display: this.display }),
         ...(this.caseSales && { caseSales: this.caseSales }),
         at, waiting: this.waiting, tickets: this.tickets, busyUntil: this.busyUntil, served: this.served, lost: this.lost,
+        ...(this.hungry && { hungry: this.hungry }),
       },
       fridge: this.fridge,
       till: this.till,
@@ -359,7 +381,12 @@ class Run {
         open += Math.max(0, Math.min(to, start + (closes - opens) * STACKACRES_HOUR_MS) - Math.max(from, start));
       }
     }
-    this.till.wages += wagesPerOpenHour(this.input.staff) * (open / STACKACRES_HOUR_MS);
+    this.till.wages += wagesPerOpenHour(this.input.staff, this.was.shift.venue) * (open / STACKACRES_HOUR_MS);
+  }
+
+  private lose(why: keyof Hungry, guests = 1): void {
+    this.lost += guests;
+    if (this.hungry) this.hungry[why] = (this.hungry[why] ?? 0) + guests;
   }
 
   private pay(ticket: Ticket, waited: number): void {
@@ -372,9 +399,9 @@ class Run {
     for (const ticket of this.tickets) {
       if (ticket.step === "clear") continue;
       if (canCook || ticket.step === "serve" || ticket.step === "eat") this.pay(ticket, 0);
-      else this.lost += 1;
+      else this.lose("slow");
     }
-    this.lost += this.waiting.length;
+    this.lose("slow", this.waiting.length);
     this.tickets = [];
     this.waiting = [];
   }
@@ -400,10 +427,14 @@ class Run {
     const each = perHour > 0 ? STACKACRES_HOUR_MS / perHour : Infinity;
     for (const guest of this.arrivals(from, to)) {
       if (this.display.length && Number(guest.id.split("-").at(-1)) % 4 !== 3 && this.sellFromCase(guest)) continue;
-      const dish = each === Infinity || this.busyUntil - guest.at > SERVICE.doorPatience ? null : pickDish(this.input.menu[guest.shift], this.fridge, guest.taste);
+      if (each === Infinity || this.busyUntil - guest.at > SERVICE.doorPatience) {
+        this.lose(this.input.staff.some((hire) => hire.role === "cook") ? "slow" : "cook");
+        continue;
+      }
+      const dish = pickDish(this.input.menu[guest.shift], this.fridge, guest.taste);
       const left = dish && takeIngredients(this.fridge, dish);
       if (!dish || !left) {
-        this.lost += 1;
+        this.lose(this.input.menu[guest.shift].length > 0 ? "food" : "menu");
         continue;
       }
       this.fridge = left;
@@ -431,21 +462,21 @@ class Run {
       }
       for (const guest of [...this.waiting]) {
         if (guest.until !== null && guest.until <= t) this.order(guest, t);
-        else if (guest.until === null && guest.since + SERVICE.doorPatience <= t) this.leave(guest);
+        else if (guest.until === null && guest.since + SERVICE.doorPatience <= t) this.leave(guest, "slow");
       }
       for (const ticket of [...this.tickets]) {
         if (ticket.until !== null && ticket.until <= t) this.finish(ticket, t);
         else if (ticket.until === null && ticket.step !== "clear" && ticket.orderedAt + SERVICE.foodPatience <= t) {
           this.tickets = this.tickets.filter((other) => other !== ticket);
-          this.lost += 1;
+          this.lose("slow");
         }
       }
     }
   }
 
-  private leave(guest: WaitingGuest): void {
+  private leave(guest: WaitingGuest, why: keyof Hungry): void {
     this.waiting = this.waiting.filter((other) => other !== guest);
-    this.lost += 1;
+    this.lose(why);
   }
 
   private order(guest: WaitingGuest, t: number): void {
@@ -457,7 +488,7 @@ class Run {
     }
     const dish = arrival ? pickDish(this.input.menu[arrival.shift], this.fridge, arrival.taste) : null;
     const left = dish && takeIngredients(this.fridge, dish);
-    if (!dish || !left || guest.seat === null) return this.leave(guest);
+    if (!dish || !left || guest.seat === null) return this.leave(guest, arrival && this.input.menu[arrival.shift].length === 0 ? "menu" : "food");
     this.fridge = left;
     this.waiting = this.waiting.filter((other) => other !== guest);
     this.tickets.push({ id: guest.id, guest: guest.guest, seat: guest.seat, dish, step: "prep", by: null, from: t, until: null, orderedAt: t, scores: {} });

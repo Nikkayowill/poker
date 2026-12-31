@@ -151,14 +151,56 @@ export function roomMusicGain(room: SoundRoom): number {
 
 export const SPEAKER_DUCK = { depth: 0.5, backMs: 900 } as const;
 
-export function roomMix(room: SoundRoom, tod: AmbienceTimeOfDay): AmbienceMix {
-  return room === "outdoors" ? ambienceMix(tod) : SILENT;
+/** What is coming down, for the ear: nothing, ordinary rain (`true` means the same), a storm, or snow. */
+export type Falling = boolean | "rain" | "storm" | "snow";
+
+/** How much closer together a storm's drops come than a shower's. */
+const STORM_GAP = 0.6;
+
+/** Winter, as the season's number in the farm's calendar. */
+const WINTER = 3;
+
+/** `season` is the farm calendar's, 0 for spring to 3 for winter. Winter has no insects: nothing hums or chirps. */
+export function roomMix(room: SoundRoom, tod: AmbienceTimeOfDay, falling: Falling = false, season = 0): AmbienceMix {
+  if (room !== "outdoors") return SILENT;
+  const mix = ambienceMix(tod);
+  return falling || season === WINTER ? { ...mix, insects: 0 } : mix;
 }
 
-export function roomCues(room: SoundRoom, tod: AmbienceTimeOfDay): AmbienceCue[] {
-  if (room === "outdoors") return ambienceCues(tod);
-  if (room === "grocery") return [{ cue: "fridge-hum", minGapMs: 14_000, maxGapMs: 32_000, gain: 0.5 }];
-  return [];
+/** The outdoor cues for the season: in winter the crickets are gone and the songbirds sing half as often. Crows and
+ *  owls keep their hours. */
+function seasonCues(tod: AmbienceTimeOfDay, season: number): AmbienceCue[] {
+  const cues = ambienceCues(tod);
+  if (season !== WINTER) return cues;
+  return cues
+    .filter((cue) => cue.cue !== "cricket")
+    .map((cue) => (cue.cue === "bird-high" || cue.cue === "bird-low" ? { ...cue, minGapMs: cue.minGapMs * 2, maxGapMs: cue.maxGapMs * 2 } : cue));
+}
+
+export function roomCues(room: SoundRoom, tod: AmbienceTimeOfDay, falling: Falling = false, season = 0): AmbienceCue[] {
+  if (room === "outdoors") return falling ? fallCues(tod, falling, season) : seasonCues(tod, season);
+  const own: AmbienceCue[] = room === "grocery" ? [{ cue: "fridge-hum", minGapMs: 14_000, maxGapMs: 32_000, gain: 0.5 }] : [];
+  // A drip off the eaves, so a wet day is still heard from inside. The grocery's flat roof keeps it out, and snow
+  // does not drip.
+  if (!falling || falling === "snow" || room === "grocery") return own;
+  const gap = falling === "storm" ? STORM_GAP : 1;
+  return [...own, { cue: "water-drop", minGapMs: 900 * gap, maxGapMs: 2_800 * gap, gain: 0.14 }];
+}
+
+/** Sounds with no place in the rain: the singers shelter. */
+const QUIET_IN_RAIN: ReadonlySet<AmbienceCueName> = new Set(["bird-high", "bird-low", "crow-caw", "pigeon-coo", "cricket", "owl-hoot", "water-drop"]);
+
+/** Rain as separate drops, two streams of them so they never fall into step. No noise bed: see the top of this file. */
+function fallCues(tod: AmbienceTimeOfDay, falling: Falling, season: number): AmbienceCue[] {
+  const sheltered = seasonCues(tod, season).filter((cue) => !QUIET_IN_RAIN.has(cue.cue));
+  // Snow makes no sound of its own: the birds are in and nothing takes their place.
+  if (falling === "snow") return sheltered;
+  const gap = falling === "storm" ? STORM_GAP : 1;
+  return [
+    ...sheltered,
+    { cue: "water-drop", minGapMs: 260 * gap, maxGapMs: 620 * gap, gain: 0.3 },
+    { cue: "water-drop", minGapMs: 340 * gap, maxGapMs: 900 * gap, gain: 0.2 },
+  ];
 }
 
 export function roomRiverGain(room: SoundRoom, unlocked: boolean): number {

@@ -3,7 +3,7 @@
  * stored (no row means stage 0).
  */
 
-import { INSTITUTION_IDS, INSTITUTION_LABELS, type CommunitySupply, type InstitutionId, type SupplyInstitution } from "./institutions";
+import { INSTITUTION_IDS, INSTITUTION_LABELS, SUPPLY_GOODS, type CommunitySupply, type InstitutionId, type SupplyInstitution } from "./institutions";
 import { machineItemLabel, type MachineItemId } from "./machine-items";
 
 export const REVIVAL_MAX_STAGE = 3;
@@ -11,6 +11,20 @@ export const REVIVAL_MAX_STAGE = 3;
 export type RevivalStages = Readonly<Record<InstitutionId, number>>;
 
 export const FRESH_REVIVAL: RevivalStages = { shelter: 0, grocery: 0, gym: 0, safety: 0 };
+
+/** Whole days since each institution was last repaired, or null when it never was. */
+export type RepairedDaysAgo = Readonly<Record<InstitutionId, number | null>>;
+
+export const NEVER_REPAIRED: RepairedDaysAgo = { shelter: null, grocery: null, gym: null, safety: null };
+
+export function repairedDaysAgo(stages: RevivalStages, repairedAt: Readonly<Partial<Record<InstitutionId, string | null>>>, now: Date): RepairedDaysAgo {
+  const days = (id: InstitutionId) => {
+    const at = repairedAt[id];
+    if (stages[id] < 1 || !at) return null;
+    return Math.max(0, Math.floor((now.getTime() - Date.parse(at)) / 86_400_000));
+  };
+  return { shelter: days("shelter"), grocery: days("grocery"), gym: days("gym"), safety: days("safety") };
+}
 
 export type StageGate =
   | { readonly kind: "deliveries"; readonly to: SupplyInstitution; readonly units: number }
@@ -99,7 +113,7 @@ export function repairBlockMessage(block: RepairBlock, institution: InstitutionI
       return `The ${label} is fully restored.`;
     case "gate":
       return block.gate.kind === "deliveries"
-        ? `The ${label} needs ${block.gate.units.toLocaleString()} goods delivered through your Supply Board orders first. So far: ${block.have.toLocaleString()}.`
+        ? `The ${label} needs ${block.gate.units.toLocaleString()} goods delivered through your Supply Board orders first. So far: ${block.have.toLocaleString()}. ${SUPPLY_GOODS[block.gate.to]}`
         : `Restore the ${INSTITUTION_LABELS[block.gate.of]} to stage ${block.gate.atLeast} first.`;
     case "material":
       return `This repair needs ${machineItemLabel(block.material.item, block.material.quantity)}. You have ${block.have.toLocaleString()}.`;

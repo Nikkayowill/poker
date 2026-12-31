@@ -8,7 +8,7 @@ import { nextPaidOrder, type RestaurantState } from "@/lib/stackacres/restaurant
 import { guestName, QUALITY_MARK, review, STATIONS, type ChefBook } from "@/lib/stackacres/restaurant-chef";
 import { COOK_STEPS } from "@/lib/stackacres/restaurant-cooking";
 import { DISH_IDS, dishLabel } from "@/lib/stackacres/restaurant-menu";
-import { orderWage, type Ticket } from "@/lib/stackacres/restaurant-shift";
+import { ORDER_WAGE, orderWage, type Ticket } from "@/lib/stackacres/restaurant-shift";
 
 function Stars({ count }: { count: number }) {
   return <span className="sa-chef-stars" aria-label={`${count} of 3 stars`}>{"★".repeat(count)}<i>{"☆".repeat(3 - count)}</i></span>;
@@ -45,6 +45,7 @@ export function RestaurantReview({ state, ticket, servedAt, now, onClose, onNext
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose, !busy);
   const { chef } = state.shift;
   const { stars, quality, quick, request, focus } = review(ticket, servedAt);
+  const wage = orderWage(ticket);
   const next = nextPaidOrder(state, now);
   return (
     <div className="sa-store-scrim" role="presentation" onMouseDown={onBackdropMouseDown}>
@@ -58,7 +59,7 @@ export function RestaurantReview({ state, ticket, servedAt, now, onClose, onNext
             <Image src={`/stackacres/kitchen/${ticket.dish}.webp`} width={92} height={92} alt="" unoptimized />
             <div>
               <Stars count={stars} />
-              <strong>{orderWage(ticket)} Gold wage to collect · {chef?.streak ?? 0} in a row</strong>
+              <strong>{wage} Gold wage to collect · {chef?.streak ?? 0} in a row</strong>
               <span>{stars === 3 ? "Mastered! Two plating clues unlocked." : (chef?.streak ?? 0) >= 2 ? "On a roll! First plating clue unlocked." : stars >= 2 ? "One more two-star order unlocks a clue." : "Aim for two stars to start a streak."}</span>
             </div>
           </div>
@@ -67,7 +68,7 @@ export function RestaurantReview({ state, ticket, servedAt, now, onClose, onNext
           </div>
           <div className="sa-chef-marks">
             <span>{quick ? "★" : "☆"} {Math.ceil((servedAt - ticket.orderedAt) / 1000)}s<br /><small>Goal 60s</small></span>
-            <span>{quality >= QUALITY_MARK ? "★" : "☆"} Average {Math.round(quality * 100)}%<br /><small>Goal 65%</small></span>
+            <span>{quality >= QUALITY_MARK ? "★" : "☆"} Average {Math.round(quality * 100)}%<br /><small>Goal 65% · +{wage - ORDER_WAGE} Gold</small></span>
             <span>{request ? "★" : "☆"} {STATIONS[focus]} {Math.round((ticket.scores[focus] ?? 0) * 100)}%<br /><small>Guest request · goal 85%</small></span>
           </div>
           {next && <button type="button" className="sa-cta" disabled={busy}

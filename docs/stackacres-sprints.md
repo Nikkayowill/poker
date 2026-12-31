@@ -12,7 +12,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Paid order review wording · `claude/dec31-4`
 
-- The order review names the third goal as the guest's request, and calls the order's figure a wage still to collect. Scores, stars and pay are unchanged.
+- The order review names the third goal as the guest's request, and calls the order's figure a wage still to collect. The average shows the Gold it added. Scores, stars and pay are unchanged.
 
 ## Home cooking and playtest follow-up · `codex/acres-finish`
 

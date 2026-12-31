@@ -40,8 +40,21 @@ describe("one delivered order's review", () => {
     const { text } = panel({}, 179_999);
     expect(text).toContain("35 Gold wage to collect · 0 in a row");
     expect(text).toContain("☆ 180s Goal 60s");
-    expect(text).toContain("☆ Average 0% Goal 65%");
+    expect(text).toContain("☆ Average 0% Goal 65% · +0 Gold");
     expect(text).toContain(`☆ ${STATIONS[focus]} 0% Guest request · goal 85%`);
+  });
+
+  it("ties the wage's bonus to the average, not to stars or speed", () => {
+    const scores = { prep: 0.8, cook: 0.8, plate: 0.8 };
+    const quick = panel(scores, 1_000).text;
+    const slow = panel(scores, 170_000).text;
+    expect(quick).toContain("1 in a row");
+    expect(slow).toContain("0 in a row");
+    for (const text of [quick, slow]) {
+      expect(text).toContain("55 Gold wage to collect");
+      expect(text).toContain("★ Average 80% Goal 65% · +20 Gold");
+    }
+    expect(panel({ prep: 1, cook: 1, plate: 1 }, 1_000).text).toContain("★ Average 100% Goal 65% · +25 Gold");
   });
 
   it("marks the request at the figure it prints", () => {

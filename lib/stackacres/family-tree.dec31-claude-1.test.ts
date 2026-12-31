@@ -25,7 +25,7 @@ function family(subject: HerdRecord, animals: HerdRecord[], remembered: HerdBook
   }));
   const tree = html.match(/<section class="sa-animal-part sa-animal-tree">.*?<\/section>/)?.[0] ?? "";
   return [...tree.matchAll(/<span>(.*?)<\/span><ul>(.*?)<\/ul>/g)].map(([, label, list]) =>
-    `${label}: ${[...list.matchAll(/<li>(.*?)<\/li>/g)].map(([, li]) => li.replace(/<[^>]+>/g, "")).join(" | ")}`);
+    `${label}: ${[...list.matchAll(/<li>([^<]*)(?:<small>([^<]*)<\/small>)?<\/li>/g)].map(([, name, gone = ""]) => name + gone).join(" | ")}`);
 }
 
 describe("the family tree", () => {

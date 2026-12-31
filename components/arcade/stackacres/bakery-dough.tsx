@@ -10,7 +10,8 @@ import styles from "./bakery-game.module.css";
 export function BakeryDough({ dish, onDone }: { dish: DishId; onDone: (points: DoughPoint[]) => void }) {
   const work = doughWork(dish);
   const [points, setPoints] = useState<DoughPoint[]>([]);
-  const held = useRef(false);
+  // The finger doing the work. A second one resting on the board must not add marks or end the stroke.
+  const held = useRef<number | null>(null);
   const last = useRef<DoughPoint | null>(null);
   const recorded = useRef<DoughPoint[]>([]);
   // What the stroke in hand has done, so a stroke that works nothing can say why when it lifts.
@@ -42,9 +43,9 @@ export function BakeryDough({ dish, onDone }: { dish: DishId; onDone: (points: D
     for (let n = 1; n <= samples; n++) visit({ x: from.x + (point.x - from.x) * n / samples, y: from.y + (point.y - from.y) * n / samples });
     last.current = point;
   }
-  function lift() {
-    if (!held.current) return;
-    held.current = false;
+  function lift(pointer: number) {
+    if (pointer !== held.current) return;
+    held.current = null;
     last.current = null;
     const { from, nearest, later } = stroke.current;
     const mark = recorded.current.length + 1;
@@ -66,15 +67,15 @@ export function BakeryDough({ dish, onDone }: { dish: DishId; onDone: (points: D
         if (!event.isPrimary || event.button !== 0) return;
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
-        held.current = true;
+        held.current = event.pointerId;
         last.current = null;
         stroke.current = { from: recorded.current.length, nearest: Infinity, later: -1 };
         const point = location(event);
         if (point) move(point);
       }}
-      onPointerMove={event => { if (held.current) { const point = location(event); if (point) move(point); } }}
-      onPointerUp={lift}
-      onPointerCancel={() => { held.current = false; last.current = null; }}>
+      onPointerMove={event => { if (event.pointerId === held.current) { const point = location(event); if (point) move(point); } }}
+      onPointerUp={event => lift(event.pointerId)}
+      onPointerCancel={event => { if (event.pointerId === held.current) { held.current = null; last.current = null; } }}>
       <rect x="2" y="2" width="296" height="176" rx="18" fill="#c88b57" stroke="#75452e" strokeWidth="3"/>
       {[28, 68, 108, 148].map(y => <path key={y} d={`M8 ${y} Q140 ${y - 9} 292 ${y}`} fill="none" stroke="#eab984" opacity=".65"/>)}
       <ellipse cx="150" cy="99" rx="121" ry="70" fill="#fff1ce" opacity=".45"/>

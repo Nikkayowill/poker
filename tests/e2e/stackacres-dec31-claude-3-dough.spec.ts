@@ -46,9 +46,16 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 568, height: 320 }
       }, [x, y]);
       await page.mouse.click(at.x, at.y);
     };
-    // Mark 1 is at 85,60.
-    await press(150, 150);
+    // Swapping the hint for a correction must not move the board under the finger.
+    await expect(status).toHaveText(/^Drag along each flour trail/);
+    const resting = (await board.boundingBox())!;
+    await press(150, 165);
     await expect(status).toHaveText("Missed. Drag through ring 1.");
+    const corrected = (await board.boundingBox())!;
+    expect(corrected.y).toBeCloseTo(resting.y, 0);
+    expect(corrected.height).toBeCloseTo(resting.height, 0);
+
+    // Mark 1 is at 85,60.
     await press(85, 90);
     await expect(status).toHaveText("Mark 1 comes before 3. Drag through ring 1.");
     await page.screenshot({ path: test.info().outputPath("correction.png") });
@@ -59,17 +66,37 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 568, height: 320 }
     await press(106.6, 63.6);
     await expect(board).toHaveAccessibleName("Roll the loaf: 1 of 6 marks worked");
 
+    // A second finger resting on the board neither works a mark nor ends the first finger's stroke.
+    const spot = (x: number, y: number) => board.evaluate((el, [x, y]) => {
+      const point = new DOMPoint(x, y).matrixTransform((el as SVGSVGElement).getScreenCTM()!);
+      return { x: point.x, y: point.y };
+    }, [x, y]);
+    const first = { ...(await spot(150, 25)), id: 1 };
+    const touch = await context.newCDPSession(page);
+    const send = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: { x: number; y: number; id: number }[]) =>
+      touch.send("Input.dispatchTouchEvent", { type, touchPoints });
+    await send("touchStart", [first]);
+    await send("touchStart", [first, { ...(await spot(150, 160)), id: 2 }]);
+    const second = { ...(await spot(215, 60)), id: 2 };
+    await send("touchMove", [first, second]);
+    await send("touchEnd", [second]);
+    await expect(board).toHaveAccessibleName("Roll the loaf: 1 of 6 marks worked");
+    const across = { ...(await spot(215, 60)), id: 1 };
+    await send("touchMove", [across]);
+    await expect(board).toHaveAccessibleName("Roll the loaf: 2 of 6 marks worked");
+    await send("touchEnd", [across]);
+
     // A held key works one mark, not the whole board.
     const work = round.getByRole("button", { name: "Work next mark" });
     await work.focus();
     await page.keyboard.down("Enter");
     for (let i = 0; i < 6; i++) await page.keyboard.down("Enter");
     await page.keyboard.up("Enter");
-    await expect(board).toHaveAccessibleName("Roll the loaf: 2 of 6 marks worked");
+    await expect(board).toHaveAccessibleName("Roll the loaf: 3 of 6 marks worked");
 
     const ready = round.getByRole("button", { name: /^(Use this dough|Dough ready)/ });
     const before = (await ready.boundingBox())!;
-    for (let i = 0; i < 4; i++) await work.tap();
+    for (let i = 0; i < 3; i++) await work.tap();
     const spent = round.getByRole("button", { name: "All marks worked" });
     await expect(spent).toBeDisabled();
     await spent.tap({ force: true });

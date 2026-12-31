@@ -10,6 +10,10 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Night light past the map edge · `claude/dec31-10`
+
+- Zoomed out in the thicket, roadside or Far Field, the forest around the map stayed daylight-bright at night. The outdoor tint now reaches as far as that forest does; rooms are unchanged. Unit tested, and looked at at 844×390 and 568×320. Still open: the rain cloud in `rain-layer.ts` stops 160 px past the map too, which leaves a faint edge on wet days.
+
 ## Home cooking and playtest follow-up · `codex/acres-finish`
 
 - Spend one energy per home dish batch. Players can eat or rest and keep cooking without a daily limit. Practice is free and hand scores are for feedback only.

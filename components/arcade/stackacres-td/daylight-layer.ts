@@ -6,7 +6,7 @@ import { emberAt, mothAt, mothsOut } from "@/lib/stackacres-td/ambient";
 import { castOn, gloomOf, gradeOf, mixGrade, NO_GRADE, sunHour, type Grade, type Sky } from "@/lib/stackacres-td/sky";
 import { NightWindows } from "./night-windows";
 import { lampHidden, type Cover } from "@/lib/stackacres-td/window-glass";
-import type { PropSpec } from "./scene-settings";
+import { BEYOND, type PropSpec } from "./scene-settings";
 
 /** A light that glows round its own flame. A window does not: its glass is lit instead. */
 type GlowKind = "lamp" | "lantern";
@@ -20,6 +20,8 @@ export const DAYLIGHT_DEPTH = 9_000;
 const SUNBEAM_DEPTH = -9;
 const SUNBEAM_ALPHA = 0.85;
 const SAMPLE_MS = 1000;
+/** How far the tint runs past a room, whose surround is the dark backdrop. */
+const INDOOR_MARGIN = 160;
 
 /** How far below a lamp's head its light meets the ground, and how wide it lies there. */
 const POOL_DROP = { outdoors: 40, indoors: 8 };
@@ -82,8 +84,10 @@ export class DaylightLayer {
     sleepy: (building: PropSpec) => boolean = () => false,
   ): void {
     this.indoor = indoor;
+    // Outdoors the forest runs `BEYOND` past the map and a zoomed-out view shows it, so the tint goes as far.
+    const margin = indoor ? INDOOR_MARGIN : BEYOND;
     this.overlay = this.keep(
-      this.scene.add.rectangle(-160, -160, mapWidth + 320, mapHeight + 320, 0xffffff).setOrigin(0, 0).setDepth(DAYLIGHT_DEPTH),
+      this.scene.add.rectangle(-margin, -margin, mapWidth + margin * 2, mapHeight + margin * 2, 0xffffff).setOrigin(0, 0).setDepth(DAYLIGHT_DEPTH),
     );
     if (this.webgl) this.overlay.setBlendMode(Phaser.BlendModes.MULTIPLY);
     this.glows = [];

@@ -20,6 +20,14 @@ This table supersedes the initial merge recommendations below. The overnight bra
 | First-loaf coverage | [#1075](https://github.com/Nikkayowill/poker/pull/1075) carries the first-loaf journey and concurrent grinder regression. |
 | Performance sampling | [#1075](https://github.com/Nikkayowill/poker/pull/1075) adds per-sample weather and movement checks to the current sampler. Its previous standalone sampler is retired. |
 
+## Final verification
+
+- Main at `a492f09e` passed GitHub CI and CodeQL. Vercel marked the production deployment ready, and the public farm entry and health endpoint returned HTTP 200. Signed-in play on a physical phone is still unchecked.
+- The full Chromium run at that exact commit finished with 206 passed, four failed, and six opt-in cases skipped. The integration tests for fishing, friendship, and the remaining review fixes passed.
+- The joystick straight-line assertion, a Homestead tree click, and hunt shot timing also fail on the pre-integration baseline `80273d5f`. The Far Field bridge and woodcutting case failed once and passed twice on the final tree. These results stay open with the original assertions intact.
+- The disposable PostgreSQL checks applied 304 migrations in order and passed all 112 tests. Production recorded the friendship migration as `20261231004036`. Its stale-day guard and execution permissions were verified.
+- All local worktrees were clean. Older integration and archive refs remain local, including the original friendship commits with dialogue excerpts. The reviewed friendship patch without those excerpts is merged.
+
 ## Original review
 
 Baseline review on December 30 used main at `786e30c0`, controls integration PR #1069 at `0170c48e`, townspeople PR #1053 at `7ae84bb9`, and economy PR #1054 at `192f9fdb`. Since then, #1069 has landed on main at `33fcc7e2`. Refresh the integration base before applying patches. Fetch the branches listed below from origin. Give each patch its own review against the exact revision it will land on.

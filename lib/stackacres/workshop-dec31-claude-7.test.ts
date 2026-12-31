@@ -25,7 +25,7 @@ function machine(kind: MachineView["kind"], extra: Partial<MachineView> = {}): M
 }
 
 /** Each machine card's words, by its heading. */
-function cards(inventory: StackAcresInventory, machines: MachineView[] = []) {
+function cards(inventory: StackAcresInventory, machines: MachineView[] = [], goldBalance = 100_000) {
   const html = renderToStaticMarkup(
     createElement(WorkshopModal, {
       spadeUpgrade: null,
@@ -33,7 +33,7 @@ function cards(inventory: StackAcresInventory, machines: MachineView[] = []) {
       feed: 0,
       units: [],
       machines,
-      goldBalance: 100_000,
+      goldBalance,
       unlimitedGold: false,
       isPending: () => false,
       onPlaceMachine: ok,
@@ -83,5 +83,30 @@ describe("Workshop: what is actually in the way", () => {
       readyAt: new Date(Date.now() + 60_000).toISOString(),
     });
     expect(cards({ wheat: 9 }, [busy])("Feed Grinder")).toMatch(/Making 2 Cattle Feed/);
+  });
+
+  it("keeps the words in a status pill apart", () => {
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+    const flour = { status: "working", recipeId: "flour", unitsProcessing: 2 } as const;
+    const busy = machine("mill", { ...flour, startedAt: at(0), readyAt: at(60_000) });
+    const done = machine("mill", { ...flour, startedAt: at(-60_000), readyAt: at(-20_000) });
+    expect(cards({}, [busy])("Feed Grinder")).toMatch(/Making 2 Flour ·\u00a0\d:\d\d/);
+    expect(cards({}, [done])("Feed Grinder")).toContain("2 Flour\u00a0ready");
+  });
+
+  it("says where Corn comes from when it is the missing ingredient", () => {
+    expect(cards({ wheat: 9 }, [machine("mill")])("Feed Grinder")).toMatch(/Need 1 more Corn.*Cora sells Corn seed/);
+  });
+
+  it("says when the machine's limit, not the stock, sets the batch", () => {
+    const loom = [machine("loom")];
+    expect(cards({ wool: 4_000 }, loom)("Loom")).toContain("Weave 50 Cloth · most at once");
+    expect(cards({ wool: 200 }, loom)("Loom")).not.toContain("most at once");
+    expect(cards({ wool: 40 }, loom)("Loom")).not.toContain("most at once");
+  });
+
+  it("shows the Gold held beside an axe that costs more", () => {
+    expect(cards({}, [], 900)("Old Axe")).toContain("Buy · 1,500 Gold (have 900)");
+    expect(cards({}, [], 1_500)("Old Axe")).not.toContain("(have");
   });
 });

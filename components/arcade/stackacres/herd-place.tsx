@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { BuildBar } from "./build-bar";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { herdKey, isHerdStock, isPlaced, unplacedHerd, type HerdUnit } from "@/lib/stackacres/herd";
@@ -46,13 +46,23 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
   const [carrying, setCarrying] = useState<Carrying | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // A reply can land after the player has moved on. `turn` counts changes to what is in hand, `closes` counts Done.
+  const turn = useRef(0);
+  const closes = useRef(0);
+  const sending = useRef(new Set<string>());
+  /** Animals still on their way to a square when Done was pressed. One refused and sent back does not reopen the bar. */
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
+
   const herd = useMemo(() => units.filter((unit) => isHerdStock(unit.stock)), [units]);
   const waiting = useMemo(() => unplacedHerd(herd), [herd]);
 
-  const [wasWaiting, setWasWaiting] = useState(waiting.length);
-  if (waiting.length !== wasWaiting) {
-    setWasWaiting(waiting.length);
-    if (waiting.length > wasWaiting && active) setMode("open");
+  const waitingKey = waiting.map((unit) => unit.id).join(" ");
+  const [wasWaiting, setWasWaiting] = useState(waitingKey);
+  if (waitingKey !== wasWaiting) {
+    const before = wasWaiting ? wasWaiting.split(" ") : [];
+    setWasWaiting(waitingKey);
+    const arrived = waiting.some((unit) => !before.includes(unit.id) && !dismissed.has(unit.id));
+    if (waiting.length > before.length && arrived && active) setMode("open");
   }
   const [wasActive, setWasActive] = useState(active);
   if (active !== wasActive) {
@@ -83,18 +93,21 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
       const standing = squares.get(herdKey(tile.tx, tile.ty));
       const next: Carrying | null = carrying ?? (waiting[0] ? { kind: "animal", id: waiting[0].id } : null);
       if (standing && (next === null || (next.kind !== "new-dog" && standing.id === next.id))) {
+        const asked = ++turn.current;
+        const opened = closes.current;
         setCarrying(standing);
         if (standing.kind === "animal") {
           void act({ action: "pick-up-animal", unitId: standing.id }).then((result) => {
-            if (!result.ok) {
-              setCarrying(null);
-              setNotice(result.message);
-            }
+            if (result.ok || opened !== closes.current) return;
+            if (asked === turn.current) setCarrying(null);
+            setNotice(result.message);
           });
         }
         return;
       }
       if (!next) return;
+      const asked = ++turn.current;
+      const opened = closes.current;
       setCarrying(null);
       const request: Action =
         next.kind === "animal"
@@ -102,11 +115,12 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
           : next.kind === "dog"
             ? { action: "move-dog", id: next.id, tx: tile.tx, ty: tile.ty }
             : { action: "buy-dog", tx: tile.tx, ty: tile.ty };
+      if (next.kind === "animal") sending.current.add(next.id);
       void act(request).then((result) => {
-        if (!result.ok) {
-          setCarrying(next);
-          setNotice(result.message);
-        }
+        if (next.kind === "animal") sending.current.delete(next.id);
+        if (result.ok || opened !== closes.current) return;
+        if (asked === turn.current) setCarrying(next);
+        setNotice(result.message);
       });
     },
     [open, squares, carrying, waiting, act, area],
@@ -122,11 +136,18 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
   else say = dogs.length > 0 ? "Tap an animal or your dog to pick it up and move it." : "Tap an animal to pick it up and move it.";
 
   const cancel = () => {
+    closes.current += 1;
+    setDismissed(new Set(sending.current));
     setMode("closed");
     setCarrying(null);
     setNotice(null);
   };
+  const openBar = () => {
+    setDismissed(new Set());
+    setMode("open");
+  };
   const carryNewDog = () => {
+    turn.current += 1;
     setNotice(null);
     setCarrying({ kind: "new-dog" });
   };
@@ -149,10 +170,10 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
     cancel,
     onBuildTap,
     controls,
-    open: active && (herd.length > 0 || hasDog) ? () => setMode("open") : null,
+    open: active && (herd.length > 0 || hasDog) ? openBar : null,
     buyDog: active && canBuyDog ? () => {
       carryNewDog();
-      setMode("open");
+      openBar();
     } : null,
   };
 }

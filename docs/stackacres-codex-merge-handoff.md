@@ -1,5 +1,25 @@
 # StackAcres overnight Codex merge handoff
 
+## Integration closeout
+
+This table supersedes the initial merge recommendations below. The original branch tips remain on GitHub as a reference. The PRs carry the reviewed versions against current main.
+
+| Overnight branch | Resolution |
+|---|---|
+| Purchase retries | [#1072](https://github.com/Nikkayowill/poker/pull/1072) ports quantity-specific retry keys and receipt handling. |
+| Seed accounting | [#1072](https://github.com/Nikkayowill/poker/pull/1072) ports the memory-mode fix and retains the existing SQL capacity guard. |
+| Herd payments | [#1073](https://github.com/Nikkayowill/poker/pull/1073) ports payment and birth serialization. A definite failure releases the payment claim. |
+| Shoreline fishing | [#1074](https://github.com/Nikkayowill/poker/pull/1074) carries both dock-free casting and the daily record, with current controls and catch feedback. |
+| Friendship | [#1076](https://github.com/Nikkayowill/poker/pull/1076) carries gift and story recovery. Production recorded migration `20261231004036`. |
+| Controls | [#1069](https://github.com/Nikkayowill/poker/pull/1069) supplies the current controls. [#1075](https://github.com/Nikkayowill/poker/pull/1075) adds the core-key assignment guard, focused-button behavior and zoom retention. The older settings implementation is retired. |
+| Onboarding | [#1067](https://github.com/Nikkayowill/poker/pull/1067) supplies the current early-game path. [#1075](https://github.com/Nikkayowill/poker/pull/1075) carries the live wheat hints and busy grinder cue. The older first-days rewrite is retired. |
+| Lighting and audio | [#1064](https://github.com/Nikkayowill/poker/pull/1064) supplies the current renderer and seasonal weather. [#1075](https://github.com/Nikkayowill/poker/pull/1075) fixes cue scheduling after unmute. The older pane and scene implementation is retired. |
+| Map lighting | [#1075](https://github.com/Nikkayowill/poker/pull/1075) carries the map export corrections and tests. |
+| First-loaf coverage | [#1075](https://github.com/Nikkayowill/poker/pull/1075) carries the first-loaf journey and concurrent grinder regression. |
+| Performance sampling | [#1075](https://github.com/Nikkayowill/poker/pull/1075) adds per-sample weather and movement checks to the current sampler. Its previous standalone sampler is retired. |
+
+## Original review
+
 Baseline review on December 30 used main at `786e30c0`, controls integration PR #1069 at `0170c48e`, townspeople PR #1053 at `7ae84bb9`, and economy PR #1054 at `192f9fdb`. Since then, #1069 has landed on main at `33fcc7e2`. Refresh the integration base before applying patches. Fetch the branches listed below from origin. Give each patch its own review against the exact revision it will land on.
 
 | GitHub branch and tip | What it adds | Integration decision |

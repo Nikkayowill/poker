@@ -8,11 +8,12 @@
   font-size: 14px;
   line-height: 1.35;
 }
-.heading, .progress, .receipt p { display: flex; align-items: center; gap: 8px; }
-.heading > :first-child { flex: none; }
+.heading, .goal, .progress, .receipt p { display: flex; align-items: center; gap: 8px; }
+.heading > :first-child, .receipt p svg { flex: none; }
 .heading strong { font-size: 16px; }
 .receipt p { margin: 0; }
-.progress { margin-top: 5px; flex-wrap: wrap; }
+.goal { margin-top: 5px; flex-wrap: wrap; justify-content: space-between; row-gap: 0; }
+.progress { flex-wrap: wrap; }
 .progress progress { flex: 1 1 48px; width: 0; height: 12px; accent-color: #35753a; }
 .receipt .reward {
   border-top: 1px dashed #90a775;

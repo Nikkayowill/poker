@@ -239,6 +239,8 @@ Inventory, measurements and what is left: [the audit](stackacres-npc-audit.md). 
 
 **Friendship follow-up · `codex/acres-wrap-friendship`**. Late replies leave another neighbour’s card open. A stale day cannot spend another gift or advance a chapter. Tested a midnight retry and reopening Farm 2. Migration `20261231004036_stackacres_friendship_days.sql` follows the production-recorded townspeople and talk-memory migrations and also records a first gift after legacy greetings. Verified on disposable PostgreSQL, then applied and checked on production.
 
+**First contact on the People page · `codex/dec31-people`**. Show story progress only when a chapter is waiting or has been heard. Skip the story hint on saves without story records. Neighbour cards count days spent talking, since several conversations can happen on the same day. Unit tests cover gifts and story states. Long names wrap beside the friendship level, checked along with keyboard focus in Chromium at 568 × 320.
+
 Adding someone to town: give them a file in `lib/stackacres/talk/people`. A test fails for anyone who keeps a routine and has nothing to say.
 
 ## Cleanup for the next engineer · claude/peaceful-archimedes-v4xxuw

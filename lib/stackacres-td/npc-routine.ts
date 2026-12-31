@@ -94,7 +94,7 @@ export function stepsFor(routine: Routine, day?: number, rainy = false, revival?
   if (outing) return rainy && outing.dryOnly ? usual : lay(usual, outing);
   const weekly = routine.weekly?.[weekday];
   if (weekly) return weekly;
-  return visiting && routine.visit ? lay(usual, visitOf(routine.visit)) : usual;
+  return visiting && !rainy && routine.visit ? lay(usual, visitOf(routine.visit)) : usual;
 }
 
 /** Every kind of day someone can have, for working out when they may be at each of their stations. */

@@ -6,7 +6,7 @@ import type { Point } from "@/lib/stackacres-td/movement";
 import { watchPad } from "./gamepad-poll";
 import { pressHudKey } from "./hud-keys";
 import { sendKey } from "./synthetic-keys";
-import { inputBlocked } from "./input-blocked";
+import { padBlocked } from "./input-blocked";
 import { focusable, moveFocus } from "./focus-moves";
 
 const same = (a: Point | null, b: Point | null) => a === b || (!!a && !!b && a.x === b.x && a.y === b.y);
@@ -74,7 +74,7 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
     };
     const stop = watchPad((read) => {
       if (!read.use) armed = true;
-      if (inputBlocked()) {
+      if (padBlocked()) {
         letGo();
         armed = false;
         return;

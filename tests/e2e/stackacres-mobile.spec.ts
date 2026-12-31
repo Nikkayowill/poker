@@ -128,6 +128,11 @@ test("a second finger presses a key, and a screen that comes up takes the stick 
   await kit.evaluate((key) => key.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
   await expect(kit).toHaveAttribute("aria-expanded", "true");
 
+  const goal = page.locator("[data-goal] > button");
+  const goalOpen = await goal.getAttribute("aria-expanded");
+  await tapSecond("[data-goal] > button");
+  await expect(goal).toHaveAttribute("aria-expanded", goalOpen === "true" ? "false" : "true");
+
   await tapSecond(".htp-trigger");
   await expect(page.getByRole("button", { name: "Close the map" })).toBeVisible();
   await expect.poll(() => walking(page), { message: "he walks on behind the map" }).toBe(false);

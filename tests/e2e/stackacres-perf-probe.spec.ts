@@ -168,12 +168,23 @@ test("measure the farm", async ({ context, page }) => {
     await page.evaluate((hour) => (window as unknown as { __stackacres: { scene: { setClock: (h: number) => void } } }).__stackacres.scene.setClock(hour), Number(process.env.PERF_HOUR));
   }
   // A new farm's first day is rainy or dry by chance, and rain is three hundred more things to draw. Always set it.
-  await page.evaluate((rain) => (window as unknown as { __stackacres: { scene: { setRainy: (on: boolean) => void } } }).__stackacres.scene.setRainy(rain), process.env.PERF_RAIN === "1");
+  const rain = process.env.PERF_RAIN === "1";
+  const readWeather = () => page.evaluate(() => (window as unknown as {
+    __stackacres: { scene: { isRaining: boolean } };
+  }).__stackacres.scene.isRaining);
   const frames = async (label: string, ms: number, walking: boolean, area: string) => {
+    await page.evaluate((on) => (window as unknown as {
+      __stackacres: { scene: { setRainy: (enabled: boolean) => void } };
+    }).__stackacres.scene.setRainy(on), rain);
+    const raining = await readWeather();
+    if (raining !== rain) throw new Error(label + ": requested weather did not take effect");
     await startFrames(page);
     if (walking) await patrol(page, ms, area);
     else await page.waitForTimeout(ms);
-    out[label] = await stopFrames(page);
+    const sample = await stopFrames(page);
+    if ((await readWeather()) !== raining) throw new Error(label + ": weather changed during sampling");
+    if (walking && sample.walked <= 0) throw new Error(label + ": the farmer did not move");
+    out[label] = { ...sample, raining };
   };
   // PERF_AREAS="city,empire" measures other places too: the farmer is put at each one's arrival spot.
   for (const area of (process.env.PERF_AREAS ?? "homestead").split(",")) {

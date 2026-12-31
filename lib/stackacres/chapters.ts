@@ -1,3 +1,5 @@
+import type { SeedStock } from "./catalogue";
+import type { StackAcresUnitSnapshot } from "./units";
 /** The farm chapters. Bread and Stew finish when the food has been made; the others when their buildings are up. */
 
 import type { StackAcresInventory } from "./inventory";
@@ -88,7 +90,24 @@ export interface GoalCue {
   busy?: boolean;
 }
 
-export function chapterGoalCue(goal: ChapterGoal, inventory: StackAcresInventory, machines: readonly StackAcresMachineSnapshot[]): GoalCue {
+interface WheatSupply {
+  readonly units: readonly Pick<StackAcresUnitSnapshot, "stock" | "state">[];
+  readonly seedStock: SeedStock;
+}
+
+function wheatHint(supply: WheatSupply): string {
+  if (supply.units.some((unit) => unit.stock === "wheat" && unit.state === "ready")) return "Pick your ripe wheat.";
+  if (supply.units.some((unit) => unit.stock === "wheat" && unit.state === "working")) return "Pick your wheat when it ripens.";
+  if ((supply.seedStock.wheat ?? 0) > 0) return "Plant the wheat seed you have.";
+  return "Buy wheat seed from Cora at the Farmers’ Market.";
+}
+
+export function chapterGoalCue(
+  goal: ChapterGoal,
+  inventory: StackAcresInventory,
+  machines: readonly StackAcresMachineSnapshot[],
+  supply?: WheatSupply,
+): GoalCue {
   const running = (kind: MachineKind) => machines.find((machine) => machine.kind === kind && machine.status !== "idle");
   const short = (recipe: "bread" | "flour" | "stew") =>
     RECIPE_CATALOGUE[recipe].inputs
@@ -120,6 +139,6 @@ export function chapterGoalCue(goal: ChapterGoal, inventory: StackAcresInventory
   }
   const wheat = short("flour");
   return wheat.length === 0
-    ? { line: `Grind your wheat into flour at the ${grinder}.`, at: "mill" }
-    : { line: `The ${grinder} still needs ${amounts(wheat)} for flour. Grow it in your beds.`, at: null };
+    ? { line: mill ? `Collect what's in the ${grinder}, then grind wheat.` : `Grind your wheat into flour at the ${grinder}.`, at: "mill" }
+    : { line: `The ${grinder} still needs ${amounts(wheat)} for flour. ${supply ? wheatHint(supply) : "Grow it in your beds."}`, at: null };
 }

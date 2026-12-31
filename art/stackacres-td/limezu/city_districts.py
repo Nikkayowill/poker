@@ -122,8 +122,10 @@ def frontage(tag, pic, x, y, door=None):
     props.append(dict(**frame(tag.replace(':','-'),pic),x=x,y=y,blocks=blocks,tag=tag))
     if door is not None:
         area['zones'].append(dict(tag='door:'+tag.split(':')[1],x=door-8,y=y-16,w=16,h=16))
-    for dx in (-pic.width//4,pic.width//4):
-        area['lights'].append(dict(kind='window',x=x+dx,y=y-63))
+    # The mill's blades turn here. The nearby streetlamp supplies its own light.
+    if tag != 'mill':
+        for dx in (-pic.width//4,pic.width//4):
+            area['lights'].append(dict(kind='window',x=x+dx,y=y-63))
 
 
 def shop(tag,x,y,door=None):

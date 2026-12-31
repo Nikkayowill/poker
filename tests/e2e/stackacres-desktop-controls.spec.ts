@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "./fixtures";
-import { admitGuest, grantAccess, grassRun, pickSaveOne, standAt, unlockAdmin } from "./farm";
+import { admitGuest, enterFarm, grantAccess, grassRun, pickSaveOne, standAt, unlockAdmin } from "./farm";
+import { BINDINGS_STORAGE_KEY, DEFAULT_BINDINGS } from "@/lib/stackacres-td/keyboard-controls";
 
 type FarmWindow = Window & { __stackacres: { scene: {
+  stick: { x: number; y: number } | null;
   farmerPoint(): { x: number; y: number };
   placeFarmer(area: string, at: { x: number; y: number }): void;
   clientPointFor(x: number, y: number): { x: number; y: number };
@@ -9,6 +11,77 @@ type FarmWindow = Window & { __stackacres: { scene: {
   targetAt(map: { x: number; y: number }): { kind: string };
 } } };
 const position = (page: Page) => page.evaluate(() => (window as unknown as FarmWindow).__stackacres.scene.farmerPoint());
+
+test("legacy keyboard controls keep custom keys through conflicts, cancellation, and reload", async ({ context, page }) => {
+  await admitGuest(context);
+  await page.goto("/games/stackacres");
+  const legacy = { up: "KeyI", left: "KeyE", down: "KeyS", right: "KeyD", use: "KeyF" };
+  await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [BINDINGS_STORAGE_KEY, JSON.stringify(legacy)]);
+  const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), BINDINGS_STORAGE_KEY);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const status = page.getByRole("region", { name: "Keyboard controls" }).getByRole("status");
+  await button("Settings").click();
+
+  // F is in use and E is also taken. Keep listening and allow Escape without writing anything.
+  await button("Full screen: Not set").press("Enter");
+  await page.keyboard.press("f");
+  await expect(status).toContainText("Use / interact");
+  await expect(button("Full screen: Press a key…")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(button("Full screen: Not set")).toBeFocused();
+  await expect(status).toBeEmpty();
+  expect(await saved()).toEqual(legacy);
+
+  // Free E, then give F to Full screen. Capturing the key must not toggle full screen.
+  await button("Move left: E").press("Space");
+  await page.keyboard.press("a");
+  await button("Full screen: Not set").press("Enter");
+  await page.keyboard.press("f");
+  await expect(status).toContainText("Use / interact is now E");
+  expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+  expect(await saved()).toEqual({ ...DEFAULT_BINDINGS, up: "KeyI" });
+  await page.reload();
+  await button("Settings").click();
+  await expect(button("Move up: I")).toBeVisible();
+  await expect(button("Use / interact: E")).toBeVisible();
+  await expect(button("Full screen: F")).toBeVisible();
+  await button("Reset controls").press("Enter");
+  await expect(button("Move up: W")).toBeVisible();
+  expect(await saved()).toEqual(DEFAULT_BINDINGS);
+});
+
+test("a rebound full screen key works after leaving the farm menu and respects buttons after reload", async ({ context, page }) => {
+  await admitGuest(context);
+  await page.addInitScript(() => localStorage.setItem("sa-ray-welcomed", "1"));
+  await enterFarm(page);
+  await expect(page.locator(".sa-play-screen")).toHaveCount(0);
+  const stick = () => page.evaluate(() => (window as unknown as FarmWindow).__stackacres.scene.stick);
+  const full = () => page.evaluate(() => !!document.fullscreenElement);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.keyboard.down("w");
+  await expect.poll(stick).toEqual({ x: 0, y: -1 });
+  await button("More").click();
+  await expect.poll(stick).toBeNull();
+  await page.keyboard.up("w");
+  await page.getByRole("tab", { name: "Settings" }).click();
+  await button("Move up: W").press("Enter");
+  await button("Full screen: F").focus();
+  await expect(button("Move up: W")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(button("Full screen: Enter")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Farm menu" })).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect.poll(full).toBe(true);
+  await page.keyboard.press("Enter");
+  await expect.poll(full).toBe(false);
+
+  await page.reload();
+  await button("Settings").press("Enter");
+  await expect(button("Full screen: Enter")).toBeVisible();
+  expect(await full()).toBe(false);
+});
 
 test("desktop controls move, stop, rebind and put the corners under the mouse", async ({ context, page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -48,10 +121,10 @@ test("desktop controls move, stop, rebind and put the corners under the mouse", 
   await page.keyboard.down("i");
   await expect.poll(async () => (await position(page)).y).toBeLessThan(stopped.y - 5);
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
-  await page.keyboard.up("i");
   const blurred = await position(page);
   await page.waitForTimeout(150);
   expect(await position(page)).toEqual(blurred);
+  await page.keyboard.up("i");
 
   await expect(page.getByRole("button", { name: "Move down", exact: true })).toHaveCount(0);
   await expect(page.locator(".sa-use-key")).toBeHidden();
@@ -121,9 +194,12 @@ test.describe("mobile landscape controls", () => {
     const { profile } = await (await context.request.post("/api/profile")).json();
     await unlockAdmin(context.request);
     await grantAccess(context.request, profile.id);
-    await page.addInitScript(() => localStorage.setItem("sa-ray-welcomed", "1"));
+    await page.addInitScript(({ key, bindings }) => {
+      localStorage.setItem("sa-ray-welcomed", "1");
+      localStorage.setItem(key, JSON.stringify(bindings));
+    }, { key: BINDINGS_STORAGE_KEY, bindings: { ...DEFAULT_BINDINGS, fullscreen: "Space" } });
     await page.goto("/games/stackacres");
-    await page.getByRole("button", { name: "Play", exact: true }).tap();
+    await page.locator(".sa-play-go").tap();
     await page.getByRole("button", { name: /Open farm save 1|Start a new farm in save slot 1/ }).tap();
     await page.waitForFunction(() => !!(window as unknown as FarmWindow).__stackacres);
     await expect(page.locator(".sa-play-screen")).toHaveCount(0);
@@ -132,6 +208,13 @@ test.describe("mobile landscape controls", () => {
     await expect(page.locator(".sa-fullscreen-toggle")).toBeHidden();
     await expect(page.getByRole("button", { name: "Controls settings", exact: true })).toBeHidden();
     await expect(page.getByRole("button", { name: "Move up", exact: true })).toBeHidden();
+    // A saved desktop shortcut should not swallow activation on a phone with a keyboard.
+    const kit = page.locator(".sa-kit-key");
+    await kit.press("Space");
+    await expect(kit).toHaveAttribute("aria-expanded", "true");
+    await kit.tap();
+    await expect(kit).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator(".sa-joystick")).toBeVisible();
   });
 });
 
@@ -240,6 +323,14 @@ test("the mouse wheel zooms the map a whole step at a time, and the page stays p
     await page.waitForTimeout(350);
   }
   await expect.poll(async () => (await view()).zoom).toBe(start.min);
+  // A wheel click in the resize frame must survive the canvas fitting itself to the new viewport.
+  await page.locator(".sa-world").evaluate((host) => {
+    window.addEventListener("resize", () => {
+      host.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true, cancelable: true }));
+    }, { once: true });
+  });
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await expect.poll(async () => (await view()).zoom).toBe(start.min + 1);
   // He still walks, and the view still follows him.
   const before = await position(page);
   await page.keyboard.down("ArrowDown");

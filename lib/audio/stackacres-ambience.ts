@@ -231,6 +231,11 @@ class Ambience {
   }
 
   setMuted(muted: boolean): void {
+    // The audio clock still advances while muted. Start new intervals instead of replaying overdue sounds.
+    if (this.muted && !muted && this.ctx) {
+      this.scheduleCues(this.ctx.currentTime);
+      this.applyLivestock();
+    }
     this.muted = muted;
     if (!this.ctx || !this.master) return;
     this.master.gain.linearRampToValueAtTime(muted ? 0.0001 : 1, this.ctx.currentTime + 0.4);
@@ -527,12 +532,15 @@ class Ambience {
       rampTo(bed.gain.gain, mix[name], ctx.currentTime, fadeS);
     }
 
-    const now = ctx.currentTime;
+    this.scheduleCues(ctx.currentTime);
+    this.applyLivestock();
+  }
+
+  private scheduleCues(now: number): void {
     this.cues = roomCues(this.room, this.tod, this.rainy, this.season).map((cue) => ({
       cue,
       nextAt: now + rollGapMs(cue, Math.random) / 1000,
     }));
-    this.applyLivestock();
   }
 
   private applyLivestock(): void {

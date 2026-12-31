@@ -35,17 +35,21 @@ export function StackAcresKeyboardSettings() {
       <h3>Keyboard controls</h3>
       <p>Choose a control, then press any key. Escape cancels. Arrows also move, Space also uses, and the number pad also picks tools, unless you give those keys another job. Left click uses, right click cancels, and the wheel zooms like + and -. 0 puts the view back.</p>
       {(Object.keys(CONTROL_LABELS) as ControlAction[]).map((action) => (
-        <button key={action} type="button" className="sa-settings-row" aria-label={`${CONTROL_LABELS[action]}: ${keyLabel(bindings[action])}`} onClick={() => { setEditing(action); setMessage(""); }} onBlur={() => setEditing(null)}
+        <button key={action} type="button" className="sa-settings-row" aria-label={`${CONTROL_LABELS[action]}: ${editing === action ? "Press a key…" : keyLabel(bindings[action])}`} onClick={() => { setEditing(action); setMessage(""); }} onBlur={() => setEditing(null)}
           onKeyDown={(event) => {
             // A controller's A is sent as Space. That is a press of this row, never the key the player is choosing.
             if (editing !== action || !event.isTrusted) return;
             event.preventDefault();
             event.stopPropagation();
-            if (event.key === "Escape") { setEditing(null); return; }
+            if (event.key === "Escape") { setEditing(null); setMessage(""); return; }
             if (event.repeat) return;
             if (!isBindableKey(event.code)) { setMessage("That key belongs to your system. Choose another."); return; }
             captured.current = event.code;
             const next = assignKey(bindings, action, event.code);
+            if (next.conflict) {
+              setMessage(CONTROL_LABELS[next.conflict] + " needs a key. Choose another key or rebind that control first.");
+              return;
+            }
             save(next.bindings, next.swapped ? `${keyLabel(event.code)} moved here. ${CONTROL_LABELS[next.swapped]} is now ${keyLabel(next.bindings[next.swapped])}.` : undefined);
           }}
           onKeyUp={(event) => {

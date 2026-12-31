@@ -23,6 +23,12 @@ describe("chapterGoalCue", () => {
     expect(chapterGoalCue("bread", { flour: 1 }, []).line).toBe("Bake bread at the Oven.");
   });
 
+  it("points to ripe wheat, held seed, or the market", () => {
+    expect(chapterGoalCue("bread", {}, [], { units: [{ stock: "wheat", state: "ready" }], seedStock: {} }).line).toContain("Pick your ripe wheat.");
+    expect(chapterGoalCue("bread", {}, [], { units: [], seedStock: { wheat: 1 } }).line).toContain("Plant the wheat seed");
+    expect(chapterGoalCue("bread", {}, [], { units: [], seedStock: {} }).line).toContain("Cora");
+  });
+
   it("asks for only the stew crops still missing", () => {
     expect(chapterGoalCue("stew", { potato: 2, carrot: 2 }, []).line).toBe("Stew still needs 1 Onion. Grow them in your beds.");
     expect(chapterGoalCue("stew", { potato: 2, carrot: 2, onion: 1 }, []).at).toBe("stew_pot");

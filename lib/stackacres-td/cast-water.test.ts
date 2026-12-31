@@ -1,15 +1,89 @@
 import { describe, expect, it } from "vitest";
 import home from "../../public/stackacres-td/areas/homestead/area.json";
 import city from "../../public/stackacres-td/areas/city/area.json";
+import empire from "../../public/stackacres-td/areas/empire/area.json";
+import { cropFieldObstacleKeys } from "../stackacres/crop-field-obstacles";
+import { farFieldObstacleKeys } from "../stackacres/far-field-obstacles";
 import { WATER_TOOLS } from "../stackacres/toolbelt";
 import { castFrame, castLane, castOptions, castToward, clearLanding, directions, fishingWater, landingAt } from "./cast-water";
 import { CITY_BANKS } from "./city-fishing";
 import { HOMESTEAD_DOCK, HOMESTEAD_DOCK_END } from "./field";
 import { CAST_SIDES, castAnims, clearOfBoats } from "./fishing-cast";
-import { tileKey } from "./movement";
+import { findPath, footClear, tileKey } from "./movement";
 
 const lake = fishingWater("homestead", home.tile, home.ambient.pond);
 const sea = fishingWater("city", city.tile, city.ambient.pond);
+const river = fishingWater("empire", empire.tile, empire.ambient.pond);
+
+describe("off-dock banks", () => {
+  // One dry tile beside each stretch separated by land or a bridge, with
+  // the props and clearable obstacles of a fresh farm still in place.
+  it.each([
+    ["homestead", 28, 9, "up"],
+    ["homestead", 96, 19, "right"],
+    ["homestead", 95, 45, "right"],
+    ["homestead", 52, 47, "up"],
+    ["city", 35, 11, "down"],
+    ["city", 45, 31, "left"],
+    ["city", 38, 56, "right"],
+    ["city", 33, 80, "right"],
+    ["city", 56, 103, "left"],
+    ["empire", 39, 8, "right"],
+    ["empire", 43, 23, "left"],
+    ["empire", 20, 52, "left"],
+  ] as const)("reaches %s tile %i,%i and casts %s with both tools", (area, tx, ty, side) => {
+    const map = { homestead: home, city, empire }[area];
+    const water = { homestead: lake, city: sea, empire: river }[area];
+    const blocked = new Set(map.blocked.map(([x, y]) => tileKey(x, y)));
+    for (const prop of map.props) for (const [x, y] of prop.blocks) blocked.add(tileKey(x, y));
+    if (area === "homestead") for (const key of cropFieldObstacleKeys(new Set())) blocked.add(key);
+    if (area === "empire") for (const key of farFieldObstacleKeys(new Set())) blocked.add(key);
+    const grid = { width: map.width, height: map.height, tile: map.tile, blocked };
+    const at = { x: (tx + 0.5) * map.tile, y: (ty + 0.5) * map.tile };
+    expect(footClear(grid, at)).toBe(true);
+    expect(findPath(grid, map.spawn, at).at(-1)).toEqual(at);
+    expect(map.ambient.pond).not.toContainEqual([tx, ty]);
+    const options = castOptions(water, at, "up", null);
+    for (const gear of WATER_TOOLS) {
+      expect(directions(options, gear)).toContain(side);
+      const lane = options[side]![gear];
+      expect(lane.every(({ spot }) => clearLanding(water, spot, gear))).toBe(true);
+      expect(landingAt(lane, 1)!.reach).toBeGreaterThan(landingAt(lane, 0)!.reach);
+    }
+  });
+
+  it("excludes every plank in Far Field, including both bridges and its lake pier", () => {
+    const blocked = new Set(empire.blocked.map(([x, y]) => tileKey(x, y)));
+    const pond = empire.ambient.pond.map(([x, y]) => tileKey(x, y));
+    expect(river.tiles).toEqual(new Set(pond.filter(key => blocked.has(key))));
+    expect(river.tiles.size).toBe(412);
+    for (const [tx, ty] of [[38, 19], [38, 29], [10, 49]]) {
+      expect(pond).toContain(tileKey(tx, ty));
+      expect(clearLanding(river, { x: tx * 16 + 8, y: ty * 16 + 8 }, "rod")).toBe(false);
+    }
+  });
+
+  it("counts unique edge-connected tiles and keeps narrow creeks usable with a rod", () => {
+    const creek = Array.from({ length: 16 }, (_, i) => [2 + i % 2, Math.floor(i / 2)]);
+    const decor = [[4, 8], [4, 9], [5, 9], [8, 0]];
+    const water = fishingWater("other", 16, [...creek, ...decor]);
+    expect(water.tiles).toEqual(new Set(creek.map(([x, y]) => tileKey(x, y))));
+    const options = castOptions(water, { x: 24, y: 40 }, "up", null);
+    expect(directions(options, "rod")).toEqual(["right"]);
+    expect(directions(options, "net")).toEqual([]);
+    expect(castOptions(water, { x: 8, y: 40 }, "right", null)).toEqual({});
+    expect(castOptions(water, { x: 40, y: 40 }, "right", null)).toEqual({});
+    const puddle = fishingWater("other", 16, [...creek.slice(1), creek[1], ...decor]);
+    expect(puddle.tiles.size).toBe(0);
+    expect(castOptions(puddle, { x: 24, y: 40 }, "right", null)).toEqual({});
+  });
+
+  it.each(WATER_TOOLS)("keeps the %s off all three moored boats", gear => {
+    expect(clearLanding(lake, { x: 350, y: 90 }, gear)).toBe(false);
+    expect(clearLanding(sea, { x: 736, y: 920 }, gear)).toBe(false);
+    expect(clearLanding(sea, { x: 880, y: 952 }, gear)).toBe(false);
+  });
+});
 
 describe("casting on the shipped maps", () => {
   it("removes the full painted dock from water, including tiles marked as pond", () => {

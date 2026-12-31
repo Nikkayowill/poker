@@ -178,7 +178,7 @@ export const PINNED_CLOCK_MS_PER_HOUR = 3_600_000;
 
 export const EMPIRE_ENABLED: boolean = true;
 
-/** Where a cast is thrown from: beside open water, because the farmer can only throw left or right. */
+/** The destination of a tap on the Homestead dock. */
 export const DOCK_CAST_SPOT: Point = HOMESTEAD_DOCK_END;
 
 export const DOCK_PLANKS = new Phaser.Geom.Rectangle(HOMESTEAD_DOCK.x, HOMESTEAD_DOCK.y, HOMESTEAD_DOCK.width, HOMESTEAD_DOCK.height);
@@ -377,9 +377,9 @@ export interface CastRun {
   onDone: (() => void) | null;
 }
 
-/** Which water a cast from this map goes into: the farm's lake, or the City's river and harbour. */
+/** The City's river and harbour have sea fish. Inland banks share the lake pool. */
 export function waterOf(area: TopdownArea): FishingWater {
-  return area === "homestead" ? "lake" : "harbour";
+  return area === "city" ? "harbour" : "lake";
 }
 
 /** The float, drawn once: a red top, a white band, a red foot and the stick through it. */

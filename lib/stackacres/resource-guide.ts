@@ -145,8 +145,8 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
  * flag is flipped.
  */
 export const GATHER_SOURCES: Readonly<Record<"fishing" | "harbour" | "hunting" | "wood" | "stone", ResourceSource>> = {
-  fishing: { label: "Fish off the dock at the Homestead lake", open: true },
-  harbour: { label: "Fish off the pier at the City harbour", open: true },
+  fishing: { label: "Fish from shore at the Homestead lake or creek, or in the Far Field", open: true },
+  harbour: { label: "Fish from shore along the City river or harbour", open: true },
   hunting: { label: "Hunt in the Deep Woods or choose Hunt in the Far Field", open: true },
   wood: { label: "Chop the trees on the Homestead or in the Far Field", open: true },
   stone: { label: "Break the boulders in the yard, which come back, or in the wild land round it", open: true },

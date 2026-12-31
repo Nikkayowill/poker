@@ -112,7 +112,7 @@ export function HarbourSkiff({ angler: { book, update }, onBack }: { angler: Ang
       {!sailing && site && (!book.pots[site].setAt
         ? <button type="button" onClick={() => tend(site, "set")}>Set {POT_SITES[site].catch.toLowerCase()} pot</button>
         : !soakRemaining(book.pots[site].setAt, now) && <Haul site={site} onTag={() => tend(site, "tag")} />)}
-      <button type="button" onClick={onBack}>Back to pier</button>
+      <button type="button" onClick={onBack}>Back to cast</button>
     </div>
   );
 }

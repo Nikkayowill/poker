@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
-import { admitGuest, exitOf, openSave, standAt } from "./farm";
+import { admitGuest, exitOf, openSave, standAt, tapSettledWorld } from "./farm";
 
 const EAST_GATE = exitOf("homestead", "empire");
 const GATE_Y = EAST_GATE.y + EAST_GATE.h / 2;
@@ -77,7 +77,7 @@ test("the bridge is walkable and woodcutting and exploring never start a hunt", 
   await standAt(page, "empire", { x: 168, y: 216 });
   for (const left of [2, 1, 0]) {
     await expect.poll(() => page.evaluate(() => (window as unknown as Handle).__stackacres.scene.isSwinging())).toBe(false);
-    await tapMap(page, 168, 184);
+    await tapSettledWorld(page, { x: 168, y: 184 });
     await expect.poll(async () => {
       const { woodNodes } = await (await page.request.get("/api/stackacres")).json();
       const node = woodNodes.find((n: { nodeId: string }) => n.nodeId === "far-10-11");

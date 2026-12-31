@@ -346,10 +346,6 @@ const bodySchema = z.discriminatedUnion("action", [
     action: z.literal("process"),
     recipe: z.enum(RECIPE_IDS),
     batches: z.number().int().min(1).max(Math.max(MAX_RUN_BATCHES, MAX_INSTANT_BATCHES)).optional(),
-    hand: z.object({
-      seed: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER - COOK_STEPS.length),
-      rounds: z.array(z.array(z.number().int().min(0).max(20_000)).max(MAX_PRESSES)).max(COOK_STEPS.length),
-    }).optional(),
   }),
   z.object({ action: z.literal("request-contract") }),
   z.object({ action: z.literal("fulfill-contract"), contractId: z.string().min(1).max(128).optional() }),
@@ -587,7 +583,7 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "ship-livestock":
       return shipStackAcresLivestock(token, now);
     case "process":
-      return processStackAcresRecipeAction(token, action.recipe, now, action.batches ?? 1, action.hand);
+      return processStackAcresRecipeAction(token, action.recipe, now, action.batches ?? 1);
     case "request-contract":
       return requestStackAcresContract(token, now);
     case "fulfill-contract":

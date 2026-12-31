@@ -10,8 +10,17 @@ import type { OrderIntent, Reorder } from "@/lib/stackacres/grocery-orders";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { noPostFor, type GroceryView } from "@/lib/stackacres/grocery";
 import { JOB_LABELS, hiringFee, hourlyWage, ratings, traitNotes } from "@/lib/stackacres/grocery-crew";
-import { GROCERY_ECONOMY, HOLD_UP_ADVICE, readTill, settleTill, type HoldUp } from "@/lib/stackacres/grocery-economy";
-import { groceryStockBin, GROCERY_STOCK_BINS } from "@/lib/stackacres/grocery-economy";
+import {
+  GROCERY_ECONOMY,
+  GROCERY_STOCK_BINS,
+  groceryStockBin,
+  groceryStockQuantity,
+  groceryStockRetailValue,
+  HOLD_UP_ADVICE,
+  readTill,
+  settleTill,
+  type HoldUp,
+} from "@/lib/stackacres/grocery-economy";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import { machineItemLabel, machineItemSellPrice, type MachineItemId } from "@/lib/stackacres/machine-items";
 import { tillShareLabel } from "@/lib/stackacres/market-deal";
@@ -89,8 +98,26 @@ function useTill(grocery: GroceryView, serverNowMs: () => number) {
     return () => window.clearInterval(timer);
   }, [serverNowMs]);
   const instant = new Date(now);
-  const { till } = settleTill(grocery.till, grocery.stock, grocery.rates, instant);
-  return { ...readTill(till, grocery.rates, instant), now };
+  // The saved shelves are as of the last change. Take off what has sold since, the same way the till counts it.
+  const { till, stock } = settleTill(grocery.till, grocery.stock, grocery.rates, instant);
+  return { ...readTill(till, grocery.rates, instant), now, stock };
+}
+
+/** Fruit and veg is the one thing that stops selling when it runs out, so an empty produce shelf outranks hiring. */
+function ProduceOut({ grocery, inventory }: { grocery: GroceryView; inventory: StackAcresInventory }) {
+  const inPack = STACKACRES_CROPS.reduce((sum, crop) => sum + inventoryQuantity(inventory, crop), 0);
+  const pending = grocery.supply?.pending ?? [];
+  const onTheWay = pending.reduce((sum, line) => sum + line.quantity, 0);
+  const days = Math.min(...pending.map((line) => line.arrival)) - grocery.day;
+  return (
+    <p>
+      No fruit or veg on the shelves, so none is selling.
+      {onTheWay > 0 && ` ${gold(onTheWay)} ordered, ${days > 1 ? `due in ${days} days` : "due tomorrow"}, not on the shelves yet.`}
+      {inPack > 0
+        ? ` You have ${gold(inPack)} in your pack to deliver.`
+        : onTheWay === 0 && " Order some, or bring crops from your farm."}
+    </p>
+  );
 }
 
 function TillTab({
@@ -99,15 +126,19 @@ function TillTab({
   serverNowMs,
   walletGold,
   unlimitedGold,
+  inventory,
   onHire,
+  onStock,
   onArrange,
 }: {
   grocery: GroceryView;
+  inventory: StackAcresInventory;
   act: GroceryDeskProps["act"];
   serverNowMs: () => number;
   walletGold: number;
   unlimitedGold: boolean;
   onHire: () => void;
+  onStock: () => void;
   onArrange: () => void;
 }) {
   const till = useTill(grocery, serverNowMs);
@@ -142,14 +173,23 @@ function TillTab({
   const holdUp: HoldUp | null = rates.holdUp;
   const hireFix = holdUp === "hire-cashier" || holdUp === "hire-produce" || holdUp === "hire-stocker";
   const appealShare = rates.appealBonus / GROCERY_ECONOMY.appealMax;
+  const produceOut = !till.full && rates.stockCapacityPerHour.produce > 0 && groceryStockQuantity(till.stock, "produce") === 0;
 
   return (
     <div className="sa-grocery-till">
       {grocery.loanOwed > 0 && <LoanCard grocery={grocery} walletGold={walletGold} unlimitedGold={unlimitedGold} act={act} />}
-      <section className={clsx("sa-grocery-card sa-grocery-advice", holdUp && "is-hold")} aria-label="What to do next">
+      <section className={clsx("sa-grocery-card sa-grocery-advice", (till.full || produceOut || holdUp) && "is-hold")} aria-label="What to do next">
         <div className="sa-grocery-advice-text">
-          <p className="sa-grocery-kicker">{holdUp ? "What's holding the shop back" : "Running smoothly"}</p>
-          <p>{holdUp ? HOLD_UP_ADVICE[holdUp] : "Every shopper is getting what they came for. Add decor to bring more in."}</p>
+          <p className="sa-grocery-kicker">
+            {till.full ? "The shop is shut" : produceOut ? "Sold out of produce" : holdUp ? "What's holding the shop back" : "Running smoothly"}
+          </p>
+          {till.full ? (
+            <p>The till is full, so nothing is selling. Empty it below to open again.</p>
+          ) : produceOut ? (
+            <ProduceOut grocery={grocery} inventory={inventory} />
+          ) : (
+            <p>{holdUp ? HOLD_UP_ADVICE[holdUp] : "Every shopper is getting what they came for. Add decor to bring more in."}</p>
+          )}
         {rates.idle.length > 0 && (
           <p className="sa-grocery-note is-warn">
             {rates.idle.map((name) => firstName(storePerson(name)!)).join(" and ")} {rates.idle.length === 1 ? "has" : "have"} no post to work
@@ -158,14 +198,17 @@ function TillTab({
         )}
         </div>
         <div className="sa-grocery-advice-keys">
-          {(holdUp === null || !hireFix) && (
-            <button type="button" className="sa-cta" onClick={onArrange}>
-              Arrange the shop
+          {produceOut ? (
+            <button type="button" className="sa-cta" onClick={onStock}>
+              Go to stock
             </button>
-          )}
-          {hireFix && (
+          ) : till.full ? null : hireFix ? (
             <button type="button" className="sa-cta" onClick={onHire}>
               See who&apos;s hiring
+            </button>
+          ) : (
+            <button type="button" className="sa-cta" onClick={onArrange}>
+              Arrange the shop
             </button>
           )}
         </div>
@@ -245,7 +288,7 @@ function TillTab({
   );
 }
 
-function SupplierOrders({ grocery, act, serverNowMs }: Pick<GroceryDeskProps, "grocery" | "act" | "serverNowMs">) {
+function SupplierOrders({ grocery, act, till }: Pick<GroceryDeskProps, "grocery" | "act"> & { till: ReturnType<typeof useTill> }) {
   const [crop, setCrop] = useState<StackAcresCrop>("corn");
   const [region, setRegion] = useState<Region>("valley");
   const [count, setCount] = useState(1);
@@ -253,7 +296,6 @@ function SupplierOrders({ grocery, act, serverNowMs }: Pick<GroceryDeskProps, "g
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const { supply, day, version } = grocery;
-  const till = useTill(grocery, serverNowMs);
   const quote = offer(grocery.supplierProfile, crop, region, day);
   const quantity = Math.min(count, quote.quantity);
   const total = quantity * quote.wholesale + quote.freight;
@@ -276,7 +318,7 @@ function SupplierOrders({ grocery, act, serverNowMs }: Pick<GroceryDeskProps, "g
       <p className="sa-grocery-kicker">Regional orders · {till.pay} G available after wages</p>
       <div className="sa-supplier-fields">
         <label>Produce<select value={crop} onChange={e => setCrop(e.target.value as StackAcresCrop)}>
-          {STACKACRES_CROPS.map(id => <option key={id} value={id}>{STACKACRES_CATALOGUE[id].label} · {grocery.stock[id] ?? 0} held</option>)}
+          {STACKACRES_CROPS.map(id => <option key={id} value={id}>{STACKACRES_CATALOGUE[id].label} · {till.stock[id] ?? 0} on shelves</option>)}
         </select></label>
         <label>Supplier<select value={region} onChange={e => setRegion(e.target.value as Region)}>
           {(Object.keys(regions) as Region[]).map(id => <option key={id} value={id}>{regions[id].name}</option>)}
@@ -306,6 +348,7 @@ function SupplierOrders({ grocery, act, serverNowMs }: Pick<GroceryDeskProps, "g
 
 function StockTab({ grocery, inventory, act, serverNowMs }: Pick<GroceryDeskProps, "grocery" | "inventory" | "act" | "serverNowMs">) {
   const [busy, setBusy] = useState<string | null>(null);
+  const till = useTill(grocery, serverNowMs);
   const held = (Object.keys(inventory) as MachineItemId[]).filter((item) => groceryStockBin(item) && inventoryQuantity(inventory, item) > 0);
   const deposit = async (item: MachineItemId, quantity: number) => {
     setBusy(item);
@@ -314,22 +357,23 @@ function StockTab({ grocery, inventory, act, serverNowMs }: Pick<GroceryDeskProp
   };
   return (
     <div className="sa-grocery-till">
-      <SupplierOrders grocery={grocery} act={act} serverNowMs={serverNowMs} />
+      <SupplierOrders grocery={grocery} act={act} till={till} />
       <section className="sa-grocery-card" aria-label="Backroom stock">
         <p className="sa-grocery-kicker">Backroom stock</p>
         <p className="sa-grocery-note">Goods sell at {GROCERY_ECONOMY.retailMultiplier}× base value. Fresh sales stop when produce runs out. Packaged staples keep earning.</p>
         <div className="sa-stock-cards">
           {GROCERY_STOCK_BINS.map((bin) => {
-            const warning = grocery.stockBins[bin] > 0 && grocery.rates.stockCapacityPerHour[bin] <= 0 ? {
+            const units = groceryStockQuantity(till.stock, bin);
+            const warning = units > 0 && grocery.rates.stockCapacityPerHour[bin] <= 0 ? {
               produce: "Needs a Produce Island on the floor to sell.",
               "cold-goods": "Needs a Fridge on the floor to sell.",
               bakery: "Needs a Bakery Counter on the floor to sell.",
               "general-goods": "Needs standard Shelves on the floor to sell.",
             }[bin] : null;
-            return <div key={bin} className="sa-stock-card"><h3>{bin.replace("-", " ")}</h3><p className="sa-stock-yield">{grocery.stockBins[bin].toLocaleString()} units</p>{warning && <p className="sa-grocery-note is-warn">{warning}</p>}</div>;
+            return <div key={bin} className="sa-stock-card"><h3>{bin.replace("-", " ")}</h3><p className="sa-stock-yield">{units.toLocaleString()} units</p>{warning && <p className="sa-grocery-note is-warn">{warning}</p>}</div>;
           })}
         </div>
-        <p className="sa-grocery-till-amount"><strong>{grocery.stockRetailValue.toLocaleString()} Gold estimated retail value</strong></p>
+        <p className="sa-grocery-till-amount"><strong>{groceryStockRetailValue(till.stock).toLocaleString()} Gold estimated retail value</strong></p>
       </section>
       <section className="sa-grocery-card" aria-label="Deliver farm goods">
         <p className="sa-grocery-kicker">Deliver from the farm</p>
@@ -343,7 +387,7 @@ function StockTab({ grocery, inventory, act, serverNowMs }: Pick<GroceryDeskProp
               bakery: "Needs a Bakery Counter on the floor to sell.",
               "general-goods": "Needs standard Shelves on the floor to sell.",
             }[bin] : null;
-            return <div className="sa-stock-card" key={item}><h3>{machineItemLabel(item, quantity)}</h3><p className="sa-stock-yield">{(quantity * machineItemSellPrice(item) * GROCERY_ECONOMY.retailMultiplier).toLocaleString()} Gold retail value</p>{fixtureWarning && <p className="sa-grocery-note is-warn">{fixtureWarning}</p>}<button type="button" className="sa-cta" disabled={busy === item} onClick={() => void deposit(item, quantity)}>{busy === item ? "Delivering…" : `Deliver ${quantity}`}</button></div>;
+            return <div className="sa-stock-card" key={item}><h3>{machineItemLabel(item, quantity)}</h3><p className="sa-grocery-note">{gold(quantity)} in your pack · {gold(till.stock[item] ?? 0)} on shelves</p><p className="sa-stock-yield">{(quantity * machineItemSellPrice(item) * GROCERY_ECONOMY.retailMultiplier).toLocaleString()} Gold retail value</p>{fixtureWarning && <p className="sa-grocery-note is-warn">{fixtureWarning}</p>}<button type="button" className="sa-cta" disabled={busy === item} onClick={() => void deposit(item, quantity)}>{busy === item ? "Delivering…" : `Deliver ${quantity}`}</button></div>;
           })}
         </div>}
       </section>
@@ -605,7 +649,7 @@ export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unli
             </div>
             <div key={tab} className="sa-store-panel" role="tabpanel">
               {tab === "till" && (
-                <TillTab grocery={grocery} act={act} serverNowMs={serverNowMs} walletGold={walletGold} unlimitedGold={unlimitedGold} onHire={() => onTab("hiring")} onArrange={onArrange} />
+                <TillTab grocery={grocery} inventory={inventory} act={act} serverNowMs={serverNowMs} walletGold={walletGold} unlimitedGold={unlimitedGold} onHire={() => onTab("hiring")} onStock={() => onTab("stock")} onArrange={onArrange} />
               )}
               {tab === "stock" && <StockTab grocery={grocery} inventory={inventory} act={act} serverNowMs={serverNowMs} />}
               {tab === "staff" && <StaffTab grocery={grocery} focus={focus} act={act} />}

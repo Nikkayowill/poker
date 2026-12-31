@@ -2394,25 +2394,6 @@ function StackAcresFarmScreen({
     }));
   }, [seed, seedStock, profile?.id, growDay]);
 
-  const savingShot = pendingByPrefix("take-shot");
-  const onWorldThicketTap = useCallback(
-    (at: TapPoint) => {
-      tapAnchor.current = at;
-      // Starting another trail replaces the attempt the server needs to settle this shot.
-      if (savingShot) {
-        world.current?.floatAt(at, "Still saving the last shot.", "deny");
-        return;
-      }
-      if (!hasEnergyFor(energy, HUNTING_STALK_ENERGY, skills.fitness, serverNow())) {
-        refusedSound();
-        world.current?.floatAt(at, TOO_TIRED_TO_HUNT, "deny");
-        return;
-      }
-      ask({ action: "start-hunt", assist: huntAssistRef.current, weapon: weaponRef.current });
-    },
-    [ask, energy, savingShot, skills.fitness],
-  );
-
   const onWorldMaySwing = useCallback(
     (at: TapPoint) => {
       if (hasEnergyFor(energy, AXE_SWING_ENERGY, skills.fitness, serverNow())) return true;
@@ -2509,6 +2490,26 @@ function StackAcresFarmScreen({
     beginHunt.current = huntGame.begin;
     settleHunt.current = huntGame.settle;
   });
+
+  // Between resends nothing is on its way, but the shot is still owed an answer.
+  const savingShot = pendingByPrefix("take-shot") || huntGame.settling;
+  const onWorldThicketTap = useCallback(
+    (at: TapPoint) => {
+      tapAnchor.current = at;
+      // Starting another trail replaces the attempt the server needs to settle this shot.
+      if (savingShot) {
+        world.current?.floatAt(at, "Still saving the last shot.", "deny");
+        return;
+      }
+      if (!hasEnergyFor(energy, HUNTING_STALK_ENERGY, skills.fitness, serverNow())) {
+        refusedSound();
+        world.current?.floatAt(at, TOO_TIRED_TO_HUNT, "deny");
+        return;
+      }
+      ask({ action: "start-hunt", assist: huntAssistRef.current, weapon: weaponRef.current });
+    },
+    [ask, energy, savingShot, skills.fitness],
+  );
 
   // Today's land upkeep comes out of Gold once the farm is on screen (past Play
   // and the loading board, so the line saying so is seen), instead of standing

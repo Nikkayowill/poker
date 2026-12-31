@@ -428,3 +428,7 @@ A dough stroke that works no mark now names the next one and what to do. A hit a
 Regression: `tests/e2e/stackacres-wardrobe-dec31-claude-8.spec.ts`.
 
 - [ ] Try it on a real phone.
+
+## Family tree shows who has left · `claude/dec31-1`
+
+A relative no longer on the farm now reads "left the farm" in the family tree. An animal's page also tells this season's fair ribbon from earlier ones, says when the next fair is, uses an entrant's current name after a rename, and says how much Gold is missing. While a young one is on the way, the other parent's page says so instead of "has had young this year". Display only. Unit tested and checked at 844×390 and 568×320. Not on a real phone.

@@ -366,6 +366,7 @@
 .doughBoard { flex: 1; min-height: 90px; width: 100%; touch-action: none; cursor: crosshair; }
 .doughActions { display: flex; width: 100%; gap: 8px; }
 .doughActions button { flex: 1; font-size: 15px; }
+.doughActions button[aria-disabled=true] { opacity: .6; cursor: default; }
 @media (max-height: 435px) and (orientation: landscape) {
   .doughStation { gap: 5px; }
   .doughStation p { font-size: 13px; }

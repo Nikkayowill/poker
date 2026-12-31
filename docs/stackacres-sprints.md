@@ -412,3 +412,7 @@ deleting a farm clears its browser storage, and a fish landed before a failed re
 ## Market desk when the till is full · `claude/dec31-6`
 
 The Till tab's advice had no shut state: with a full till it still said to hire or stock, or that every shopper was served. It now says the shop is shut and to empty the till, or to order first when the produce islands are bare, because orders are paid from the till. The Stock tab says when the shop is shut, tells farm goods from the backroom, and shows the cost beside the till when an order is too dear. No rule, price or order change.
+
+## Bakery dough corrections · claude/dec31-3
+
+A dough stroke that works no mark now names the next one and what to do. A hit at a ring's edge no longer rounds outside it and costs score (about 1 dragged bread in 6 in a simulation). A second finger resting on the board no longer works marks or ends the stroke. A held key works one mark, and "Work next mark" stays in place when the marks run out, so an extra tap cannot finish the dough. When a station’s clock runs out, the bakery says which work was lost, what is kept and where to start again. Server scoring unchanged. Checked in Chromium touch emulation at 844 × 390 and 568 × 320; not on a physical phone.

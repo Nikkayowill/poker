@@ -457,6 +457,21 @@ export interface FarmSchedule {
   routines: Record<string, Routine>;
 }
 
+// After the second repair Umar takes his can to the garden and brings a crate
+// to the shelter at midday. His evening return stays empty-handed.
+const umar = TOWNSFOLK_ROUTINES.uma;
+const UMAR_ROUTINE: Routine = {
+  ...umar,
+  revived: umar.revived?.map((variant) => ({
+    ...variant,
+    steps: variant.steps.map((step) => {
+      if (step.station === "uma-beds") return { ...step, carry: "watering-can" };
+      if (step.station === "uma-shelter") return { ...step, carry: "crate" };
+      return step;
+    }),
+  })),
+};
+
 const schedules = new Map<string, FarmSchedule>();
 
 export function scheduleFor(site: GreenhouseSite | null): FarmSchedule {
@@ -467,7 +482,7 @@ export function scheduleFor(site: GreenhouseSite | null): FarmSchedule {
       ? FOUNDING_ROUTINES
       : Object.fromEntries(Object.entries(FOUNDING_ROUTINES).map(([name, routine]) => [name, name === "ray" || name === "ivy" ? without(routine, GREENHOUSE_STATIONS) : routine]));
     const stations = site ? { ...FOUNDING_STATIONS, ...greenhouseStations(site) } : FOUNDING_STATIONS;
-    const week = withTownWeek({ ...routines, ...TOWNSFOLK_ROUTINES }, { ...stations, ...TOWNSFOLK_STATIONS });
+    const week = withTownWeek({ ...routines, ...TOWNSFOLK_ROUTINES, uma: UMAR_ROUTINE }, { ...stations, ...TOWNSFOLK_STATIONS });
     kept = withGatherings(week.routines, week.stations);
     schedules.set(key, kept);
   }

@@ -239,6 +239,8 @@ Inventory, measurements and what is left: [the audit](stackacres-npc-audit.md). 
 
 **Friendship follow-up · `codex/acres-wrap-friendship`**. Late replies leave another neighbour’s card open. A stale day cannot spend another gift or advance a chapter. Tested a midnight retry and reopening Farm 2. Migration `20261231004036_stackacres_friendship_days.sql` follows the production-recorded townspeople and talk-memory migrations and also records a first gift after legacy greetings. Verified on disposable PostgreSQL, then applied and checked on production.
 
+**Umar’s shelter round · `codex/dec31-routines`**. From the second shelter repair on, Umar keeps his watering can on the way to the beds or allotments and brings a crate to the shelter at midday. His evening walk stays empty-handed. Checked both walks and arrivals in local Chromium.
+
 Adding someone to town: give them a file in `lib/stackacres/talk/people`. A test fails for anyone who keeps a routine and has nothing to say.
 
 ## Cleanup for the next engineer · claude/peaceful-archimedes-v4xxuw

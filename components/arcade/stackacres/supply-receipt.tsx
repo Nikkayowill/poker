@@ -26,6 +26,7 @@ export function SupplyReceipt({ delivery, community, revival, reward }: {
   reward?: { gold: number; influence: number; upkeep?: number };
 }) {
   const recipient = supplyInstitutionOf(delivery.item);
+  const destination = INSTITUTION_LABELS[recipient];
   const next = nextStage(revival, recipient);
   const progress = next?.stage.gate.kind === "deliveries" ? gateProgress(next.stage.gate, revival, community) : null;
   return (
@@ -37,15 +38,23 @@ export function SupplyReceipt({ delivery, community, revival, reward }: {
           {reward && <p>{thanks(delivery)}</p>}
         </div>
       </div>
-      {progress && !progress.met ? (
-        <div className={styles.progress}>
-          <span>Supplies for the next repair</span>
-          <progress value={progress.have} max={progress.need} aria-label={`${INSTITUTION_LABELS[recipient]} supplies`} />
-          <strong>{progress.have} / {progress.need}</strong>
-        </div>
-      ) : (
-        <p><Check size={15} aria-hidden /> {next ? "Supply goal met. Repairs still need materials and Gold." : "All repairs complete."}</p>
+      {progress && (
+        <>
+          <div className={styles.goal}>
+            <span>Next {destination} repair</span>
+            <strong>{progress.have.toLocaleString()} / {progress.need} goods</strong>
+          </div>
+          {progress.met ? (
+            <p><Check size={15} aria-hidden /> Supply goal met. Repairs still need materials and Gold.</p>
+          ) : (
+            <div className={styles.progress}>
+              <progress value={progress.have} max={progress.need} aria-label={`${destination} supplies`} />
+              <span>{progress.need - progress.have} more needed</span>
+            </div>
+          )}
+        </>
       )}
+      {!next && <p><Check size={15} aria-hidden /> All repairs complete at the {destination}.</p>}
       {reward && <p className={styles.reward}>{reward.gold.toLocaleString()} Gold · {reward.influence.toLocaleString()} Influence</p>}
       {reward?.upkeep ? <p>{reward.upkeep.toLocaleString()} of it went to land upkeep.</p> : null}
     </section>

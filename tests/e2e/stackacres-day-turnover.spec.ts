@@ -154,3 +154,48 @@ test("a day spent building reads as Gold put into the farm, not as a loss", asyn
     await farm.close();
   }
 });
+
+test("the night summary keeps large totals and Wake up reachable on a narrow phone", async ({ browser }) => {
+  const farm = await farmAt(browser, 19, () => true);
+  const { page, context } = farm;
+  try {
+    // Seed only the browser's tally. Sleep and the morning crop count still come from the farm.
+    const { profile, clock } = await (await context.request.get("/api/stackacres")).json();
+    const { slots } = await (await context.request.get("/api/stackacres/save-slots")).json();
+    const key = `stackacres-day-v1:${profile.id}:1:${slots[0].generation}`;
+    const day = growDayAt(clock.serverNowMs, clock.offsetMs);
+    const tally = { earned: 12_345_678, spent: 345_678, invested: 500, built: ["Kitchen Counter", "Oven"], watered: 3, ready: 0 };
+    await page.evaluate(({ key, day, tally }) => localStorage.setItem(key, JSON.stringify({ day, tally })), { key, day, tally });
+    await enterFarm(page);
+    await standAt(page, "farmhouse", BEDSIDE);
+    await page.waitForTimeout(800);
+    await tapWorld(page, BED);
+    await page.getByRole("dialog", { name: "Go to sleep?" }).getByRole("button", { name: "Sleep", exact: true }).click();
+
+    const summary = page.getByRole("dialog", { name: "Good night, farmer" });
+    const net = summary.locator(".sa-day-summary-net");
+    await expect(net.locator("strong")).toHaveText("+12,000,000", { timeout: 15_000 });
+    await expect(net).toContainText("Net Gold before builds");
+    await expect(summary.locator(".sa-day-summary-line strong")).toContainText(["500", "+12,345,678", "-345,678"]);
+    for (const width of [568, 375]) {
+      await page.setViewportSize({ width, height: 320 });
+      await expect(summary).toBeInViewport({ ratio: 1 });
+      expect(await summary.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+      await net.scrollIntoViewIfNeeded();
+      await expect(net).toBeInViewport({ ratio: 1 });
+      const gap = await net.evaluate((row) => {
+        const label = row.querySelector("span")!.getBoundingClientRect();
+        const amount = row.querySelector("strong")!.getBoundingClientRect();
+        return amount.left - label.right;
+      });
+      expect(gap).toBeGreaterThanOrEqual(8);
+    }
+    const wake = summary.getByRole("button", { name: "Wake up" });
+    await wake.scrollIntoViewIfNeeded();
+    await expect(wake).toBeInViewport({ ratio: 1 });
+    await wake.click();
+    await expect(summary).toHaveCount(0);
+  } finally {
+    await farm.close();
+  }
+});

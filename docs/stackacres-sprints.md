@@ -407,6 +407,10 @@ Follow-up on the same bakery branch: distinct bread/biscuit/cake/pie dough work 
 - [ ] Five first-time players on their own phones. Only emulated so far.
 - [ ] For the map: rows 45 and 46, columns 16 to 35, look bare but refuse beds and buildings.
 
+## Nightly Gold summary · `codex/dec31-recap`
+
+- The sleep screen describes the day's tally on this device, which survives reopening the farm. When Gold went into builds, the net label makes clear that those costs are separate. The amounts stay unchanged.
+
 ## Agricultural defects, audit and expansion · `feat/stackacres-agricultural-depth`
 
 Rented animals no longer breed or age, the herd stays inside fences, the Feed Silo runs when the player returns, three sowing problems are fixed and the barn sheet says why an animal can't eat. Approved on 2026-12-30 and built: name tags, a family tree, a visiting sire, a farm fair with ribbons, and a guard dog that learns. The sire and fair are Gold sinks and pay nothing.

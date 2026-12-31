@@ -1,0 +1,8 @@
+.net {
+  align-items: center;
+  gap: 12px;
+}
+
+.net strong {
+  white-space: nowrap;
+}

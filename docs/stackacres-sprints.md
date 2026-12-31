@@ -229,6 +229,7 @@ No points, prices or rewards changed.
 - They remember your first gift and the last one they loved. All eighteen each have a four-scene story.
 - The whole town gathers in the square on the last day of each season. A new gathering is one entry in `lib/stackacres/gatherings.ts` and a line per person.
 - The farm menu has a People page. People ask after the farm's animals by name. Umar reads the town's book.
+- **First contact on the People page · `codex/dec31-people`**. Show story progress only when a chapter is waiting or has been heard. Skip the story hint on saves without story records. Neighbour cards count days spent talking, since several conversations can happen on the same day. Unit tests cover gifts and story states. Long names wrap beside the friendship level, checked along with keyboard focus in Chromium at 568 × 320.
 - A friend from town walks out to the farm gate on some days. Marlowe and the Market's speaker greet the owner as the owner.
 - **Needs a migration**, `*_stackacres_townspeople_remember.sql`. It only adds columns, and code and database work in either order: without it nobody has a story or remembers a gift.
 - People squeezed together no longer spin on the spot. The crowd test watches for it.
@@ -238,8 +239,6 @@ Inventory, measurements and what is left: [the audit](stackacres-npc-audit.md). 
 **Story save recovery · `codex/acres-wrap-friendship`**. A pending save pauses that neighbour’s story. If the farm refuses it, Elsie and Vince can repeat the chapter without a reload. Unit tests cover both. Local Chromium verified a refused chapter and retry after a 429.
 
 **Friendship follow-up · `codex/acres-wrap-friendship`**. Late replies leave another neighbour’s card open. A stale day cannot spend another gift or advance a chapter. Tested a midnight retry and reopening Farm 2. Migration `20261231004036_stackacres_friendship_days.sql` follows the production-recorded townspeople and talk-memory migrations and also records a first gift after legacy greetings. Verified on disposable PostgreSQL, then applied and checked on production.
-
-**First contact on the People page · `codex/dec31-people`**. Show story progress only when a chapter is waiting or has been heard. Skip the story hint on saves without story records. Neighbour cards count days spent talking, since several conversations can happen on the same day. Unit tests cover gifts and story states. Long names wrap beside the friendship level, checked along with keyboard focus in Chromium at 568 × 320.
 
 Adding someone to town: give them a file in `lib/stackacres/talk/people`. A test fails for anyone who keeps a routine and has nothing to say.
 

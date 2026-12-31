@@ -58,7 +58,7 @@ export function RestaurantReview({ state, ticket, servedAt, now, onClose, onNext
             <Image src={`/stackacres/kitchen/${ticket.dish}.webp`} width={92} height={92} alt="" unoptimized />
             <div>
               <Stars count={stars} />
-              <strong>+{orderWage(ticket)} Gold · {chef?.streak ?? 0} in a row</strong>
+              <strong>{orderWage(ticket)} Gold wage to collect · {chef?.streak ?? 0} in a row</strong>
               <span>{stars === 3 ? "Mastered! Two plating clues unlocked." : (chef?.streak ?? 0) >= 2 ? "On a roll! First plating clue unlocked." : stars >= 2 ? "One more two-star order unlocks a clue." : "Aim for two stars to start a streak."}</span>
             </div>
           </div>
@@ -68,7 +68,7 @@ export function RestaurantReview({ state, ticket, servedAt, now, onClose, onNext
           <div className="sa-chef-marks">
             <span>{quick ? "★" : "☆"} {Math.ceil((servedAt - ticket.orderedAt) / 1000)}s<br /><small>Goal 60s</small></span>
             <span>{quality >= QUALITY_MARK ? "★" : "☆"} Average {Math.round(quality * 100)}%<br /><small>Goal 65%</small></span>
-            <span>{request ? "★" : "☆"} {STATIONS[focus]} {Math.round((ticket.scores[focus] ?? 0) * 100)}%<br /><small>Goal 85%</small></span>
+            <span>{request ? "★" : "☆"} {STATIONS[focus]} {Math.round((ticket.scores[focus] ?? 0) * 100)}%<br /><small>Guest request · goal 85%</small></span>
           </div>
           {next && <button type="button" className="sa-cta" disabled={busy}
             onClick={async () => { setBusy(true); await onNext(); setBusy(false); }}>

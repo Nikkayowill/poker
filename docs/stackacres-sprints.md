@@ -23,6 +23,10 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - Point the chapter journal at ripe wheat, seed on hand, or the market. Keep the current first-days and animal guidance.
 - Exercise the first loaf across farm visits. Performance samples record the weather in each area and reject a walking sample with no movement.
 
+## First loaf on a returning farm · `codex/dec31-journal`
+
+- When another recipe occupies the Feed Grinder or Oven, the journal names the batch and explains what to do when it finishes. Directions to collect it appear once it is ready. Farmers with Flour can still go straight to a free Oven.
+
 ## Integration playtest follow-up · `codex/acres-wrap-review`
 
 - Keep a queued sow behind its bed when the page closes. Show a pending hunt save as pending, and retain its replay.

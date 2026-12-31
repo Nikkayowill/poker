@@ -7,7 +7,8 @@ import {
 import { CHAPTERS } from "./chapters";
 import { firstDaysMark, type FirstDaysState } from "./first-days";
 import { emptyInventory, type StackAcresInventory } from "./inventory";
-import type { MachineKind } from "./machines";
+import { withMachineClock, type MachineKind } from "./machines";
+import { RECIPE_CATALOGUE } from "./recipes";
 import type { StackAcresUnitSnapshot } from "./units";
 import { STACKACRES_CATALOGUE, type StackAcresStock } from "./catalogue";
 import type { StackAcresUnitState } from "./units";
@@ -106,6 +107,57 @@ describe("Ray's first days on the farm", () => {
     expect(now(complete, { ...equipped, inventory: { flour: 1 } })).toMatchObject({ where: "House", line: "Bake bread at the Oven." });
     expect(now({ ...complete, hidden: true }, equipped).kind).toBe("sow");
     expect(now(complete, { ...equipped, made: new Set(["bread"]) }).kind).toBe("sow");
+  });
+
+  const loaf = (patch: Partial<JournalInput>) => journalView(farm({
+    built: new Set(["mill", "oven"]), workshop: "placed", units: [],
+    firstDays: { state: complete, hour: 9 }, ...patch,
+  }));
+
+  it("checks the field and the pouch before sending a returning farmer for wheat seed", () => {
+    expect(loaf({ units: [unit("ready")] }).milestoneStep).toContain("Pick your ripe wheat");
+    expect(loaf({ units: [unit("working")] }).milestoneStep).toContain("when it ripens");
+    expect(loaf({ seedStock: { wheat: 1 } }).now.line).toContain("Plant the wheat seed");
+    expect(loaf({ seedStock: { carrot: 1 } }).now.line).toContain("Buy wheat seed from Cora");
+  });
+
+  function batchAt(recipeId: "cattle_feed" | "cake", nowMs: number) {
+    const recipe = RECIPE_CATALOGUE[recipeId];
+    const start = FRESH.nowMs;
+    const machine = {
+      id: "m", kind: recipe.machine, status: "working" as const, recipeId, unitsProcessing: recipe.output.quantity,
+      startedAt: new Date(start).toISOString(), readyAt: new Date(start + recipe.processingMs).toISOString(), autoFeedsLeft: null,
+    };
+    return { nowMs, machines: withMachineClock([machine], new Date(nowMs)) };
+  }
+
+  it.each([
+    ["cattle_feed", { wheat: 3 }, "Workshop", "grind"],
+    ["cake", { flour: 1 }, "House", "bake"],
+  ] as const)("waits for %s to finish before sending the farmer to collect it", (recipeId, inventory, where, action) => {
+    const recipe = RECIPE_CATALOGUE[recipeId];
+    const end = FRESH.nowMs + recipe.processingMs;
+    const busy = loaf({ inventory, ...batchAt(recipeId, end - 1) });
+    expect(busy.milestoneBusy).toBe(true);
+    expect(busy.milestoneStep).toBe(busy.now.line);
+    expect(busy.chapters[0].goal?.line).toBe(busy.now.line);
+    expect(busy.now.line).toMatch(/^When .* finishes making/);
+    expect(busy.now.line).toContain(recipe.label);
+    expect(busy.now.line).toContain(action);
+
+    const ready = loaf({ inventory, ...batchAt(recipeId, end) });
+    expect(ready.now).toMatchObject({ kind: "collect", where });
+    expect(ready.milestoneBusy).toBe(false);
+    expect(ready.milestoneStep).toMatch(/^Head to .*Collect/);
+    expect(ready.milestoneStep).toContain(action);
+  });
+
+  it("only waits on the grinder when the loaf still needs it", () => {
+    const feed = batchAt("cattle_feed", FRESH.nowMs);
+    const idle = { ...feed.machines[0], status: "idle" as const, recipeId: null, readyAt: null, startedAt: null, unitsProcessing: 0, progress: null };
+    expect(loaf({ inventory: { wheat: 3 }, machines: [idle] }).milestoneStep).toMatch(/^Head to the workbench.*Grind your wheat/);
+    expect(loaf({ inventory: { flour: 1 }, ...feed }).milestoneStep).toMatch(/^Head to the stove.*Bake bread/);
+    expect(loaf({ inventory: { wheat: 3 }, ...feed, made: new Set(["bread"]) }).chapters[0].goal).toBeNull();
   });
 
   it("leaves urgent work ahead of starter advice", () => {

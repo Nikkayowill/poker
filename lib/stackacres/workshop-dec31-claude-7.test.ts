@@ -51,7 +51,8 @@ function cards(inventory: StackAcresInventory, machines: MachineView[] = []) {
   return (name: string) => {
     const card = html.split("<article").find((part) => part.includes(`<h3>${name}</h3>`));
     expect(card, name).toBeDefined();
-    return card!.split("</article>")[0]!.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, "");
+    // React escapes "<" in text, so the words are every other piece between angle brackets.
+    return `<article${card!.split("</article>")[0]}`.split(/[<>]/).filter((_, i) => i % 2 === 0).join("");
   };
 }
 

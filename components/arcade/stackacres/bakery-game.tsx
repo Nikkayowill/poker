@@ -26,6 +26,12 @@ import styles from "./bakery-game.module.css";
 
 const steps = ["prep", "cook", "plate"] as const;
 const stations = { prep: "Mix", cook: "Bake", plate: "Decorate" };
+/** The clock takes back only the station in hand. The guest may have left too, so nothing here promises they are waiting. */
+const timeUp: Record<CookStep, { lost: string; station: string }> = {
+  prep: { lost: "this mix was lost.", station: "prep board" },
+  cook: { lost: "this bake was lost. The mix is kept.", station: "oven" },
+  plate: { lost: "these toppings were lost. The mix and bake are kept.", station: "bakery counter" },
+};
 const percent = (ratio: number) => Math.round(ratio * 100) + "%";
 
 function Shop({ order, step, scores, seconds, visits, children, onClose }: {
@@ -362,7 +368,7 @@ export function BakeryGame({ ticket, recipes, previous, seed, step, seconds, onD
           step === "prep" ? "Go to oven" : step === "cook" ? "Decorate" : `Take to ${displayName(order.guest)}`}
       </button>
     </> : seconds ? <Station order={order} known={recipes.some(r => r.dish === ticket.dish)} previous={previous} bake={ticket.bake ?? {}} done={done}/> :
-      claimed ? <><p>Time’s up. Try this station again.</p><button className={styles.action} onClick={onClose}>Back to shop</button></> :
+      claimed ? <><p role="alert">Time’s up, so {timeUp[step].lost} If {displayName(order.guest)} is still waiting, start again at the {timeUp[step].station}.</p><button className={styles.action} onClick={onClose}>Back to shop</button></> :
       <p>Getting the order…</p>}
   </Shop>;
 }

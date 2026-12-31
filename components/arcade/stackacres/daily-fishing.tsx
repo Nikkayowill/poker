@@ -41,6 +41,7 @@ export function DailyFishingCard({ book, log }: { book: FishingBook; log: FishLo
   if (day === null) return null;
   const species = dailyTarget(day);
   const { label, water, length } = FISH[species];
+  const spot = water === "harbour" ? "a City bank or pier" : "an inland bank or the Homestead dock";
   const best = dailyBest(book.daily, day);
   const lifetime = log[species]?.best;
 
@@ -62,7 +63,7 @@ export function DailyFishingCard({ book, log }: { book: FishingBook; log: FishLo
           : <strong>Not caught today</strong>}
         {lifetime && <span>All-time best {fishLengthLabel(lifetime)}</span>}
       </div>
-      <span>{best === 0 ? "Cast from any open bank with a rod or net."
+      <span>{best === 0 ? `Cast from ${spot}. Use the rod if the net won’t fit.`
         : best < length[1] ? "Try for a longer one today." : "As long as they grow!"}</span>
     </section>
   );

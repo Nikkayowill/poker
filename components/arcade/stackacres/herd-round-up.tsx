@@ -47,7 +47,9 @@ interface HerdRoundUp {
 }
 
 export function useHerdRoundUp({ active, busy, area, units, dogs, world, act }: HerdRoundUpProps): HerdRoundUp {
-  const [on, setOn] = useState(false);
+  /** The map it was started on. The gate between the two farm maps ends it too. */
+  const [startedOn, setStartedOn] = useState<"homestead" | "empire" | null>(null);
+  const on = startedOn !== null;
   const [count, setCount] = useState({ together: 0, total: 0 });
   const [notice, setNotice] = useState<string | null>(null);
   const [ringing, setRinging] = useState(false);
@@ -59,17 +61,17 @@ export function useHerdRoundUp({ active, busy, area, units, dogs, world, act }: 
 
   const stop = (settled: readonly string[]) => {
     world.current?.endRoundUp(settled);
-    setOn(false);
+    setStartedOn(null);
     setNotice(null);
   };
 
   // Leaving the map, or picking up something to place, lets them go.
-  const running = on && active && !busy;
+  const running = startedOn === area && active && !busy;
   useEffect(() => {
     if (!on || running) return;
     const timer = window.setTimeout(() => {
       world.current?.endRoundUp([]);
-      setOn(false);
+      setStartedOn(null);
       setNotice(null);
     }, 0);
     return () => window.clearTimeout(timer);
@@ -98,7 +100,7 @@ export function useHerdRoundUp({ active, busy, area, units, dogs, world, act }: 
     }
     setNotice(null);
     setCount({ together: 0, total });
-    setOn(true);
+    setStartedOn(area);
   };
 
   const ring = () => {
@@ -108,7 +110,7 @@ export function useHerdRoundUp({ active, busy, area, units, dogs, world, act }: 
     setRinging(true);
   };
 
-  const settle = () => {
+  const settle = (bar: DOMRect | undefined) => {
     const moves = world.current?.settleMoves() ?? [];
     if (moves.length === 0) {
       refusedSound();
@@ -116,7 +118,10 @@ export function useHerdRoundUp({ active, busy, area, units, dogs, world, act }: 
       return;
     }
     sowSound();
-    void act({ action: "settle-herd", moves, area });
+    void act({ action: "settle-herd", moves, area }).then((result) => {
+      // The bar has gone by now, so a refusal is said on the map just above where it was.
+      if (!result.ok && result.unsaid && bar) world.current?.floatAt({ x: bar.x + bar.width / 2, y: bar.y - 8 }, result.message, "deny");
+    });
     stop(moves.map((move) => move.unitId));
   };
 
@@ -137,7 +142,7 @@ export function useHerdRoundUp({ active, busy, area, units, dogs, world, act }: 
         <p className={clsx("sa-build-say", notice && "is-problem")} role="status">{notice ?? say}</p>
         <div className="sa-build-keys">
           <button type="button" className="sa-sheet-close" disabled={ringing} onClick={ring}>Bell</button>
-          <button type="button" className="sa-sheet-close" onClick={settle}>Settle</button>
+          <button type="button" className="sa-sheet-close" onClick={(event) => settle(event.currentTarget.closest(".sa-build-bar")?.getBoundingClientRect())}>Settle</button>
           <button type="button" className="sa-sheet-close" onClick={() => stop([])}>Stop</button>
         </div>
       </div>

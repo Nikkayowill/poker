@@ -1,14 +1,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { tileKey } from "./movement";
+import { preparePaths, tileKey } from "./movement";
+import { offTheRoad } from "./town-car";
 import { areaMapOf, daySeed, ownStations, planDay, poseAt, stepsFor, type AreaMap, type AreaSpecForRoutines } from "./npc-routine";
 import { NPC_ROUTINES, NPC_STATIONS } from "./npc-schedules";
 import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
 import { VISITORS, VISIT_TO } from "@/lib/stackacres/visitors";
 import { GATHERINGS } from "@/lib/stackacres/gatherings";
 import { INSTITUTION_IDS } from "@/lib/stackacres/institutions";
-import { REVIVAL_MAX_STAGE, type RevivalStages } from "@/lib/stackacres/revival";
+import { FRESH_REVIVAL, REVIVAL_MAX_STAGE, type RevivalStages } from "@/lib/stackacres/revival";
 import { PAIR_STORIES } from "./town-pairs";
 import { closedForGathering, DRESSING, dressingTiles } from "./gathering-dressing";
 import { YARD_DECOR } from "@/lib/stackacres/yard-decor";
@@ -31,6 +32,75 @@ const openAt = (area: string, x: number, y: number) => {
 
 const FULL_REVIVAL = Object.fromEntries(INSTITUTION_IDS.map((id) => [id, REVIVAL_MAX_STAGE])) as RevivalStages;
 const OWN = ownStations(NPC_ROUTINES, NPC_STATIONS, areas, closedForGathering);
+
+describe("Umar's shelter round", () => {
+  const town = { ...areas, city: { ...areas.city, route: preparePaths(offTheRoad(areas.city.grid)) } };
+  const planFor = (day: number, shelter: number, { visiting = false, rainy = false, chapters = 0 } = {}) =>
+    planDay(NPC_ROUTINES.uma, OWN.get("uma")!, town, STACKACRES_HOUR_MS, daySeed("uma", day), day, rainy, { ...FRESH_REVIVAL, shelter }, chapters, visiting);
+
+  // Sample every 100 real milliseconds, including station changes and the walk home.
+  function walkedAreas(plan: ReturnType<typeof planDay>) {
+    let previous = poseAt(plan, 0);
+    const route = [previous.area];
+    let longest = 0;
+    for (let ms = 100; ms <= plan.dayMs; ms += 100) {
+      const pose = poseAt(plan, ms / STACKACRES_HOUR_MS);
+      if (pose.area !== previous.area) route.push(pose.area);
+      else longest = Math.max(longest, Math.hypot(pose.x - previous.x, pose.y - previous.y));
+      previous = pose;
+    }
+    expect(longest).toBeLessThanOrEqual(Math.max(...plan.steps.map((step) => step.speed)) / 10 + 0.001);
+    return route;
+  }
+
+  it.each([[1, "uma-allotments"], [2, "uma-beds"]] as const)("walks the round on day %i via %s before and after each repair", (day, garden) => {
+    for (let stage = 0; stage <= REVIVAL_MAX_STAGE; stage++) {
+      const plan = planFor(day, stage);
+      expect(walkedAreas(plan)).toEqual(["city"]);
+      const stops = plan.steps.map((step) => step.name);
+      expect(stops[1]).toBe(garden);
+      expect(stops.filter((name) => name.startsWith("uma-shelter"))).toEqual(stage < 2 ? [] : ["uma-shelter", "uma-shelter-2"]);
+      expect(stops.at(-1)).toBe("uma-home");
+      for (const step of plan.steps) {
+        const arrival = step.startMs + step.travelMs;
+        expect(arrival).toBeLessThan(step.endMs);
+        const midway = poseAt(plan, (step.startMs + step.travelMs / 2) / STACKACRES_HOUR_MS);
+        const carry = step.name === garden ? "watering-can" : step.name === "uma-shelter" ? "crate" : undefined;
+        expect(midway.carrying, `stage ${stage}, walking to ${step.name}`).toBe(carry);
+        const there = poseAt(plan, (arrival + 1) / STACKACRES_HOUR_MS);
+        expect(there.carrying).toBeUndefined();
+        expect(there).toMatchObject({ area: "city", x: step.station.spots[0].x, y: step.station.spots[0].y });
+      }
+
+      const hours = stepsFor(NPC_ROUTINES.uma, day, false, { ...FRESH_REVIVAL, shelter: stage }).map((step) => step.hour);
+      expect(hours).toEqual([7, 9.5, stage < 2 ? 12 : 11.5, 14.5, 17, 19.5]);
+    }
+  });
+
+  it("leaves both items behind for a farm visit and walks back through Country Road for the evening", () => {
+    const visit = planFor(2, 2, { visiting: true, chapters: 4 });
+    expect(walkedAreas(visit)).toEqual(["city", "roadside", "homestead", "roadside", "city"]);
+    expect(visit.steps.map((step) => step.name)).toEqual(["uma-yard", "uma-visit", "uma-bench", "uma-shelter-2", "uma-home"]);
+    expect(visit.steps.some((step) => step.carry)).toBe(false);
+    expect(visit.steps[1].travel.map((leg) => leg.area)).toEqual(["city", "roadside", "homestead"]);
+    expect(visit.steps[2].travel.map((leg) => leg.area)).toEqual(["homestead", "roadside", "city"]);
+    expect(poseAt(visit, 12)).toMatchObject({ area: "homestead", doing: "idle" });
+    expect(poseAt(visit, 18).area).toBe("city");
+    const rain = planFor(2, 2, { visiting: true, rainy: true });
+    expect(rain.steps.map((step) => step.carry)).toEqual([undefined, "watering-can", "crate", undefined, undefined, undefined]);
+    expect(walkedAreas(rain)).toEqual(["city"]);
+  });
+
+  it("keeps church and gatherings ahead of the shelter walks", () => {
+    const church = planFor(7, 2);
+    expect(church.steps[1].name).toBe("uma-church-90");
+    expect(church.steps.some((step) => step.carry)).toBe(false);
+    const river = planFor(27, 2);
+    expect(river.steps[2].name).toBe("uma-gathering-river");
+    expect(river.steps[2].carry).toBeUndefined();
+    expect(planFor(27, 2, { rainy: true }).steps[2]).toMatchObject({ name: "uma-shelter", carry: "crate" });
+  });
+});
 
 describe("the townsfolk's routines", () => {
   it.each(Object.keys(NPC_ROUTINES))("%s walks the whole day without stepping onto anything, or jumping", (name) => {

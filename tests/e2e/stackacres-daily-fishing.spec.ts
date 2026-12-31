@@ -71,6 +71,8 @@ test("phone Fish Log and Trips show the same saved target after reopening (fixtu
   await expect(unfilled).toContainText(/harbour/i);
   await expect(unfilled).toContainText(/midwater/i);
   await expect(unfilled).toContainText(/not caught today/i);
+  await expect(unfilled).toContainText("City bank or pier");
+  await expect(unfilled).toContainText(/rod if the net/i);
   await expect(unfilled).not.toContainText(fishLengthLabel(lifetime));
   await expect(log.getByRole("listitem").filter({ hasText: "Mackerel" })).toHaveCount(0);
   await expect(log).toContainText("General Store");
@@ -116,6 +118,14 @@ test("phone Fish Log and Trips show the same saved target after reopening (fixtu
   await expect(next).toContainText("Herring");
   await expect(next).toContainText("Not caught today");
   await expect(next).not.toContainText(fishLengthLabel(daily.bestMm));
+
+  // The next inland target should also change the casting advice in the open log.
+  day++;
+  await page.clock.setFixedTime(new Date(Date.now() + 2 * 86_400_000));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(next).toContainText("Yellow Perch");
+  await expect(next).toContainText("inland bank or the Homestead dock");
+  await expect(next).not.toContainText("City bank");
 });
 
 test("a derby net landing uses the confirmed fish and settlement day, then recasts", async ({ context, page }) => {

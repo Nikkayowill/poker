@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { DayTallyData } from "@/lib/stackacres/day-tally";
+import styles from "./stackacres-day-summary.module.css";
 import { useEscape } from "./use-escape";
 
 /** "+40", "-40", or a plain "0" on a day nothing moved. */
@@ -23,7 +24,7 @@ export function StackAcresDaySummary({ data, onClose }: { data: DayTallyData; on
       <section className="sa-day-summary" role="dialog" aria-modal="true" aria-labelledby="sa-day-summary-title">
         <p className="sa-day-summary-kicker">The farm settles in</p>
         <h2 id="sa-day-summary-title">Good night, farmer</h2>
-        <p className="sa-day-summary-subtitle">Since you last slept or opened the farm.</p>
+        <p className="sa-day-summary-subtitle">Today’s tally on this device</p>
         <div className="sa-day-summary-lines">
           {/* The tally is this browser's, so on another device or after a day of rain a 0 would be wrong. */}
           {data.watered > 0 && <SummaryLine label="Crops watered" value={String(data.watered)} />}
@@ -34,8 +35,8 @@ export function StackAcresDaySummary({ data, onClose }: { data: DayTallyData; on
           {data.spent > 0 && <SummaryLine label="Gold spent" value={signed(-data.spent)} negative />}
         </div>
         {data.earned > 0 && data.spent > 0 && (
-          <div className={`sa-day-summary-net ${net >= 0 ? "is-positive" : "is-negative"}`}>
-            <span>Over the day</span>
+          <div className={`sa-day-summary-net ${styles.net} ${net >= 0 ? "is-positive" : "is-negative"}`}>
+            <span>{data.invested > 0 ? "Net Gold before builds" : "Net Gold"}</span>
             <strong>{signed(net)}</strong>
           </div>
         )}

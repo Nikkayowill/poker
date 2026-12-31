@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Neighbours, PersonRow } from "@/lib/stackacres/people-page";
+import styles from "./stackacres-people.module.css";
 
 /** Where the farmer stands with everyone in town. Nothing here is a button: it is a page to read. */
 export function StackAcresPeople({ rows, readNeighbours }: { rows: readonly PersonRow[]; readNeighbours: () => Neighbours }) {
@@ -9,11 +10,14 @@ export function StackAcresPeople({ rows, readNeighbours }: { rows: readonly Pers
   const [neighbours] = useState(readNeighbours);
   return (
     <>
-      <p className="sa-sheet-note">Talk to people and bring them things they like. Friends have more to say, and a story to tell.</p>
+      <p className="sa-sheet-note">
+        Talk to people and bring them things they like.
+        {rows.some((row) => row.story) && " Friends have more to say, and a story to tell."}
+      </p>
       <ul className="sa-people">
         {rows.map((row) => (
           <li key={row.id} className={row.story?.waiting ? "has-news" : undefined}>
-            <span className="sa-people-name">{row.name}</span>
+            <span className={`sa-people-name ${styles.name}`}>{row.name}</span>
             <span className="sa-people-standing">{row.standing}</span>
             <span className="sa-people-about">{row.about}</span>
             <span className="sa-journal-meter" aria-hidden="true">
@@ -24,7 +28,7 @@ export function StackAcresPeople({ rows, readNeighbours }: { rows: readonly Pers
               {row.loved && ` Loved ${row.loved} you brought.`}
               {row.giftedToday && " Has had a gift today."}
             </span>
-            {row.story && (
+            {row.story && (row.story.waiting || row.story.told > 0) && (
               <span className="sa-people-story">
                 <span aria-hidden="true">{"●".repeat(row.story.told)}{"○".repeat(row.story.of - row.story.told)}</span>{" "}
                 {row.story.waiting ? "Has something to tell you." : row.story.told === row.story.of ? "Has told you their whole story." : `Story: ${row.story.told} of ${row.story.of} told.`}
@@ -38,15 +42,15 @@ export function StackAcresPeople({ rows, readNeighbours }: { rows: readonly Pers
       <ul className="sa-people">
         {neighbours.met.map((row) => (
           <li key={row.id} className={row.waiting ? "has-news" : undefined}>
-            <span className="sa-people-name">{row.name}</span>
-            <span className="sa-people-standing">{row.days === 1 ? "Met once" : `Talked on ${row.days} days`}</span>
+            <span className={`sa-people-name ${styles.name}`}>{row.name}</span>
+            <span className="sa-people-standing">Talked on {row.days} {row.days === 1 ? "day" : "days"}</span>
             <span className="sa-people-about">{row.about}</span>
             {row.advice && <span className="sa-people-detail">You told them: “{row.advice}.”</span>}
             {row.waiting && <span className="sa-people-story">Has something to tell you.</span>}
           </li>
         ))}
       </ul>
-      {neighbours.unmet.length > 0 && <p className="sa-sheet-note">Still to meet: {neighbours.unmet.join(", ")}.</p>}
+      {neighbours.unmet.length > 0 && <p className={`sa-sheet-note ${styles.name}`}>Still to meet: {neighbours.unmet.join(", ")}.</p>}
     </>
   );
 }

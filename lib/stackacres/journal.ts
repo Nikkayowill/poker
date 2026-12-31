@@ -25,7 +25,7 @@ import { earlyNight } from "./early-night";
 import { firstDaysComplete, firstDaysDone, firstDaysTip, sellBeforeNight, type FirstDaysState } from "./first-days";
 import { GENERAL_STORE_LOCATION, TOWN_BUYERS, townBuyerFor } from "./town-buyers";
 import { BUS_LEAVES_HOUR, TRUCK_WHERE, type BusPhase, type StackAcresSupplyBusView } from "./supply-bus";
-import type { MachineKind, StackAcresMachineSnapshot } from "./machines";
+import { MACHINE_CATALOGUE, type MachineKind, type StackAcresMachineSnapshot } from "./machines";
 import { buildingCues, finishedRunCount, roomHasMachines } from "./building-cues";
 import { FEED_SILO_DAILY_FEEDS } from "./feed-silo";
 import { seedsOpenedLine } from "./seed-unlocks";
@@ -259,6 +259,21 @@ export interface JournalInput {
   readonly unfenced?: number;
 }
 
+function journalGoal(goal: ChapterGoal, input: JournalInput): GoalCue {
+  const next = chapterGoalCue(goal, input.inventory, input.machines, input);
+  if (goal !== "bread" || next.busy || !next.at) return next;
+
+  // Flour and bread have their own running hints. Another batch can still occupy the machine we need.
+  const batch = input.machines.find(machine => machine.kind === next.at && machine.status === "working" && !machine.done);
+  if (!batch?.recipeId) return next;
+  const action = next.at === "mill" ? "grind your wheat" : "bake bread";
+  return {
+    at: next.at,
+    busy: true,
+    line: `When the ${MACHINE_CATALOGUE[next.at].label} finishes making ${RECIPE_CATALOGUE[batch.recipeId].label}, collect it and ${action}.`,
+  };
+}
+
 function journalChapters(input: JournalInput): JournalChapter[] {
   let currentFound = false;
   return CHAPTERS.map((chapter) => {
@@ -268,7 +283,7 @@ function journalChapters(input: JournalInput): JournalChapter[] {
       opens: seedsOpenedLine(kind, input.built),
     }));
     const done = isChapterDone(chapter, input.built, input.made);
-    const goal = !done && chapter.makes && steps.every((step) => step.built) ? chapterGoalCue(chapter.makes, input.inventory, input.machines, input) : null;
+    const goal = !done && chapter.makes && steps.every((step) => step.built) ? journalGoal(chapter.makes, input) : null;
     const current = !done && !currentFound;
     if (current) currentFound = true;
     return { number: chapter.number, title: chapter.title, blurb: chapter.blurb, done, current, steps, goal };

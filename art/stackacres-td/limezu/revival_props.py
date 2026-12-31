@@ -15,7 +15,8 @@ scene shows a gated prop while the institution's stage is at least `from` and be
 None of them block: a stage changing never moves where anyone can walk.
 
 Re-runnable: it takes out what an earlier run added (frames named rv*, props with a `revival` gate) before adding.
-Run it after city.py, civic.py and anims.py; nothing else touches these frames.
+Run on the original City export before city_districts.py relocates the props and repacks the atlas.
+Run again on the district export to place the shelter supper without reseeding the surrounding meadow.
 """
 
 import json
@@ -37,6 +38,29 @@ WORK = lambda n: single("8_Worksite_Singles_16x16", "Worksite", n)
 CITYP = lambda n: single("3_City_Props_Singles_16x16", "City_Props", n)
 GARDEN = lambda n: single("17_Garden_Singles_16x16", "Garden", n)
 CAMP = lambda n: single("11_Camping_Singles_16x16", "Camping", n)
+
+atlas = json.load(open(f"{CITY}/props.json"))
+area = json.load(open(f"{CITY}/area.json"))
+sheet = Image.open(f"{CITY}/props.png").convert("RGBA")
+chapel = next((p for p in area["props"] if p["frame"] == "district-chapel"), None)
+if chapel:
+    # city_districts.py seeds trees and flowers from the tiles left bare by the original props.
+    # Move only the packed supper props, below the phone sign and clear of the chapel steps.
+    def packed_picture(prop):
+        f = atlas["frames"][prop["frame"]]["frame"]
+        return sheet.crop((f["x"], f["y"], f["x"] + f["w"], f["y"] + f["h"])).convert("RGBa")
+
+    supper = [p for p in area["props"] if p.get("revival") == {"institution": "shelter", "from": 3}]
+    for name, dx, dy in [("Benched_Table_4", -42, 64), ("Hanging_Cooking_Pot_1", -52, 6)]:
+        pic = CAMP(name)
+        # Premultiply to ignore colour in transparent pixels when matching the licensed single.
+        cropped = pic.crop(pic.getbbox()).convert("RGBa")
+        matches = [p for p in supper if packed_picture(p).tobytes() == cropped.tobytes()]
+        if len(matches) != 1:
+            raise SystemExit(f"Expected one shelter {name} in the district atlas, found {len(matches)}")
+        matches[0].update(x=chapel["x"] + dx, y=chapel["y"] + dy)
+    json.dump(area, open(f"{CITY}/area.json", "w"), separators=(",", ":"))
+    sys.exit(0)
 
 # (institution, from, until, picture, x, y): x is the picture's centre and y its foot, in map units.
 RUN_DOWN, REPAIRING, KEPT, DONE = (0, 1), (1, 2), (2, 9), (3, 9)
@@ -80,10 +104,6 @@ PLACES = [
     ("safety", *DONE, GARDEN("Big_Red_Flower_Vase"), 1302, 364),
     ("safety", *DONE, GARDEN("Big_Yellow_Flower_Vase"), 1452, 364),
 ]
-
-atlas = json.load(open(f"{CITY}/props.json"))
-area = json.load(open(f"{CITY}/area.json"))
-sheet = Image.open(f"{CITY}/props.png").convert("RGBA")
 
 # Take out an earlier run.
 atlas["frames"] = {k: v for k, v in atlas["frames"].items() if not k.startswith("rv")}

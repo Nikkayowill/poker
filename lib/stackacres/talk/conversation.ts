@@ -121,12 +121,15 @@ export class Conversation {
     if (lastDay === day) return hello.again;
     const known = friend && points >= FRIEND_FROM ? friend : null;
     if (known && away >= LONG_AWAY_DAYS) return known.home;
+    // Even an hour between visits is four farm days. A friend still knows the farmer.
+    const familiar = known ? (points >= CLOSE_FROM ? [...known.hello, ...known.close] : known.hello) : null;
+    if (familiar && away >= AWAY_DAYS) return familiar;
     const regular = this.persona.known && this.ctx.talks >= KNOWN_FROM ? this.persona.known : null;
     if (regular && away >= LONG_AWAY_DAYS) return [regular.home];
     if (away >= AWAY_DAYS) return hello.away;
     if (regular && this.random() < FRIENDLY) return regular.hello;
-    if (!known || this.random() >= FRIENDLY) return hello.regular;
-    return points >= CLOSE_FROM ? [...known.hello, ...known.close] : known.hello;
+    if (!familiar || this.random() >= FRIENDLY) return hello.regular;
+    return familiar;
   }
 
   private heard(line: string): boolean {

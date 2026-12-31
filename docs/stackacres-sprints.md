@@ -28,12 +28,20 @@ No fault reproduced, so the game is unchanged. A new browser check covers the st
 - Check joystick movement on an open lane, tree taps with a settled camera and clear trunk, and a clean shot after the minimum stalk time.
 - Keep the townspeople’s existing backstories. The production reset email now uses the app code and browser link from the recovery template.
 
+## Home kitchen at zero energy · `codex/dec31-kitchen`
+
+- Show the ready highlight and flour cost only when the dish can be cooked. Free practice at zero energy no longer warns that it will use flour needed for a town order.
+
 ## Overnight regression follow-up · `codex/acres-wrap-polish`
 
 - Preserve core key bindings when moving a key to an empty shortcut. Enter and Space still activate a focused control, and resizing preserves the requested zoom step.
 - Resume ambience with fresh cue timing after unmuting. Keep the current seasonal audio and lighting renderer. Check that the map generator omits glows from absent lamps and from the animated mill facade.
 - Point the chapter journal at ripe wheat, seed on hand, or the market. Keep the current first-days and animal guidance.
 - Exercise the first loaf across farm visits. Performance samples record the weather in each area and reject a walking sample with no movement.
+
+## First loaf on a returning farm · `codex/dec31-journal`
+
+- When another recipe occupies the Feed Grinder or Oven, the journal names the batch and explains what to do when it finishes. Directions to collect it appear once it is ready. Farmers with Flour can still go straight to a free Oven.
 
 ## Integration playtest follow-up · `codex/acres-wrap-review`
 
@@ -102,6 +110,11 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 - For an exterior art rebuild, use a checkout of [Reldens Tile Map Generator 0.69.0](https://github.com/damian-pastorini/tile-map-generator/tree/5bbd9fd41ed64f03c920e92d1c6d4443863f9e72) with `npm ci --ignore-scripts` in that checkout. Its pathfinder routes 23 approaches and its graph check rejects isolated ground. It runs only during export.
 - In `art/stackacres-td/limezu`, start with a fresh `waterfront.mjs` export. Run `python3 -I city_districts.py <packs> <repo> <tile-map-generator checkout>`, then `python3 -I anims.py <packs> <repo> city` and `python3 -I overview.py <repo> city`.
 
+## Shelter supper · `codex/dec31-shelter`
+
+- The last shelter repair puts the cooking pot and picnic table on either side of the planter, below the chapel sign. Checked all four stages in daylight and at dusk in a 667 × 375 browser. A physical phone check remains.
+- After a City rebuild, run `python3 -I art/stackacres-td/limezu/revival_props.py <packs> <repo>` on the finished district map. This preserves the existing paths, lights and seeded scenery.
+
 ## Economy model and money text · `claude/epic-faraday-tj1xlh`
 
 - `pnpm run simulate:acres` models crops, animals, businesses and ten kinds of player from the game's own rules. See [the model](stackacres-economic-simulation.md), [audit](stackacres-economic-audit.md), [progression](stackacres-progression-analysis.md) and [recommendations](stackacres-balance-recommendations.md).
@@ -142,6 +155,7 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 | 8e | Aim on the water, use Smart Action to cast on phones and open the fishing kit for gear, depth and trips. Keep the desktop view clear for mouse and keyboard | #976 | Direction tests and isolated phone and desktop layouts checked. Needs a hands-on playtest |
 | 8f | [Depth sprint 4](stackacres-depth.md#4-fishing--teach-a-recovery-the-player-can-use) · Fishing feedback for the next cast | `codex/acres-fishing-recovery` | Ready for review. Rod, net, depth and interruption messages checked with mouse, keyboard and emulated touch. Physical phones and unaided players still to check. |
 | 8g | [Fishing](stackacres-fishing.md) · Cast from accessible banks on the Homestead, in the City and in the Far Field. Keep the dock and pier options. Show today’s best in Fish Log and Trips & records and acknowledge matching catches. The target resets at midnight UTC and awards no prize. | `codex/acres-wrap-fishing` | Integrated with the current controls, town orders and legendary release feedback. Both tools have clear lanes on all 12 stretches. Tested touch, keyboard, retry, recast and a simulated UTC rollover. [Playtest notes](stackacres-fishing.md#local-playtest) cover the fixtures and remaining physical phone and cross-device checks. |
+| 8h | Fishing notebook · Point players to a City bank or pier for harbour targets and an inland bank or the Homestead dock for lake targets. Suggest the rod where the net won’t fit. | `codex/dec31-shore` | The phone Fish Log regression checks that the advice changes with the target across UTC days. |
 | 9 | First days polish: a three step tour, Ray and the checklist say why each step matters, Cora's stall puts price, days and Buy first, a readable farmer creator with two darker skin tones | #971, #974 | Live. Seen in a browser at phone size, not on a real phone |
 | 10 | One path for every farm purchase that costs Gold (`payForChange` in `lib/server/stackacres/payments.ts`), always on the Gold ledger. A failed purchase refunds once, and one cut off part way is refunded by the nightly sweep | #975 | Built and unit tested. No migration |
 | 11 | A farm purchase that was saved is never refunded when only its answer was lost: the Lounge, Market, restaurant and 11 more, and the Market loan. Goods stocked in those three, a hunting tag and lucky dice aren't doubled that way either | #975 | Built and unit tested. No migration |
@@ -172,6 +186,7 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 | 35 | [Depth sprint 3](stackacres-depth.md#3-farm-to-town--let-one-harvest-lead-to-a-decision) · Flour for the House, town order or bakery fridge | `codex/acres-flour-choice` | Ready for review. Verified baking, delivery, fridge stock, a changed order and reload in local Chromium. Independent choices and real phones still to check. |
 | 35a | [Depth sprint 6](stackacres-depth.md#6-ownership--see-what-the-business-did-while-away) · Bakery stock and till | #1005 · `codex/acres-bakery-ownership` | Ready for review. Checked staffed, unstaffed and off-menu sales through reloads on desktop and touch emulation. Physical phone and player review remain open. |
 | 35b | [Depth sprint 7](stackacres-depth.md#7-community--show-who-the-farm-supports) · Town delivery receipts | `codex/acres-town-receipt` | Ready for review. Checked Market deliveries, repair progress and recall after reload in Chromium. Shelter and retry coverage in tests. Physical phone and player recall still open. |
+| 35c | Supply Board receipts show how many goods the Market or Town Shelter still needs for its next repair. The saved total stays visible when it meets or exceeds the supply goal. | `codex/dec31-deliveries` | Unit tests cover exact and excess supplies. Checked Market progress, retries, refusal and reopening in local Chromium down to 360 × 320. Physical phones still to check. |
 | 36 | What the game tells the player. Ray's Shop has one name everywhere and is marked on the Map and the Barn; it was "Supply Store" on signs and "StackAcres Supply Co." at the counter, and nothing said it was in the Barn. Townspeople stop asking for a repair once it is done, and no longer say more goods are needed when enough have come in. Quinn asks for what the Supply Board takes. Repairs count goods, not "deliveries". The berry job says the bushes only help a tired farmer | `claude/practical-heisenberg-gonjyg` | Map, Barn and shop looked at in a browser at phone size. Unit tests talk to all 30 people before and after the repairs. No migration |
 | 37 | When the farm page breaks. A fault anywhere on it, or a page left open across a release, showed the app's bare white error page with no way back. It now shows the farm's own screen, says the farm is saved, and offers to open it again or reload (`app/(lobby)/games/stackacres/error.tsx`). Also: the kitchen lists what you can cook first, a talking neighbour's name shows on short cards, gifts say you give one, and the town's current order is listed first | #992, #993, this PR | Built, unit tested and tried in a phone-size browser by forcing both kinds of fault |
 | 38 | Building a coop, played through. Build & arrange sold an 8,000 Gold "Greenhouse" and a 6,000 Gold "Barn" that did nothing and shared their names with the real ones from the Workshop. They are no longer sold, the Gold fence is sold only on the Far Field, and the pen and doghouse say they are for looks. Homestead buildings go on open grass the farm owns, not on the yard, the path or the dock. The coop's footprint covers its bucket and woodpile, which used to hide the fence it needs. On the Far Field the preview had cleared and uncleared brush the wrong way round. The view moves to keep a building being placed in sight. The Bag offers fence, sprinklers and paths only on the Homestead. Speech bubbles in town no longer cover each other | #998 | Built, unit tested, browser tested, and played at phone size from an empty farm to a hen in its coop. Not tried on a real phone |
@@ -241,6 +256,7 @@ No points, prices or rewards changed.
 - They remember your first gift and the last one they loved. All eighteen each have a four-scene story.
 - The whole town gathers in the square on the last day of each season. A new gathering is one entry in `lib/stackacres/gatherings.ts` and a line per person.
 - The farm menu has a People page. People ask after the farm's animals by name. Umar reads the town's book.
+- **First contact on the People page · `codex/dec31-people`**. Show story progress only when a chapter is waiting or has been heard. Skip the story hint on saves without story records. Neighbour cards count days spent talking, since several conversations can happen on the same day. Unit tests cover gifts and story states. Long names wrap beside the friendship level, checked along with keyboard focus in Chromium at 568 × 320.
 - A friend from town walks out to the farm gate on some days. Marlowe and the Market's speaker greet the owner as the owner.
 - **Needs a migration**, `*_stackacres_townspeople_remember.sql`. It only adds columns, and code and database work in either order: without it nobody has a story or remembers a gift.
 - People squeezed together no longer spin on the spot. The crowd test watches for it.
@@ -250,6 +266,10 @@ Inventory, measurements and what is left: [the audit](stackacres-npc-audit.md). 
 **Story save recovery · `codex/acres-wrap-friendship`**. A pending save pauses that neighbour’s story. If the farm refuses it, Elsie and Vince can repeat the chapter without a reload. Unit tests cover both. Local Chromium verified a refused chapter and retry after a 429.
 
 **Friendship follow-up · `codex/acres-wrap-friendship`**. Late replies leave another neighbour’s card open. A stale day cannot spend another gift or advance a chapter. Tested a midnight retry and reopening Farm 2. Migration `20261231004036_stackacres_friendship_days.sql` follows the production-recorded townspeople and talk-memory migrations and also records a first gift after legacy greetings. Verified on disposable PostgreSQL, then applied and checked on production.
+
+**Familiar greetings · `codex/dec31-greetings`**. All 18 friends use their existing friendship greetings after 4 to 95 farm days away. The special welcome home still starts at 96 days. Unit tests cover both friendship levels, separate players, reloading talk memory and a new acquaintance.
+
+**Umar’s shelter round · `codex/dec31-routines`**. From the second shelter repair on, Umar keeps his watering can on the way to the beds or allotments and brings a crate to the shelter at midday. His evening walk stays empty-handed. Checked both walks and arrivals in local Chromium.
 
 Adding someone to town: give them a file in `lib/stackacres/talk/people`. A test fails for anyone who keeps a routine and has nothing to say.
 
@@ -385,8 +405,13 @@ Follow-up on the same bakery branch: distinct bread/biscuit/cake/pie dough work 
 - [x] The letter turns its pages, and the Workshop is first in the build list.
 - [x] Iris marks the first sale, the tag offers the day's jobs while the Wheat grows, Ray speaks the morning after the first loaf, and the night summary names what was built.
 - [x] A sign leads to the first weed, which was off the screen, and the tag only offers jobs the farm can do that day.
+- [x] `codex/dec31-opening` · Digging before weeding used to put the tag and the checklist at odds. Ray’s tip and list now put planting first, then watering if needed. Weeding stays unticked until the farmer does it.
 - [ ] Five first-time players on their own phones. Only emulated so far.
 - [ ] For the map: rows 45 and 46, columns 16 to 35, look bare but refuse beds and buildings.
+
+## Nightly Gold summary · `codex/dec31-recap`
+
+- The sleep screen describes the day's tally on this device, which survives reopening the farm. When Gold went into builds, the net label makes clear that those costs are separate. The amounts stay unchanged.
 
 ## Agricultural defects, audit and expansion · `feat/stackacres-agricultural-depth`
 

@@ -10,6 +10,18 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Paid order review wording · `claude/dec31-4`
+
+- The order review names the third goal as the guest's request, and calls the order's figure a wage still to collect. The average shows the Gold it added. Scores, stars and pay are unchanged.
+
+## Night light past the map edge · `claude/dec31-10`
+
+- Zoomed out in the thicket, roadside or Far Field, the forest around the map stayed daylight-bright at night. The outdoor tint now reaches as far as that forest does; rooms are unchanged. A treetop’s sunlight now jumps with its tree under the axe, where it used to stay behind. Unit tested, and looked at at 844×390 and 568×320. Still open: the rain cloud in `rain-layer.ts` stops 160 px past the map too, which leaves a faint edge on wet days.
+
+## Thumb stick release check · `claude/dec31-9`
+
+No fault reproduced, so the game is unchanged. A new browser check covers the stick at 844×390 and 568×320, with its centre fixed and following the thumb: turning while held, lifting far outside it, a second thumb on it, a cancelled touch, window blur, a hidden tab, the map opening over a drag, and turning the phone. Emulated Chromium only.
+
 ## Home cooking and playtest follow-up · `codex/acres-finish`
 
 - Spend one energy per home dish batch. Players can eat or rest and keep cooking without a daily limit. Practice is free and hand scores are for feedback only.
@@ -308,6 +320,7 @@ Cosmetic only: no rules, prices or saves change.
 | PR | What | Next step |
 |---|---|---|
 | This PR, `claude/farm-solid-people` | Nobody walks through anybody. Townspeople give each other and the farmer room and wait or step round (`elbow-room.ts`), the farmer goes round people, pets and cars and can always squeeze by (`walk-round.ts`), the town's cars and the Supply Truck stop for whoever is in front (`town-car.ts`, `supply-truck.ts`), and the cat and dog need room for their whole body (`pet-ground.ts`). In a simulated town from 11:30 to 14:30, overlaps fell from 48 seconds to 5. No price, yield or save changes | Unit tested, and filmed frame by frame in town and by the well at phone and desktop sizes. Waiting for Kayo |
+| `claude/dec31-2` | A refused animal placement that answers late no longer reopens the Herd bar after Done, or takes the hand back from an animal picked up since. A dog in hand is put away on leaving the Homestead; a tap on the Far Field used to spend 20,000 Gold on one set down back home. A refused Settle says why. An animal lifted and set down quickly no longer ends up off the map when the lift is slow to save, tapping a dog in hand puts it back, and the gate between the farm maps ends a round-up. No price, count or movement change | Browser tested at 844 by 390 and 568 by 320 |
 | Cleanup | [Repository cleanup and the engineer's guide](#cleanup-for-the-next-engineer--claudepeaceful-archimedes-v4xxuw) | Open, not merged. Waiting for Kayo |
 
 ## Proposed art edits, not scheduled
@@ -399,3 +412,33 @@ review covers only the heads it lists.
 
 Three fixes to `main` came out of it, each with a test: stopped music no longer starts when its download finishes,
 deleting a farm clears its browser storage, and a fish landed before a failed read can't be landed again.
+
+## Market desk when the till is full · `claude/dec31-6`
+
+The Till tab's advice had no shut state: with a full till it still said to hire or stock, or that every shopper was served. It now says the shop is shut and to empty the till, or to order first when the produce islands are bare, because orders are paid from the till. The Stock tab says when the shop is shut, tells farm goods from the backroom, and shows the cost beside the till when an order is too dear. No rule, price or order change.
+
+## Bakery dough corrections · claude/dec31-3
+
+A dough stroke that works no mark now names the next one and what to do. A hit at a ring's edge no longer rounds outside it and costs score (about 1 dragged bread in 6 in a simulation). A second finger resting on the board no longer works marks or ends the stroke. A held key works one mark, and "Work next mark" stays in place when the marks run out, so an extra tap cannot finish the dough. When a station’s clock runs out, the bakery says which work was lost, what is kept and where to start again. Server scoring unchanged. Checked in Chromium touch emulation at 844 × 390 and 568 × 320; not on a physical phone.
+
+## Wardrobe accidental taps and short phones · `claude/dec31-8`
+
+- When another farm or screen saves first, the Looking-Glass drops the unsaved try-on and shows the confirmed clothes, as
+  its message already said it did.
+- A saved outfit offers "Try on", not "Wear". Clearing or replacing one takes two presses, and a double tap on any
+  "Tap again" button, Buy included, no longer counts as both.
+- At 568×320 the footer no longer covers the turn arrows or the picker, and picking a locked piece brings its price into view.
+
+Regression: `tests/e2e/stackacres-wardrobe-dec31-claude-8.spec.ts`.
+
+- [ ] Try it on a real phone.
+
+## Family tree shows who has left · `claude/dec31-1`
+
+A relative no longer on the farm now reads "left the farm" in the family tree. An animal's page also tells this season's fair ribbon from earlier ones, says when the next fair is, uses an entrant's current name after a rename, and says how much Gold is missing. While a young one is on the way, the other parent's page says so instead of "has had young this year". Display only. Unit tested and checked at 844×390 and 568×320. Not on a real phone.
+
+## Workshop: what is in the way · `claude/dec31-7`
+
+A machine that is not built no longer counts your ingredients, so only its build price reads as short. A busy Feed Grinder names what it is making and its countdown starts right, even if the sheet has been open a while. A batch held down by the machine's limit says so, missing Corn says where to buy the seed, and the axe shows the Gold you hold. In the Workshop, the Supply Board and the Town Revival sheet, messages sit beside Done instead of over it. No rule or price changed. Checked in a phone-size browser at 844×390 and 568×320; not on a real phone.
+
+**31 December, a slow hunt answer (`claude/dec31-5`).** Closing the shot review, or tapping Retry free, while it said Saving… lost the farm’s answer. It now arrives as one notice after the hunting screens close, and the gold chime waits for a confirmed harvest. A shot fired offline, throttled or cut off is kept and sent again while the tab is open, instead of being called lost, and a save whose details went missing no longer says Saving… for good. A new hunt waits until the last shot is settled or out of tries. Browser tested at 844 × 390 and 568 × 320 with a fixture answer. Not tried on a real phone.

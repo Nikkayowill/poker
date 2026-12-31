@@ -19,9 +19,29 @@ export function nameIn(book: HerdBook, units: readonly StackAcresUnitSnapshot[])
   };
 }
 
+/**
+ * Whether one in a family has gone from the farm, so takes no place in a pen. The visiting sire never lived here and
+ * his name says so, and one the book has dropped is already "one long gone".
+ */
+export function goneFrom(book: HerdBook, units: readonly StackAcresUnitSnapshot[]): (unitId: string) => boolean {
+  return (unitId) => !units.some((unit) => unit.id === unitId) && book.remembered.some((animal) => animal.unitId === unitId);
+}
+
+/** What the book itself calls one, or null for one it has dropped. */
+function bookName(animal: { readonly unitId: string; readonly stock: string; readonly name: string | null } | undefined): string | null {
+  return animal && isKeptAnimal(animal.stock) ? unitName({ id: animal.unitId, stock: animal.stock, life: { name: animal.name, idle: null, bonus: 0, grown: 1, coat: "plain" } }) : null;
+}
+
 function rememberedName(book: HerdBook, unitId: string): string | null {
-  const gone = book.remembered.find((animal) => animal.unitId === unitId);
-  return gone && isKeptAnimal(gone.stock) ? unitName({ id: gone.unitId, stock: gone.stock, life: { name: gone.name, idle: null, bonus: 0, grown: 1, coat: "plain" } }) : null;
+  return bookName(book.remembered.find((animal) => animal.unitId === unitId));
+}
+
+/** The ribbons under the names their winners go by now. A ribbon is written with the name of the day, and names change. */
+export function ribbonsByName(book: HerdBook): HerdBook["ribbons"] {
+  return book.ribbons?.map((ribbon) => ({
+    ...ribbon,
+    name: bookName(book.animals.find((animal) => animal.unitId === ribbon.unitId)) ?? rememberedName(book, ribbon.unitId) ?? ribbon.name,
+  })) ?? null;
 }
 
 /** Everyone who has gone, at the foot of the list. */
@@ -45,16 +65,17 @@ export function Remembered({ book }: { book: HerdBook }) {
 
 /** Every ribbon the book still holds, newest fair first. */
 export function Ribbons({ book, growDay }: { book: HerdBook; growDay: number }) {
-  if (!book.ribbons?.length) return null;
-  const fairs = [...new Set(book.ribbons.map((ribbon) => ribbon.season))].sort((a, b) => b - a);
+  const ribbons = ribbonsByName(book);
+  if (!ribbons?.length) return null;
+  const fairs = [...new Set(ribbons.map((ribbon) => ribbon.season))].sort((a, b) => b - a);
   return (
     <details className="sa-animal-gone">
-      <summary>Farm fair ribbons ({book.ribbons.length})</summary>
+      <summary>Farm fair ribbons ({ribbons.length})</summary>
       <ul>
         {fairs.map((season) => (
           <li key={season}>
             <strong>{fairName(season, growDay)}</strong>:{" "}
-            {book.ribbons!.filter((ribbon) => ribbon.season === season).map((ribbon) => `${ribbon.name} the ${isKeptAnimal(ribbon.stock) ? KIND_WORDS[ribbon.stock].one : "animal"}, ${PLACE_WORDS[ribbon.place].toLowerCase()}`).join("; ")}
+            {ribbons.filter((ribbon) => ribbon.season === season).map((ribbon) => `${ribbon.name} the ${isKeptAnimal(ribbon.stock) ? KIND_WORDS[ribbon.stock].one : "animal"}, ${PLACE_WORDS[ribbon.place].toLowerCase()}`).join("; ")}
           </li>
         ))}
       </ul>

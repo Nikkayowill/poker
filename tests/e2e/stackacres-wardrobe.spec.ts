@@ -173,7 +173,7 @@ test("saving an outfit leaves his sprite alone", async ({ context, page }) => {
   await expect(sheet).toBeVisible({ timeout: 10_000 });
   await sheet.getByRole("tab", { name: "Outfits" }).click();
   await sheet.getByRole("button", { name: "Save this look here" }).first().click();
-  await expect(sheet.getByRole("button", { name: "Wear" }).first()).toBeVisible({ timeout: 10_000 });
+  await expect(sheet.getByRole("button", { name: "Try on" }).first()).toBeVisible({ timeout: 10_000 });
   await page.waitForTimeout(1500);
   const second = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.textures.exists("farmer-look-2"));
   expect(second).toBe(false);

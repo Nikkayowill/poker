@@ -150,6 +150,8 @@ export class SunlightLayer {
       const glow = CANOPY_ALPHA * this.sun.canopy * canopy.alpha * shine;
       // The first sets whether it is drawn at all, the second its corners.
       lit.setVisible(canopy.visible).setAlpha(glow).setAlpha(glow, glow, 0, 0).setScale(canopy.scaleX, canopy.scaleY);
+      // A crown jumps aside under the axe, and its light goes with it.
+      lit.setPosition(canopy.x, canopy.y);
     }
     const camera = this.scene.cameras.main;
     const zoom = camera.zoom || 1;

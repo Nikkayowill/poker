@@ -251,6 +251,8 @@ Inventory, measurements and what is left: [the audit](stackacres-npc-audit.md). 
 
 **Friendship follow-up · `codex/acres-wrap-friendship`**. Late replies leave another neighbour’s card open. A stale day cannot spend another gift or advance a chapter. Tested a midnight retry and reopening Farm 2. Migration `20261231004036_stackacres_friendship_days.sql` follows the production-recorded townspeople and talk-memory migrations and also records a first gift after legacy greetings. Verified on disposable PostgreSQL, then applied and checked on production.
 
+**Familiar greetings · `codex/dec31-greetings`**. All 18 friends use their existing friendship greetings after 4 to 95 farm days away. The special welcome home still starts at 96 days. Unit tests cover both friendship levels, separate players, reloading talk memory and a new acquaintance.
+
 Adding someone to town: give them a file in `lib/stackacres/talk/people`. A test fails for anyone who keeps a routine and has nothing to say.
 
 ## Cleanup for the next engineer · claude/peaceful-archimedes-v4xxuw

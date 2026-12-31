@@ -4,6 +4,7 @@ import { CITY_HOMES } from "../housing";
 import { mulberry32 } from "@/lib/seeded-random";
 import { Conversation } from "./conversation";
 import { afterTalk, FRESH_MEMORY, lineKey, recall, remember } from "./memory";
+import { CLOSE_FROM, FRIEND_FROM, LONG_AWAY_DAYS } from "../closeness";
 import { FRIENDSHIP_NPCS, NPC_GIFT_CATALOGUE, type NpcId } from "../friendship";
 import type { MachineItemId } from "../machine-items";
 import { NPC_ROUTINES } from "@/lib/stackacres-td/npc-schedules";
@@ -208,6 +209,20 @@ describe("friendship", () => {
       expect(opens(npc, { ...met, points: 9 }).some((line) => startsWithOneOf(line, friend!.close)), npc).toBe(false);
       expect(opens(npc, { ...met, points: 24 }).some((line) => startsWithOneOf(line, friend!.close)), npc).toBe(true);
       expect(opens(npc, { talks: 3, lastDay: 1, day: 200, points: 9 }).every((line) => startsWithOneOf(line, friend!.home)), npc).toBe(true);
+    }
+  });
+
+  it("recognises friends after a few days away, before the long absence welcome", () => {
+    for (const npc of FRIENDSHIP_NPCS) {
+      const friend = PEOPLE[npc].friend!;
+      for (const away of [4, LONG_AWAY_DAYS - 1]) {
+        const met = { talks: 8, lastDay: 1, day: 1 + away };
+        const friends = opens(npc, { ...met, points: FRIEND_FROM });
+        expect(friends.every((line) => startsWithOneOf(line, friend.hello)), npc).toBe(true);
+        const close = opens(npc, { ...met, points: CLOSE_FROM });
+        expect(close.every((line) => startsWithOneOf(line, [...friend.hello, ...friend.close])), npc).toBe(true);
+        expect(close.some((line) => startsWithOneOf(line, friend.close)), npc).toBe(true);
+      }
     }
   });
 
@@ -612,7 +627,7 @@ describe("edge cases", () => {
 });
 
 describe("what they remember", () => {
-  it("keeps memory separate by save", () => {
+  function stubTalkStorage() {
     const values = new Map<string, string>();
     vi.stubGlobal("window", {
       localStorage: {
@@ -620,6 +635,37 @@ describe("what they remember", () => {
         setItem: (key: string, value: string) => values.set(key, value),
       },
     });
+  }
+
+  it("keeps a returning friend's greeting separate from a new player's first meeting after reload", () => {
+    stubTalkStorage();
+    try {
+      const who = PEOPLE.bruno;
+      const greet = (save: string, points: number, day: number) => {
+        const memory = recall(save, "bruno", day);
+        const talk = new Conversation(who, ctx({ ...memory, points, day }), memory.seen, () => 0.75);
+        talk.open();
+        remember(save, "bruno", afterTalk(memory, talk.said, day));
+        return talk.said.map(lineKey);
+      };
+      const keys = (lines: readonly Line[]) => lines.map((line) => lineKey(text(line)));
+      remember("one:1", "bruno", { ...FRESH_MEMORY, talks: 8, lastDay: 1 });
+      const [welcome, need] = greet("one:1", FRIEND_FROM, 5);
+      expect(keys(who.friend!.hello)).toContain(welcome);
+      expect(keys(who.needs)).toContain(need);
+      expect(keys(who.hello.first)).toContain(greet("two:1", 0, 5)[0]);
+      expect(keys(who.hello.again)).toContain(greet("one:1", FRIEND_FROM, 5)[0]);
+      expect(keys(who.hello.away)).toContain(greet("two:1", 0, 9)[0]);
+      const [next] = greet("one:1", FRIEND_FROM, 9);
+      expect(keys(who.friend!.hello)).toContain(next);
+      expect(next).not.toBe(welcome);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps memory separate by save", () => {
+    stubTalkStorage();
     try {
       remember("1:first", "ray", { ...FRESH_MEMORY, talks: 3, lastDay: 4, seen: ["old line"] });
       expect(recall("2:second", "ray", 5)).toEqual(FRESH_MEMORY);

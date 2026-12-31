@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tileKey, type Grid } from "./movement";
-import { areaRoute, daySeed, planDay, poseAt, stationNameOn, type AreaMap, type Routine, type Station } from "./npc-routine";
+import { areaRoute, daySeed, planDay, stepsFor, poseAt, stationNameOn, type AreaMap, type Routine, type Station } from "./npc-routine";
 
 function grid(rows: string[]): Grid {
   const blocked = new Set<string>();
@@ -86,5 +86,13 @@ describe("a step with other places to be", () => {
 
   it("refuses alternatives on the last step, which the next day starts from", () => {
     expect(() => planDay({ speed: 30, steps: [{ hour: 1, station: "field" }, { hour: 9, station: "bed", or: ["shed"] }] }, withOther, areas, HOUR)).toThrow(/last step/);
+  });
+});
+
+describe("a friend's visit", () => {
+  it("is put off by rain, even for someone with no rainy day of their own", () => {
+    const routine = { speed: 30, steps: [{ hour: 8, station: "home" }], visit: "farm" };
+    expect(stepsFor(routine, 3, false, undefined, 0, true).map((step) => step.station)).toContain("farm");
+    expect(stepsFor(routine, 3, true, undefined, 0, true)).toBe(routine.steps);
   });
 });

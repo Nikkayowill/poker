@@ -7,7 +7,7 @@ import { TYPED_IN, inputBlocked, watchUi } from "./input-blocked";
 import { actionForKey, BINDINGS_CHANGED, isShortcut, movementForKeys, readBindings, hudKeyForKey, toolSlotForKey, viewForKey, type ViewAsk } from "@/lib/stackacres-td/keyboard-controls";
 
 /** The keys round the map that a mouse clicks between strokes of farm work. */
-const CLICK_KEYS = ".sa-kit-key, .sa-belt-slot, .sa-fullscreen-toggle";
+const CLICK_KEYS = ".sa-kit-key, .sa-belt-slot, .sa-fullscreen-toggle, [data-goal] button";
 
 export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onZoom, onCancel, onAbortUse, hidden }: {
   onStick: (point: Point | null) => void;

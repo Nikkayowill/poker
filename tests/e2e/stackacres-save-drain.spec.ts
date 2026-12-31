@@ -1,6 +1,7 @@
 import { expect, test, type Page, type BrowserContext } from "./fixtures";
 import { admitGuest, grassRun, openSave, pickSaveOne, standAt, tapCounter, tapSeedStall, tapWorld } from "./farm";
 import { STACKACRES_CATALOGUE, STACKACRES_FEED } from "@/lib/stackacres/catalogue";
+import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 import type { UseSquare } from "@/components/arcade/stackacres/world-contract";
 
 const view = async (context: BrowserContext) => (await (await context.request.get("/api/stackacres")).json());
@@ -408,4 +409,38 @@ test("pagehide flushes a sowing stroke before its batching timer can fire", asyn
   await expect.poll(async () => (await view(context)).seedStock.radish).toBe(2);
   expect((await view(context)).units.filter((unit: { stock: string }) => unit.stock === "radish")).toHaveLength(1);
   await page.clock.resume();
+});
+
+test("pagehide keeps a sow behind its unfinished bed", async ({ page, context }) => {
+  await prepare(page, context);
+  const [tile] = grassRun(1, { tx: 30, ty: 27 });
+  const point = { x: tile.tx * 16 + 8, y: tile.ty * 16 + 8 };
+  await standAt(page, "homestead", { x: point.x, y: point.y - 16 });
+  const allowBed = Promise.withResolvers<void>();
+  const planted: { tx: number; ty: number }[] = [];
+  await page.route("**/api/stackacres/actions", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body.action === "place-soil-tile") await allowBed.promise;
+    if (body.action === "stock") planted.push({ tx: body.tx, ty: body.ty });
+    await route.continue();
+  });
+  try {
+    await Promise.all([
+      page.waitForRequest((request) => request.url().endsWith("/api/stackacres/actions") && request.postDataJSON().action === "place-soil-tile"),
+      tapWorld(page, point),
+    ]);
+    await sow(page, point);
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+    await page.waitForTimeout(350);
+    expect(planted).toEqual([]);
+  } finally {
+    allowBed.resolve();
+  }
+  const coords = mapToSoilTile(tile.tx, tile.ty);
+  await expect.poll(() => planted).toEqual([coords]);
+  await expect.poll(async () => (await view(context)).seedStock.radish).toBe(2);
+  const farm = await view(context);
+  const bed = farm.soilTiles.find((each: typeof coords) => each.tx === coords.tx && each.ty === coords.ty);
+  expect(bed).toBeDefined();
+  expect(farm.units).toContainEqual(expect.objectContaining({ stock: "radish", soilSlot: bed.order }));
 });

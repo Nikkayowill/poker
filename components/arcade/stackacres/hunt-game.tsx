@@ -120,10 +120,10 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save, or
           void act({ action: "take-shot", attemptId, ...pick, arrows }).then((answer) => {
             if (answer.ok || pending.current?.id !== attemptId) return;
             clean = false;
-            // With no answer the shot is still pending: it is sent again on reconnecting, and `settle` finishes it then.
+            // The farm retains the shot for its next save-queue replay.
             if (!answer.unanswered) pending.current = null;
             const unsaved = answer.unanswered
-              ? "The farm hasn’t answered yet. This shot is sent again when you reconnect."
+              ? "The farm hasn’t answered yet. Your shot is kept, and sent again when you sleep, leave or come back to this tab."
               : `Nothing was brought home. ${answer.message}`;
             setVerdict((was) => (was && !was.practice ? { ...was, unsaved } : was));
           });

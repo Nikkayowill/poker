@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 
 /** The keys round the map. Nothing that spends Gold belongs here. */
-const HUD_KEYS = ".sa-kit-key, .sa-belt-slot, .sa-music-toggle, .htp-trigger, .sa-clock, .sa-field-hunt";
+const HUD_KEYS = ".sa-kit-key, .sa-belt-slot, .sa-music-toggle, .htp-trigger, .sa-clock, .sa-field-hunt, [data-goal] button";
 const SLOP_PX = 12;
 /** Long enough for a browser that does send the click to have sent it. */
 const CLICK_WAIT_MS = 80;

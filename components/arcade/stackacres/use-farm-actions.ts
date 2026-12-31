@@ -286,7 +286,11 @@ export function useFarmActions({
       let answered = false;
       let sent: SentAction<Action> | undefined;
       try {
-        if (options?.after) await waitingRef.current.after(options.after);
+        // A crop sent before its bed can fall back to another bed. Page teardown may release other queued actions.
+        if (options?.after) {
+          if (requested.action === "stock") await options.after;
+          else await waitingRef.current.after(options.after);
+        }
         if (swingAhead) await waitingRef.current.after(swingAhead);
         if (provisional) {
           const resolved = await settleProvisionalTargets(requested);
@@ -359,7 +363,7 @@ export function useFarmActions({
           applyResponse(data, ownClaims);
           window.setTimeout(() => void refresh(), STILL_SAVING_REFRESH_MS);
           if (mountedRef.current) setError(STILL_SAVING);
-          return { ok: false, message: STILL_SAVING };
+          return { ok: false, message: STILL_SAVING, unanswered: true };
         }
         answered = true;
         if (!mountedRef.current) return { ok: false, message: "Left the farm." };

@@ -308,7 +308,7 @@ Cosmetic only: no rules, prices or saves change.
 | PR | What | Next step |
 |---|---|---|
 | This PR, `claude/farm-solid-people` | Nobody walks through anybody. Townspeople give each other and the farmer room and wait or step round (`elbow-room.ts`), the farmer goes round people, pets and cars and can always squeeze by (`walk-round.ts`), the town's cars and the Supply Truck stop for whoever is in front (`town-car.ts`, `supply-truck.ts`), and the cat and dog need room for their whole body (`pet-ground.ts`). In a simulated town from 11:30 to 14:30, overlaps fell from 48 seconds to 5. No price, yield or save changes | Unit tested, and filmed frame by frame in town and by the well at phone and desktop sizes. Waiting for Kayo |
-| `claude/dec31-2` | A refused animal placement that answers late no longer reopens the Herd bar after Done, or takes the hand back from an animal picked up since. No price, count or movement change | Browser tested at 844 by 390 and 568 by 320 |
+| `claude/dec31-2` | A refused animal placement that answers late no longer reopens the Herd bar after Done, or takes the hand back from an animal picked up since. A dog in hand is put away on leaving the Homestead; a tap on the Far Field used to spend 20,000 Gold on one set down back home. A refused Settle says why. No price, count or movement change | Browser tested at 844 by 390 and 568 by 320 |
 | Cleanup | [Repository cleanup and the engineer's guide](#cleanup-for-the-next-engineer--claudepeaceful-archimedes-v4xxuw) | Open, not merged. Waiting for Kayo |
 
 ## Proposed art edits, not scheduled

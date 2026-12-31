@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BuildBar } from "./build-bar";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { herdKey, isHerdStock, isPlaced, unplacedHerd, type HerdUnit } from "@/lib/stackacres/herd";
@@ -70,6 +70,22 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
     if (!active) setMode("closed");
     else if (waiting.length > 0) setMode("open");
   }
+
+  // Dogs stand on the Homestead only, and a dog's square is sent without a map: tapping the Far Field with one in hand
+  // would buy or move it on the Homestead, out of sight. An animal in hand goes along.
+  const onHomestead = active && area === "homestead";
+  const [wasOnHomestead, setWasOnHomestead] = useState(onHomestead);
+  if (onHomestead !== wasOnHomestead) {
+    setWasOnHomestead(onHomestead);
+    if (!onHomestead && carrying !== null && carrying.kind !== "animal") {
+      setCarrying(null);
+      if (waiting.length === 0) setMode("closed");
+    }
+  }
+  useEffect(() => {
+    // Nor does a refusal still on its way put a dog back in hand over there.
+    turn.current += 1;
+  }, [onHomestead]);
 
   const canBuyDog = area === "homestead" && dogs.length < GUARD_DOG_CAP && gold >= GUARD_DOG_GOLD;
   const hasDog = area === "homestead" && dogs.length > 0;

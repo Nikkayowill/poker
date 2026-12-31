@@ -108,7 +108,7 @@ export function useHerdRoundUp({ active, busy, area, units, dogs, world, act }: 
     setRinging(true);
   };
 
-  const settle = () => {
+  const settle = (bar: DOMRect | undefined) => {
     const moves = world.current?.settleMoves() ?? [];
     if (moves.length === 0) {
       refusedSound();
@@ -116,7 +116,10 @@ export function useHerdRoundUp({ active, busy, area, units, dogs, world, act }: 
       return;
     }
     sowSound();
-    void act({ action: "settle-herd", moves, area });
+    void act({ action: "settle-herd", moves, area }).then((result) => {
+      // The bar has gone by now, so a refusal is said on the map just above where it was.
+      if (!result.ok && result.unsaid && bar) world.current?.floatAt({ x: bar.x + bar.width / 2, y: bar.y - 8 }, result.message, "deny");
+    });
     stop(moves.map((move) => move.unitId));
   };
 
@@ -137,7 +140,7 @@ export function useHerdRoundUp({ active, busy, area, units, dogs, world, act }: 
         <p className={clsx("sa-build-say", notice && "is-problem")} role="status">{notice ?? say}</p>
         <div className="sa-build-keys">
           <button type="button" className="sa-sheet-close" disabled={ringing} onClick={ring}>Bell</button>
-          <button type="button" className="sa-sheet-close" onClick={settle}>Settle</button>
+          <button type="button" className="sa-sheet-close" onClick={(event) => settle(event.currentTarget.closest(".sa-build-bar")?.getBoundingClientRect())}>Settle</button>
           <button type="button" className="sa-sheet-close" onClick={() => stop([])}>Stop</button>
         </div>
       </div>

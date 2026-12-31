@@ -102,6 +102,11 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 - For an exterior art rebuild, use a checkout of [Reldens Tile Map Generator 0.69.0](https://github.com/damian-pastorini/tile-map-generator/tree/5bbd9fd41ed64f03c920e92d1c6d4443863f9e72) with `npm ci --ignore-scripts` in that checkout. Its pathfinder routes 23 approaches and its graph check rejects isolated ground. It runs only during export.
 - In `art/stackacres-td/limezu`, start with a fresh `waterfront.mjs` export. Run `python3 -I city_districts.py <packs> <repo> <tile-map-generator checkout>`, then `python3 -I anims.py <packs> <repo> city` and `python3 -I overview.py <repo> city`.
 
+## Shelter supper · `codex/dec31-shelter`
+
+- The last shelter repair puts the cooking pot and picnic table on either side of the planter, below the chapel sign. Checked all four stages in daylight and at dusk in a 667 × 375 browser. A physical phone check remains.
+- After a City rebuild, run `python3 -I art/stackacres-td/limezu/revival_props.py <packs> <repo>` on the finished district map. This preserves the existing paths, lights and seeded scenery.
+
 ## Economy model and money text · `claude/epic-faraday-tj1xlh`
 
 - `pnpm run simulate:acres` models crops, animals, businesses and ten kinds of player from the game's own rules. See [the model](stackacres-economic-simulation.md), [audit](stackacres-economic-audit.md), [progression](stackacres-progression-analysis.md) and [recommendations](stackacres-balance-recommendations.md).

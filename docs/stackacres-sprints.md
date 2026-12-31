@@ -16,6 +16,10 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - Check joystick movement on an open lane, tree taps with a settled camera and clear trunk, and a clean shot after the minimum stalk time.
 - Keep the townspeople’s existing backstories. The production reset email now uses the app code and browser link from the recovery template.
 
+## Home kitchen at zero energy · `codex/dec31-kitchen`
+
+- Show the ready highlight and flour cost only when the dish can be cooked. Free practice at zero energy no longer warns that it will use flour needed for a town order.
+
 ## Overnight regression follow-up · `codex/acres-wrap-polish`
 
 - Preserve core key bindings when moving a key to an empty shortcut. Enter and Space still activate a focused control, and resizing preserves the requested zoom step.

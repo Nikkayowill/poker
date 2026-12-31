@@ -269,14 +269,14 @@ interface KitchenRecipeProps {
 
 function KitchenRecipe({ energy, order, recipe, flour, inventory, inUse, busy, onMake, onHandCook }: KitchenRecipeProps) {
   const ingredients = recipeIngredients(recipe, inventory);
-  const ready = ingredients.every((ingredient) => ingredient.missing === 0);
   const def = RECIPE_CATALOGUE[recipe];
   const costPerBatch = isDish(recipe) ? COOKING_ENERGY_PER_BATCH : 0;
   const tired = energy < costPerBatch;
+  const ready = !inUse && !tired && ingredients.every((ingredient) => ingredient.missing === 0);
   const batches = Math.min(batchesAvailable(recipe, (item) => inventoryQuantity(inventory, item)),
     costPerBatch ? Math.floor(energy / costPerBatch) : Infinity);
   const pending = busy(`process:${recipe}`);
-  const cost = ready && !inUse && (flour.order || flour.bakery) ? flourFor(recipe) : 0;
+  const cost = ready && (flour.order || flour.bakery) ? flourFor(recipe) : 0;
   const preview = cost ? `sa-flour-${recipe}` : undefined;
   return (
     <div className={ready ? "sa-stock-card sa-kitchen-card is-ready" : "sa-stock-card sa-kitchen-card"}>
@@ -310,13 +310,13 @@ function KitchenRecipe({ energy, order, recipe, flour, inventory, inUse, busy, o
       </ul>
       <p className="sa-stock-terms">{recipeWorthLine(recipe)}</p>
       {preview && <FlourImpact choices={flour} amount={cost} id={preview} />}
-      <button type="button" className="sa-cta" aria-describedby={preview} disabled={pending || inUse || !ready || tired} onClick={() => onMake(1)}>
+      <button type="button" className="sa-cta" aria-describedby={preview} disabled={pending || !ready} onClick={() => onMake(1)}>
         {RECIPE_VERB[recipe]} {def.label}
       </button>
       {isDish(recipe) && onHandCook && (
         <button type="button" className="sa-restaurant-pick" disabled={pending} aria-describedby={preview}
-          onClick={() => onHandCook(recipe, !ready || inUse || tired)}>
-          {ready && !inUse && !tired ? "Cook by hand" : "Practice free"}
+          onClick={() => onHandCook(recipe, !ready)}>
+          {ready ? "Cook by hand" : "Practice free"}
         </button>
       )}
       {preview && batches > 1 && <FlourImpact choices={flour} amount={flourFor(recipe, batches)} id={`${preview}-all`} />}

@@ -42,7 +42,7 @@ async function hitsLeft(page: Page, list: "woodNodes" | "stoneNodes", nodeId: st
 
 test("felling a tree in the game leaves nothing behind, and only that tree goes", async ({ context, page }) => {
   await admitGuest(context);
-  await openSave(page);
+  await openSave(page, { hour: 11 });
   expect(await sceneCall(page, "nodeDrawn", "tree:homestead-3")).toBe("standing");
 
   expect(await sceneCall(page, "isBlockedAt", TREE_3)).toBe(true);

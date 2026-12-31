@@ -161,7 +161,8 @@ test("the thumb stick walks him, stops him when let go, and carries him between 
     const place = () =>
       page.evaluate(() => (window as unknown as Handle).__stackacres.scene.currentPlace());
 
-    const start = { x: 456, y: 408 };
+    // The morning walkers cross the centre of the yard. Test straight input west of them.
+    const start = { x: 280, y: 408 };
     await page.evaluate((at) => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", at), start);
     await page.waitForTimeout(300);
     await push(50, 0);

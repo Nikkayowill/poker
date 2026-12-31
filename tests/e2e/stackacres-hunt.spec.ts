@@ -1,6 +1,7 @@
 import type { HuntAimOptions } from "@/components/arcade/stackacres-td/hunt-aim-scene";
 import {
   arrowsProblem,
+  HUNT_MIN_STALK_MS,
   dropAt,
   driftFor,
   flightMsFor,
@@ -68,6 +69,8 @@ async function goHunting(context: BrowserContext, page: Page) {
 
 /** Skips the walk along the prints: he is stood within bowshot of a grown animal, then picks it out by hand. */
 async function drawOnAnAnimal(page: Page) {
+  // Teleporting skips the stalk. Let the same minimum time pass as on a real walk.
+  await page.waitForTimeout(HUNT_MIN_STALK_MS);
   await page.waitForFunction(() => {
     const world = window as unknown as Handle & { __movedAt?: number };
     const { scene } = world.__stackacres;

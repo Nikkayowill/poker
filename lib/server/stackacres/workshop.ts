@@ -39,9 +39,10 @@ import {
   scaledInputs,
 } from "@/lib/stackacres/recipes";
 import type { FarmEvent } from "@/lib/stackacres/farm-events";
-import { type HandCooked, handCookScore, tasteEnergy } from "@/lib/stackacres/hand-cooking";
+import { COOKING_ENERGY_PER_BATCH, TOO_TIRED_TO_COOK } from "@/lib/stackacres/energy";
 import { isDish } from "@/lib/stackacres/restaurant-menu";
 import {
+  lost,
   moveStackAcresEnergy,
   recordFarmEvents,
   refusal,
@@ -294,22 +295,32 @@ export async function processRecipe(
       409,
     );
 
-  if (isInstantRecipe(recipeId)) {
-    const inputs = scaledInputs(recipeId, batches);
-    const output = { item: def.output.item, quantity: def.output.quantity * batches };
-    const total =
-      inputs.length === 1
-        ? await processStackAcresRecipe(profileId, inputs[0], output)
-        : await processStackAcresRecipeMulti(profileId, inputs, output);
-    if (total === null) throw shortfall();
-    return { recipe: recipeId, produced: output, readyAt: null };
+  // Reserve before starting the machine so two simultaneous meals cannot spend the last point.
+  const cost = isDish(recipeId) ? batches * COOKING_ENERGY_PER_BATCH : 0;
+  if (cost && !(await moveStackAcresEnergy(profileId, -cost, now))) {
+    throw await refusal(profileId, now, TOO_TIRED_TO_COOK, 400);
   }
+  try {
+    if (isInstantRecipe(recipeId)) {
+      const inputs = scaledInputs(recipeId, batches);
+      const output = { item: def.output.item, quantity: def.output.quantity * batches };
+      const total =
+        inputs.length === 1
+          ? await processStackAcresRecipe(profileId, inputs[0], output)
+          : await processStackAcresRecipeMulti(profileId, inputs, output);
+      if (total === null) throw shortfall();
+      return { recipe: recipeId, produced: output, readyAt: null };
+    }
 
-  const run = await startRecipeRun(profileId, machine, recipeId, batches, now);
-  if (run === "short") throw shortfall();
-  if (run === "unsure") throw new StackAcresRequestError("Couldn't confirm that started. Try again.", 503);
-  if (run === "lost") throw new StackAcresRequestError("That machine just started something else.", 409);
-  return { recipe: recipeId, produced: null, readyAt: run.toISOString() };
+    const run = await startRecipeRun(profileId, machine, recipeId, batches, now);
+    if (run === "short") throw shortfall();
+    if (run === "unsure") throw new StackAcresRequestError("Couldn't confirm that started. Try again.", 503);
+    if (run === "lost") throw new StackAcresRequestError("That machine just started something else.", 409);
+    return { recipe: recipeId, produced: null, readyAt: run.toISOString() };
+  } catch (error) {
+    if (cost) await moveStackAcresEnergy(profileId, cost, now).catch(lost("cooking energy"));
+    throw error;
+  }
 }
 
 export async function processStackAcresRecipeAction(
@@ -317,7 +328,6 @@ export async function processStackAcresRecipeAction(
   recipeInput: string,
   now = new Date(),
   batches = 1,
-  hand?: HandCooked,
 ): Promise<StackAcresView & { processed: ProcessRecipeResult }> {
   if (!isRecipeId(recipeInput)) throw new StackAcresRequestError("Not a real recipe.", 400);
   const profile = await ensureProfile(token);
@@ -332,8 +342,5 @@ export async function processStackAcresRecipeAction(
       now,
     );
   }
-  // Scored again here from the presses. The dish is already made, so a taste that fails to land never undoes it.
-  const taste = hand && batches === 1 && isDish(processed.recipe) ? tasteEnergy(handCookScore(processed.recipe, hand)) : 0;
-  if (taste > 0) await moveStackAcresEnergy(profile.id, taste, now).catch((error) => console.error("stackacres.taste_failed", { profileId: profile.id, error }));
   return { ...(await view(profile, now)), processed };
 }

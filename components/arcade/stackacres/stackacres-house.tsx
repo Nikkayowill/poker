@@ -7,7 +7,7 @@ import type { Angler } from "@/lib/stackacres/fishing-trips";
 import { TrophyRoom } from "./trophy-room";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import { ENERGY_MAX } from "@/lib/stackacres/energy";
-import { handCookScore, tasteNote } from "@/lib/stackacres/hand-cooking";
+import { handCookScore, cookGrade } from "@/lib/stackacres/hand-cooking";
 import { COOK_STEPS } from "@/lib/stackacres/restaurant-cooking";
 import type { DishId } from "@/lib/stackacres/restaurant-menu";
 import { RestaurantCookGame } from "./restaurant-cook-game";
@@ -56,13 +56,12 @@ export function StackAcresHouse({ onClose, angler, ...kitchen }: StackAcresHouse
           }
           const hand = { seed, rounds };
           const score = handCookScore(dish, hand);
-          const energy = kitchen.energy;
           setLesson(null);
           if (practice) setNote(`Practice over. You scored ${Math.round(score * 100)}%.`);
           else {
             setNote("Finishing your recipe…");
-            void kitchen.onMake(dish, 1, hand).then((answer) => {
-              setNote(answer.ok ? `${makeNote(dish, 1)} ${tasteNote(score, energy)}` : answer.message ?? "Check your ingredients.");
+            void kitchen.onMake(dish, 1).then((answer) => {
+              setNote(answer.ok ? `${makeNote(dish, 1)} ${cookGrade(score)}` : answer.message ?? "Check your ingredients.");
             });
           }
         }}

@@ -35,7 +35,6 @@ import type { HouseItemKind } from "./house-layout";
 import type { RestaurantItemKind } from "./restaurant-layout";
 import type { DishId, ShiftId, Venue } from "./restaurant-menu";
 import type { CookStep } from "./restaurant-cooking";
-import type { HandCooked } from "./hand-cooking";
 import type { StaffRole } from "./restaurant-shift";
 import { isYardDecor } from "./yard-decor";
 
@@ -120,7 +119,7 @@ export type Action =
   | { action: "dismiss-hand" }
   | { action: "hand-chores" }
   | { action: "place-machine"; kind: MachineKind }
-  | { action: "process"; recipe: RecipeId; batches?: number; hand?: HandCooked }
+  | { action: "process"; recipe: RecipeId; batches?: number }
   | { action: "work" }
   | { action: "request-contract" }
   | { action: "pass-contract"; contractId?: string }

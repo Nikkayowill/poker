@@ -90,7 +90,6 @@ import { flourChoices } from "@/lib/stackacres/flour-choice";
 import { emptyInventory } from "@/lib/stackacres/inventory";
 import { withMachineClock, type MachineKind } from "@/lib/stackacres/machines";
 import type { RecipeId } from "@/lib/stackacres/recipes";
-import type { HandCooked } from "@/lib/stackacres/hand-cooking";
 import {
   FRIENDSHIP_NPCS,
   NPC_GIFT_CATALOGUE,
@@ -2117,8 +2116,8 @@ function StackAcresFarmScreen({
     [workshopAct],
   );
   const onProcessRecipe = useCallback(
-    async (recipe: RecipeId, batches = 1, hand?: HandCooked) => {
-      const answer = await workshopAct({ action: "process", recipe, ...(batches > 1 && { batches }), ...(hand && { hand }) });
+    async (recipe: RecipeId, batches = 1) => {
+      const answer = await workshopAct({ action: "process", recipe, ...(batches > 1 && { batches }) });
       if (answer.ok && recipe === "fish_chowder") updateBook((b) => ({ ...b, chowders: b.chowders + batches }));
       return answer;
     },

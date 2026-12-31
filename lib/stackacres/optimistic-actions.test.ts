@@ -218,6 +218,7 @@ describe("predictStackAcresAction: the processing track", () => {
       ctx({ machines: [machine({ id: "o1", kind: "oven" })], inventory: { flour: 5 } }),
     );
     expect(patch?.inventory).toEqual({ flour: 1 });
+    expect(patch?.energy?.level).toBe(96);
     const oven = patch?.machines?.[0];
     expect(oven?.unitsProcessing).toBe(8);
     expect(Date.parse(oven!.readyAt!)).toBe(NOW.getTime() + RECIPE_CATALOGUE.bread.processingMs * 4);

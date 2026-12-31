@@ -10,6 +10,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Home cooking and playtest follow-up · `codex/acres-finish`
+
+- Spend one energy per home dish batch. Players can eat or rest and keep cooking without a daily limit. Practice is free and hand scores are for feedback only.
+- Check joystick movement on an open lane, tree taps with a settled camera and clear trunk, and a clean shot after the minimum stalk time.
+- Keep the townspeople’s existing backstories. The production reset email now uses the app code and browser link from the recovery template.
+
 ## Overnight regression follow-up · `codex/acres-wrap-polish`
 
 - Preserve core key bindings when moving a key to an empty shortcut. Enter and Space still activate a focused control, and resizing preserves the requested zoom step.

@@ -125,8 +125,6 @@ import { AIM_WINDOW_MS, SETTLE_MS, driftFor, dropAt, flightMsFor, heartFor, reso
 import { MISS_WORDS } from "@/lib/stackacres/hunt-words";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, WAKE_HOUR, growDayAt } from "@/lib/stackacres/clock";
 import { sownCrop } from "@/lib/stackacres/crop-days";
-import { handCookScore, tasteEnergy } from "@/lib/stackacres/hand-cooking";
-import { chopBeats, plateOrder } from "@/lib/stackacres/restaurant-cooking";
 import { ENERGY_MAX, ENERGY_REGEN_CAP, FISHING_CAST_ENERGY, HUNTING_STALK_ENERGY, TOO_TIRED_TO_FISH, TOO_TIRED_TO_HUNT, energyAt } from "@/lib/stackacres/energy";
 import { AXE_SWING_ENERGY } from "@/lib/stackacres/axe";
 import {
@@ -3317,23 +3315,21 @@ describe("Chapter 1: the bread basket", () => {
     expect(done.inventory.bread).toBe(2);
   });
 
-  it("gives a taste of energy for a dish cooked well by hand, scored from the presses", async () => {
+  it("charges one energy per home batch, refunds short ingredients and lets a tired cook eat and continue", async () => {
     const { token, id } = await funded();
     await placeStackAcresMachine(token, "counter", T0);
-    await placeStackAcresMachine(token, "mill", T0);
-    for (const [item, n] of [["lettuce", 6], ["spinach", 3], ["radish", 3]] as const) await adjustStackAcresInventory(id, item, n);
-    const start = { level: 60, updatedAt: T0.toISOString() };
-    await writeStackAcresEnergy(id, (await readStackAcresEnergy(id))?.version ?? 0, start);
-    const seed = 1234;
-    const good = { seed, rounds: [chopBeats(seed), [], plateOrder(seed + 2)] };
-    const earned = tasteEnergy(handCookScore("salad", good));
-    expect(earned).toBeGreaterThan(0);
-    expect((await processStackAcresRecipeAction(token, "salad", T0, 1, good)).energy.level).toBe(60 + earned);
-    // Nothing for a round nobody played, for a dish made with a tap, or for a batch.
-    expect((await processStackAcresRecipeAction(token, "salad", T0, 1, { seed, rounds: [] })).energy.level).toBe(60 + earned);
-    const plain = await processStackAcresRecipeAction(token, "salad", T0);
-    expect(plain.energy.level).toBe(60 + earned);
-    expect(plain.inventory.salad).toBe(3);
+    await writeStackAcresEnergy(id, (await readStackAcresEnergy(id))?.version ?? 0, { level: 3, updatedAt: T0.toISOString() });
+    await expect(processStackAcresRecipeAction(token, "salad", T0)).rejects.toMatchObject({ status: 409 });
+    expect((await readStackAcresEnergy(id))?.level).toBe(3);
+    for (const [item, n] of [["lettuce", 8], ["spinach", 4], ["radish", 4]] as const) await adjustStackAcresInventory(id, item, n);
+    expect((await processStackAcresRecipeAction(token, "salad", T0, 2)).energy.level).toBe(1);
+    const attempts = await Promise.allSettled([processRecipe(id, "salad", T0), processRecipe(id, "salad", T0)]);
+    expect(attempts.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect((await readStackAcresEnergy(id))?.level).toBe(0);
+    await expect(processStackAcresRecipeAction(token, "salad", T0)).rejects.toThrow(/too tired/);
+    expect(await readStackAcresInventory(id)).toMatchObject({ salad: 3, lettuce: 2 });
+    expect((await eatStackAcresFoodAction(token, "salad", T0)).energy.level).toBe(15);
+    expect((await processStackAcresRecipeAction(token, "salad", T0)).energy.level).toBe(14);
   });
 
   it("marks bread as made on the first loaf collected, not on building or baking", async () => {

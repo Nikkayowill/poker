@@ -393,6 +393,7 @@ Follow-up on the same bakery branch: distinct bread/biscuit/cake/pie dough work 
 - [x] The letter turns its pages, and the Workshop is first in the build list.
 - [x] Iris marks the first sale, the tag offers the day's jobs while the Wheat grows, Ray speaks the morning after the first loaf, and the night summary names what was built.
 - [x] A sign leads to the first weed, which was off the screen, and the tag only offers jobs the farm can do that day.
+- [x] `codex/dec31-opening` · Digging before weeding used to put the tag and the checklist at odds. Ray’s tip and list now put planting first, then watering if needed. Weeding stays unticked until the farmer does it.
 - [ ] Five first-time players on their own phones. Only emulated so far.
 - [ ] For the map: rows 45 and 46, columns 16 to 35, look bare but refuse beds and buildings.
 

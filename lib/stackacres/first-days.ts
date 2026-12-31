@@ -85,8 +85,19 @@ export function firstDaysComplete(state: FirstDaysState): boolean {
   return FIRST_DAYS_ITEMS.every((item) => state.done.includes(item.id));
 }
 
+/** Finish the bed in progress before going back to skipped jobs. Keep completed jobs last. */
+export function firstDaysList(state: FirstDaysState): FirstDaysItem[] {
+  const priority = ({ id }: FirstDaysItem) => {
+    if (firstDaysDone(state, id)) return 2;
+    if (id === "plant" && firstDaysDone(state, "dig")) return 0;
+    if (id === "water" && firstDaysDone(state, "plant")) return 0;
+    return 1;
+  };
+  return [...FIRST_DAYS_ITEMS].sort((a, b) => priority(a) - priority(b));
+}
+
 export function firstDaysNext(state: FirstDaysState): FirstDaysItem | null {
-  return FIRST_DAYS_ITEMS.find((item) => !state.done.includes(item.id)) ?? null;
+  return firstDaysList(state).find((item) => !firstDaysDone(state, item.id)) ?? null;
 }
 
 /** Town and back takes most of an afternoon, so after this the bed is the better idea. */

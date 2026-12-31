@@ -188,7 +188,7 @@ for (const size of [{ width: 844, height: 390 }, { width: 568, height: 320 }]) {
       await review.getByRole("button", { name: "Done" }).click();
       await turnUprightAndBack(page);
       await expect(review).toHaveCount(0);
-      expect((await notices(page)).filter((text) => /Hunting|brought home/.test(text))).toEqual([]);
+      expect((await notices(page)).filter((text) => /Hunting|confirmed/.test(text))).toEqual([]);
       farm.answer();
       await expect.poll(async () => (await notices(page)).filter((text) => text.includes("+10 Hunting"))).toHaveLength(1);
       await page.waitForTimeout(2_500);
@@ -225,8 +225,101 @@ for (const size of [{ width: 844, height: 390 }, { width: 568, height: 320 }]) {
 
       await page.getByRole("dialog", { name: "How the hunt went" }).getByRole("button", { name: "Done" }).click();
       farm.answer();
-      await expect.poll(async () => (await notices(page)).filter((text) => text.includes("Nothing was brought home"))).toHaveLength(1);
+      await expect.poll(async () => (await notices(page)).filter((text) => text.includes("No harvest was confirmed"))).toHaveLength(1);
       await walksAgain(page);
     });
   });
 }
+
+/** Answers each `take-shot` with the next reply in turn, and the last one from then on. */
+async function answerInTurn(context: BrowserContext, page: Page, replies: ("harvest" | "throttled" | "saved")[]) {
+  const bodies: Record<string, unknown>[] = [];
+  await page.route("**/api/stackacres/actions", async (route) => {
+    const body = route.request().postData() ?? "";
+    if (!body.includes('"take-shot"')) return route.fallback();
+    const reply = replies[Math.min(bodies.length, replies.length - 1)];
+    bodies.push(JSON.parse(body) as Record<string, unknown>);
+    if (reply === "throttled") return route.fulfill({ status: 429, headers: { "Retry-After": "1" }, json: { error: "Too many" } });
+    const farm = (await (await context.request.get("/api/stackacres")).json()) as Record<string, unknown>;
+    const shot = { zone: "clean", species: "rabbit", stalk: 80, shot: 80, xp: 10, harvest: { item: "meat", quantity: 1, pelts: 0 } };
+    await route.fulfill({ json: reply === "harvest" ? { ...farm, shot } : farm });
+  });
+  return bodies;
+}
+
+test.describe("a shot the farm did not take in first time", () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true });
+
+  test("a throttled shot is kept, sent again and confirmed on the same review", async ({ context, page }) => {
+    await goHunting(context, page);
+    await drawOnAnAnimal(page);
+    const sent = await answerInTurn(context, page, ["throttled", "harvest"]);
+    await recordNotices(page);
+    await fireOnce(page);
+
+    const review = page.getByRole("dialog", { name: "How the hunt went" });
+    await expect(review.getByRole("status")).toContainText("+10 Hunting", UNCOVERED);
+    expect(sent).toHaveLength(2);
+    expect(sent[1].attemptId, "the same hunt, so the server can only settle it once").toBe(sent[0].attemptId);
+    expect(sent[1].arrows).toEqual(sent[0].arrows);
+    // Nothing more goes out once it is settled.
+    await page.waitForTimeout(12_000);
+    expect(sent).toHaveLength(2);
+    await expect(review).toHaveCount(1);
+  });
+
+  test("a shot fired offline is not reported as lost, and goes out on reconnecting", async ({ context, page }) => {
+    await goHunting(context, page);
+    await drawOnAnAnimal(page);
+    const sent = await answerInTurn(context, page, ["harvest"]);
+    await context.setOffline(true);
+    await fireOnce(page);
+
+    const status = page.getByRole("dialog", { name: "How the hunt went" }).getByRole("status");
+    await expect(status).toContainText("Your shot is kept", UNCOVERED);
+    expect(sent).toHaveLength(0);
+    await context.setOffline(false);
+    await expect(status).toContainText("+10 Hunting", { timeout: 20_000 });
+    expect(sent).toHaveLength(1);
+  });
+
+  test("a save whose details were lost does not say Saving… for good", async ({ context, page }) => {
+    await goHunting(context, page);
+    await drawOnAnAnimal(page);
+    const sent = await answerInTurn(context, page, ["saved"]);
+    await fireOnce(page);
+
+    const status = page.getByRole("dialog", { name: "How the hunt went" }).getByRole("status");
+    await expect(status).toContainText("Saved.", UNCOVERED);
+    expect(sent).toHaveLength(1);
+  });
+
+  test("reloading while a shot is still saving keeps one harvest at most and shows no old review", async ({ context, page }) => {
+    await goHunting(context, page);
+    await drawOnAnAnimal(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    let settled: Promise<unknown> = Promise.resolve();
+    // The real server settles it, but this page is gone before the answer gets back.
+    await page.route("**/api/stackacres/actions", async (route) => {
+      const body = route.request().postData() ?? "";
+      if (!body.includes('"take-shot"')) return route.fallback();
+      const answer = context.request.post("/api/stackacres/actions", { data: JSON.parse(body) as Record<string, unknown> });
+      settled = answer;
+      await held;
+      await route.abort().catch(() => {});
+    });
+    await fireOnce(page);
+    await expect(page.getByRole("dialog", { name: "How the hunt went" }).getByRole("status")).toHaveText("Saving…", UNCOVERED);
+    await settled;
+    const pack = async () => ((await (await context.request.get("/api/stackacres")).json()) as { inventory: Record<string, number> }).inventory;
+    const before = await pack();
+    release();
+    await page.unroute("**/api/stackacres/actions");
+    await page.reload();
+    await openSave(page, { hour: 11 });
+    await expect(page.getByRole("dialog", { name: "How the hunt went" })).toHaveCount(0);
+    expect(await pack()).toEqual(before);
+    await walksAgain(page);
+  });
+});

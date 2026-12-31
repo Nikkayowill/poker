@@ -27,6 +27,11 @@ import type { HuntCue, StackAcresWorldApi } from "./world-contract";
  * hunting screens are gone.
  */
 
+/** Waits between sending an unconfirmed shot again. The server settles a hunt once, so asking again is safe. */
+const RESEND_WAITS_MS = [4_000, 10_000, 20_000, 40_000, 60_000];
+
+const SHOT_KEPT = "The farm hasn’t answered yet. Your shot is kept, and sent again while this tab is open.";
+
 function localRecords(key: string): HuntBook {
   try {
     return readHuntBook(localStorage.getItem(key));
@@ -82,6 +87,28 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save, or
   /** An answer to a shot whose review was already closed. */
   const [late, setLate] = useState<{ text: string; harvested: boolean; save: string } | null>(null);
   const told = useRef<typeof late>(null);
+  /** The newest `act`: a resend can outlive the render its hunt began in. */
+  const send = useRef(act);
+  useEffect(() => { send.current = act; }, [act]);
+  const stopWaiting = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopWaiting.current?.(), []);
+  /** Runs `again` after the wait, or once the connection is back if that is later. */
+  const afterWait = (ms: number, again: () => void) => {
+    stopWaiting.current?.();
+    const stop = () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("online", go);
+    };
+    const go = () => {
+      stop();
+      again();
+    };
+    const timer = window.setTimeout(() => {
+      if (navigator.onLine) go();
+      else window.addEventListener("online", go);
+    }, ms);
+    stopWaiting.current = stop;
+  };
   const idle = stage === "none" && !verdict && !escape && !journal;
   useEffect(() => {
     if (!late || !idle || told.current === late) return;
@@ -140,20 +167,40 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save, or
         if (attemptId !== null) {
           pending.current = { id: attemptId, weapon: hunt.weapon, save: save.current };
           reviewing.current = attemptId;
-          void act({ action: "take-shot", attemptId, ...pick, arrows }).then((answer) => {
-            if (answer.ok || pending.current?.id !== attemptId) return;
-            // The farm retains the shot for its next save-queue replay.
+          const shot: Action = { action: "take-shot", attemptId, ...pick, arrows };
+          const hit = result.zone !== "miss" && !result.foul;
+          const settled = () => pending.current?.id !== attemptId || pending.current.save !== save.current;
+          const report = (change: Partial<Verdict>, unseen: string | null) => {
+            if (reviewing.current === attemptId) setVerdict((was) => (was && !was.practice ? { ...was, ...change } : was));
+            else if (unseen) setLate({ text: unseen, harvested: false, save: save.current });
+          };
+          /** `unsure`: an earlier try may have been saved, so a refusal now is no proof of a loss. */
+          const settleShot = async (tries: number, unsure: boolean): Promise<void> => {
+            const answer = await send.current(shot);
+            if (settled()) return;
+            if (answer.ok) {
+              // Saved, but what came of it was lost on the way.
+              pending.current = null;
+              const haul = hit ? "Saved. Look in your pack for what came home." : "Saved.";
+              report({ haul, unsaved: null }, hit ? haul : null);
+              return;
+            }
+            const maybeSaved = unsure || !!answer.unanswered;
+            // Only a refusal that came with the farm is the farm's own no. Offline, throttled or cut off is not.
+            if (!answer.unsaid && tries < RESEND_WAITS_MS.length) {
+              report({ unsaved: SHOT_KEPT }, null);
+              afterWait(RESEND_WAITS_MS[tries], () => { if (!settled()) void settleShot(tries + 1, maybeSaved); });
+              return;
+            }
+            // The farm still holds an unanswered one for its own next resend.
             if (!answer.unanswered) pending.current = null;
             const unsaved = answer.unanswered
               ? "The farm hasn’t answered yet. Your shot is kept, and sent again when you sleep, leave or come back to this tab."
-              : `Nothing was brought home. ${answer.message}`;
+              : `No harvest was confirmed. ${answer.message}${maybeSaved ? " Look in your pack before you hunt again." : ""}`;
             // An unsaid refusal shows nowhere else. The farm's own banner covers the rest.
-            if (reviewing.current !== attemptId) {
-              if (answer.unsaid) setLate({ text: unsaved, harvested: false, save: save.current });
-              return;
-            }
-            setVerdict((was) => (was && !was.practice ? { ...was, unsaved } : was));
-          });
+            report({ unsaved }, answer.unsaid ? unsaved : null);
+          };
+          void settleShot(0, false);
         }
       },
       onLost: (why) => {

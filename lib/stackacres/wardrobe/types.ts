@@ -39,12 +39,16 @@ export interface WardrobeItem {
   readonly bodies: readonly WardrobeBody[];
   readonly colours: readonly string[];
   readonly price: number | null;
+  /** LPC layers with a tint ramp also accept a custom #rrggbb swatch. */
+  readonly tint?: boolean;
   /** Never sold: only Town Revival gives it (./earned.ts). */
   readonly earned?: boolean;
 }
 
 export interface WardrobeCatalogue {
   readonly version: number;
+  /** Duplicate LPC preview IDs that now use the original unlocked piece. */
+  readonly aliases?: Readonly<Record<string, string>>;
   readonly items: readonly WardrobeItem[];
   readonly colours: Readonly<Record<string, WardrobeColour>>;
   readonly defaultLook: FarmerLook;

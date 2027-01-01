@@ -1,3 +1,15 @@
 .name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   overflow-wrap: anywhere;
+}
+
+.portrait {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--sa-paint-fill-quiet) left top / 1000% 300% no-repeat;
+  image-rendering: pixelated;
 }

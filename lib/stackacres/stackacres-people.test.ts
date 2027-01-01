@@ -21,6 +21,7 @@ function render(rows: PersonRow[], memory: TalkRecord = {}) {
 describe("People in the farm menu", () => {
   it("keeps the first friendship goal without announcing every unopened story", () => {
     const html = render(roster());
+    for (const id of FRIENDSHIP_NPCS) expect(html).toContain(`/portraits/${id}-sheet.png`);
     expect(html).toContain("9 more friendship points");
     expect(html).toContain("a story to tell");
     expect(html).not.toContain("sa-people-story");
@@ -30,6 +31,7 @@ describe("People in the farm menu", () => {
   it("counts days together even after two conversations on the first day", () => {
     const once = afterTalk(FRESH_MEMORY, [], 2);
     const twice = afterTalk(once, [], 2);
+    expect(render([], { cora: twice })).toContain("/portraits/cora-sheet.png");
     expect(render([], { cora: twice })).toContain("Talked on 1 day");
     expect(render([], { cora: afterTalk(twice, [], 3) })).toContain("Talked on 2 days");
   });

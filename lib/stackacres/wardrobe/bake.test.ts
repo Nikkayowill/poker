@@ -5,10 +5,10 @@ import { describe, expect, it } from "vitest";
 import data from "@/public/stackacres-td/wardrobe/lpc/bake.json";
 import atlas from "@/public/stackacres-td/characters/farmer.json";
 import { WARDROBE_CATALOGUE } from "./catalogue";
-import { normalizeLook, withBody, withItem } from "./look";
-import { bakeFarmerSheet, decodePng, type BakeData } from "./lpc/bake";
+import { normalizeLook, readWardrobe, withBody, withColour, withItem } from "./look";
+import { bakeFarmerSheet, bakePreview, decodePng, type BakeData } from "./lpc/bake";
 import { toLpcLook, LPC_CATALOGUE } from "./lpc/convert";
-import { farmerCell, fitFarmer, toGameSheet } from "./lpc/game-sheet";
+import { farmerCell, toGameSheet } from "./lpc/game-sheet";
 import type { FarmerLook } from "./types";
 
 const root = join(process.cwd(), "public", "stackacres-td");
@@ -16,9 +16,7 @@ const bake = data as unknown as BakeData;
 const load = async (file: string) => decodePng(await readFile(join(root, "wardrobe", "lpc", file)));
 
 async function render(look: FarmerLook) {
-  const sheet = await bakeFarmerSheet(toLpcLook(look), LPC_CATALOGUE, bake, load);
-  fitFarmer(sheet, bake, look.body);
-  return sheet;
+  return bakeFarmerSheet(toLpcLook(look), LPC_CATALOGUE, bake, load);
 }
 
 describe("LPC wardrobe", () => {
@@ -26,6 +24,52 @@ describe("LPC wardrobe", () => {
     const actual = toGameSheet(await render(WARDROBE_CATALOGUE.defaultLook));
     const expected = await sharp(join(root, "characters/farmer.png")).raw().toBuffer();
     expect(Buffer.from(actual.data).equals(expected)).toBe(true);
+  });
+
+  it("places each LPC pixel unchanged at the shared foot anchor", async () => {
+    const sheet = await render(WARDROBE_CATALOGUE.defaultLook);
+    const cell = farmerCell(sheet, 1);
+    for (let y = 0; y < bake.frame; y++) {
+      const source = (y * sheet.width + bake.frame) * 4;
+      const target = ((y + 56 - bake.feet[1]) * cell.width + 40 - bake.feet[0]) * 4;
+      expect(cell.data.slice(target, target + bake.frame * 4)).toEqual(sheet.data.slice(source, source + bake.frame * 4));
+    }
+  });
+
+  it("draws four portraits from the saved colours and rejects invalid dyes and locked duplicates", async () => {
+    const catalogue = WARDROBE_CATALOGUE;
+    const original = catalogue.defaultLook;
+    const dyed = withColour(withColour(original, "hair", "#8a32cc"), "eyes", "#013456");
+    expect(normalizeLook(dyed, catalogue, new Set())).toEqual(dyed);
+    expect(normalizeLook(withColour(dyed, "hair", "#invalid"), catalogue, new Set())).toBeNull();
+    expect(catalogue.items.some(item => item.id === "hat_hood_cloth")).toBe(false);
+    const glasses = catalogue.items.find(item => item.slot === "glasses")!;
+    expect(normalizeLook(withColour(withItem(original, "glasses", glasses), "glasses", "#123456"), catalogue, new Set())).toBeNull();
+    const mirror = (look: FarmerLook) => bakePreview(toLpcLook(look), LPC_CATALOGUE, bake, load);
+    const before = await mirror(original);
+    const after = await mirror(dyed);
+    expect(after).toHaveLength(4);
+    expect(after[0].portrait.data).not.toEqual(before[0].portrait.data);
+    for (const { figure, portrait } of after) {
+      expect([figure.width, figure.height, portrait.width, portrait.height]).toEqual([48, 48, 32, 32]);
+      expect(portrait.data.some(byte => byte > 0)).toBe(true);
+    }
+  });
+
+  it("reads preview IDs without losing a saved look or giving away the hood", () => {
+    const catalogue = WARDROBE_CATALOGUE;
+    const picks = {
+      ...catalogue.defaultLook.picks,
+      hair: { item: "hair_long_straight", colour: "hair:blue" },
+      hat: { item: "hat_hood_cloth", colour: "cloth:red" },
+    };
+    const look = { body: "female", picks };
+    const worn = readWardrobe({ look }, catalogue, new Set()).look;
+    expect(worn.body).toBe("female");
+    expect(worn.picks.hair).toEqual({ item: "hair-long", colour: "hair:blue" });
+    expect(worn.picks.hat.item).not.toBe("hat-gas-mask");
+    expect(normalizeLook(look, catalogue, new Set())).toBeNull();
+    expect(normalizeLook(look, catalogue, new Set(["farmer:hat-gas-mask"]))?.picks.hat.item).toBe("hat-gas-mask");
   });
 
   it("renders different adult builds in the same game atlas and mirror", async () => {

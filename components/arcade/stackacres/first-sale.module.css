@@ -1,6 +1,6 @@
 .sale {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
   margin: 12px 0;
@@ -9,18 +9,9 @@
   border-radius: 8px;
   background: #fff5dd;
 }
-/* The 16 by 23 pixels of her that stand in the first frame of her town sprite, three times the size. */
-.iris {
-  width: 16px;
-  height: 23px;
-  margin: 23px 16px;
-  background: url(/stackacres-td/characters/iris.png) -32px -33px no-repeat;
-  image-rendering: pixelated;
-  transform: scale(3);
-}
 .sale .line { margin-top: 12px; }
 .gold { display: grid; justify-items: center; gap: 2px; margin: 0; color: var(--sa-ink); font: 700 13px/1.2 var(--sa-font); animation: land 420ms 500ms ease-out backwards; }
 .gold strong { display: flex; align-items: center; gap: 6px; color: #26743a; font-size: 30px; }
 @keyframes land { from { opacity: 0; transform: translateY(-14px) scale(1.25); } }
 @media (prefers-reduced-motion: reduce) { .gold { animation: none; } }
-@media (max-width: 560px) { .sale { grid-template-columns: auto minmax(0, 1fr); } .gold { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .sale { grid-template-columns: minmax(0, 1fr); } .gold { grid-column: 1 / -1; } }

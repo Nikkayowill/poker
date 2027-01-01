@@ -1,8 +1,26 @@
+import { readdirSync } from "node:fs";
+import sharp from "sharp";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StackAcresSpeech } from "@/components/arcade/stackacres/stackacres-speech";
 import { describe, expect, it } from "vitest";
-import { charsShown, typingMs } from "./speech";
+import { STORE_PEOPLE, STORE_SHOPPERS } from "@/lib/stackacres-td/store-cast";
+import { PEOPLE } from "./talk/people";
+import { charsShown, isSpeaker, speakerSheet, typingMs } from "./speech";
+
+describe("LPC portraits", () => {
+  it("covers every character and every dialogue ID with a ten-column, three-row sheet", async () => {
+    const cast = readdirSync("public/stackacres-td/characters").filter(file => file.endsWith(".json")).map(file => file.slice(0, -5));
+    const market = [...STORE_SHOPPERS, ...STORE_PEOPLE.map(person => person.name)];
+    for (const id of new Set([...cast, ...market, ...Object.keys(PEOPLE)])) {
+      if (!isSpeaker(id)) throw new Error(`Missing portrait for ${id}`);
+      const sheet = sharp(`public${speakerSheet(id)}`);
+      expect(await sheet.metadata(), id).toMatchObject({ width: 640, height: 192 });
+      const face = await sheet.extract({ left: 0, top: 0, width: 64, height: 64 }).ensureAlpha().raw().toBuffer();
+      expect(face.some((byte, index) => index % 4 === 3 && byte > 0), id).toBe(true);
+    }
+  });
+});
 
 describe("speech box timing", () => {
   it("shows nothing at the start and the whole line once typed", () => {

@@ -15,7 +15,6 @@ PORTRAITS = SPRITES.parent / "portraits"
 CELL = 80
 COLUMNS = 18
 FISH_PHASE = {"throw": (1, 2), "wait": (2, 2), "pull": (2, 3), "caught": (3, 3)}
-SPEAKERS = ("ray", "cora", "marlowe", "ivy", "pierre")
 
 cast.CAST["postman"] = dict(
     items=[cast.BODY, ("heads_human_male", None), ("hair_plain", None),
@@ -27,14 +26,10 @@ cast.STORE_SHOPPERS += ("postman",)
 build.STORE_PEOPLE = set(build.STORE_PEOPLE) | {"postman"}
 
 
-def paste_cell(sheet, frame, index, scale):
-    """Keep the engine's foot anchor at (40, 56) after shrinking."""
-    size = round(build.SIZE * scale)
-    foot_x = round(build.FEET_X * size / build.SIZE)
-    foot_y = round(build.FEET_Y * size / build.SIZE)
-    resized = frame.resize((size, size), Image.Resampling.NEAREST)
-    sheet.alpha_composite(resized, (index % COLUMNS * CELL + 40 - foot_x,
-                                    index // COLUMNS * CELL + 56 - foot_y))
+def paste_cell(sheet, frame, index):
+    """Use the same scale and foot anchor for the entire cast."""
+    sheet.alpha_composite(frame, (index % COLUMNS * CELL + 40 - build.FEET_X,
+                                  index // COLUMNS * CELL + 56 - build.FEET_Y))
 
 
 def export_sprite(name, native_dir):
@@ -65,7 +60,7 @@ def export_sprite(name, native_dir):
             untrimmed = Image.new("RGBA", (build.SIZE, build.SIZE))
             untrimmed.alpha_composite(frame, (offset["x"], offset["y"]))
             frame = untrimmed
-        paste_cell(sheet, frame, index, .8 if name == "farmer" else 1)
+        paste_cell(sheet, frame, index)
         old = contract["frames"][index] if isinstance(contract["frames"], list) else contract["frames"][str(index)]
         old.update(frame=dict(x=index % COLUMNS * CELL, y=index // COLUMNS * CELL, w=CELL, h=CELL),
                    trimmed=False, spriteSourceSize=dict(x=0, y=0, w=CELL, h=CELL),
@@ -139,7 +134,6 @@ def main():
         (SPRITES / "CREDITS.md").write_text((Path(stage) / "CREDITS.md").read_text())
         for name in names:
             export_sprite(name, Path(stage))
-        for name in SPEAKERS:
             export_portrait(name)
         export_clerk()
 

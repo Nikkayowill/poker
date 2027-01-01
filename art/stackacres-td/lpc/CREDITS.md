@@ -23,7 +23,6 @@ The art is modified: layers are recoloured, composited into one character, shrun
 frames to about 31px tall and cut to a 48-colour palette. Some frames are rearranged or edited:
 the harvest pose bends the body at the hips, the walk's legs are redrawn from the standing pose,
 and the overhead hoe swing is the pickaxe swing with one point of its head removed.
-The farmer is scaled to 80%, with the adult head, shoulder, waist and stance adjusted.
 Dialogue portraits are enlarged crops of the same LPC characters.
 
 ## LPC Revised props carried by the cast

@@ -2,7 +2,17 @@
 
 import { useState } from "react";
 import type { Neighbours, PersonRow } from "@/lib/stackacres/people-page";
+import { isSpeaker, speakerSheet } from "@/lib/stackacres/speech";
 import styles from "./stackacres-people.module.css";
+
+function PersonName({ id, name }: { id: string; name: string }) {
+  return (
+    <span className={`sa-people-name ${styles.name}`}>
+      {isSpeaker(id) && <span className={styles.portrait} aria-hidden="true" style={{ backgroundImage: `url(${speakerSheet(id)})` }} />}
+      {name}
+    </span>
+  );
+}
 
 /** Where the farmer stands with everyone in town. Nothing here is a button: it is a page to read. */
 export function StackAcresPeople({ rows, readNeighbours }: { rows: readonly PersonRow[]; readNeighbours: () => Neighbours }) {
@@ -17,7 +27,7 @@ export function StackAcresPeople({ rows, readNeighbours }: { rows: readonly Pers
       <ul className="sa-people">
         {rows.map((row) => (
           <li key={row.id} className={row.story?.waiting ? "has-news" : undefined}>
-            <span className={`sa-people-name ${styles.name}`}>{row.name}</span>
+            <PersonName id={row.id} name={row.name} />
             <span className="sa-people-standing">{row.standing}</span>
             <span className="sa-people-about">{row.about}</span>
             <span className="sa-journal-meter" aria-hidden="true">
@@ -42,7 +52,7 @@ export function StackAcresPeople({ rows, readNeighbours }: { rows: readonly Pers
       <ul className="sa-people">
         {neighbours.met.map((row) => (
           <li key={row.id} className={row.waiting ? "has-news" : undefined}>
-            <span className={`sa-people-name ${styles.name}`}>{row.name}</span>
+            <PersonName id={row.id} name={row.name} />
             <span className="sa-people-standing">Talked on {row.days} {row.days === 1 ? "day" : "days"}</span>
             <span className="sa-people-about">{row.about}</span>
             {row.advice && <span className="sa-people-detail">You told them: “{row.advice}.”</span>}

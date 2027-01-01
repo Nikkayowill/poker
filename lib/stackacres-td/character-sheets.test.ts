@@ -3,8 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const FOLDER = path.join(process.cwd(), "public/stackacres-td/characters");
-/** Read as a plain grid of cells by the wardrobe and two stylesheets. See trim_characters.py. */
-const KEPT_AS_GRID = new Set(["farmer", "iris"]);
+/** Read as a plain grid of cells by the wardrobe and the rotation prompt. See trim_characters.py. */
+const KEPT_AS_GRID = new Set(["farmer"]);
 const CELL = 80;
 const MB = 1048576;
 
@@ -31,7 +31,7 @@ const unpacked = (name: string) => {
 };
 
 describe("the character sheets", () => {
-  it("are packed tightly, all but the two read as a grid", () => {
+  it("are packed tightly, except for the farmer grid", () => {
     expect(names.length).toBeGreaterThan(40);
     for (const name of names) {
       if (KEPT_AS_GRID.has(name)) continue;

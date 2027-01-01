@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { itemVariants, type GroceryItemKind } from "@/lib/stackacres/grocery-layout";
+import { isSpeaker, speakerSheet } from "@/lib/stackacres/speech";
 import { housePieces } from "@/lib/stackacres/house-layout";
 import { piecesNamed } from "@/lib/stackacres/restaurant-layout";
 
@@ -147,55 +148,14 @@ export function HousePicture({ name, width = 72, height = 48 }: { name: string; 
   return <canvas ref={ref} className="sa-grocery-pic" style={{ width, height }} aria-hidden="true" />;
 }
 
-interface SheetFrame {
-  frame: { x: number; y: number; w: number; h: number };
-  spriteSourceSize: { x: number; y: number };
-  sourceSize: { w: number; h: number };
-}
-
-const sheets = new Map<string, Promise<{ image: HTMLImageElement; frames: Record<string, SheetFrame> }>>();
-
-function loadSheet(name: string) {
-  let pending = sheets.get(name);
-  if (!pending) {
-    pending = Promise.all([
-      fetch(`/stackacres-td/characters/${name}.json`).then((res) => res.json() as Promise<{ frames: Record<string, SheetFrame> }>),
-      new Promise<HTMLImageElement>((resolve, reject) => {
-        const image = new Image();
-        image.onload = () => resolve(image);
-        image.onerror = reject;
-        image.src = `/stackacres-td/characters/${name}.png`;
-      }),
-    ]).then(([data, image]) => ({ image, frames: data.frames }));
-    pending.catch(() => sheets.delete(name));
-    sheets.set(name, pending);
-  }
-  return pending;
-}
-
-const STANDING_DOWN = "1";
-const HEAD_TOP = 30;
-
 export function StaffPortrait({ name, scale = 3 }: { name: string; scale?: number }) {
+  if (!isSpeaker(name)) return null;
   const size = 22 * scale;
-  const ref = useCanvas(
-    async (canvas) => {
-      const { image, frames } = await loadSheet(name);
-      const frame = frames[STANDING_DOWN];
-      if (!frame) return;
-      const dpr = Math.max(1, Math.round(window.devicePixelRatio || 1));
-      canvas.width = size * dpr;
-      canvas.height = size * dpr;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.imageSmoothingEnabled = false;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const s = scale * dpr;
-      const { x: ox, y: oy } = frame.spriteSourceSize;
-      const cellLeft = (frame.sourceSize.w - 22) / 2;
-      ctx.drawImage(image, frame.frame.x, frame.frame.y, frame.frame.w, frame.frame.h, (ox - cellLeft) * s, (oy - HEAD_TOP) * s, frame.frame.w * s, frame.frame.h * s);
-    },
-    [name, scale],
+  return (
+    <span
+      className="sa-grocery-face"
+      style={{ width: size, height: size, backgroundImage: `url(${speakerSheet(name)})` }}
+      aria-hidden="true"
+    />
   );
-  return <canvas ref={ref} className="sa-grocery-face" style={{ width: size, height: size }} aria-hidden="true" />;
 }

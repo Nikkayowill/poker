@@ -3,7 +3,15 @@
  * and how fast a line types out.
  */
 
-const SPEAKERS = ["ray", "cora", "marlowe", "ivy", "pierre"] as const;
+const SPEAKERS = [
+  "ada", "bruno", "cole", "cora", "dale", "dev", "dutch", "earl", "elsie",
+  "farmer", "felix", "gemma", "gus", "hank", "hugo", "ines", "iris", "ivy",
+  "jonah", "june", "kiko", "kofi", "lena", "lucia", "luis", "mabel", "marlowe",
+  "maya", "ned", "nell", "noor", "olive", "omar", "otto", "pablo", "pierre",
+  "postman", "priya", "quinn", "ravi", "ray", "rhea", "rocco", "rosa", "sade",
+  "sam", "theo", "tilly", "tomas", "uma", "vince", "winnie", "wren", "yusuf",
+  "zeke",
+] as const;
 export type SpeakerId = (typeof SPEAKERS)[number];
 
 export function isSpeaker(value: string): value is SpeakerId {

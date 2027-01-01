@@ -1,18 +1,18 @@
-import { bakeFarmerSheet, decodePng, type BakeData, type RgbaImage } from "@/lib/stackacres/wardrobe/lpc/bake";
+import { bakeFarmerSheet, bakePreview, decodePng, type BakeData, type RgbaImage } from "@/lib/stackacres/wardrobe/lpc/bake";
 import { LPC_CATALOGUE, toLpcLook } from "@/lib/stackacres/wardrobe/lpc/convert";
-import { farmerCell, fitFarmer, toGameSheet } from "@/lib/stackacres/wardrobe/lpc/game-sheet";
+import { toGameSheet } from "@/lib/stackacres/wardrobe/lpc/game-sheet";
 import type { FarmerLook } from "@/lib/stackacres/wardrobe/types";
 
 const ROOT = "/stackacres-td/wardrobe/lpc/";
 
 export type BakeRequest =
   | { readonly id: number; readonly kind: "sheet"; readonly look: FarmerLook }
-  | { readonly id: number; readonly kind: "preview"; readonly look: FarmerLook; readonly frames: readonly number[] };
+  | { readonly id: number; readonly kind: "preview"; readonly look: FarmerLook };
 
 export interface BakeReply {
   readonly id: number;
   readonly sheet?: RgbaImage;
-  readonly frames?: readonly (readonly [number, RgbaImage])[];
+  readonly frames?: readonly { portrait: RgbaImage; figure: RgbaImage }[];
   readonly error?: string;
 }
 
@@ -53,15 +53,15 @@ scope.onmessage = (event) => {
   const request = event.data;
   void (async () => {
     const bake = await loadBakeData();
-    const native = await bakeFarmerSheet(toLpcLook(request.look), LPC_CATALOGUE, bake, loadLayer);
-    fitFarmer(native, bake, request.look.body);
+    const look = toLpcLook(request.look);
     if (request.kind === "sheet") {
+      const native = await bakeFarmerSheet(look, LPC_CATALOGUE, bake, loadLayer);
       const sheet = toGameSheet(native);
       scope.postMessage({ id: request.id, sheet }, [sheet.data.buffer]);
       return;
     }
-    const frames = request.frames.map(frame => [frame, farmerCell(native, frame)] as const);
-    scope.postMessage({ id: request.id, frames }, frames.map(([, frame]) => frame.data.buffer));
+    const frames = await bakePreview(look, LPC_CATALOGUE, bake, loadLayer);
+    scope.postMessage({ id: request.id, frames }, frames.flatMap(({ portrait, figure }) => [portrait.data.buffer, figure.data.buffer]));
   })().catch((error: unknown) => {
     scope.postMessage({ id: request.id, error: error instanceof Error ? error.message : "wardrobe: bake failed" }, []);
   });

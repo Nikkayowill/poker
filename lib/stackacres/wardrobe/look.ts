@@ -3,6 +3,7 @@
  * the catalogue has and the player owns.
  */
 
+import { colourAllowed } from "./lpc/look";
 import {
   OPTIONAL_SLOTS,
   OUTFIT_SLOTS,
@@ -33,9 +34,7 @@ export function isWearable(item: WardrobeItem, owned: ReadonlySet<string>): bool
   return item.price === null || owned.has(wardrobeCosmeticId(item.id));
 }
 
-export function colourAllowed(item: WardrobeItem, colour: unknown): colour is string {
-  return typeof colour === "string" && item.colours.includes(colour);
-}
+export { colourAllowed };
 
 function isBody(value: unknown): value is WardrobeBody {
   return value === "male" || value === "female";
@@ -57,11 +56,23 @@ export function normalizeLook(
   const record = raw as Record<string, unknown>;
   if (!isBody(record.body)) return null;
   const body = record.body;
-  const picksRaw = record.picks;
-  if (!picksRaw || typeof picksRaw !== "object") return null;
+  if (!record.picks || typeof record.picks !== "object") return null;
+  const picksRaw = { ...record.picks } as Record<string, unknown>;
+  // The first LPC preview also offered these under their generator IDs. Resolve them
+  // before validating so an old selection keeps its colour and the same ownership rules.
+  for (const slot of ["hair", "hat", "top"] as const) {
+    const pick = pickOf(picksRaw[slot]);
+    if (typeof pick?.item !== "string") continue;
+    const id = catalogue.aliases?.[pick.item];
+    if (typeof id !== "string") continue;
+    const target = slot === "top" ? "outfit" : slot;
+    if (wardrobeItem(catalogue, id)?.slot !== target) return null;
+    if (slot === "top") delete picksRaw.top;
+    picksRaw[target] = { ...pick, item: id };
+  }
   const picks = {} as Record<WardrobeSlot, WardrobePick>;
   for (const slot of WARDROBE_SLOTS) {
-    const given = (picksRaw as Record<string, unknown>)[slot];
+    const given = picksRaw[slot];
     // A look saved before a slot existed has no pick for it: that is "none".
     const pick = given === undefined && OPTIONAL_SLOTS.includes(slot) ? { item: null, colour: null } : pickOf(given);
     if (!pick) return null;

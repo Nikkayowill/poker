@@ -34,8 +34,10 @@ node art/stackacres-td/lpc/farmer-sheet.mjs
 ```
 
 The exporter reuses each character's frame IDs and tags, writes dialogue portraits and refreshes
-the opening film's Ray sheet. The trimming step leaves the farmer and Iris in a grid for CSS.
-The final command renders the default farmer with the same LPC layers, fit and 80% scale as the wardrobe.
+the opening film's Ray sheet. The trimming step keeps only the farmer in a grid for the wardrobe and phone rotation prompt.
+The final command renders the default farmer with the same 48px LPC frames as the rest of the cast.
+It also writes the matching rod tips. The wardrobe builds a portrait from the selected layers before shrinking them for the world.
+When adding a character, include its sheet ID in `lib/stackacres/speech.ts` and run the portrait coverage test.
 The older wardrobe catalogue supplies saved item IDs and unlocks.
 
 Run `python3 -I art/stackacres-td/limezu/shrink_water_masks.py .` after any export that writes a `water.png`

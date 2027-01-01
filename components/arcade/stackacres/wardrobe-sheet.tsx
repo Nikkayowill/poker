@@ -14,6 +14,8 @@ import {
   type WardrobeItem,
   type WardrobeSlot,
 } from "@/lib/stackacres/wardrobe/types";
+import { lpcColour } from "@/lib/stackacres/wardrobe/lpc/convert";
+import type { MirrorPose } from "./wardrobe-bake";
 import { useEscape } from "./use-escape";
 
 type Tab = WardrobeSlot | "body" | "outfits";
@@ -21,7 +23,7 @@ type Tab = WardrobeSlot | "body" | "outfits";
 const TABS: { id: Tab; label: string }[] = [
   { id: "body", label: "Face" },
   { id: "hair", label: "Hair" },
-  { id: "outfit", label: "Clothes" },
+  { id: "outfit", label: "Sets" },
   { id: "hat", label: "Hat" },
   { id: "top", label: "Tops" },
   { id: "bottom", label: "Bottoms" },
@@ -29,13 +31,13 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "beard", label: "Beard" },
   { id: "glasses", label: "Glasses" },
   { id: "neck", label: "Neckwear" },
-  { id: "outfits", label: "Outfits" },
+  { id: "outfits", label: "Saved" },
 ];
 
 const FACINGS = ["down", "left", "up", "right"] as const;
 
 /** What is left of the card's height for the farmer once its header, footer and turn arrows have theirs. */
-const FIGURE_ROOM = "calc(92dvh - 200px)";
+const FIGURE_ROOM = "max(48px, 92dvh - 234px)";
 
 /** A second press sooner than this is the back half of a double tap, not an answer to "Tap again". */
 const CONFIRM_AFTER_MS = 400;
@@ -46,7 +48,7 @@ interface WardrobeSheetProps {
   owned: ReadonlySet<string>;
   gold: number;
   first: boolean;
-  renderPreview: (look: FarmerLook) => Promise<readonly HTMLCanvasElement[]>;
+  renderPreview: (look: FarmerLook) => Promise<readonly MirrorPose[]>;
   onSave: (look: FarmerLook) => Promise<string | null>;
   onSaveOutfit: (slot: number, look: FarmerLook | null) => Promise<string | null>;
   onBuy: (itemId: string) => Promise<string | null>;
@@ -55,7 +57,8 @@ interface WardrobeSheetProps {
 
 function Preview({ look, facing, render }: { look: FarmerLook; facing: number; render: WardrobeSheetProps["renderPreview"] }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const [frames, setFrames] = useState<readonly HTMLCanvasElement[] | null>(null);
+  const [frames, setFrames] = useState<readonly MirrorPose[] | null>(null);
+  const [closeUp, setCloseUp] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
@@ -78,26 +81,29 @@ function Preview({ look, facing, render }: { look: FarmerLook; facing: number; r
   }, [look, render]);
   useEffect(() => {
     const canvas = ref.current;
-    const frame = frames?.[facing];
+    const frame = frames?.[facing]?.[closeUp ? "portrait" : "figure"];
     if (!canvas || !frame) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(frame, -24, -16);
-  }, [frames, facing]);
+    ctx.drawImage(frame, 0, 0, canvas.width, canvas.height);
+  }, [frames, facing, closeUp]);
   return (
     <>
       <canvas
         ref={ref}
-        width={32}
-        height={40}
+        width={closeUp ? 32 : 48}
+        height={closeUp ? 32 : 48}
         className="sa-wardrobe-figure"
         // Shrinks on a very short screen, so the turn arrows stay inside the card.
         style={{ maxWidth: FIGURE_ROOM, maxHeight: FIGURE_ROOM }}
-        aria-label="Your farmer"
+        aria-label={closeUp ? "Your farmer’s portrait" : "Your farmer"}
         role="img"
       />
+      <button type="button" className="sa-wardrobe-view" onClick={() => setCloseUp(!closeUp)}>
+        {closeUp ? "Full body" : "Portrait"}
+      </button>
       {failed && <p className="sa-wardrobe-hint">The preview did not load. The last picture is still showing.</p>}
     </>
   );
@@ -185,21 +191,34 @@ export function WardrobeSheet({
   const elsewhere = unowned.filter((item) => item.id !== pickedItem?.id);
 
   const swatches = (target: WardrobeSlot) => {
-    const item = look.picks[target]?.item ? wardrobeItem(catalogue, look.picks[target]?.item!) : null;
-    if (!item || item.colours.length === 0) return null;
+    const pick = look.picks[target];
+    const item = pick?.item ? wardrobeItem(catalogue, pick.item) : null;
+    if (!item || !pick?.colour) return null;
+    const selected = lpcColour(item.id, pick.colour);
+    const custom = selected.startsWith("#");
     return (
-      <div className="sa-wardrobe-swatches" role="radiogroup" aria-label="Colour">
-        {item.colours.map((id) => {
+      <div className="sa-wardrobe-swatches" role="group" aria-label={`${item.label} colour`}>
+        {item.tint && (
+          <label className={clsx("sa-wardrobe-custom", custom && "is-on")}>
+            <input
+              type="color"
+              aria-label={`Custom ${target} colour`}
+              value={custom ? selected : catalogue.colours[selected]?.swatch ?? "#888888"}
+              onChange={event => setLook(withColour(look, target, event.target.value))}
+            />
+            Custom
+          </label>
+        )}
+        {item.colours.filter(id => id.includes(":")).map((id) => {
           const colour = catalogue.colours[id];
           return (
             <button
               key={id}
               type="button"
-              role="radio"
-              aria-checked={look.picks[target]?.colour === id}
+              aria-pressed={selected === id}
               aria-label={colour?.label ?? id}
               title={colour?.label ?? id}
-              className={clsx("sa-wardrobe-swatch", look.picks[target]?.colour === id && "is-on")}
+              className={clsx("sa-wardrobe-swatch", selected === id && "is-on")}
               style={{ background: colour?.swatch ?? "#888" }}
               onClick={() => setLook(withColour(look, target, id))}
             />
@@ -256,7 +275,7 @@ export function WardrobeSheet({
               ))}
             </div>
 
-            <div className="sa-store-panel sa-wardrobe-panel" role="tabpanel">
+            <div key={tab} className="sa-store-panel sa-wardrobe-panel" role="tabpanel">
               {elsewhere.length > 0 && (
                 <p className="sa-wardrobe-hint">Buy, earn or take off the {elsewhere.map((item) => item.label).join(" and ")} to keep this look.</p>
               )}
@@ -281,6 +300,10 @@ export function WardrobeSheet({
 
               {slot && (
                 <>
+                  {pickedItem && (
+                    <p className="sa-wardrobe-label">{pickedItem.label}{slot === "beard" && " · Matches hair colour"}</p>
+                  )}
+                  {swatches(slot)}
                   <div className="sa-wardrobe-choices" role="radiogroup" aria-label={TABS.find((t) => t.id === slot)?.label}>
                     {OPTIONAL_SLOTS.includes(slot) && (
                       <button
@@ -341,7 +364,6 @@ export function WardrobeSheet({
                       </button>
                     </div>
                   )}
-                  {swatches(slot)}
                 </>
               )}
 
@@ -402,7 +424,7 @@ export function WardrobeSheet({
           </p>
         )}
         <footer className="sa-wardrobe-foot">
-          {first && !sameLook(look, state.look) && (
+          {!sameLook(look, state.look) && (
             <button type="button" className="sa-wardrobe-link" disabled={busy} onClick={() => setLook(state.look)}>
               Undo changes
             </button>

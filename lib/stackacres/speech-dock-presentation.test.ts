@@ -21,16 +21,17 @@ describe("speech in the conversation dock", () => {
     expect(Array.from(html.matchAll(/class="sa-dock-choice">([^<]+)</g), match => match[1])).toEqual(labels);
   });
 
-  it("frames only the speaker with a sheet when two cards share the dock", () => {
+  it("shows a separate portrait for each speaker sharing the dock", () => {
     const html = renderToStaticMarkup(createElement(StackAcresDialogDock, {
       cards: [
         { key: "ivy", name: "Ivy", who: "ivy", line: "Over here." },
-        { key: "gus", name: "Gus", line: "Got it." },
+        { key: "gus", name: "Gus", who: "gus", line: "Got it." },
       ],
     }));
 
-    expect(html.match(/class="sa-speech-face"/g)).toHaveLength(1);
+    expect(html.match(/class="sa-speech-face"/g)).toHaveLength(2);
     expect(html).toContain("/portraits/ivy-sheet.png");
+    expect(html).toContain("/portraits/gus-sheet.png");
     expect(html).toContain('class="sa-speech-name">Gus</span>');
   });
 });

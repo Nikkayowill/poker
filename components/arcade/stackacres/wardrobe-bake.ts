@@ -5,8 +5,6 @@ import { lookKey } from "@/lib/stackacres/wardrobe/look";
 import type { FarmerLook } from "@/lib/stackacres/wardrobe/types";
 import type { BakeReply, BakeRequest } from "./wardrobe-bake.worker";
 
-const PREVIEW_FRAMES = [1, 9, 5, 13] as const;
-
 const sheets = new Map<string, Promise<HTMLImageElement>>();
 const MAX_SHEETS = 6;
 
@@ -79,12 +77,13 @@ export function bakeLookImage(look: FarmerLook): Promise<HTMLImageElement> {
   return sheet;
 }
 
-export async function lookPreviewFrames(look: FarmerLook): Promise<readonly HTMLCanvasElement[]> {
-  const reply = await ask({ kind: "preview", look, frames: PREVIEW_FRAMES });
-  const frames = new Map(reply.frames ?? []);
-  return PREVIEW_FRAMES.map((frame) => {
-    const image = frames.get(frame);
-    if (!image) throw new Error("wardrobe: a preview frame is missing");
-    return toCanvas(image);
-  });
+export interface MirrorPose {
+  portrait: HTMLCanvasElement;
+  figure: HTMLCanvasElement;
+}
+
+export async function lookPreviewFrames(look: FarmerLook): Promise<MirrorPose[]> {
+  const { frames } = await ask({ kind: "preview", look });
+  if (!frames) throw new Error("wardrobe: missing preview");
+  return frames.map(({ portrait, figure }) => ({ portrait: toCanvas(portrait), figure: toCanvas(figure) }));
 }

@@ -37,6 +37,7 @@ import {
   ease,
   nearestWholeZoom,
   roomCentreY,
+  outdoorZoom,
   roomZoom,
   settled,
   zoomRange,
@@ -2555,9 +2556,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private followZoom(): number {
-    // Frame a whole block on desktop. Phones already budget for a smaller viewport.
-    if (this.areaName === "city" && !this.touch) return Math.max(1, Math.round(this.fitZoom * 0.8));
-    if (!this.area.indoor) return this.fitZoom;
+    if (!this.area.indoor) return outdoorZoom(this.fitZoom, this.areaName === "city", this.touch, this.zooms);
     const cam = this.cameras.main;
     // On a phone a big room would fit only by drawing him a few millimetres tall, so there the view follows him instead.
     // Pinching out still shows the whole room.

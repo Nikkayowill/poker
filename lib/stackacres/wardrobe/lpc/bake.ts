@@ -218,40 +218,27 @@ function bent(frame: RgbaImage, drop: number, dx: number, waist: number): RgbaIm
   return out;
 }
 
-/** One slot: the look stacked, bent, shrunk and stood in a 48px frame (build.place). */
-function slotFrame(bake: BakeData, loaded: readonly Loaded[], s: number): RgbaImage {
+/** Composite at original LPC resolution so the mirror can also show facial details. */
+function sourcePose(bake: BakeData, loaded: readonly Loaded[], s: number): RgbaImage {
   // The scene draws the north-facing rod itself so it stays beside the head.
   const northFish = bake.program.some(block => block.tag === "fish" && block.dir === "up" && block.frames.includes(s));
   const eligible = northFish ? loaded.filter(({ layer }) => !layer.file.includes("fishing_rod")) : loaded;
   const slot = bake.slots[s];
-  const result = blankImage(bake.frame, bake.frame);
-  let face: boolean | undefined;
-  let group = blankImage(slot.size, slot.size);
-
-  const drawGroup = () => {
-    if (face === undefined) return;
-    const canvas = slot.bent ? bent(group, slot.bent[0], slot.bent[1], bake.waist) : group;
-    // Shift and resize the head and its accessories around the neck together.
-    const dx = face ? slot.size / 32 : 0;
-    const dy = face ? slot.size / 64 : 0;
-    const small = shrinkLpc(canvas, slot.shrink[0] + dx * 2, slot.shrink[1] + dy * 2);
-    compositeOver(result, small, 0, 0, small.width, small.height, slot.at[0] - dx, slot.at[1] - dy);
-  };
-
+  let canvas = blankImage(slot.size, slot.size);
   for (const { layer, image } of eligible) {
     const ref = layer.layout.slots[s];
     if (!ref) continue;
-    const isFace = /^layers\/(head|hair|hat|beards|facial)_/.test(layer.file);
-    if (face !== isFace) {
-      drawGroup();
-      group = blankImage(slot.size, slot.size);
-      face = isFace;
-    }
     const [x, y, w, h] = layer.layout.crops[ref[0]];
-    compositeOver(group, image, x, y, w, h, ref[1], ref[2]);
+    compositeOver(canvas, image, x, y, w, h, ref[1], ref[2]);
   }
-  drawGroup();
-  return result;
+  if (slot.bent) canvas = bent(canvas, slot.bent[0], slot.bent[1], bake.waist);
+  return canvas;
+}
+
+function placePose(bake: BakeData, s: number, canvas: RgbaImage): RgbaImage {
+  const slot = bake.slots[s];
+  const small = shrinkLpc(canvas, slot.shrink[0], slot.shrink[1]);
+  return drawnAt(small, bake.frame, bake.frame, slot.at[0], slot.at[1]);
 }
 
 /** build.hip: the row the legs part at. */
@@ -297,15 +284,13 @@ function undipped(walk: RgbaImage[]): RgbaImage[] {
   return walk.map((f) => shifted(f, top - (alphaBox(f) ?? fail("empty walk frame"))[1]));
 }
 
-/** The sheet's frames, in farmer.json order, for the program blocks wanted (all by default). */
-function programFrames(bake: BakeData, slotAt: (s: number) => RgbaImage, wanted?: ReadonlySet<number>): Map<number, RgbaImage> {
+/** The sheet's frames, in farmer.json order. */
+function programFrames(bake: BakeData, slotAt: (s: number) => RgbaImage): Map<number, RgbaImage> {
   const out = new Map<number, RgbaImage>();
   let index = 0;
   for (const block of bake.program) {
     const first = index;
     index += block.frames.length;
-    const needed = [...block.frames.keys()].some((i) => !wanted || wanted.has(first + i));
-    if (!needed) continue;
     let frames = block.frames.map((s) => slotAt(s));
     if (block.stride) {
       frames = undipped(frames);
@@ -313,7 +298,7 @@ function programFrames(bake: BakeData, slotAt: (s: number) => RgbaImage, wanted?
       frames = frames.map((f, i) => shifted(f, bake.hop[i]));
     }
     frames.forEach((f, i) => {
-      if (!wanted || wanted.has(first + i)) out.set(first + i, f);
+      out.set(first + i, f);
     });
   }
   return out;
@@ -383,7 +368,7 @@ export async function bakeFarmerSheet(
   const slotAt = (s: number) => {
     let f = cache.get(s);
     if (!f) {
-      f = slotFrame(bake, loaded, s);
+      f = placePose(bake, s, sourcePose(bake, loaded, s));
       cache.set(s, f);
     }
     return f;
@@ -396,32 +381,21 @@ export async function bakeFarmerSheet(
   return paletted(bake, sheet);
 }
 
-/**
- * Some frames of a look for the mirror, e.g. [1, 5, 9, 13] (standing, facing down, up, left, right)
- * and a walk. Cheap: only those frames are composited and shrunk, and they are not cut to the
- * sheet's 48-colour palette, so colours can sit a shade
- * off the baked sheet. Bake the sheet for anything the player keeps.
- */
+/** Preview just the four standing poses. Only the final game sheet gets palette reduction. */
 export async function bakePreview(
   look: FarmerLook,
   catalogue: WardrobeCatalogue,
   bake: BakeData,
   loadLayer: LayerLoader,
-  frames: readonly number[],
-): Promise<Map<number, RgbaImage>> {
-  const count = frameCount(bake);
-  for (const f of frames) if (!Number.isInteger(f) || f < 0 || f >= count) fail(`no frame ${f}`);
+) {
   const loaded = await load(layersFor(look, catalogue, bake), loadLayer);
-  const cache = new Map<number, RgbaImage>();
-  const slotAt = (s: number) => {
-    let f = cache.get(s);
-    if (!f) {
-      f = slotFrame(bake, loaded, s);
-      cache.set(s, f);
-    }
-    return f;
-  };
-  return programFrames(bake, slotAt, new Set(frames));
+  return ["down", "left", "up", "right"].map(dir => {
+    const slot = bake.program.find(block => block.tag === "walk" && block.dir === dir)?.frames[1] ?? fail(`missing ${dir} pose`);
+    const source = sourcePose(bake, loaded, slot);
+    const top = (alphaBox(source) ?? fail("empty standing pose"))[1];
+    const portrait = drawnAt(source, 32, 32, 16 - source.width / 2, -top);
+    return { portrait, figure: placePose(bake, slot, source) };
+  });
 }
 
 /** Render just the rod layers to locate the tip independently of clothing colours. */
@@ -436,7 +410,7 @@ export async function bakeRodFrames(
   for (const block of bake.program) {
     for (const slot of block.frames) {
       if (block.tag === "fish" && block.dir !== "up") {
-        const frame = slotFrame(bake, loaded, slot);
+        const frame = placePose(bake, slot, sourcePose(bake, loaded, slot));
         compositeOver(sheet, frame, 0, 0, size, size, index % bake.columns * size, Math.floor(index / bake.columns) * size);
       }
       index++;

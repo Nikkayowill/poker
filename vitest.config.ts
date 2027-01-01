@@ -17,5 +17,8 @@ export default defineConfig({
     // unparseable stylesheet otherwise passes every gate and only shows up
     // as an unstyled page at runtime.
     include: ["lib/**/*.test.ts", "app/**/*.test.ts"],
+    // Only here to stop a hang. Some tests play out whole days and runs, and the default 5s failed them whenever the
+    // machine was busy.
+    testTimeout: 30_000,
   },
 });

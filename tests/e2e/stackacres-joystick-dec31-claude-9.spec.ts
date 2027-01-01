@@ -13,8 +13,6 @@ type Farm = { __stackacres: { scene: { pos: Point; stick: Point | null } } };
 const SIZES = [{ width: 844, height: 390 }, { width: 568, height: 320 }];
 const STYLES = ["fixed", "floating"] as const;
 
-test.describe.configure({ mode: "serial" });
-
 async function openFarm(browser: Browser, size: (typeof SIZES)[number], style: (typeof STYLES)[number]) {
   const context = await browser.newContext({ viewport: size, hasTouch: true, isMobile: true });
   await admitGuest(context);

@@ -74,9 +74,8 @@ This applies to every sub-agent and every Codex CLI run, with no exceptions and 
 
 `pnpm dev` · `pnpm test` · `pnpm test:e2e` · `pnpm lint` · `pnpm build`
 
-`npm run test:db` checks the table stores and the Gold ledger against real Postgres. Run `supabase start`, then set
-`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SERVICE_ROLE_KEY` from
-`supabase status`. It writes to that database, so never point it at production.
+`pnpm test:db` checks the table stores and the Gold ledger against real Postgres. It needs Docker, and makes and deletes
+its own database. CI runs it, with `pnpm test:acres:db`.
 
 ## Launch sprints
 

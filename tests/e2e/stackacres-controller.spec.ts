@@ -73,8 +73,6 @@ const lit = (page: Page) => page.evaluate(() => {
 });
 const dialogs = (page: Page) => page.locator('[aria-modal="true"]').count();
 
-test.describe.configure({ mode: "serial" });
-
 test("the stick walks dead straight, the buttons work the keys round the map, and hints show while it is in the hand", async ({ context }) => {
   const page = await openFarmWithPad(context);
   const start = await farmer(page);
@@ -94,7 +92,8 @@ test("the stick walks dead straight, the buttons work the keys round the map, an
 
   const zoom = await zoomOf(page);
   await press(page, RIGHT_TRIGGER);
-  await expect.poll(() => zoomOf(page)).toBe(zoom + 1);
+  // The view opens between two whole zooms, so the first step lands on the nearer one.
+  await expect.poll(() => zoomOf(page)).toBe(Math.floor(zoom) + 1);
 
   await press(page, X);
   await expect(page.locator(".sa-kit-key")).toHaveAttribute("aria-expanded", "true");
@@ -234,7 +233,7 @@ test("the keyboard alone: keys for the kit, map and menu, arrows in a menu, and 
   // Zoom from the keys, and 0 puts the view back as the place opened.
   const opened = await zoomOf(page);
   await page.keyboard.press("Equal");
-  await expect.poll(() => zoomOf(page)).toBe(opened + 1);
+  await expect.poll(() => zoomOf(page)).toBe(Math.floor(opened) + 1);
   await page.keyboard.press("0");
   await expect.poll(() => zoomOf(page)).toBe(opened);
 

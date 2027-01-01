@@ -17,7 +17,7 @@ describe("the wagered board bank", () => {
   });
 
   it("deals a playable board from either end of the bank", () => {
-    assertPlayablePuzzle(dealWagerBoard(() => 0));
-    assertPlayablePuzzle(dealWagerBoard((max) => max - 1));
+    expect(() => assertPlayablePuzzle(dealWagerBoard(() => 0))).not.toThrow();
+    expect(() => assertPlayablePuzzle(dealWagerBoard((max) => max - 1))).not.toThrow();
   });
 });

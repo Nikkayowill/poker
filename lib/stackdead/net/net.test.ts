@@ -178,9 +178,7 @@ describe("snapshots", () => {
     const state = createState(3, ARENA, undefined, 2);
     const decode = snapshotDecoder(ARENA);
     const before = decode(JSON.parse(JSON.stringify(encodeSnapshot(state))), []).walls.length;
-    const door = ARENA.doors?.[0];
-    if (!door) return;
-    state.doorsOpen = [door.id];
+    state.doorsOpen = [ARENA.doors![0].id];
     const after = decode(JSON.parse(JSON.stringify(encodeSnapshot(state))), []).walls.length;
     expect(after).toBe(before - 1);
   });

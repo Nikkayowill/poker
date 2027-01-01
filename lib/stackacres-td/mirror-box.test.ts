@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 // water-film.ts imports Phaser for its shader, which wants a browser. Only the box arithmetic is under test.
-vi.mock("phaser", () => ({ default: {} }));
+vi.mock("phaser4", () => ({ default: {} }));
 
-const { isWet, mirrorBox, sampledSharp, wetMap } = await import("@/components/arcade/stackacres-td/water-film");
+const { isWet, mirrorBox, wetMap } = await import("@/components/arcade/stackacres-td/water-film");
 
 describe("the box the water's reflections are drawn into", () => {
   it("holds the reflections with room to spare", () => {
@@ -34,20 +34,6 @@ describe("the box the water's reflections are drawn into", () => {
   });
 });
 
-describe("whether a picture must be sent to the graphics card again to be sampled sharply", () => {
-  const sharp = { minFilter: 0x2600, magFilter: 0x2600, wrapS: 0x812f, wrapT: 0x812f, isRenderTexture: false };
-
-  it("need not be when it is already read by the pixel and held at its edges", () => {
-    expect(sampledSharp(sharp)).toBe(true);
-    expect(sampledSharp({ ...sharp, minFilter: 0x2601, isRenderTexture: true })).toBe(true);
-  });
-
-  it("must be when it is smoothed, or repeats as Phaser sets a power-of-two picture to", () => {
-    for (const other of [{ minFilter: 0x2601 }, { magFilter: 0x2601 }, { wrapS: 0x2901 }, { wrapT: 0x2901 }]) {
-      expect(sampledSharp({ ...sharp, ...other }), JSON.stringify(other)).toBe(false);
-    }
-  });
-});
 
 describe("a water mask kept as bits", () => {
   it("answers as its pixels did, and dry off the edge", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { SunlightLayer } from "@/components/arcade/stackacres-td/sunlight-layer";
 
-vi.mock("phaser", () => ({ default: { WEBGL: 2, BlendModes: { ADD: 1, MULTIPLY: 2 }, Geom: { Rectangle: class {} } } }));
+vi.mock("phaser4", () => ({ default: { WEBGL: 2, BlendModes: { ADD: 1, MULTIPLY: 2 }, Geom: { Rectangle: class {} } } }));
 
 type Args = ConstructorParameters<typeof SunlightLayer>;
 type Canopy = Parameters<SunlightLayer["lightCanopy"]>[0];

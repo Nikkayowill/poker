@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 import type { FishingDepth } from "@/lib/stackacres/fishing";
 
 /** Small surface disturbances at the actual landing point. No particles or timers to clean up. */

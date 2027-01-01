@@ -42,8 +42,7 @@ test("a trip to town and back leaves no compiled shader behind", async ({ contex
   });
   await enterFarm(page);
   const cdp = await context.newCDPSession(page);
-  // Town's river compiles a shader of its own. Phaser 3.90 destroys it with the town but leaves its uniform handles
-  // with the renderer, and each handle keeps the program; water-film.ts lets them go by hand.
+  // Beam shares the compiled water program across area quads.
   const round = async () => {
     await goTo(page, "city");
     await goTo(page, "homestead");
@@ -72,8 +71,7 @@ test("going back into a place sends none of its pictures to the graphics card ag
   await enterFarm(page);
   for (const place of ["city", "grocery"]) await goTo(page, place);
   await page.evaluate(() => { (window as unknown as { __sent: string[] }).__sent = []; });
-  // Its water's shader reads the ground, the mask and the film. Handing Phaser sampling options for them, or leaving
-  // its own defaults in place, uploads each again in full: 14 MB of ground, and a visible stop at the door.
+  // Revisiting a cached area should reuse its textures.
   await goTo(page, "city");
   const sent = await page.evaluate(() => (window as unknown as { __sent: string[] }).__sent);
   // The forest past the map's edge is a new canvas of 100,000 pixels for each map, so the line is drawn above that.

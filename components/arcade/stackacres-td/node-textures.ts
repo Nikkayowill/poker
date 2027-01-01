@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 import { CHUNK_ART, PICKED_ART } from "@/lib/stackacres-td/gather-nodes";
 
 export function drawNodeTextures(textures: Phaser.Textures.TextureManager): void {

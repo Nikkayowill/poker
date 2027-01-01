@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 import { findPanes, groundCovered, paneShowing, paneStrips, type Cover, type MarkedPane, type PaneRect } from "@/lib/stackacres-td/window-glass";
 import { awakeAt, bedtimeAt, lightsAt, litLevel } from "@/lib/stackacres-td/daylight";
 import { inView, type CityView } from "./city-view";

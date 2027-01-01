@@ -7,7 +7,7 @@ import { QUARRY_CATALOGUE, QUARRY_SPECIES } from "@/lib/stackacres/hunting";
 import { SPRITES } from "@/lib/stackacres/hunt-sprites";
 import { mulberry32 } from "@/lib/seeded-random";
 
-vi.mock("phaser", () => ({ Scene: class {} }));
+vi.mock("phaser4", () => ({ Scene: class {} }));
 
 describe("picking an animal", () => {
   it("separates overlapping touch targets and keeps unseen animals off the weapon key", () => {

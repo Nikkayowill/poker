@@ -1,4 +1,4 @@
-import Phaser from "phaser";
+import Phaser from "phaser4";
 import { fishFlight, fishFrame } from "@/lib/stackacres-td/fish-catch";
 import { advanceAngling, startAngling, type Angling } from "@/lib/stackacres-td/angling";
 import { BRING_IN_FRAMES, FIGHT, REST_FRAME_MS, TENSION_FRAME_MS, rodTipOn, type RodBeat } from "@/lib/stackacres-td/fishing-cast";

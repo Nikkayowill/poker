@@ -10,6 +10,11 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Shoreline and lake rendering · `feature/beam-water`
+
+- The StackAcres map and its fishing scene use Phaser 4.3.0. The water follows the pond tiles and painted banks, with depth, two generated noise textures and lapping foam. Canvas keeps the painted ground. Fishing and movement rules are unchanged.
+- Checked the shore distance transform, the Homestead dock in Chromium and the StackAcres save and access tests.
+
 ## Paid order review wording · `claude/dec31-4`
 
 - The order review names the third goal as the guest's request, and calls the order's figure a wage still to collect. The average shows the Gold it added. Scores, stars and pay are unchanged.

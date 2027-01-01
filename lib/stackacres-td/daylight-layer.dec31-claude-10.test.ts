@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DaylightLayer, type LightPoint } from "@/components/arcade/stackacres-td/daylight-layer";
 import { BEYOND } from "@/components/arcade/stackacres-td/scene-settings";
 
-vi.mock("phaser", () => ({ default: { WEBGL: 2, BlendModes: { ADD: 1, MULTIPLY: 2 }, Geom: { Rectangle: class {} } } }));
+vi.mock("phaser4", () => ({ default: { WEBGL: 2, BlendModes: { ADD: 1, MULTIPLY: 2 }, Geom: { Rectangle: class {} } } }));
 
 interface Made {
   kind: "rectangle" | "image";

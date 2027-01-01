@@ -1,5 +1,5 @@
 import { inView, type CityView } from "./city-view";
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 
 export interface Emitter {
   kind: "smoke";

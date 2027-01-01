@@ -4,7 +4,7 @@
  * pixel grids drawn to a canvas texture once and reused.
  */
 
-import type * as Phaser from "phaser";
+import type * as Phaser from "phaser4";
 import type { StackAcresLivestock } from "@/lib/stackacres/catalogue";
 import type { HerdCue } from "@/lib/stackacres/herd-mind";
 

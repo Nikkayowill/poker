@@ -1,0 +1,11 @@
+diff --git a/types/phaser.d.ts b/types/phaser.d.ts
+index 1d1825a745ea432b0e50ae8eb247fb55a706484a..c40509973e88e77bb435a91723a42351500680a9 100644
+--- a/types/phaser.d.ts
++++ b/types/phaser.d.ts
+@@ -159162,5 +159162,1 @@
+-declare module 'phaser' {
+-    export = Phaser;
+-
+-}
+-
++export = Phaser;

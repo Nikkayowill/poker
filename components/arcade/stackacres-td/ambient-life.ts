@@ -1,4 +1,4 @@
-import Phaser from "phaser";
+import Phaser from "phaser4";
 import {
   BIRD_EVERY,
   BUTTERFLIES,
@@ -502,7 +502,7 @@ export class AmbientLife {
           const image = this.keep(
             this.scene.add
               .image(x, y, "fish", i % 2 === 0 ? SHADOW_SHAPES[0] : SHADOW_SHAPES[1])
-              .setTintFill(0x0c3350)
+              .setTint(0x0c3350).setTintMode(Phaser.TintModes.FILL)
               .setAlpha(0.3)
               .setScale(size)
               .setDepth(WATER_DEPTH),

@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 
 /** A handline tied at the centre, crossed strands and corks around a weighted rim. */
 export function castNetTexture(scene: Phaser.Scene): string {

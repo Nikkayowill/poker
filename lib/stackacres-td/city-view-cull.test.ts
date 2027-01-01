@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 import { cullScenery } from "@/components/arcade/stackacres-td/city-view";
 
 function scenery(at: { x: number; y: number }, realWidth: number, realHeight: number) {

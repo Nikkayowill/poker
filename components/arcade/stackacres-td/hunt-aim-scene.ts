@@ -1,4 +1,4 @@
-import * as Phaser from "phaser";
+import * as Phaser from "phaser4";
 import {
   AIM_REACH,
   AIM_WINDOW_MS,

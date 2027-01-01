@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 
 type Keep = <T extends Phaser.GameObjects.GameObject>(object: T) => T;
 

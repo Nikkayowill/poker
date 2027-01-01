@@ -1,4 +1,4 @@
-import Phaser from "phaser";
+import Phaser from "phaser4";
 import { sunlightAt, type Sunlight } from "@/lib/stackacres-td/daylight";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
 import { standWhere, type WindSway } from "./wind-sway";

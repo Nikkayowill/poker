@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
 import {
   CHUNK_STAGGER_MS,

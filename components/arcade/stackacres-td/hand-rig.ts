@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import { PERSON } from "@/lib/stackacres-td/elbow-room";

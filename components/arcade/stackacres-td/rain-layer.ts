@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 import { puddleOn, showerAt } from "@/lib/stackacres-td/ambient";
 import { easedTowards, WEATHER_TURN_MS } from "@/lib/stackacres-td/daylight";
 import type { Fall, Lying } from "@/lib/stackacres-td/sky";

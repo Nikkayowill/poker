@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 import { kindFor } from "@/lib/stackacres/hunt-anatomy";
 import type { QuarrySpecies } from "@/lib/stackacres/hunting";
 import { goingFrame, type QuarryView } from "@/lib/stackacres/quarry-view";

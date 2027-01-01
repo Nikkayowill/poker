@@ -1,4 +1,4 @@
-import Phaser from "phaser";
+import Phaser from "phaser4";
 import type { Point } from "@/lib/stackacres-td/movement";
 import { SEE_THROUGH_ALPHA, fadeStep } from "@/lib/stackacres-td/see-through";
 import { BUS_ARRIVES_HOUR, BUS_LEAVES_HOUR } from "@/lib/stackacres/supply-bus";

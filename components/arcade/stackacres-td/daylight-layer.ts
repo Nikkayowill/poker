@@ -1,5 +1,5 @@
 import { inView, type CityView } from "./city-view";
-import Phaser from "phaser";
+import Phaser from "phaser4";
 import { gameHourAt } from "@/lib/stackacres/clock";
 import { brightness, daylightAt, easedTowards, indoorDaylightAt, indoorOvercastAt, lightsAt, litLevel, mixLight, overcastAt, tintColor, WEATHER_TURN_MS, type Daylight } from "@/lib/stackacres-td/daylight";
 import { emberAt, mothAt, mothsOut } from "@/lib/stackacres-td/ambient";

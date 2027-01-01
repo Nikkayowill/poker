@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 import { footClear, findPath, lineClear, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
   LOOK_AT,

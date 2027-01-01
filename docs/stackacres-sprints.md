@@ -17,6 +17,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - Apply the intended desktop follow zoom on first entry and keep the farmer on one screen pixel during centred follow on odd-sized canvases. The initial desktop view can show more of the farm. Touch zoom and movement speed are unchanged.
 - Checked the camera, scenery, routes, water, town hours and StackAcres saves and access. The [performance probe](stackacres-performance-benchmarks.md) ran on desktop Chromium with hardware WebGL and a new save. Real phone frame pacing still needs a hands-on check.
 
+## Home screen install notice · `codex/acres-install-notice`
+
+- Show the install notice on the StackAcres title and rotate screens in phone browsers. The guide uses the phone's browser instructions or its install prompt when available.
+- A first-party cookie remembers when the player dismisses the notice or opens the guide. The install button stays available. Desktop and installed launches skip the notice.
+- Verify installation and reopening from the icon on a physical iPhone and Android phone during launch playtesting.
+
 ## LPC farmer and Market motion · `codex/acres-lpc-motion`
 
 - The farmer uses LPC rod poses in all four directions. The float leaves the painted tip on the forward stroke. The fish and fingertips follow the same pose as the farmer straightens and holds the catch at chest height. [North cast preview on both bodies](../art/stackacres-td/lpc/north-cast.gif) uses the wardrobe sprites and a simplified float and line.

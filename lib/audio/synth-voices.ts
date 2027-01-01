@@ -112,7 +112,6 @@ export type SynthVoice =
   | "store-chime"
   | "scanner-beep"
   | "sow-seed"
-  | "harvest-pour"
   | "feed-scatter"
   | "muck-clear"
   | "buy-latch"
@@ -148,7 +147,6 @@ const VOICE_TRIM: Record<SynthVoice, number> = {
   "store-chime": 0.38,
   "scanner-beep": 0.4,
   "sow-seed": 5,
-  "harvest-pour": 4.8,
   "feed-scatter": 4.2,
   "muck-clear": 5.9,
   "buy-latch": 1.43,
@@ -373,20 +371,6 @@ export function playVoice(
             freq: rand(2200, 5200),
             q: rand(3, 9),
             env: { attack: 0.001, decay: rand(0.008, 0.026), peak: rand(0.06, 0.16) },
-          }),
-        );
-      }
-      break;
-    }
-    case "harvest-pour": {
-      const grains = 46;
-      for (let i = 0; i < grains; i++) {
-        const t = (i / grains) ** 0.8;
-        parts.push(
-          noiseBurst(ctx, at + t * 0.55 + rand(0, 0.02), {
-            freq: rand(1400, 4600) * (1 - t * 0.42),
-            q: rand(2, 6),
-            env: { attack: 0.001, decay: rand(0.01, 0.03), peak: rand(0.07, 0.15) * (1 - t * 0.4) },
           }),
         );
       }

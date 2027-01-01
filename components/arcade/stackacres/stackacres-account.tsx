@@ -6,7 +6,6 @@ import { usePageZoomGuard } from "./use-page-zoom-guard";
 import { AccountEntryCard } from "@/components/auth/account-entry-card";
 import { useAppShell } from "@/components/shell/app-shell";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
-import { tapSound } from "@/lib/audio/ui-sounds";
 import { accountsEnabled, authClient } from "@/lib/auth/client";
 import { oauthCallbackUrl, passwordResetCallbackUrl } from "@/lib/auth/oauth-redirect";
 import { signOutSibling } from "@/lib/auth/site-session";
@@ -58,7 +57,7 @@ export function StackAcresAccount({ className }: { className?: string }) {
   const label = profile?.isRegistered ? "Account" : "Sign in";
   return (
     <>
-      <button type="button" className={className} onClick={() => { tapSound(); setNotice(null); setOpen(true); }}>
+      <button type="button" className={className} onClick={() => { setNotice(null); setOpen(true); }}>
         {label}
       </button>
       {open && <AccountPanel notice={notice} conflicted={conflict} onClose={() => { setConflict(false); setOpen(false); }} />}
@@ -158,7 +157,7 @@ function AccountPanel({ notice, conflicted, onClose }: { notice: string | null; 
   return createPortal(
     <div className="profile-overlay sa-account-overlay" role="presentation" onMouseDown={onBackdropMouseDown}>
       <section className="profile-modal htp-modal sa-account" role="dialog" aria-modal="true" aria-label="Your StackAcres account">
-        <button ref={closeButtonRef} type="button" className="modal-close" aria-label="Close" onClick={() => { tapSound(); onClose(); }}>
+        <button ref={closeButtonRef} type="button" className="modal-close" aria-label="Close" onClick={() => onClose()}>
           <StackAcresPixelIcon name="close" />
         </button>
         {conflict ? (

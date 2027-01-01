@@ -22,6 +22,14 @@ export function speakerSheet(id: SpeakerId): string {
   return `/stackacres-td/portraits/${id}-sheet.png`;
 }
 
+/** Each voice's base pitch in cents: below nought is deeper, above is lighter. */
+const VOICE_CENTS: Readonly<Partial<Record<SpeakerId, number>>> = { ray: -340, pierre: -180, cora: 0, marlowe: 150, ivy: 300 };
+
+/** Anyone not listed speaks at the standard pitch. */
+export function voiceCents(who: SpeakerId | undefined): number {
+  return (who && VOICE_CENTS[who]) ?? 0;
+}
+
 export type Gesture = "nod" | "shake";
 
 interface PortraitFrame {
@@ -32,8 +40,11 @@ interface PortraitFrame {
 export const REST: PortraitFrame = { row: 0, col: 0 };
 
 const FRAME_MS = 100;
-const CHAR_MS = 28;
-const MAX_TYPE_MS = 2200;
+const CHAR_MS = 40;
+/** The held breath after a sentence, and the shorter one after a comma. */
+const STOP_MS = 240;
+const COMMA_MS = 130;
+const MAX_TYPE_MS = 4500;
 
 const TALK_OPEN = [2, 3];
 const TALK_LOOP = [4, 5, 6, 7, 8, 9];
@@ -47,14 +58,26 @@ export function readMs(text: string): number {
   return Math.min(2600 + text.length * 55, 10_000);
 }
 
+/** When each character of a line has been typed, in milliseconds from its start. */
+export function typedAt(text: string): number[] {
+  let at = 0;
+  const times = Array.from({ length: text.length }, (_, i) => {
+    // Only where a space follows, so "..." holds once and "1,200" not at all.
+    if (text[i] === " ") at += /[.!?]/.test(text[i - 1] ?? "") ? STOP_MS : /[,;:]/.test(text[i - 1] ?? "") ? COMMA_MS : 0;
+    return (at += CHAR_MS);
+  });
+  const squeeze = Math.min(1, MAX_TYPE_MS / (at || 1));
+  return times.map((time) => time * squeeze);
+}
+
 export function typingMs(text: string): number {
-  return Math.min(text.length * CHAR_MS, MAX_TYPE_MS);
+  return typedAt(text).at(-1) ?? 0;
 }
 
 export function charsShown(text: string, elapsed: number): number {
-  const total = typingMs(text);
-  if (elapsed >= total || total === 0) return text.length;
-  return Math.max(0, Math.floor((elapsed / total) * text.length));
+  const times = typedAt(text);
+  const next = times.findIndex((time) => time > elapsed);
+  return next === -1 ? text.length : next;
 }
 
 export function talkFrame(text: string, elapsed: number): PortraitFrame {

@@ -2,26 +2,27 @@ import type { cookingStyle } from "@/lib/stackacres/restaurant-cooking";
 import type { StepSurface } from "@/lib/stackacres-td/step-surface";
 import { loadRifleSamples, playFarmAnimal, playFarmSample, playFarmVoice, startFarmLoop, startFarmTone, type FarmLoop, type FarmTone } from "./stackacres-ambience";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
-import { comboHz } from "@/lib/stackacres/combo";
+import { comboRate } from "@/lib/stackacres/combo";
+import { PULL_CATCH_MS, PULL_POP_MS } from "@/lib/stackacres-td/pull";
 
 export function sowSound() {
   playFarmVoice("sow-seed", 0.9);
   window.setTimeout(() => playFarmSample("seed-pat", 0.6), 160);
 }
 
-export function collectSound(stock: StackAcresStock) {
+let harvests = 0;
+
+/** A crop comes up in three parts, each on its moment of the pull. The pop climbs as one pick follows another. */
+export function collectSound(stock: StackAcresStock, combo = 1) {
+  const take = ((harvests++ % 3) + 1) as 1 | 2 | 3;
   if (stock === "hen" || stock === "pig" || stock === "cattle") {
     playFarmAnimal(stock, 0.55);
-    window.setTimeout(() => playFarmVoice("harvest-pour", 0.85), 220);
+    window.setTimeout(() => playFarmSample(`harvest-catch-${take}`), 220);
     return;
   }
-  playFarmVoice("leaf-snip", 0.85);
-  window.setTimeout(() => playFarmVoice("harvest-pour", 0.8), 90);
-}
-
-export function comboSound(count: number) {
-  const tone = startFarmTone(0.05, comboHz(count));
-  if (tone) window.setTimeout(() => tone.stop(), 90);
+  playFarmSample(`harvest-tug-${take}`);
+  window.setTimeout(() => playFarmSample("harvest-pop", 1, 0.01, comboRate(combo)), PULL_POP_MS);
+  window.setTimeout(() => playFarmSample(`harvest-catch-${take}`), PULL_CATCH_MS);
 }
 
 export function feedSound(stock: StackAcresStock) {

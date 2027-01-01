@@ -5,7 +5,7 @@
 import { herdKey, herdSquares } from "@/lib/stackacres/herd";
 import { dogSquares, type GuardDog } from "@/lib/stackacres/guard-dog";
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { buySound, collectSound, comboSound, feedSound, hoeSound, muckSound, sowSound, tendSound } from "@/lib/audio/stackacres-sfx";
+import { buySound, collectSound, feedSound, hoeSound, muckSound, sowSound, tendSound } from "@/lib/audio/stackacres-sfx";
 import { isLivestock, type StackAcresCrop, type StackAcresStock } from "@/lib/stackacres/catalogue";
 import { ACTION_BATCH_WINDOW_MS, actionForUnits, type BatchableAction } from "@/lib/stackacres/action-batch";
 import { type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
@@ -387,14 +387,11 @@ export function useFieldWork({
         case "collect": {
           if (unitsBeingCollected(inFlightRef.current).has(action.unitId)) return;
           const picked = liveUnits.find((candidate) => candidate.id === action.unitId);
-          if (picked) collectSound(picked.stock);
           const combo = nextCombo(pickComboRef.current, Date.now());
           pickComboRef.current = combo;
+          if (picked) collectSound(picked.stock, combo.count);
           const comboText = comboLabel(combo.count);
-          if (comboText) {
-            comboSound(combo.count);
-            worldRef.current?.floatAt(square.at, comboText, "gain");
-          }
+          if (comboText) worldRef.current?.floatAt(square.at, comboText, "gain");
           worldRef.current?.pullCrop(action.unitId);
           // Not batched: the cascade chains off this request's own result.
           void act({ action: "collect", unitIds: [action.unitId] }).then((result) => {

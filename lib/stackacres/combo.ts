@@ -1,4 +1,4 @@
-/** Pick combo: a floating "x3" and a rising blip. Nothing is paid for it and the server never sees it. */
+/** Pick combo: a floating "x3" and a rising pop. Nothing is paid for it and the server never sees it. */
 
 export const COMBO_WINDOW_MS = 2200;
 
@@ -21,10 +21,10 @@ export function comboLabel(count: number): string | null {
   return `x${Math.min(Math.floor(count), COMBO_CAP)}`;
 }
 
-const STEPS = [0, 2, 4, 7, 9];
+const STEPS = [0, 2, 4, 7, 9, 12];
 
-export function comboHz(count: number): number {
-  const n = Math.max(1, Math.min(Math.floor(Number.isFinite(count) ? count : 1), COMBO_CAP)) - 1;
-  const semitones = STEPS[n % STEPS.length] + 12 * Math.floor(n / STEPS.length);
-  return 440 * 2 ** (semitones / 12);
+/** How much higher each pick of a run sounds. It climbs one octave and stays there. */
+export function comboRate(count: number): number {
+  const n = Number.isFinite(count) ? Math.floor(count) : 1;
+  return 2 ** (STEPS[Math.min(Math.max(n, 1), STEPS.length) - 1] / 12);
 }

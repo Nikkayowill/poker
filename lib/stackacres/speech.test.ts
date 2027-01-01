@@ -32,6 +32,14 @@ describe("speech box timing", () => {
   });
 });
 
+describe("the text box rhythm", () => {
+  it("holds after a sentence and a comma, not inside a number", () => {
+    expect(typingMs("Hm. Yes") - typingMs("Hm Yesx")).toBe(240);
+    expect(typingMs("Oh, you") - typingMs("Ohx you")).toBe(130);
+    expect(typingMs("1,200")).toBe(typingMs("12000"));
+  });
+});
+
 describe("the speech box", () => {
   const line = "Wheat is a forgiving crop.";
   const html = (bare?: boolean) => renderToStaticMarkup(createElement(StackAcresSpeech, { who: "cora", name: "Cora", line, bare }));

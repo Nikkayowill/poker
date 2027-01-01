@@ -11,8 +11,11 @@ Updated 1 January 2027 for the Seasons soundtrack. Levels were measured from the
 - **Recorded effects** (`sfx/`): tools (axe, hoe, pick), crops (berry pop, seed pat, leaf rustle), animals (cow,
   hen ×2, sheep), fishing (rod, line, reel ×2, splash, underwater), doors and travel (door, gate, whoosh, map,
   page), coins, crate, glass, refusal, windmill creak, and six footsteps each for grass, dirt, stone and wood.
+- **Dialog typing** (`sfx/keys/`, made by `art/stackacres-td/audio/soft.py`): six keystrokes, pitched to the speaker by
+  `lib/audio/dialog-audio.ts`.
+- **Harvest** (`sfx/harvest-*.wav`, same script): a tug, a pop and a catch, timed to the pull in `lib/stackacres-td/pull.ts`.
 - **Synthesised voices** (`lib/audio/stackacres-ambience.ts`): birds, pigeon, crow, owl, cricket, frog, water drop,
-  farm bell, straw, fridge hum, shop chime and scanner, kitchen sounds, sowing, harvest pour, feed, muck, latch,
+  farm bell, straw, fridge hum, shop chime and scanner, kitchen sounds, sowing, feed, muck, latch,
   coins, hammer, travel steps, tool tap, snort.
 - **Rules** (`lib/stackacres/ambience-plan.ts`): each room and time of day has its own sparse cues. No continuous
   noise bed, which has read as wind every time it was tried.

@@ -215,6 +215,7 @@ import { busPhaseAt } from "@/lib/stackacres/supply-bus";
 import { HOMESTEAD_PORCH, RAY_LETTER_AT } from "@/lib/stackacres/first-days";
 import { WorksiteCrew } from "./worksite-crew";
 import { setAmbienceRain, setAmbienceRoom } from "@/lib/audio/stackacres-ambience";
+import { answerTap } from "@/lib/audio/stackacres-taps";
 import { SPEAKER_DUCK, roomMusicGain, roomOf } from "@/lib/stackacres/ambience-plan";
 import { duckStackAcresMusic, setStackAcresMusicRoomGain } from "@/lib/audio/stackacres-music";
 import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
@@ -2409,6 +2410,7 @@ export class TopdownScene extends Phaser.Scene {
     if (this.touches.size > 0) return;
     if (gesture !== "none") return;
     if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > TAP_SLOP) return;
+    answerTap("world");
     this.tapAt(event.clientX, event.clientY, event.pointerType === "mouse");
   };
 

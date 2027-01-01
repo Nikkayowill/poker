@@ -11,6 +11,7 @@ import {
 } from "@/lib/stackacres/ambience-plan";
 import { playVoice, type SynthVoice } from "./synth-voices";
 import { respectSilentSwitch } from "./audio-session";
+import { noteSound } from "./sound-count";
 
 const SAMPLE_FILES = {
   "windmill-creak": "/audio/stackacres/sfx/windmill-creak.mp3",
@@ -23,6 +24,14 @@ const SAMPLE_FILES = {
   "axe-chop": "/audio/stackacres/sfx/axe-chop.mp3",
   "pick-crack": "/audio/stackacres/sfx/pick-crack.mp3",
   "pieces-gather": "/audio/stackacres/sfx/pieces-gather.mp3",
+  // Synthesized by art/stackacres-td/audio/soft.py.
+  "harvest-tug-1": "/audio/stackacres/sfx/harvest-tug-1.wav",
+  "harvest-tug-2": "/audio/stackacres/sfx/harvest-tug-2.wav",
+  "harvest-tug-3": "/audio/stackacres/sfx/harvest-tug-3.wav",
+  "harvest-pop": "/audio/stackacres/sfx/harvest-pop.wav",
+  "harvest-catch-1": "/audio/stackacres/sfx/harvest-catch-1.wav",
+  "harvest-catch-2": "/audio/stackacres/sfx/harvest-catch-2.wav",
+  "harvest-catch-3": "/audio/stackacres/sfx/harvest-catch-3.wav",
   "seed-pat": "/audio/stackacres/sfx/seed-pat.mp3",
   "water-splash": "/audio/stackacres/sfx/water-splash.mp3",
   whoosh: "/audio/stackacres/sfx/whoosh.mp3",
@@ -220,6 +229,7 @@ class Ambience {
     const ctx = this.ctx;
     const bus = this.sfxBus;
     if (!ctx || !bus || this.sfxMuted || ctx.state !== "running" || !this.takeTurn(voice, ctx.currentTime)) return;
+    noteSound();
     const level = ctx.createGain();
     level.gain.value = gain;
     level.connect(bus);
@@ -233,6 +243,7 @@ class Ambience {
     const bus = this.sfxBus;
     const buffer = this.buffers.get(kind);
     if (!ctx || !bus || !buffer || this.sfxMuted || ctx.state !== "running") return;
+    noteSound();
     const level = ctx.createGain();
     level.gain.value = gain;
     level.connect(bus);
@@ -244,7 +255,7 @@ class Ambience {
     source.onended = () => level.disconnect();
   }
 
-  playFarmSample(name: FarmSample, gain = 1, spread = 0.06): void {
+  playFarmSample(name: FarmSample, gain = 1, spread = 0.06, rate = 1): void {
     const ctx = this.ctx;
     const bus = this.sfxBus;
     if (!ctx || !bus || this.sfxMuted || ctx.state !== "running") return;
@@ -254,12 +265,14 @@ class Ambience {
       return;
     }
     if (!this.takeTurn(name, ctx.currentTime)) return;
+    // Footsteps are not an answer to a tap, and walking must not silence one.
+    if (!name.startsWith("step-")) noteSound();
     const level = ctx.createGain();
     level.gain.value = gain;
     level.connect(bus);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.playbackRate.value = 1 - spread / 2 + Math.random() * spread;
+    source.playbackRate.value = rate * (1 - spread / 2 + Math.random() * spread);
     source.connect(level);
     source.start(ctx.currentTime + 0.005);
     source.onended = () => level.disconnect();
@@ -286,6 +299,7 @@ class Ambience {
       this.ensureSample(name);
       return null;
     }
+    noteSound();
     const level = ctx.createGain();
     level.gain.value = 0;
     level.gain.linearRampToValueAtTime(gain, ctx.currentTime + 0.04);
@@ -322,6 +336,7 @@ class Ambience {
     const ctx = this.ctx;
     const bus = this.sfxBus;
     if (!ctx || !bus || this.sfxMuted || ctx.state !== "running") return null;
+    noteSound();
     const level = ctx.createGain();
     level.gain.value = 0;
     level.gain.linearRampToValueAtTime(gain, ctx.currentTime + 0.05);
@@ -543,8 +558,8 @@ export function playFarmVoice(voice: SynthVoice, gain?: number): void {
   ambience.playAction(voice, gain);
 }
 
-export function playFarmSample(name: FarmSample, gain?: number, spread?: number): void {
-  ambience.playFarmSample(name, gain, spread);
+export function playFarmSample(name: FarmSample, gain?: number, spread?: number, rate?: number): void {
+  ambience.playFarmSample(name, gain, spread, rate);
 }
 
 export function loadRifleSamples(): void {

@@ -4,9 +4,12 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import data from "@/public/stackacres-td/wardrobe/lpc/bake.json";
 import atlas from "@/public/stackacres-td/characters/farmer.json";
+import tips from "@/public/stackacres-td/wardrobe/lpc/rod-tips.json";
+import { SPOUT } from "@/lib/stackacres-td/water-pour";
+import { CAST_SIDES } from "@/lib/stackacres-td/fishing-cast";
 import { WARDROBE_CATALOGUE } from "./catalogue";
 import { normalizeLook, readWardrobe, withBody, withColour, withItem } from "./look";
-import { bakeFarmerSheet, bakePreview, decodePng, type BakeData } from "./lpc/bake";
+import { bakeFarmerSheet, bakePreview, decodePng, type BakeData, type RgbaImage } from "./lpc/bake";
 import { toLpcLook, LPC_CATALOGUE } from "./lpc/convert";
 import { farmerCell, toGameSheet } from "./lpc/game-sheet";
 import type { FarmerLook } from "./types";
@@ -19,9 +22,26 @@ async function render(look: FarmerLook) {
   return bakeFarmerSheet(toLpcLook(look), LPC_CATALOGUE, bake, load);
 }
 
+function checkToolAnchors(sheet: RgbaImage) {
+  const frames = Object.values(atlas.frames);
+  function painted(index: number, x: number, y: number) {
+    const cell = frames[index].frame;
+    return sheet.data[((cell.y + 56 + y) * sheet.width + cell.x + 40 + x) * 4 + 3] > 0;
+  }
+  for (const [frame, tip] of Object.entries(tips)) {
+    expect(painted(Number(frame), tip.x, tip.y), `Rod tip in frame ${frame}`).toBe(true);
+  }
+  for (const side of CAST_SIDES) {
+    const index = atlas.meta.frameTags.find(t => t.name === `water_${side}`)!.to;
+    const { x, y } = SPOUT[side].at;
+    expect(painted(index, x, y), `Spout facing ${side}`).toBe(true);
+  }
+}
+
 describe("LPC wardrobe", () => {
   it("reproduces the shipped default farmer sheet", async () => {
     const actual = toGameSheet(await render(WARDROBE_CATALOGUE.defaultLook));
+    checkToolAnchors(actual);
     const expected = await sharp(join(root, "characters/farmer.png")).raw().toBuffer();
     expect(Buffer.from(actual.data).equals(expected)).toBe(true);
   });
@@ -81,6 +101,7 @@ describe("LPC wardrobe", () => {
     const female = await render(changed);
     expect(Buffer.from(farmerCell(male, 1).data).equals(Buffer.from(farmerCell(female, 1).data))).toBe(false);
     const sheet = toGameSheet(female);
+    checkToolAnchors(sheet);
     expect([sheet.width, sheet.height]).toEqual([atlas.meta.size.w, atlas.meta.size.h]);
     for (const { frame } of Object.values(atlas.frames)) {
       let hasArt = false;

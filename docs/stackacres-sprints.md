@@ -10,6 +10,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## LPC farmer motion · `codex/acres-lpc-motion`
+
+- The farmer uses LPC rod poses in all four directions. The float leaves the painted tip on the forward stroke. The catch lands at chest height and rises above the hat. [North cast preview on both bodies](../art/stackacres-td/lpc/north-cast.gif) uses the wardrobe sprites and a simplified float and line.
+- Restore the eight-frame stride, time footsteps to contact and keep the stride through turns. The hoe, axe and pick strike at 240 ms and settle after impact. Water starts at the spout.
+- Checked the wardrobe and animation tests, `pnpm test:acres` and three Chromium checks for cast distance, the north cast and landing or losing a fish. Gameplay rules are unchanged.
+
 ## Kitchen garden weeds · `feature/acre-blooms`
 
 - Use the current LimeZu grass, wildflowers and mirrored grass for the three starting weeds. Check that each has a distinct outline on the existing Mana Seed lawn. Keep the atlas, placements, tap targets and clearing rules unchanged.

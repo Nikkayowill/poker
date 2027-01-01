@@ -14,10 +14,10 @@ export const POUR_FRAME_INDEX = POUR_FRAMES_BEFORE + 1;
 const POUR_HOLD_MS = 160;
 
 export const SPOUT: Readonly<Record<Facing, { at: Point; lift: number }>> = {
-  down: { at: { x: -1, y: -1 }, lift: 4 },
-  up: { at: { x: 0, y: -22 }, lift: 10 },
-  left: { at: { x: -16, y: -13 }, lift: 6 },
-  right: { at: { x: 15, y: -13 }, lift: 6 },
+  down: { at: { x: -2, y: -4 }, lift: 4 },
+  up: { at: { x: 7, y: -16 }, lift: 10 },
+  left: { at: { x: -15, y: -5 }, lift: 6 },
+  right: { at: { x: 14, y: -5 }, lift: 6 },
 };
 
 const POUR_DROPS = 10;

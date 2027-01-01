@@ -1,7 +1,7 @@
 /** The cast: everything between tapping the dock and the gauge coming up. */
 
 import rig from "./fishing-rig.json";
-import { NORTH_ROD_FRAMES } from "./north-rod";
+import lpcRodTips from "@/public/stackacres-td/wardrobe/lpc/rod-tips.json";
 
 export type CastSide = "left" | "right" | "up" | "down";
 
@@ -11,7 +11,6 @@ export type CastPhase = "aim" | "cast" | "nibble" | "tension" | "landing" | "sho
 
 export type RodBeat = keyof typeof rig;
 
-const ROD_UP_FRAME = 3;
 const SWING_FROM_FRAME = 1;
 export const FIGHT: readonly (readonly [RodBeat, number])[] = [
   ["wait", 0], ["wait", 1], ["wait", 2], ["wait", 3], ["pull", 0], ["pull", 1], ["pull", 0], ["pull", 1],
@@ -53,7 +52,7 @@ export function castAnims(): CastAnim[] {
   const anims: CastAnim[] = [];
   for (const side of CAST_SIDES) {
     const frames = (beat: RodBeat, first = 0, last = rig[beat][side].tips.length - 1) => range(rig[beat][side].from + first, rig[beat][side].from + last);
-    const sequence = side === "up" ? NORTH_ROD_FRAMES : {
+    const sequence = {
       cast: frames("throw", SWING_FROM_FRAME),
       nibble: frames("wait"),
       tension: FIGHT.map(([beat, i]) => rig[beat][side].from + i),
@@ -74,7 +73,7 @@ export function castAnimKey(beat: CastBeat, side: CastSide): string {
 }
 
 export function rodOutFrame(side: CastSide): string {
-  return String(side === "up" ? NORTH_ROD_FRAMES.nibble[0] : rig.wait[side].from);
+  return String(rig.wait[side].from);
 }
 
 export function rollNibbleMs(random: () => number = Math.random): number {
@@ -122,13 +121,10 @@ export function rodTipOn(beat: RodBeat, side: CastSide, index: number): { x: num
   return rig[beat][side].tips[index];
 }
 
-export const ROD_TIP: Readonly<Record<string, { x: number; y: number }>> = Object.fromEntries(
-  Object.values(rig).flatMap((beat) => Object.values(beat).flatMap(({ from, tips }) => tips.map((tip, i) => [String(from + i), tip]))),
-);
+export const ROD_TIP: Readonly<Record<string, { x: number; y: number } | undefined>> = lpcRodTips;
 
 export function aimFrame(side: CastSide): string {
-  if (side === "up") return String(NORTH_ROD_FRAMES.aim);
-  return String(rig.throw[side].from + (side === "down" ? 0 : ROD_UP_FRAME));
+  return String(rig.throw[side].from);
 }
 
 export const CAST_SWEEP_MS = 1000;

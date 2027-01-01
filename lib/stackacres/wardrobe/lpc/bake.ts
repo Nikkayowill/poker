@@ -220,12 +220,9 @@ function bent(frame: RgbaImage, drop: number, dx: number, waist: number): RgbaIm
 
 /** Composite at original LPC resolution so the mirror can also show facial details. */
 function sourcePose(bake: BakeData, loaded: readonly Loaded[], s: number): RgbaImage {
-  // The scene draws the north-facing rod itself so it stays beside the head.
-  const northFish = bake.program.some(block => block.tag === "fish" && block.dir === "up" && block.frames.includes(s));
-  const eligible = northFish ? loaded.filter(({ layer }) => !layer.file.includes("fishing_rod")) : loaded;
   const slot = bake.slots[s];
   let canvas = blankImage(slot.size, slot.size);
-  for (const { layer, image } of eligible) {
+  for (const { layer, image } of loaded) {
     const ref = layer.layout.slots[s];
     if (!ref) continue;
     const [x, y, w, h] = layer.layout.crops[ref[0]];
@@ -409,7 +406,7 @@ export async function bakeRodFrames(
   let index = 0;
   for (const block of bake.program) {
     for (const slot of block.frames) {
-      if (block.tag === "fish" && block.dir !== "up") {
+      if (block.tag === "fish") {
         const frame = placePose(bake, slot, sourcePose(bake, loaded, slot));
         compositeOver(sheet, frame, 0, 0, size, size, index % bake.columns * size, Math.floor(index / bake.columns) * size);
       }

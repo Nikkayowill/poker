@@ -1,0 +1,60 @@
+import { assert, describe, expect, it } from "vitest";
+import atlas from "@/public/stackacres-td/characters/farmer.json";
+import poses from "@/public/stackacres-td/wardrobe/lpc/frame-map.json";
+import { FISH_AT_CHEST, heldOffset, LIFT_END_MS } from "./fish-catch";
+import {
+  aimFrame, CAST_RELEASE_FRAME, CAST_SIDES, castAnims, netBundle, netHand, netSpread, rodOutFrame, ROD_TIP, tackleDepth,
+} from "./fishing-cast";
+import { SWING_STRIKE_MS } from "./swing";
+
+const frames = Object.values(atlas.frames);
+
+function tag(name: string) {
+  const tag = atlas.meta.frameTags.find(t => t.name === name);
+  assert(tag, name);
+  return tag;
+}
+
+describe("LPC farmer motion", () => {
+  it.each(CAST_SIDES)("keeps the %s cast on the fishing poses through release and recovery", side => {
+    const start = tag(`throw_${side}`).from;
+    const anims = castAnims().filter(a => a.key.endsWith(`_${side}`));
+    const swing = anims.find(a => a.key === `cast_${side}`)!.frames;
+    expect(Number(aimFrame(side))).toBe(start);
+    expect(swing[CAST_RELEASE_FRAME]).toBe(start + 5);
+    expect(new Set(swing.map(i => poses[i])).size).toBeGreaterThanOrEqual(6);
+    expect(poses[swing.at(-1)!]).toBe(poses[Number(rodOutFrame(side))]);
+    for (const index of [start, ...anims.flatMap(a => a.frames)]) {
+      expect(ROD_TIP[index], `Frame ${index}`).toBeDefined();
+    }
+  });
+
+  it.each(CAST_SIDES)("uses the full %s stride and lands every swing on the impact cue", side => {
+    const walk = tag(`walk_${side}`);
+    expect(new Set(poses.slice(walk.from, walk.to + 1)).size).toBe(8);
+    for (const tool of ["axe", "hoe", "pick"]) {
+      const { from, to } = tag(`${tool}_${side}`);
+      expect(frames.slice(from, from + 3).reduce((ms, f) => ms + f.duration, 0)).toBe(SWING_STRIKE_MS);
+      expect(poses[from + 3]).not.toBe(poses[from + 2]);
+      expect(poses[to]).not.toBe(poses[from + 3]);
+    }
+  });
+
+  it("lifts the catch from the chest to clear the hat with the raised arms", () => {
+    const { from, to } = tag("hold_down");
+    expect(heldOffset(frames[from].duration)).toEqual(FISH_AT_CHEST);
+    expect(LIFT_END_MS).toBe(frames.slice(from, to).reduce((ms, f) => ms + f.duration, 0));
+    expect(heldOffset(LIFT_END_MS).y).toBeLessThan(-31);
+  });
+
+  it("keeps the folded north-facing net by the hand", () => {
+    const feet = { x: 100, y: 80 };
+    const hand = netHand(feet, "up");
+    expect(hand).toEqual({ x: 106, y: 73 });
+    const bundle = netBundle(feet, "up");
+    expect(bundle.y).toBe(hand.y);
+    expect(bundle.x - hand.x).toBe(Math.round(16 * netSpread(0).x));
+    expect(tackleDepth(feet.y, "up", 0.4)).toBeLessThan(feet.y);
+    expect(tackleDepth(feet.y, "down", 0.4)).toBeGreaterThan(feet.y);
+  });
+});

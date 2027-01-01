@@ -59,7 +59,6 @@ import {
   BOBBER_BOB_PX,
   CAST_HUD_CSS,
   SNAP_MS,
-  CAST_FRAME_MS,
   CAST_GRAVITY,
   CAST_MAX_REACH,
   CAST_RELEASE_FRAME,
@@ -81,8 +80,6 @@ import {
   type CastSide,
 } from "@/lib/stackacres-td/fishing-cast";
 import type { FishingDepth } from "@/lib/stackacres/fishing";
-import lpcRodTips from "@/public/stackacres-td/wardrobe/lpc/rod-tips.json";
-import { northRodPixels, northRodPose } from "@/lib/stackacres-td/north-rod";
 import { castNetTexture } from "./cast-net";
 import type { FishingGear } from "@/lib/stackacres/toolbelt";
 import { castFrame, castLane, castOptions, castToward, directions, fishingWater, landingAt, type CastOptions, type Landing } from "@/lib/stackacres-td/cast-water";
@@ -306,8 +303,6 @@ const RAY_CALL_ANSWERS = 12;
 const GATHERING_JOIN_REACH = 72;
 const GATHERING_GREET_REACH = 150;
 const VISITOR_SHEET_RETRY_MS = 60_000;
-
-const LPC_ROD_TIP: Readonly<Record<string, Point | undefined>> = lpcRodTips;
 
 export class TopdownScene extends Phaser.Scene {
   private readonly callbacks: TopdownCallbacks;
@@ -1052,7 +1047,7 @@ export class TopdownScene extends Phaser.Scene {
       const localFrame = turning && current && this.player.anims.currentFrame
         ? current.frames.indexOf(this.player.anims.currentFrame)
         : -1;
-      const startFrame = turning && localFrame >= 0 ? Math.max(0, localFrame - 1) : 0;
+      const startFrame = Math.max(0, localFrame);
       this.player.off(Phaser.Animations.Events.ANIMATION_COMPLETE, this.onActionDone);
       this.player.play({ key, repeat: -1, timeScale, startFrame });
     } else {
@@ -1507,6 +1502,12 @@ export class TopdownScene extends Phaser.Scene {
     this.anims.createFromAseprite(this.farmerKey, undefined, this.player);
     this.player.on(Phaser.Animations.Events.ANIMATION_UPDATE, (anim: Phaser.Animations.Animation, frame: Phaser.Animations.AnimationFrame) => {
       if (anim.key.startsWith("water_") && frame.index === POUR_FRAME_INDEX) this.pour();
+      // Phaser numbers frames from one. Release from the painted tip on the forward stroke.
+      const run = this.cast;
+      if (run?.phase === "cast" && run.gear === "rod" && !run.line &&
+          anim.key === castAnimKey("cast", run.side) && frame.index === CAST_RELEASE_FRAME + 1) {
+        this.throwGear(run);
+      }
     });
     this.bindFootsteps(this.player, true);
     this.playerShadow = this.keep(this.add.ellipse(spawn.x + 1, spawn.y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
@@ -1633,10 +1634,10 @@ export class TopdownScene extends Phaser.Scene {
     sprite.on(Phaser.Animations.Events.ANIMATION_UPDATE, (anim: Phaser.Animations.Animation, frame: Phaser.Animations.AnimationFrame) => {
       if (!anim.key.startsWith("walk_")) return;
       const localFrame = anim.frames.indexOf(frame);
-      const contactFrame = anim.frames.length >= 8
-        ? localFrame === 1 || localFrame === 5
-        : localFrame === 1 || localFrame === 3;
-      if (!contactFrame) return;
+      // LPC plants on frames zero and four. Townsfolk keep their own cadence.
+      const first = own ? 0 : 1;
+      const second = own ? 4 : anim.frames.length >= 8 ? 5 : 3;
+      if (localFrame !== first && localFrame !== second) return;
       if (own) {
         const surface = this.surfaceAt(sprite.x, sprite.y);
         footstepSound(surface, step++);
@@ -4659,7 +4660,10 @@ export class TopdownScene extends Phaser.Scene {
       });
       return;
     }
-    this.time.delayedCall(CAST_FRAME_MS * CAST_RELEASE_FRAME, () => this.throwGear(run));
+    if (this.reducedMotion) {
+      this.player.setFrame(rodOutFrame(run.side));
+      return this.throwGear(run);
+    }
     this.playCastAnim("cast", () => {
       if (run.phase === "cast") this.player.setFrame(rodOutFrame(run.side));
     });
@@ -4802,7 +4806,7 @@ export class TopdownScene extends Phaser.Scene {
     }
     this.emote("farmer", "exclaim");
     if (run.gear === "rod") {
-      this.player.play({ key: castAnimKey("tension", run.side) });
+      if (!this.reducedMotion) this.player.play({ key: castAnimKey("tension", run.side) });
       reelStart(0.3);
     }
     run.at = this.mapToCss({ x: run.bobber.x, y: run.bobber.y });
@@ -4812,7 +4816,7 @@ export class TopdownScene extends Phaser.Scene {
   private castTip(run: CastRun): Point | null {
     if (run.gear === "net") return netHand(this.player, run.side);
     const frame = this.player.frame.name;
-    const tip = run.side === "up" ? northRodPose(frame)?.tip : LPC_ROD_TIP[String(frame)] ?? ROD_TIP[String(frame)];
+    const tip = ROD_TIP[String(frame)];
     return tip ? { x: this.player.x + tip.x, y: this.player.y + tip.y } : null;
   }
 
@@ -4855,11 +4859,6 @@ export class TopdownScene extends Phaser.Scene {
       if (run.phase === "aim") run.bobber.setX(netBundle(this.player, run.side).x);
       const hand = netHand(this.player, run.side);
       gfx.lineStyle(1, 0xeeb96c, 0.95).lineBetween(hand.x, hand.y, run.bobber.x, run.bobber.y);
-    }
-    if (run.side === "up" && run.gear === "rod" && this.facing === "up") {
-      northRodPixels(this.player.frame.name, (x, y, colour) => {
-        gfx.fillStyle(colour).fillRect(this.player.x + x, this.player.y + y, 1, 1);
-      });
     }
     if (run.phase === "aim") {
       const lane = run.options[run.side]?.[run.gear] ?? [];
@@ -4971,6 +4970,7 @@ export class TopdownScene extends Phaser.Scene {
     this.time.delayedCall(Math.min(FISH_TURN_MS, flight.ms), () => {
       if (this.cast !== run) return;
       this.facing = "down";
+      fish.setDepth(this.player.depth + 0.5);
       this.player.play({ key: "hold_down" });
       this.player.anims.pause();
     });
@@ -4996,13 +4996,11 @@ export class TopdownScene extends Phaser.Scene {
   private holdUp(run: CastRun, caught: RevealedFish): void {
     const fish = run.fish;
     if (this.cast !== run || !fish) return;
-    if (run.gear === "net") {
-      run.bobber.setVisible(false);
-      run.line = null;
-    }
+    if (run.gear === "net") run.bobber.setVisible(false);
+    run.line = null;
     this.facing = "down";
     this.player.off(Phaser.Animations.Events.ANIMATION_COMPLETE);
-    this.player.play({ key: "hold_down" });
+    this.player.play({ key: "hold_down", startFrame: this.reducedMotion ? 3 : 0 });
     const place = (t: number): void => {
       const off = heldOffset(t);
       fish.setPosition(this.player.x + off.x, this.player.y + off.y).setDepth(this.player.depth + 0.5);

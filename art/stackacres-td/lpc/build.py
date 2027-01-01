@@ -4,7 +4,7 @@
 The layout is not ours to choose: `components/arcade/stackacres-td/scene.ts` names standing frames
 by index ("1", "5", "9", "13") and `lib/stackacres-td/fishing-cast.ts` names the fish and harvest
 tags by index, so a sheet has to come out frame for frame like the one it replaces. 48x48 frames,
-four to a row, feet on row 44, tags walk/harvest/water/chop/fish/shoot then idle, four frames each,
+four to a row, feet on row 44, tags walk/harvest/water/chop/fish/shoot then idle, four frames each (twelve for the player’s rod),
 per direction. A character with an eight frame walk appends it and points the walk tags at it, which
 is how the player gets a real stride while frame 1 of walk stays the standing pose.
 
@@ -84,15 +84,15 @@ def bent(frame, drop, lean, facing):
 
 # The overhead swings, all off LPC's one oversize swing sheet: the axe for trees and scrub, the
 # pickaxe for rock, and the hoe for breaking ground (the pickaxe with one point cut off, see
-# hoe_head.py). Its frames here are the wind-up, the top of the lift, the blur coming down and the
-# strike, which is held. The scene times the hit to the fourth frame (lib/stackacres-td/hoe.ts).
-SWING_MS = [170, 110, 50, 250]
+# hoe_head.py). Keep the recovery after the strike so the motion streak
+# doesn't hang in the air. Two rows per direction in the native grid.
+SWING_MS = [80] * 8
 SWINGS = {
-    "hoe": dict(custom="tool_axe", cols=[0, 2, 4, 5], tools=[("tool_pickaxe", None)], edit=hoe_head.cut),
-    "axe": dict(custom="tool_axe", cols=[0, 2, 4, 5], tools=[("tool_axe", None)]),
-    "pick": dict(custom="tool_axe", cols=[0, 2, 4, 5], tools=[("tool_pickaxe", None)]),
+    "hoe": dict(custom="tool_axe", tools=[("tool_pickaxe", None)], edit=hoe_head.cut),
+    "axe": dict(custom="tool_axe", tools=[("tool_axe", None)]),
+    "pick": dict(custom="tool_axe", tools=[("tool_pickaxe", None)]),
 }
-# Only the player swings, and each set is 16 more frames of texture on a phone.
+# Only the player swings.
 SWINGERS = {"farmer"}
 # Showing off a catch, facing us, the way Stardew's farmer does: he takes the fish at his chest, then
 # lifts it over his head and holds it there (lib/stackacres-td/fish-catch.ts). Cut from LPC's
@@ -289,6 +289,11 @@ def frames_for(name, height):
             src = (who.custom_frames(how["custom"], d) if "custom" in how
                    else who.frames(how["anim"], d))
             ground = (GROUND[0] + 32, GROUND[1] + 32) if "custom" in how else GROUND
+            if action == "fish" and name in HOLDERS:
+                # Keep the full LPC cast, including the backswing and recovery. Skip
+                # column zero (empty hands). Twelve cells fill three native rows.
+                out.append((action, d, [place(f, height, ground) for f in src[1:]], [65] * 12))
+                continue
             got = [place(src[min(c, len(src) - 1)], height, ground) for c in how["cols"]]
             out.append((action, d, got, DURATIONS[action]))
     for d in DIRS:
@@ -306,7 +311,7 @@ def frames_for(name, height):
             for d in DIRS:
                 src = dressed(how["tools"]).custom_frames(how["custom"], d, how.get("edit"))
                 ground = (GROUND[0] + 32, GROUND[1] + 32)
-                out.append((action, d, [place(src[c], height, ground) for c in how["cols"]], SWING_MS))
+                out.append((action, d, [place(f, height, ground) for f in src[:8]], SWING_MS))
     if name in STORE_PEOPLE:
         who = dressed([])
         # The apron comes off for a sit down: LPC never drew one seated, and a break is a break.

@@ -10,6 +10,9 @@ export const IVY: Persona = {
     away: ["You're back! I've drawn three diagrams since you left.", "Hi! I nearly redesigned your whole irrigation while you were gone. Nearly."],
   },
   general: [
+    { say: "I drew your gate in the margin of my notes. Got the hinge on backwards.", when: (c) => c.talks >= 20 },
+    { say: "Dev spotted a mistake in my drawing from halfway across the table. He had his glasses on for once.", when: (c) => c.talks >= 40 },
+    { say: "I called the farm home the other day. On the phone to Mum. She went very quiet for a second.", when: (c) => c.talks >= 60 },
     { say: "I walk down to the allotments every morning to look at my drain. It's just a ditch. It's the best ditch in the valley.", when: heard("ivy", 4) },
     { say: "I said no to the city. My professor sighed for a full minute. I timed it.", when: heard("ivy", 4) },
     "I fixed the coop hinge. You're welcome!",
@@ -20,6 +23,9 @@ export const IVY: Persona = {
     "Everything's a puzzle if you ask the right question.",
     { say: "I check the shelter roof every time it rains. It holds. I still check.", when: stage("shelter", 1) },
     { say: "The station's wiring diagram is beautiful now. Vince let me label it.", when: stage("safety", 1) },
+    { say: "I'm measuring the puddle by the bridge. One boot across at the narrow end.", minTalks: 2 },
+    { say: "Elsie lent me some chalk. I traced the edge of that bridge puddle to see where it dries first.", minTalks: 4 },
+    { say: "I've got six drawings of the same puddle. Come look, you can see exactly where the path dips!", minTalks: 7 },
   ],
   needs: [
     { say: "Biscuits? Cake? Okay, you know me too well.", when: has("biscuits", "cake") },

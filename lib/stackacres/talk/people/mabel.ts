@@ -1,15 +1,24 @@
 import { sold } from "../sold";
-import { has, heard, keeps, landlord, rainy, stage, type Persona } from "../types";
+import { advised, evening, has, heard, keeps, landlord, late, morning, rainy, stage, type Persona } from "../types";
 
 export const MABEL: Persona = {
   asks: { general: "How are your knees?", story: "Tell me about the old days" },
   hello: {
     first: ["Oh, hello, dear. You're the new farmer. Forty years I've shopped these stalls and I know every face but yours.", "Well now. A new face at the stalls. Come, let me look at you."],
-    regular: ["Hello again, dear.", "Oh, there you are. I was just thinking about you.", "Hello, dear. Mind the cobbles, they're slick.", { say: "Rain, dear. I'm going slow today.", when: rainy }],
-    again: ["Back again, dear? You'll wear a path.", "Twice in a day. I do like that."],
+    regular: [
+      "Hello again, dear.", "Oh, there you are. I was just thinking about you.", "Hello, dear. Mind the cobbles, they're slick.", { say: "Rain, dear. I'm going slow today.", when: rainy },
+      { say: "Oh, it's you, dear. I can't see faces very well in this light.", when: late },
+    ],
+    again: [
+      "Back again, dear? You'll wear a path.", "Twice in a day. I do like that.",
+      { say: "Hello again, dear. Would you walk a little way with me? It's quite dark.", when: late },
+    ],
     away: ["Oh, you've been away, dear. The stalls felt quiet.", "There you are! I was starting to worry."],
   },
   general: [
+    { say: "I bring my own bags. One of them still has the old price of flour written on it.", when: (c) => c.talks >= 20 },
+    { say: "Quinn moves things about and I keep finding things I meant to buy last week.", when: (c) => c.talks >= 40 },
+    { say: "I used to come here with my mother. She'd give me the list and follow me round.", when: (c) => c.talks >= 60 },
     { say: "I had your {sold} for my supper, dear. Iris put some by for me. I didn't leave a crumb.", when: sold("cooked") },
     { say: "I got some of your {sold} from Iris. It's all in the pot with a bit of salt. You can't rush a pot.", when: sold("garden") },
     "I heard {lost} has gone up to the high meadow, dear. You'll miss that one. They're never just stock, whatever the men say.",
@@ -25,6 +34,11 @@ export const MABEL: Persona = {
     "I know how every vegetable on this square should feel in the hand.",
     { say: "They've put a proper floor in the Market, dear. My knees sent their thanks.", when: stage("grocery", 1) },
     { say: "I sat in the shelter kitchen and peeled potatoes. Nobody let me leave without soup.", when: stage("shelter", 1) },
+    { say: "Stiff, dear. I sat on the edge of the bed a good while before I got up.", when: morning },
+    { say: "A bit sore. I've left the potatoes for another day. Too heavy in this wet.", when: rainy },
+    { say: "Better since supper, thank you. I had my feet up for an hour.", when: evening },
+    { say: "Fine, dear. Ned shortened the handle a touch. The basket used to knock against my knee.", when: advised(0) },
+    { say: "Much better. My new basket's so light I can carry it on one arm.", when: advised(1) },
   ],
   needs: [
     { say: "Are those tomatoes? Oh, they're lovely. Mine never come out half as plump.", when: has("tomato", "potato", "corn") },

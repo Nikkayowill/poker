@@ -9,6 +9,9 @@ export const DEV: Persona = {
     away: ["Gone a few days. Hope the beds didn't dry out.", "There you are. Thought you'd deserted."],
   },
   general: [
+    { say: "Always drove with the window open, even in February. Had to hear the engine.", when: (c) => c.talks >= 20 },
+    { say: "I can tell a tractor by the sound, mostly. One went by the other day I couldn't place.", when: (c) => c.talks >= 40 },
+    { say: "Beara lets me have a look at her drawings. Takes me a while to get my glasses out and she waits.", when: (c) => c.talks >= 60 },
     { say: "Hugo and Tomas were on the one bench. Talking. I nearly reported it.", when: news("tomas", 5, 0) },
     { say: "Mornings I'm at the allotments with Luis. I talk, he writes. We're on drainage.", when: heard("dev", 4) },
     { say: "Your farming's come on. I can tell from how you carry a hoe. You've stopped fighting it.", when: practised("farming", 5) },
@@ -26,6 +29,9 @@ export const DEV: Persona = {
     { say: "Elsie's got her own spot at the bakery now. I walk past twice a day. Security.", when: heard("elsie", 4) },
     { say: "Slept sound since the station opened. Nice to have someone else on watch.", when: stage("safety", 1) },
     { say: "Saw folks eating at the shelter. Sitting down, at a table. That matters.", when: stage("shelter", 1) },
+    { say: "Elsie brings a paper bag when we sit. We split whatever's in it.", minTalks: 2 },
+    { say: "Elsie cuts the scone before she comes now. Saw me struggling with the knife.", minTalks: 4 },
+    { say: "I get the big half of the scone. Tried swapping once. Elsie swapped them back.", minTalks: 7 },
   ],
   needs: [
     "Water every bed, every day. No shortcuts.",

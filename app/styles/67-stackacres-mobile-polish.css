@@ -220,3 +220,163 @@
 @media (prefers-reduced-motion: reduce) { .sa-shell .sa-recentre { animation: none; } }
 /* A fish on the line and a hunt have the whole screen. */
 .sa-shell:is(.is-fishing, .is-hunting) .sa-recentre { display: none; }
+
+/* Farm HUD. Keep the forecast on its own button and put both readouts on one LimeZu plate. */
+.sa-theme .sa-hud .sa-clock {
+  min-width: 128px;
+  padding-inline: 2px;
+  touch-action: manipulation;
+}
+.sa-theme .sa-hud .sa-clock:active { border-image-source: var(--sa-9-chip-down); }
+.sa-theme .sa-hud .sa-hud-resources {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--hud-u);
+  padding: 0 12px 2px;
+  border: 0 solid transparent;
+  border-image: url("/stackacres-td/ui/mui/plate-panel.png") 10 fill / 10px stretch;
+  image-rendering: pixelated;
+}
+.sa-theme .sa-hud-resources :is(.sa-energy, .gold-balance.floor-wallet) {
+  height: 26px;
+  min-height: 0;
+  border: 0;
+  padding: 0;
+  gap: 3px;
+  color: #32293d;
+}
+.sa-theme .sa-hud-resources .gold-balance.floor-wallet {
+  margin-left: 9px;
+  padding-left: 8px;
+  border-left: 2px solid #976f52;
+}
+.sa-theme .sa-hud :is(.sa-hud-resources, .sa-clock) strong {
+  font-size: 16px;
+  line-height: 1;
+}
+.sa-theme .sa-hud .sa-hud-level {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  width: 48px;
+}
+.sa-theme .sa-hud .sa-hud-track {
+  box-sizing: border-box;
+  width: 100%;
+  height: 10px;
+  padding: 2px 4px;
+  border: 0 solid transparent;
+  border-image: url("/stackacres-td/ui/mui/bar-trough.png") 0 6 fill / 0 4px stretch;
+}
+.sa-theme .sa-hud .sa-hud-track > span {
+  display: block;
+  height: 100%;
+  background: #246346;
+  box-shadow: inset 0 2px #62ad54;
+}
+.sa-theme .sa-hud .sa-energy[data-low="true"] { color: #791f1a; }
+.sa-theme .sa-hud .sa-energy[data-low="true"] .sa-hud-track > span {
+  background: #912e20;
+  box-shadow: inset 0 2px #ee7040;
+}
+@media (max-width: 740px) {
+  .sa-theme .sa-hud .sa-hud-resources { padding-inline: 9px; }
+  .sa-theme .sa-hud-resources .sa-px { width: 22px; height: 22px; }
+  .sa-theme .sa-hud-resources .gold-balance.floor-wallet { margin-left: 5px; padding-left: 4px; }
+  .sa-theme .sa-hud .sa-clock { min-width: 120px; gap: 3px; }
+}
+
+/* Farm journal settings. Leave the title screen's shared control rows alone. */
+.sa-farm-settings nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sa-farm-settings nav button,
+.sa-farm-settings .sa-farm-settings-top {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 10px solid transparent;
+  border-bottom-width: 12px;
+  border-image: url("/stackacres-td/ui/mui/plate-slot.png") 10 10 12 fill;
+  background: none;
+  image-rendering: pixelated;
+  color: #3a3552;
+  font: 700 16px var(--sa-font-pixel);
+  cursor: pointer;
+}
+.sa-farm-settings .sa-farm-settings-top { margin-top: 10px; width: 100%; }
+.sa-farm-settings nav button:hover,
+.sa-farm-settings .sa-farm-settings-top:hover { filter: brightness(1.06); }
+.sa-farm-settings nav button:active,
+.sa-farm-settings .sa-farm-settings-top:active {
+  border-image: url("/stackacres-td/ui/mui/plate-slot-down.png") 10 fill;
+  translate: 0 2px;
+}
+@media (any-pointer: coarse) and (not (any-pointer: fine)) {
+  .sa-farm-settings .sa-farm-keys-link { display: none; }
+}
+.sa-farm-settings section {
+  margin-top: 12px;
+  background: #fff9e7;
+  border: 1px solid #dab887;
+  scroll-margin-top: 6px;
+}
+.sa-farm-settings section > h3 {
+  margin: 0;
+  padding: 5px 10px;
+  background: #f4dfb5;
+  color: var(--sa-ink);
+  font-family: var(--sa-font-pixel);
+}
+.sa-farm-settings section > p { margin: 0; padding: 8px 10px; }
+.sa-farm-settings .sa-settings-row {
+  min-height: 44px;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 0;
+  border-top: 1px solid #ead7b4;
+}
+.sa-farm-settings .sa-settings-row-value {
+  min-width: 3em;
+  max-width: 54%;
+  padding: 2px 8px;
+  border: 1px solid #c99e69;
+  border-radius: 5px;
+  background: #fff2d3;
+  color: var(--sa-ink);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.sa-farm-settings [aria-pressed="true"] .sa-settings-row-value {
+  background: var(--sa-sprout-3);
+  border-color: var(--sa-leaf-rim);
+  color: white;
+}
+.sa-farm-settings .sa-settings-row:is(:active, :focus-visible) { background: #ffe09a; }
+[data-sa-pad] .sa-theme .sa-farm-settings button:focus,
+.sa-theme .sa-farm-settings button:focus-visible {
+  outline: 3px solid var(--sa-lake);
+  outline-offset: -3px;
+}
+.sa-farm-settings .sa-pad-help { gap: 0; margin: 0; }
+.sa-farm-settings .sa-pad-help > div { padding: 6px 10px; }
+.sa-farm-settings .sa-pad-help > div:nth-child(even) { background: #f8ecd0; }
+.sa-farm-settings .sa-keyboard-settings [role="status"]:empty { padding: 0; }
+.sa-farm-settings .sa-keyboard-settings [role="status"]:not(:empty) {
+  border-top: 2px solid #936349;
+  background: #ffeaad;
+  color: var(--sa-ink);
+  font-weight: 700;
+}
+/* Leave room below the focused binding for save and conflict messages.
+   On short screens keep the message in flow so it cannot cover a control. */
+@media (min-height: 480px) {
+  .sa-farm-settings .sa-keyboard-settings button { scroll-margin-bottom: 5rem; }
+  .sa-farm-settings .sa-keyboard-settings [role="status"]:not(:empty) {
+    position: sticky;
+    bottom: 0;
+  }
+}

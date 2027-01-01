@@ -28,8 +28,14 @@ export const BRUNO_SCENES: readonly Scene[] = [
           { label: "What did you say?", answer: "I said it was haunted. He believed me." },
         ],
       },
-      { say: "So when somebody's nice to me, I check their hands. What are they holding out for? It's a bad habit.", replies: [{ label: "I'm not holding anything" }] },
-      { say: "I know. I checked. A while ago. I'm only telling you so you know I checked." },
+      {
+        say: "So when somebody's nice to me, I check their hands. What are they holding out for? It's a bad habit.",
+        replies: [
+          { label: "Have you checked mine?", answer: "Oh, ages ago. First walk." },
+          { label: "Can we go round again?", answer: "That I can manage." },
+        ],
+      },
+      { say: "I used to get to the docks and wonder when you'd ask me for money. Now I look round to see if you're coming." },
     ],
   },
   {
@@ -58,8 +64,21 @@ export const BRUNO_SCENES: readonly Scene[] = [
           { label: "Quinn must be thrilled", answer: "She said 'adequate'. Then she smiled at her clipboard." },
         ],
       },
-      { say: "It was never the work I couldn't do. It was the room, and who was in it. I wish somebody had told me that at twenty-five.", replies: [{ label: "You know it now" }] },
-      { say: "Yeah. I do her sheets once a week now. Then my loop. Bakery, Market, docks. And I stop wherever you are." },
+      {
+        say: "It was never the work I couldn't do. It was the room, and who was in it. I wish somebody had told me that at twenty-five.",
+        replies: [
+          { label: "What time did you quit?", answer: "At five. There was a whole page left." },
+          { label: "Would you do it again?", answer: "I asked her to save me a seat." },
+        ],
+      },
+      {
+        say: "I do her sheets once a week now. Then my loop. Bakery, Market, docks. Coming?",
+        replies: [
+          { label: "All the way", answer: "Good. I like the walk back better with you." },
+          { label: "Just to the bakery", answer: "Sure. I'll walk you there." },
+        ],
+      },
+      { say: "Hang on. Let me leave my watch here." },
     ],
   },
 ];

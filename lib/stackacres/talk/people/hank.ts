@@ -10,6 +10,9 @@ export const HANK: Persona = {
     away: ["Been a while. I was about to sell your spot at the rail.", "There you are. Herd all right? You all right?"],
   },
   general: [
+    { say: "Ever seen a goat back out of a jacket? I have. It was my jacket.", when: (c) => c.talks >= 20 },
+    { say: "I keep a stool in the barn for the kids who come to see the calves.", when: (c) => c.talks >= 40 },
+    { say: "Had a fella come by with his little girl. Used to lift him up to see over that same gate.", when: (c) => c.talks >= 60 },
     "How's {animal} keeping? Say Hank was asking. I never forget an animal.",
     { say: "How are the cattle doing? {cows} out at your place now, I hear. I keep count of every farm in the valley.", when: keeps("cow") },
     "You called one {yours}? Good. Stock you've named yourself gets looked after better. I've seen it a hundred times.",
@@ -22,6 +25,9 @@ export const HANK: Persona = {
     "Gus weighs grain, I weigh hogs. We argue about whose scale is right.",
     "Best judge of a cow is another cow.",
     { say: "I walk home past the station now it's open. Feels better than the dark did.", when: stage("safety", 1) },
+    { say: "Got a ewe at the barn that'll come right up if you whistle. Two short, one long.", minTalks: 2 },
+    { say: "That ewe knows my whistle even when I'm hoarse. Had a long sale yesterday.", minTalks: 4 },
+    { say: "Hear that? Somebody's doing my sheep whistle. Bet you a penny it's Felix.", minTalks: 7 },
   ],
   needs: [
     { say: "Cattle feed? Somebody's planning ahead. Good.", when: has("cattle_feed") },

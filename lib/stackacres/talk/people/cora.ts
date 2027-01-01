@@ -10,6 +10,9 @@ export const CORA: Persona = {
     away: ["There you are. I was starting to wonder who'd plant all this.", "Been a while. Seed keeps. Friends worry."],
   },
   general: [
+    { say: "When I was little I put a bean in each of Dad's shoes. He found one.", when: (c) => c.talks >= 20 },
+    { say: "I miss getting seed orders in the mail. You'd get a little note with them.", when: (c) => c.talks >= 40 },
+    { say: "Got a letter from a woman who grew my beans three towns over. She sent me some back.", when: (c) => c.talks >= 60 },
     { say: "You don't ask me which way up the seed goes any more. I'm proud. And a little sad.", when: practised("farming", 3) },
     "I like the small packets best. You can't tell what's in them till spring.",
     "People buy seed the way they buy hope. In a hurry.",
@@ -17,6 +20,9 @@ export const CORA: Persona = {
     "Luis tries to pay me in peppers. I let him.",
     "I write the planting date on every packet. Nobody reads it. I do it anyway.",
     { say: "There are herbs in the shelter window now. I may have left some seed on the sill.", when: stage("shelter", 1) },
+    { say: "Luis brought me a pepper so big I had to take it home in my hat.", minTalks: 2 },
+    { say: "Found another pepper seed in the brim of my hat. Here, feel.", minTalks: 4 },
+    { say: "Luis saw me in my straw hat and asked how the peppers were coming along.", minTalks: 7 },
   ],
   needs: [
     { say: "Wheat already? Then you want something fussier. Give yourself a challenge.", when: has("wheat") },

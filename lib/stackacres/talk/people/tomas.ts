@@ -1,4 +1,4 @@
-import { landlord, matterAt, not, rainy, type Persona } from "../types";
+import { advised, landlord, late, matterAt, morning, not, rainy, type Persona } from "../types";
 
 export const TOMAS: Persona = {
   asks: { general: "Quiet up your way?", story: "What do you do all day?" },
@@ -9,6 +9,9 @@ export const TOMAS: Persona = {
     away: ["Hm. You've been away. Thought maybe you'd moved.", "Oh. You. It's been days. Nice surprise."],
   },
   general: [
+    { say: "Lost a sock off the line. Found it halfway up a pear tree.", when: (c) => c.talks >= 20 },
+    { say: "Gemma showed me how to hang a shirt so the pegs don't leave marks.", when: (c) => c.talks >= 40 },
+    { say: "I know who's home by the washing. Doesn't mean I go knocking.", when: (c) => c.talks >= 60 },
     { say: "You own my house now. Nothing's changed. That's the highest praise I give.", when: landlord },
     "The clothesline's full again. There's always more laundry.",
     "Nothing happens up my end. Suits me.",
@@ -16,6 +19,11 @@ export const TOMAS: Persona = {
     "Sam makes decent soup. I tell him so every week. He doesn't believe me.",
     { say: "Hugo and I don't talk. We nod. It's a good friendship.", when: not(matterAt(1)) },
     "People rush. I've never understood it.",
+    { say: "One cart so far. Milk, I think.", when: morning },
+    { say: "Sheets are hanging across the kitchen. Have to duck to get at the kettle.", when: rainy },
+    { say: "Heard an owl a while back. That's about it.", when: late },
+    { say: "Hugo asked about my washing. Told him it was mostly socks.", when: advised(0), minTalks: 10 },
+    { say: "Saw Hugo. Two nods each. Then I went in for tea.", when: advised(1), minTalks: 12 },
   ],
   needs: [
     "I don't need much. A pot of tea and a dry day.",
@@ -28,6 +36,8 @@ export const TOMAS: Persona = {
     "Most days, I hang washing and watch the weather. It's enough.",
     { say: "Quiet isn't lonely, if you pick it yourself.", minTalks: 3 },
     { say: "I like you. You don't fill every silence.", minTalks: 6 },
+    { say: "I mend shirts. Sit by the window where I can see to thread the needle.", minTalks: 10 },
+    { say: "I used to leave the radio on here. Took a while to get used to sleeping without the traffic.", minTalks: 16 },
   ],
   matter: {
     before: [

@@ -28,8 +28,14 @@ export const RAY_SCENES: readonly Scene[] = [
           { label: "What did the cows think?", answer: "One left. I've had worse reviews." },
         ],
       },
-      { say: "My mother sang in the choir back home. Front row. I stood behind her and learned where the low notes lived.", replies: [{ label: "Is that why you sing?" }] },
-      { say: "It's why I still go. Umar says I'm flat on the high part. He's right. Don't you tell him." },
+      {
+        say: "My mother sang in the choir back home. Front row. I stood behind her and learned where the low notes lived.",
+        replies: [
+          { label: "Could she hear you?", answer: "Mm. If I missed a note she'd reach back and tap my knee." },
+          { label: "What did she sing?", answer: "Alto. I can still pick her part out." },
+        ],
+      },
+      { say: "I still go on Sundays. Umar says I'm flat on the high part. He's right. Don't you tell him." },
     ],
   },
   {
@@ -58,8 +64,21 @@ export const RAY_SCENES: readonly Scene[] = [
           { label: "Why never teach it?", answer: "Nobody stayed long enough to be worth the breath." },
         ],
       },
-      { say: "Low, then up at the end. Like you're asking a question you already know the answer to. Now you.", replies: [{ label: "Try the call" }] },
-      { say: "Ha! That was terrible. The hens are embarrassed for the both of us. You'll get it. It's yours now, the call and all the rest. I couldn't have picked better." },
+      {
+        say: "Low, then up at the end. Like you're asking a question you already know the answer to. Now you.",
+        replies: [
+          { label: "Try it alone", answer: "Too high. Start down here." },
+          { label: "Sing it with me", answer: "Mm. You kept going when I stopped. Good." },
+        ],
+      },
+      {
+        say: "See that hen by the fence? She's turned round. Give her the end of it again.",
+        replies: [
+          { label: "Let the note rise", answer: "Mm. She's coming." },
+          { label: "Wait for Ray's nod", answer: "Now. Look at her run." },
+        ],
+      },
+      { say: "That's it. It's yours now, the call and all the rest. I couldn't have picked better." },
     ],
   },
 ];

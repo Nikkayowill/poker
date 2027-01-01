@@ -9,6 +9,9 @@ export const BRUNO: Persona = {
     away: ["There you are. Thought you'd moved to the city.", "Hey stranger. Missed having someone to talk to."],
   },
   general: [
+    { say: "I've been taking the long way round. There's a guy learning trumpet up there.", when: (c) => c.talks >= 20 },
+    { say: "That trumpet player up the street can nearly do the whole song now.", when: (c) => c.talks >= 40 },
+    { say: "I caught myself humming that tune from upstairs. Went up and asked him what it's called.", when: (c) => c.talks >= 60 },
     { say: "There's a poem in Iris's window. About the river. I read it twice. That's between us.", when: news("gus", 4, 0) },
     { say: "I do Quinn's sheets at noon, then I walk down to the docks. It's the first schedule I've ever liked.", when: heard("bruno", 4) },
     { say: "Pierre and I talk, some days. We both know how fast a good thing burns down.", when: heard("pierre", 2) },
@@ -21,6 +24,9 @@ export const BRUNO: Persona = {
     "Pierre gets it. Too much pressure fries you.",
     "Pablo beat me at cards again. I'm getting closer. Maybe.",
     "Small life. Good naps.",
+    { say: "Guy on the blue barge always gives me this big two-handed wave.", minTalks: 2 },
+    { say: "First time that guy on the blue barge waved, he thought I was his cousin.", minTalks: 4 },
+    { say: "Saw a photo of that bargeman's cousin. Same ears as me. Poor guy.", minTalks: 7 },
   ],
   needs: [
     { say: "Is that fish fry? Okay, now I'm hungry.", when: has("fish_fry", "fish_chowder") },

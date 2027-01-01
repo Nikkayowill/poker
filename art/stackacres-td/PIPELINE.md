@@ -8,13 +8,8 @@ from motion that never competes with tap targets.
 
 ## Where the art comes from
 
-The shipped world is generated from the LimeZu sources in `limezu/`. The scripts
-write the area sheets, common atlases, character sheets, wardrobe layers, and
-portraits consumed from `public/stackacres-td/`.
-
-The Deep Woods is built by `limezu/thicket.py` like the other areas. The one
-LPC picture left in the game is `common/forest.png`, the forest drawn past the
-edge of the outdoor maps.
+The shipped locations use LimeZu buildings, scenery and interiors. Gentle Forest v01 by Seliel the
+Shaper supplies the outdoor grass. The farmer, town cast and dialogue portraits use LPC.
 
 Runtime asset ownership is visible in `components/arcade/stackacres-td/scene.ts`:
 area sheets are loaded from `public/stackacres-td/areas/`, while the shared
@@ -29,16 +24,21 @@ character rig remains a source for `areas/rig/export.py`; it is separate from
 the current LimeZu character generator. Do not remove a loaded asset without
 tracing its Phaser preload and area JSON.
 
-Run `python3 -I art/stackacres-td/limezu/deep_skins.py .` after `characters.py`, which empties the
-wardrobe folder. It adds the two darkest skin tones, which the pack does not draw.
+From the repository root, set `LPC_ROOT` to a local Universal LPC Spritesheet Character Generator
+checkout and run these in order to rebuild the cast:
 
-Run `python3 -I art/stackacres-td/limezu/trim_characters.py .` last of the character steps. `characters.py`
-draws every frame in an 80 by 80 cell that is mostly empty, and a sheet of them takes 4 to 7 MB of memory once
-unpacked. This packs each townsperson's sheet down to the pixels it draws (about 0.3 MB) and checks every frame
-against the original. `farmer` and `iris` stay as grids, because a stylesheet shows a cell of each by position.
-The opening film draws Ray from its own grid copy, `public/stackacres/films/ray.png`: refresh that copy from his
-new sheet before packing if his drawing changed. `lib/stackacres-td/character-sheets.test.ts` fails if a
-regenerated sheet is left unpacked.
+```sh
+python3 art/stackacres-td/lpc/export.py
+python3 -I art/stackacres-td/limezu/trim_characters.py .
+node art/stackacres-td/lpc/farmer-sheet.mjs
+```
+
+The exporter reuses each character's frame IDs and tags, writes dialogue portraits and refreshes
+the opening film's Ray sheet. The trimming step keeps only the farmer in a grid for the wardrobe and phone rotation prompt.
+The final command renders the default farmer with the same 48px LPC frames as the rest of the cast.
+It also writes the matching rod tips. The wardrobe builds a portrait from the selected layers before shrinking them for the world.
+When adding a character, include its sheet ID in `lib/stackacres/speech.ts` and run the portrait coverage test.
+The older wardrobe catalogue supplies saved item IDs and unlocks.
 
 Run `python3 -I art/stackacres-td/limezu/shrink_water_masks.py .` after any export that writes a `water.png`
 (`homestead.py`, `farfield.py`, `waterfront.mjs`). The exports save the water mask doubled to match the ground,
@@ -67,3 +67,9 @@ It finishes the City collision grid, places both waterfronts and builds the
 workshop interior. Run it after the area, animation and farmyard exports, before overview.py.
 The two outdoor decor atlases use one pixel per world unit. Their flat
 layers sit above the water film and below the farmer.
+
+After regenerating the City, Roadside, Far Field or Deep Woods ground, run
+`node art/stackacres-td/limezu/outdoor-grass.mjs "/path/to/gentle forest v01.png" city roadside empire thicket`.
+Pass only the areas that were regenerated. This processes the finished LimeZu ground sheets. Run
+`python3 -I art/stackacres-td/limezu/overview.py . city roadside empire thicket` after the grass pass
+to refresh the matching thumbnails.

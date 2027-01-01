@@ -2282,7 +2282,7 @@
 }
 
 /* The farmer stays upright over the phone: he appears as it lands on its side
-   and walks along its length (rig sheet row 3 is walk_right, four 48px frames). */
+   and walks along its length (the four walk-right frames start at cell 12 of the 18-column atlas). */
 .sa-rotate-farmer {
   position: absolute;
   left: 50%;
@@ -2290,7 +2290,7 @@
   width: 96px;
   height: 96px;
   margin: -58px 0 0 -48px;
-  background: url("/stackacres-td/characters/farmer.png") 0 -288px / 384px 2688px no-repeat;
+  background: url("/stackacres-td/characters/farmer.png") -1952px -24px / 2880px 3520px no-repeat;
   image-rendering: pixelated;
   opacity: 0;
   animation:
@@ -2326,7 +2326,7 @@
 }
 
 @keyframes sa-rotate-walk {
-  to { background-position-x: -384px; }
+  to { background-position-x: -2592px; }
 }
 
 @keyframes sa-rotate-stroll {
@@ -2342,7 +2342,7 @@
   .sa-rotate-screen,
   .sa-rotate-farmer { animation: none; }
   .sa-rotate-phone { transform: rotate(-90deg); }
-  .sa-rotate-farmer { opacity: 1; background-position: -48px -288px; }
+  .sa-rotate-farmer { opacity: 1; background-position: -2112px -24px; }
 }
 
 /* ---- the title screen ------------------------------------------------ */
@@ -3701,7 +3701,7 @@
 /* People: a portrait from their own sheet, what they do, and how they rate. */
 .sa-grocery-face,
 .sa-grocery-pic { display: block; flex: none; image-rendering: pixelated; }
-.sa-grocery-face { background: var(--sa-paint-fill-quiet); border: 2px solid var(--sa-trim-2); }
+.sa-grocery-face { background: var(--sa-paint-fill-quiet) left top / 1000% 300% no-repeat; border: 2px solid var(--sa-trim-2); }
 .sa-grocery-people,
 .sa-grocery-applicants { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .sa-grocery-people { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
@@ -4531,6 +4531,32 @@
   height: 192px;
   image-rendering: pixelated;
 }
+.sa-wardrobe-view,
+.sa-wardrobe-custom {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 2px 10px;
+  background: var(--sa-paint-fill-ctl);
+  color: var(--sa-ink);
+  border: 2px solid var(--sa-paint-line);
+  border-radius: var(--sa-r-chip);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sa-wardrobe-custom { position: relative; }
+.sa-wardrobe-custom input {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.sa-wardrobe-custom.is-on { outline: 2px solid var(--sa-ink); }
 .sa-wardrobe-turn {
   display: flex;
   align-items: center;
@@ -4578,7 +4604,7 @@
   box-shadow: var(--sa-paint-rim-sm);
 }
 .sa-wardrobe-price { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-style: normal; color: var(--sa-ink-soft); }
-.sa-wardrobe-swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.sa-wardrobe-swatches { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 3px 14px; }
 .sa-wardrobe-swatch {
   width: 40px;
   height: 40px;
@@ -4614,6 +4640,15 @@
 }
 .sa-wardrobe-link:disabled { opacity: .45; cursor: default; }
 .sa-wardrobe-note { margin: 6px 12px 0; color: #9b2c1f; font-size: 13px; font-weight: 700; }
+.sa-wardrobe-stage > * { flex-shrink: 0; }
+@media (max-width: 620px) {
+  .sa-wardrobe-body { grid-template-columns: 128px minmax(0, 1fr); gap: 8px; padding: 0 6px; }
+  .sa-wardrobe-figure { width: 120px; height: 120px; }
+  .sa-wardrobe-turn { gap: 3px; }
+  .sa-wardrobe-turn button { width: 38px; height: 40px; }
+  .sa-wardrobe-picker .sa-store-tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .sa-wardrobe-outfits { grid-template-columns: 1fr; }
+}
 .sa-wardrobe-foot {
   display: flex;
   align-items: center;
@@ -4634,7 +4669,18 @@
   .sa-wardrobe-picker .sa-store-tabs { margin-top: 4px; }
   .sa-wardrobe-stage { margin-top: 4px; }
   .sa-wardrobe-label { margin: 4px 0 0; }
-  .sa-wardrobe-swatches { margin-top: 5px; }
+  .sa-wardrobe-swatches {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0;
+    padding: 4px;
+    scrollbar-width: thin;
+  }
+  .sa-wardrobe-swatches > * { flex-shrink: 0; }
+  .sa-wardrobe-stage { gap: 4px; }
+  .sa-wardrobe-view { min-height: 32px; }
+  .sa-wardrobe-turn button { height: 38px; }
+  .sa-wardrobe-panel > .sa-wardrobe-label:first-child { display: none; }
   .sa-wardrobe-foot { padding: 4px 12px 0; }
   .sa-wardrobe-foot .sa-cta { margin-top: 0; min-height: 44px; }
 }

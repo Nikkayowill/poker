@@ -3,6 +3,7 @@
  * the catalogue has and the player owns.
  */
 
+import { colourAllowed } from "./lpc/look";
 import {
   OPTIONAL_SLOTS,
   OUTFIT_SLOTS,
@@ -33,9 +34,7 @@ export function isWearable(item: WardrobeItem, owned: ReadonlySet<string>): bool
   return item.price === null || owned.has(wardrobeCosmeticId(item.id));
 }
 
-export function colourAllowed(item: WardrobeItem, colour: unknown): colour is string {
-  return typeof colour === "string" && item.colours.includes(colour);
-}
+export { colourAllowed };
 
 function isBody(value: unknown): value is WardrobeBody {
   return value === "male" || value === "female";
@@ -57,17 +56,29 @@ export function normalizeLook(
   const record = raw as Record<string, unknown>;
   if (!isBody(record.body)) return null;
   const body = record.body;
-  const picksRaw = record.picks;
-  if (!picksRaw || typeof picksRaw !== "object") return null;
+  if (!record.picks || typeof record.picks !== "object") return null;
+  const picksRaw = { ...record.picks } as Record<string, unknown>;
+  // The first LPC preview also offered these under their generator IDs. Resolve them
+  // before validating so an old selection keeps its colour and the same ownership rules.
+  for (const slot of ["hair", "hat", "top"] as const) {
+    const pick = pickOf(picksRaw[slot]);
+    if (typeof pick?.item !== "string") continue;
+    const id = catalogue.aliases?.[pick.item];
+    if (typeof id !== "string") continue;
+    const target = slot === "top" ? "outfit" : slot;
+    if (wardrobeItem(catalogue, id)?.slot !== target) return null;
+    if (slot === "top") delete picksRaw.top;
+    picksRaw[target] = { ...pick, item: id };
+  }
   const picks = {} as Record<WardrobeSlot, WardrobePick>;
   for (const slot of WARDROBE_SLOTS) {
-    const given = (picksRaw as Record<string, unknown>)[slot];
+    const given = picksRaw[slot];
     // A look saved before a slot existed has no pick for it: that is "none".
     const pick = given === undefined && OPTIONAL_SLOTS.includes(slot) ? { item: null, colour: null } : pickOf(given);
     if (!pick) return null;
     if (pick.item === null) {
       if (!OPTIONAL_SLOTS.includes(slot)) return null;
-      picks[slot] = { item: null, colour: null };
+      if (slot === "hat") picks[slot] = { item: null, colour: null };
       continue;
     }
     if (typeof pick.item !== "string") return null;
@@ -86,23 +97,39 @@ export function normalizeLook(
 }
 
 export function lookKey(look: FarmerLook): string {
-  return [look.body, ...WARDROBE_SLOTS.map((slot) => `${slot}=${look.picks[slot].item ?? "-"}/${look.picks[slot].colour ?? "-"}`)].join(".");
+  return [look.body, ...WARDROBE_SLOTS.map((slot) => `${slot}=${look.picks[slot]?.item ?? "-"}/${look.picks[slot]?.colour ?? "-"}`)].join(".");
 }
 
 export function sameLook(a: FarmerLook, b: FarmerLook): boolean {
   return lookKey(a) === lookKey(b);
 }
 
+export function withBody(look: FarmerLook, body: WardrobeBody, catalogue: WardrobeCatalogue): FarmerLook {
+  const picks = { ...look.picks };
+  for (const slot of WARDROBE_SLOTS) {
+    const current = picks[slot]?.item;
+    if (!current || wardrobeItem(catalogue, current)?.bodies.includes(body)) continue;
+    const fallback = catalogue.defaultLook.picks[slot];
+    picks[slot] = OPTIONAL_SLOTS.includes(slot) ? { item: null, colour: null } : fallback ?? { item: null, colour: null };
+  }
+  return { body, picks };
+}
+
 export function withItem(look: FarmerLook, slot: WardrobeSlot, item: WardrobeItem | null): FarmerLook {
-  const colour = look.picks[slot].colour;
+  const colour = look.picks[slot]?.colour;
   const pick: WardrobePick = item
     ? { item: item.id, colour: item.colours.length === 0 ? null : colour && colourAllowed(item, colour) ? colour : item.colours[0] }
     : { item: null, colour: null };
-  return { ...look, picks: { ...look.picks, [slot]: pick } };
+  const picks = { ...look.picks, [slot]: pick };
+  if (slot === "outfit") {
+    delete picks.top;
+    delete picks.bottom;
+  }
+  return { ...look, picks };
 }
 
 export function withColour(look: FarmerLook, slot: WardrobeSlot, colour: string): FarmerLook {
-  return { ...look, picks: { ...look.picks, [slot]: { ...look.picks[slot], colour } } };
+  return { ...look, picks: { ...look.picks, [slot]: { item: look.picks[slot]?.item ?? null, colour } } };
 }
 
 function startingWardrobe(catalogue: WardrobeCatalogue): FarmerWardrobeState {
@@ -112,12 +139,12 @@ function startingWardrobe(catalogue: WardrobeCatalogue): FarmerWardrobeState {
 function wearableLook(look: FarmerLook, catalogue: WardrobeCatalogue, owned: ReadonlySet<string>): FarmerLook {
   const picks = { ...look.picks };
   for (const slot of WARDROBE_SLOTS) {
-    const id = picks[slot].item;
+    const id = picks[slot]?.item;
     const item = id ? wardrobeItem(catalogue, id) : null;
     if (!item || isWearable(item, owned)) continue;
     const start = catalogue.defaultLook.picks[slot];
-    const startItem = start.item ? wardrobeItem(catalogue, start.item) : null;
-    if (startItem && startItem.bodies.includes(look.body) && isWearable(startItem, owned)) {
+    const startItem = start?.item ? wardrobeItem(catalogue, start.item) : null;
+    if (start && startItem && startItem.bodies.includes(look.body) && isWearable(startItem, owned)) {
       picks[slot] = start;
       continue;
     }

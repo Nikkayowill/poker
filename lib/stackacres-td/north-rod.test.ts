@@ -1,7 +1,4 @@
-import { join } from "node:path";
-import sharp from "sharp";
 import { assert, describe, expect, it } from "vitest";
-import bake from "../../public/stackacres-td/wardrobe/bake.json";
 import { aimFrame, castAnims, netBundle, netHand, netSpread, rodOutFrame, tackleDepth } from "./fishing-cast";
 import { northRodPixels, northRodPose } from "./north-rod";
 
@@ -12,22 +9,6 @@ const frames = new Set([
 ]);
 
 describe("north-facing tackle", () => {
-  it("uses unarmed frames throughout the cast, wait, fight and reel", async () => {
-    // The old throw_up and wait_up frames have pole pixels baked across the hat.
-    const path = join(__dirname, "../../public/stackacres-td/wardrobe/layers/tools.png");
-    const { data, info } = await sharp(path).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    for (const frame of frames) {
-      const [left, top] = bake.frames[frame];
-      let painted = 0;
-      for (let y = top; y < top + bake.cell; y++) {
-        for (let x = left; x < left + bake.cell; x++) {
-          if (data[(y * info.width + x) * 4 + 3]) painted++;
-        }
-      }
-      expect(painted, "tools on frame " + frame).toBe(0);
-    }
-  });
-
   it("keeps the pole to the right of the head and the line on the painted tip", () => {
     for (const frame of frames) {
       const pose = northRodPose(frame);

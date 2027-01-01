@@ -8,16 +8,15 @@ unpacks it, and the city loads about fifty of them.
 
 This cuts each frame down to the pixels it draws, shares one copy between frames that are the same picture, and packs
 them into a small sheet. The .json says where in its 80 x 80 cell each cut-down frame belongs ("spriteSourceSize"),
-which Phaser and the staff portraits (grocery-art.tsx) both read, so every frame is drawn exactly where it was.
+which Phaser reads, so every frame is drawn exactly where it was.
 
 Left alone, because other code reads them as a plain grid of cells:
   farmer  the wardrobe bakes the player's look over it cell by cell, and a stylesheet shows one cell of it
-  iris    the first-sale card shows one cell of her from a stylesheet
 
 The opening film draws Ray cell by cell too, from its own copy of his grid, public/stackacres/films/ray.png. If
 characters.py changes how Ray is drawn, copy his fresh sheet there before running this.
 
-Anything new that shows a character outside the map should read the frame from the .json, as grocery-art.tsx does.
+Anything new that shows a character outside the map should read the frame from the .json,.
 A stylesheet cannot, so a character shown from one has to be added here.
 
 The script checks its own work: every frame is rebuilt from the packed sheet and compared with the original cell.
@@ -31,7 +30,7 @@ import sys
 import numpy as np
 from PIL import Image
 
-KEEP_AS_GRID = {"farmer", "iris"}
+KEEP_AS_GRID = {"farmer"}
 GAP = 2  # clear pixels between neighbours, so no frame can pick up another's edge
 MAX_WIDTH = 512
 

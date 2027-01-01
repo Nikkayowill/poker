@@ -229,9 +229,13 @@ def lounge(a):
 
 
 def grocery(a):
-    # Ambient service clerk, independent of the owner's assignable workforce.
-    clerk = f"{BASE}/mint/2_Characters/Character_Generator/0_Premade_Characters/16x16/Premade_Character_15.png"
-    a.at(strip(clerk, 16, 32, 1, (18, 24)), 5*T, 21*T, 210)
+    # Placeholder cells for the LPC clerk. export.py redraws this loop from June.
+    placeholders = []
+    for i in range(6):
+        frame = Image.new("RGBA", (16, 32))
+        frame.paste((i, 1, 1, 255), (0, 0, 16, 26))
+        placeholders.append(frame)
+    a.at(placeholders, 5*T, 21*T, 210)
     a.at(strip(f"{MI}grocery_store_ticket_machine.png", 16), 10*T+8, 22*T, 330)
     a.at(coffee(), 25 * T, 17 * T - 1, 180, lift=11, z=3)                 # the manager's cup on the desk
 

@@ -15,6 +15,13 @@ export function zoomRange(canvasW: number, canvasH: number, mapW: number, mapH: 
   return { min, max: Math.max(min, fitZoom + EXTRA_ZOOM_IN) };
 }
 
+/** Keep the wider city framing, then pull the desktop view back half a step. */
+export function outdoorZoom(fit: number, city: boolean, touch: boolean, range: ZoomRange): number {
+  if (touch) return fit;
+  const base = city ? Math.round(fit * 0.8) : fit;
+  return clampZoom(base - 0.5, range);
+}
+
 /** The zoom a room opens at: the whole of it where it fits, but never below `readable` (nor above the farm's own zoom). */
 export function roomZoom(canvasW: number, canvasH: number, mapW: number, mapH: number, fitZoom: number, step: 1 | 0.5 = 1, readable = 0): number {
   const fit = Math.min(canvasW / Math.max(1, mapW), canvasH / Math.max(1, mapH));

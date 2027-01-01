@@ -1,61 +1,95 @@
-import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { bakeFarmerSheet, bakePreview, decodePng, type BakeData, type RgbaImage } from "./bake";
-import type { FarmerLook, WardrobeCatalogue } from "./types";
+import data from "@/public/stackacres-td/wardrobe/lpc/bake.json";
+import atlas from "@/public/stackacres-td/characters/farmer.json";
+import { WARDROBE_CATALOGUE } from "./catalogue";
+import { normalizeLook, readWardrobe, withBody, withColour, withItem } from "./look";
+import { bakeFarmerSheet, bakePreview, decodePng, type BakeData } from "./lpc/bake";
+import { toLpcLook, LPC_CATALOGUE } from "./lpc/convert";
+import { farmerCell, toGameSheet } from "./lpc/game-sheet";
+import type { FarmerLook } from "./types";
 
-const ROOT = join(__dirname, "..", "..", "..");
-const WARDROBE = join(ROOT, "public", "stackacres-td", "wardrobe");
+const root = join(process.cwd(), "public", "stackacres-td");
+const bake = data as unknown as BakeData;
+const load = async (file: string) => decodePng(await readFile(join(root, "wardrobe", "lpc", file)));
 
-const catalogue = JSON.parse(readFileSync(join(WARDROBE, "catalogue.json"), "utf8")) as WardrobeCatalogue;
-const bake = JSON.parse(readFileSync(join(WARDROBE, "bake.json"), "utf8")) as BakeData;
-
-const loadLayer = async (path: string): Promise<RgbaImage> => decodePng(new Uint8Array(readFileSync(join(WARDROBE, path))));
-
-async function sharpRgba(path: string): Promise<RgbaImage> {
-  const { data, info } = await sharp(path).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  return { width: info.width, height: info.height, data: new Uint8ClampedArray(data) };
+async function render(look: FarmerLook) {
+  return bakeFarmerSheet(toLpcLook(look), LPC_CATALOGUE, bake, load);
 }
 
-function differing(a: RgbaImage, b: RgbaImage): number {
-  expect([a.width, a.height]).toEqual([b.width, b.height]);
-  let n = 0;
-  for (let i = 0; i < a.data.length; i += 4) {
-    if (a.data[i] !== b.data[i] || a.data[i + 1] !== b.data[i + 1] || a.data[i + 2] !== b.data[i + 2] || a.data[i + 3] !== b.data[i + 3]) n++;
-  }
-  return n;
-}
-
-const farmerSheet = join(ROOT, "public", "stackacres-td", "characters", "farmer.png");
-
-describe("bakeFarmerSheet", () => {
-  it("bakes the default look byte for byte into the shipped farmer.png", async () => {
-    const got = await bakeFarmerSheet(catalogue.defaultLook, catalogue, bake, loadLayer);
-    expect(differing(got, await sharpRgba(farmerSheet))).toBe(0);
+describe("LPC wardrobe", () => {
+  it("reproduces the shipped default farmer sheet", async () => {
+    const actual = toGameSheet(await render(WARDROBE_CATALOGUE.defaultLook));
+    const expected = await sharp(join(root, "characters/farmer.png")).raw().toBuffer();
+    expect(Buffer.from(actual.data).equals(expected)).toBe(true);
   });
 
-  it("previews just the frames asked for, matching the full bake", async () => {
-    const look: FarmerLook = { ...catalogue.defaultLook, picks: { ...catalogue.defaultLook.picks, hat: { item: null, colour: null } } };
-    const sheet = await bakeFarmerSheet(look, catalogue, bake, loadLayer);
-    const frames = await bakePreview(look, catalogue, bake, loadLayer, [1, 5, 9, 13]);
-    for (const [index, frame] of frames) {
-      const [x, y] = bake.frames[index];
-      for (let row = 0; row < bake.cell; row++) {
-        const a = frame.data.subarray(row * bake.cell * 4, (row + 1) * bake.cell * 4);
-        const start = ((y + row) * sheet.width + x) * 4;
-        expect(Array.from(a)).toEqual(Array.from(sheet.data.subarray(start, start + bake.cell * 4)));
-      }
+  it("places each LPC pixel unchanged at the shared foot anchor", async () => {
+    const sheet = await render(WARDROBE_CATALOGUE.defaultLook);
+    const cell = farmerCell(sheet, 1);
+    for (let y = 0; y < bake.frame; y++) {
+      const source = (y * sheet.width + bake.frame) * 4;
+      const target = ((y + 56 - bake.feet[1]) * cell.width + 40 - bake.feet[0]) * 4;
+      expect(cell.data.slice(target, target + bake.frame * 4)).toEqual(sheet.data.slice(source, source + bake.frame * 4));
     }
   });
 
-  it("refuses a look the catalogue can't draw", async () => {
-    const bad: FarmerLook[] = [
-      { ...catalogue.defaultLook, picks: { ...catalogue.defaultLook.picks, hair: { item: "hair-short", colour: "cloth-red" } } },
-      { ...catalogue.defaultLook, picks: { ...catalogue.defaultLook.picks, outfit: { item: null, colour: null } } },
-      { ...catalogue.defaultLook, picks: { ...catalogue.defaultLook.picks, hat: { item: "crown", colour: "cloth-red" } } },
-    ];
-    for (const look of bad) await expect(bakeFarmerSheet(look, catalogue, bake, loadLayer)).rejects.toThrow(/wardrobe bake/);
+  it("draws four portraits from the saved colours and rejects invalid dyes and locked duplicates", async () => {
+    const catalogue = WARDROBE_CATALOGUE;
+    const original = catalogue.defaultLook;
+    const dyed = withColour(withColour(original, "hair", "#8a32cc"), "eyes", "#013456");
+    expect(normalizeLook(dyed, catalogue, new Set())).toEqual(dyed);
+    expect(normalizeLook(withColour(dyed, "hair", "#invalid"), catalogue, new Set())).toBeNull();
+    expect(catalogue.items.some(item => item.id === "hat_hood_cloth")).toBe(false);
+    const glasses = catalogue.items.find(item => item.slot === "glasses")!;
+    expect(normalizeLook(withColour(withItem(original, "glasses", glasses), "glasses", "#123456"), catalogue, new Set())).toBeNull();
+    const mirror = (look: FarmerLook) => bakePreview(toLpcLook(look), LPC_CATALOGUE, bake, load);
+    const before = await mirror(original);
+    const after = await mirror(dyed);
+    expect(after).toHaveLength(4);
+    expect(after[0].portrait.data).not.toEqual(before[0].portrait.data);
+    for (const { figure, portrait } of after) {
+      expect([figure.width, figure.height, portrait.width, portrait.height]).toEqual([48, 48, 32, 32]);
+      expect(portrait.data.some(byte => byte > 0)).toBe(true);
+    }
+  });
+
+  it("reads preview IDs without losing a saved look or giving away the hood", () => {
+    const catalogue = WARDROBE_CATALOGUE;
+    const picks = {
+      ...catalogue.defaultLook.picks,
+      hair: { item: "hair_long_straight", colour: "hair:blue" },
+      hat: { item: "hat_hood_cloth", colour: "cloth:red" },
+    };
+    const look = { body: "female", picks };
+    const worn = readWardrobe({ look }, catalogue, new Set()).look;
+    expect(worn.body).toBe("female");
+    expect(worn.picks.hair).toEqual({ item: "hair-long", colour: "hair:blue" });
+    expect(worn.picks.hat.item).not.toBe("hat-gas-mask");
+    expect(normalizeLook(look, catalogue, new Set())).toBeNull();
+    expect(normalizeLook(look, catalogue, new Set(["farmer:hat-gas-mask"]))?.picks.hat.item).toBe("hat-gas-mask");
+  });
+
+  it("renders different adult builds in the same game atlas and mirror", async () => {
+    const male = await render(WARDROBE_CATALOGUE.defaultLook);
+    const femaleLook = withBody(WARDROBE_CATALOGUE.defaultLook, "female", WARDROBE_CATALOGUE);
+    const style = WARDROBE_CATALOGUE.items.find(item => item.id === "legs_skirts_plain")!;
+    const changed = withItem(femaleLook, "bottom", style);
+    expect(normalizeLook(changed, WARDROBE_CATALOGUE, new Set())).toEqual(changed);
+    const female = await render(changed);
+    expect(Buffer.from(farmerCell(male, 1).data).equals(Buffer.from(farmerCell(female, 1).data))).toBe(false);
+    const sheet = toGameSheet(female);
+    expect([sheet.width, sheet.height]).toEqual([atlas.meta.size.w, atlas.meta.size.h]);
+    for (const { frame } of Object.values(atlas.frames)) {
+      let hasArt = false;
+      for (let y = 18; y < 60 && !hasArt; y++) {
+        for (let x = 18; x < 62; x++) {
+          if (sheet.data[((frame.y + y) * sheet.width + frame.x + x) * 4 + 3]) hasArt = true;
+        }
+      }
+      expect(hasArt, `Frame at ${frame.x}, ${frame.y}`).toBe(true);
+    }
   });
 });
-

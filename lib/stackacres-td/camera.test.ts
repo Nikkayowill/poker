@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { WHEEL_REST, clampCentre, ease, nearestWholeZoom, nudgeIntoView, pinchScaleStep, roomCentreY, roomZoom, steppedZoom, type WheelState, wheelZoomSteps } from "./camera";
+import { WHEEL_REST, clampCentre, ease, nearestWholeZoom, nudgeIntoView, outdoorZoom, pinchScaleStep, roomCentreY, roomZoom, steppedZoom, type WheelState, wheelZoomSteps } from "./camera";
 
 const OLD_FIELDS = { w: 44 * 16, h: 40 * 16 };
+
+describe("outdoorZoom", () => {
+  it("backs desktop follow out half a step without changing touch or going below the map limit", () => {
+    const range = { min: 1, max: 6 };
+    expect(outdoorZoom(4, false, false, range)).toBe(3.5);
+    expect(outdoorZoom(4, true, false, range)).toBe(2.5);
+    expect(outdoorZoom(4, true, true, range)).toBe(4);
+    expect(outdoorZoom(3, false, true, range)).toBe(3);
+    expect(outdoorZoom(1, false, false, range)).toBe(1);
+  });
+});
 
 describe("nearestWholeZoom", () => {
   const range = { min: 1, max: 7 };

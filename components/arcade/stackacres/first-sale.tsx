@@ -6,8 +6,7 @@ import styles from "./first-sale.module.css";
 export function FirstSale({ line, gold }: { line: string; gold: number }) {
   return (
     <div className={styles.sale} data-testid="first-sale">
-      <span className={styles.iris} aria-hidden="true" />
-      <StackAcresSpeech name="Iris" line={line} bare className={styles.line} />
+      <StackAcresSpeech who="iris" name="Iris" line={line} bare className={styles.line} />
       <p className={styles.gold}>
         <span>Your first sale</span>
         <strong><StackAcresPixelIcon name="coin" /> +{gold.toLocaleString()}</strong>

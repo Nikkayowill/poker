@@ -283,14 +283,14 @@ function people(c: Context, cast: ArrivalCast, frame: number) {
   const zoom = look(c, t);
   const view = c.getTransform();
   c.imageSmoothingEnabled = false;
-  // One art pixel is 3 film pixels in the wide shots and 5 up close. It is only ever uneven mid-zoom.
-  const side = Math.round(32 * (1 + 2 * zoom));
+  // Keep all 48 LPC pixels, including tall hats and the four rows below the foot anchor.
+  const side = Math.round(48 * (1 + 2 * zoom));
   const actor = (image: HTMLImageElement, cell: number, at: { x: number; y: number }) => {
     const left = Math.round(at.x * view.a + view.e - side / 2);
-    const top = Math.round(at.y * view.d + view.f) - side;
+    const top = Math.round(at.y * view.d + view.f - side * 44 / 48);
     c.save();
     c.resetTransform();
-    c.drawImage(image, cell % 18 * 80 + 24, Math.floor(cell / 18) * 80 + 24, 32, 32, left, top, side, side);
+    c.drawImage(image, cell % 18 * 80 + 16, Math.floor(cell / 18) * 80 + 12, 48, 48, left, top, side, side);
     c.restore();
   };
   if (t >= 10.3) {

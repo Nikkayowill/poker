@@ -127,11 +127,13 @@ describe("earned pieces belong to the save that earned them", () => {
 describe("the shipped skin tones", () => {
   it("runs from fair to dark, and every tone has a layer to draw", async () => {
     const { WARDROBE_CATALOGUE } = await import("./catalogue");
-    const bake = (await import("@/public/stackacres-td/wardrobe/bake.json")).default as { layers: Record<string, string> };
+    const { toLpcLook, LPC_CATALOGUE } = await import("./lpc/convert");
     const tones = WARDROBE_CATALOGUE.items.find((entry) => entry.id === "skin")!.colours;
     expect(tones).toEqual(expect.arrayContaining(["skin-fair", "skin-deep", "skin-brown", "skin-dark"]));
     for (const tone of tones) {
-      expect(bake.layers[`skin/${tone}`]).toBeTruthy();
+      const look = withColour(WARDROBE_CATALOGUE.defaultLook, "skin", tone);
+      const mapped = toLpcLook(look).picks.skin.colour;
+      expect(mapped && LPC_CATALOGUE.colours[mapped]).toBeTruthy();
       expect(WARDROBE_CATALOGUE.colours[tone]?.swatch).toMatch(/^#/);
     }
   });

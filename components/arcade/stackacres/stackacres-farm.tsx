@@ -730,6 +730,7 @@ function StackAcresFarmScreen({
   const [wardrobe, setWardrobe] = useState<{ state: FarmerWardrobeState; owned: string[]; chosen: boolean; revision: number } | null>(null);
   const wardrobeRevisionRef = useRef(1);
   const [wardrobeSettled, setWardrobeSettled] = useState(false);
+  const [wardrobeAttempt, setWardrobeAttempt] = useState(0);
   const [mirrorOpen, setMirrorOpen] = useState(false);
   useEffect(() => {
     if (!hasStarted) return;
@@ -750,7 +751,7 @@ function StackAcresFarmScreen({
     return () => {
       live = false;
     };
-  }, [farmFetch, hasStarted]);
+  }, [farmFetch, hasStarted, wardrobeAttempt]);
   const wornLook: FarmerLook | null = wardrobe?.state.look ?? null;
   const drawnLook = useRef<string | null>(null);
   useEffect(() => {
@@ -3195,6 +3196,21 @@ function StackAcresFarmScreen({
       )}
 
       {moviePending && loaded && step === "loading" && <div className="sa-opening-wait" />}
+      {mirrorOpen && !wardrobe && (
+        <div className="sa-store-scrim" role="dialog" aria-modal="true" aria-label="Wardrobe">
+          <div className="sa-store-card">
+            <p role="alert">{wardrobeSettled ? "Couldn’t load your wardrobe. Your look is unchanged." : "Loading your wardrobe…"}</p>
+            <footer className="sa-wardrobe-foot">
+              <button type="button" className="sa-wardrobe-link" onClick={() => setMirrorOpen(false)}>Cancel</button>
+              <button type="button" className="sa-cta" disabled={!wardrobeSettled} onClick={() => {
+                setFirstLookClosed(true);
+                setWardrobeSettled(false);
+                setWardrobeAttempt(n => n + 1);
+              }}>Retry</button>
+            </footer>
+          </div>
+        </div>
+      )}
       {(step === "creator" || mirrorOpen) && wardrobe && (
         <WardrobeSheet
           catalogue={WARDROBE_CATALOGUE}

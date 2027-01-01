@@ -162,13 +162,14 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
       this.place(node, node.sprite.x, node.sprite.y);
     }
     // The simulated feet stay on the walkable square below the seat.
-    // Scan frames have straight legs, so their upper body starts 4px higher.
+    // Scan frames have straight legs, so their upper body starts 5px higher.
     const seated = walker.atTill && (reducedMotion || walker.doing === "idle");
-    const lift = walker.atTill ? (seated ? 10 : 6) : 0;
+    const lift = walker.atTill ? (seated ? 10 : 5) : 0;
     const originY = CHARACTER_ORIGIN_Y + lift / CHARACTER_CELL;
     if (node.sprite.originY !== originY) {
-      node.sprite.setOrigin(0.5 + (walker.atTill ? 2 / CHARACTER_CELL : 0), originY);
+      node.sprite.setOrigin(0.5 + (walker.atTill ? 3 / CHARACTER_CELL : 0), originY);
       node.shadow.setVisible(!walker.atTill);
+      if (node.sprite.isCropped) node.sprite.setCrop();
     }
     this.pushCart(node, walker, reducedMotion);
     if (node.cart?.visible && this.holdStill(node, walker, reducedMotion)) return;
@@ -177,6 +178,7 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
       const sit = seated ? node.sprite.anims.get(`sit_${walker.facing}`)?.frames[0]?.textureFrame : undefined;
       const frame = sit ?? this.standing[walker.facing];
       if (node.sprite.frame.name !== String(frame)) node.sprite.setFrame(frame);
+      if (seated && !node.sprite.isCropped) this.seatAtCounter(node);
       node.anim = "";
       return;
     }
@@ -187,10 +189,17 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
       MOVING.has(tag) && walker.stepMs > 0 ? (this.tile * 1000) / walker.stepMs / (stride ? STRIDE_TIMED_FOR : WALK_TIMED_FOR) : 1;
     if (key !== node.anim || !node.sprite.anims.isPlaying) {
       node.sprite.play({ key, repeat: -1, timeScale });
+      if (seated) this.seatAtCounter(node);
       node.anim = key;
     } else {
       node.sprite.anims.timeScale = timeScale;
     }
+  }
+
+  private seatAtCounter(node: CrewNode): void {
+    // The seated pose extends two pixels beyond the narrow end of the
+    // counter. Hide the lap below its top edge, two pixels above the feet.
+    node.sprite.setCrop(0, 0, CHARACTER_CELL, CHARACTER_ORIGIN_Y * CHARACTER_CELL - 2);
   }
 
   private holdStill(node: CrewNode, walker: WalkerView & { mood?: Mood }, reducedMotion: boolean): boolean {
@@ -244,12 +253,13 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
     if (!has) return;
     const facing = walker.facing;
     const key = `cart_${fullness(walker.carrying)}_${facing}`;
-    const moving = !reducedMotion && MOVING.has(walker.doing) && walker.stepMs > 0;
+    const moving = !reducedMotion && MOVING.has(walker.doing) && walker.stepLeft > 0;
     if (key !== node.cartKey) {
       node.cartKey = key;
       node.cart.play({ key, repeat: -1 });
     }
     if (moving) {
+      node.cart.anims.timeScale = (this.tile * 1000) / walker.stepMs / WALK_TIMED_FOR;
       if (!node.cart.anims.isPlaying) node.cart.anims.resume();
     } else if (node.cart.anims.isPlaying) {
       node.cart.anims.pause();

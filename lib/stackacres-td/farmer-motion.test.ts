@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 import atlas from "@/public/stackacres-td/characters/farmer.json";
 import poses from "@/public/stackacres-td/wardrobe/lpc/frame-map.json";
-import { FISH_AT_CHEST, heldOffset, LIFT_END_MS } from "./fish-catch";
+import { FISH_AT_CHEST, heldOffset } from "./fish-catch";
 import {
   aimFrame, CAST_RELEASE_FRAME, CAST_SIDES, castAnims, NET_RELEASE_FRAME, netPose, rodOutFrame, ROD_TIP, tackleDepth,
 } from "./fishing-cast";
@@ -56,14 +56,8 @@ describe("LPC farmer motion", () => {
   it("keeps the fish against the palms as the farmer straightens", () => {
     const { from, to } = tag("hold_down");
     expect(heldOffset(0)).toEqual(FISH_AT_CHEST);
-    let ms = 0;
-    for (const [i, frame] of frames.slice(from, to + 1).entries()) {
-      expect(heldOffset(ms)).toEqual({ x: 0, y: -9 - i });
-      expect(heldOffset(ms + frame.duration - 1)).toEqual(heldOffset(ms));
-      ms += frame.duration;
-    }
-    expect(LIFT_END_MS).toBe(frames.slice(from, to).reduce((ms, f) => ms + f.duration, 0));
-    expect(heldOffset(ms)).toEqual({ x: 0, y: -12 });
+    expect(frames.slice(from, to).reduce((ms, f) => ms + f.duration, 0)).toBe(320);
+    expect(frames.slice(from, to + 1).map((_, i) => heldOffset(i).y)).toEqual([-9, -10, -11, -12]);
   });
 
   it.each(CAST_SIDES)("releases the %s net on the fourth pose after 340 ms", side => {

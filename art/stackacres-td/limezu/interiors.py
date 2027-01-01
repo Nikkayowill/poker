@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(__file__))
-from interior_details import apple_barrel, fitted, icon, place_settings, planter, seat_pad, seed_tray, shelf, stove, till, woven
+from interior_details import apple_barrel, fitted, icon, place_settings, planter, seat_pad, seed_tray, shelf, stove, till, till_layers, woven
 
 BASE, OUTROOT = sys.argv[1], sys.argv[2]
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
@@ -364,6 +364,10 @@ def export(b, exits, spawn, lights, zones=(), npcs=(), variant=None, extra=None)
     if b.name == "grocery":
         # Include the two expansion lanes in the same atlas as the four starter tills.
         extra = {**(extra or {}), "checkoutFrames": [frame_of(im) for im in b.tills]}
+        # The whole fixture remains available for the furniture picker and placement ghost.
+        for lane, (frame, sprite) in enumerate(zip(extra["checkoutFrames"], b.tills), 1):
+            chair, counter = till_layers(sprite, produce=lane != 4)
+            uniq.extend([(frame + "-chair", chair), (frame + "-counter", counter)])
     SHEET_W, PAD = 1024, 2
     cx, cy, rh, atlas = 0, 0, 0, {}
     for name, im in sorted(uniq, key=lambda u: -u[1].height):

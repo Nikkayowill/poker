@@ -12,11 +12,11 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## LPC farmer and Market motion · `codex/acres-lpc-motion`
 
-- The farmer uses LPC rod poses in all four directions. The float leaves the painted tip on the forward stroke. The farmer cups the catch in both hands and straightens with the fish at chest height. [North cast preview on both bodies](../art/stackacres-td/lpc/north-cast.gif) uses the wardrobe sprites and a simplified float and line.
+- The farmer uses LPC rod poses in all four directions. The float leaves the painted tip on the forward stroke. The fish and fingertips follow the same pose as the farmer straightens and holds the catch at chest height. [North cast preview on both bodies](../art/stackacres-td/lpc/north-cast.gif) uses the wardrobe sprites and a simplified float and line.
 - [Net cast preview on both bodies](../art/stackacres-td/lpc/north-net.gif). The farmer gathers and spreads the mesh with both hands, then releases it after 340 ms. The handline follows the grip as the net opens. The preview uses a simplified handline.
 - Restore the eight-frame stride, time footsteps to contact and keep the stride through turns. The hoe, axe and pick strike at 240 ms and settle after impact. Water starts at the spout.
 - Planting has a seed toss. Harvesting grips the crop at 160 ms, pulls it free at 340 ms and catches it at 510 ms. Berry picking uses the same reach. Hoeing throws clods and chopping and mining have a short recoil.
-- Market shoppers push the cart with level hands. At all six checkouts the chair is visible only at an empty till. The register and counter stay in front of the clerk. The clerk sits between scans and gets up to leave. [Field and Market preview](../art/stackacres-td/lpc/field-market.gif) shows the sprite poses together on simplified backgrounds.
+- Market shoppers keep their hands on the handle and the wheels follow their pace. Each of the [six checkouts](../art/stackacres-td/lpc/checkout.png) has a separate chair that shows only when the till is empty. The register, groceries and counter stay in front of the clerk. The clerk sits between scans and gets up to leave. [Field and Market preview](../art/stackacres-td/lpc/field-market.gif) shows the sprite poses together on simplified backgrounds.
 - Checked the checkout and cart in Chromium, the wardrobe and animation tests, `pnpm test:acres` and focused Chromium checks for cast distance, the north cast, landing or losing a fish, switching gear and retrying with the net. Gameplay rules are unchanged.
 
 ## Kitchen garden weeds · `feature/acre-blooms`

@@ -92,7 +92,6 @@ import {
   FISH_AT_CHEST,
   FISH_CELL,
   FISH_TURN_MS,
-  LIFT_END_MS,
   fishFlight,
   fishFrame,
   heldOffset,
@@ -1443,6 +1442,14 @@ export class TopdownScene extends Phaser.Scene {
           .setDepth(spec.flat ? -5 : spec.y),
       );
       let canopy: Phaser.GameObjects.Image | undefined;
+      if (spec.checkout) {
+        // A vacant lane shows the chair behind the counter. Occupied lanes
+        // keep the entire register and bag in front of the clerk.
+        image.setFrame(`${spec.frame}-counter`);
+        const chair = this.keep(this.add.image(image.x, image.y, image.texture.key, `${spec.frame}-chair`)
+          .setOrigin(0, 0).setScale(spec.scale).setDepth(spec.y - this.area.tile));
+        this.checkoutChairs.push({ tile: spec.checkout, chair });
+      }
       const cut = this.cutBuilding(spec, image);
       if (spec.frames.length > 1) this.animated.push({ sprite: image, frames: spec.frames });
       if (spec.sway) {
@@ -1610,20 +1617,7 @@ export class TopdownScene extends Phaser.Scene {
     );
   }
 
-  private cutBuilding(spec: PropSpec, image: Phaser.GameObjects.Image): { extras: Phaser.GameObjects.Image[]; strips?: DepthStrip[] } | undefined {
-    if (spec.checkout) {
-      // The high striped back and seat share the till frame. Only draw
-      // them at vacant checkouts. The counter ends before the rear chair leg.
-      const registerWidth = 16;
-      const counterWidth = 28;
-      const counterTop = 29;
-      const copy = () => this.keep(this.add.image(image.x, image.y, image.texture.key, image.frame.name).setOrigin(0, 0).setScale(spec.scale));
-      const chair = copy().setCrop(registerWidth, 0, image.width - registerWidth, counterTop).setDepth(spec.y - this.area.tile);
-      const register = copy().setCrop(0, 0, registerWidth, counterTop).setDepth(spec.y);
-      image.setCrop(0, counterTop, counterWidth, image.height - counterTop);
-      this.checkoutChairs.push({ tile: spec.checkout, chair });
-      return { extras: [register] };
-    }
+  private cutBuilding(spec: PropSpec, image: Phaser.GameObjects.Image): { extras: Phaser.GameObjects.Image[]; strips: DepthStrip[] } | undefined {
     if (this.area.indoor || spec.flat || spec.sway || spec.passable || spec.falls || spec.frames.length !== 1) return undefined;
     if (spec.blocks.length < 6 || spec.h < 32 || gatherKindOfTag(spec.tag) !== null) return undefined;
     const strips = depthStrips({
@@ -5050,23 +5044,35 @@ export class TopdownScene extends Phaser.Scene {
     run.line = null;
     this.facing = "down";
     this.player.off(Phaser.Animations.Events.ANIMATION_COMPLETE);
-    this.player.play({ key: "hold_down", startFrame: this.reducedMotion ? 3 : 0 });
-    // Put the fingertips back in front of the fish, using the equipped skin
-    // and sleeves. The first pose has its palms at rows 48–50 of the LPC cell.
-    const grip = this.player.anims.get("hold_down").frames[0].textureFrame;
-    const hands = [36, 41].map(x => this.keep(
-      this.add.image(0, 0, this.player.texture.key, grip).setOrigin(0.5, CHARACTER_ORIGIN_Y)
-        .setCrop(x, 48, 3, 3).setDepth(this.player.depth + 0.6),
-    ));
-    fish.once(Phaser.GameObjects.Events.DESTROY, () => hands.forEach(hand => hand.destroy()));
-    const place = (t: number): void => {
-      const off = heldOffset(t);
-      for (const hand of hands) hand.setPosition(this.player.x, this.player.y + off.y - FISH_AT_CHEST.y);
-      fish.setPosition(this.player.x + off.x, this.player.y + off.y).setDepth(this.player.depth + 0.5);
+    const player = this.player;
+    const hold = player.anims.get("hold_down");
+    const last = hold.frames.length - 1;
+    const start = this.reducedMotion ? last : 0;
+    player.play({ key: "hold_down", startFrame: start });
+    // Keep the fingers of the equipped outfit in front of the catch. Use
+    // the displayed frame so the fish never moves ahead of the arms.
+    const hands = [36, 41].map(x => ({
+      x,
+      image: this.keep(this.add.image(player.x, player.y, player.texture.key, player.frame.name)
+        .setOrigin(0.5, CHARACTER_ORIGIN_Y).setDepth(player.depth + 0.6)),
+    }));
+    const place = (index: number): void => {
+      const off = heldOffset(index);
+      for (const { image, x } of hands) image.setFrame(hold.frames[index].textureFrame).setCrop(x, 48 - index, 3, 3);
+      fish.setPosition(player.x + off.x, player.y + off.y).setDepth(player.depth + 0.5);
     };
+    const follow = (anim: Phaser.Animations.Animation, frame: Phaser.Animations.AnimationFrame): void => {
+      if (anim === hold) place(frame.index - 1);
+    };
+    const stopFollowing = () => player.off(Phaser.Animations.Events.ANIMATION_UPDATE, follow);
+    fish.once(Phaser.GameObjects.Events.DESTROY, () => {
+      stopFollowing();
+      for (const { image } of hands) image.destroy();
+    });
     const shown = (): void => {
       if (this.cast !== run) return;
-      place(LIFT_END_MS);
+      stopFollowing();
+      place(last);
       run.phase = "show";
       run.onDone = caught.onDone ?? null;
       caught.onShown?.();
@@ -5078,15 +5084,10 @@ export class TopdownScene extends Phaser.Scene {
     }
     piecesSound();
     place(0);
-    this.tweens.addCounter({
-      from: 0,
-      to: LIFT_END_MS,
-      duration: LIFT_END_MS,
-      onUpdate: (tween) => {
-        if (this.cast === run) place(tween.getValue() ?? LIFT_END_MS);
-      },
-      onComplete: shown,
-    });
+    player.on(Phaser.Animations.Events.ANIMATION_UPDATE, follow);
+    // Keep the reveal independent of a sprite being replaced during a wardrobe load.
+    const liftMs = hold.frames.slice(0, last).reduce((ms, frame) => ms + frame.duration, 0);
+    this.time.delayedCall(liftMs, shown);
   }
 
   private drip(fish: Phaser.GameObjects.Image): void {

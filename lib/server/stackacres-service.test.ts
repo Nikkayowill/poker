@@ -3397,6 +3397,29 @@ describe("Chapter 1: the bread basket", () => {
     await expect(lunchAction(token, grill, T0)).rejects.toThrow(/food/);
   });
 
+  it("packs bakery bread and cooked snacks, then eats at zero without charging twice", async () => {
+    const { token, id } = await funded(2040);
+    await buyStackAcresEquipment(token, "lunch_bag", T0);
+    await buyStackAcresBakeryBread(token, T0);
+    await lunchAction(token, { action: "pack", item: "bread" }, T0);
+    await adjustStackAcresInventory(id, "meat", 2);
+    const sandwich = { action: "grill", item: "meat_sandwich", pack: true } as const;
+    await expect(lunchAction(token, sandwich, T0)).rejects.toThrow(/food/);
+    await adjustStackAcresInventory(id, "bread", 2);
+    await lunchAction(token, sandwich, T0);
+    const packed = await lunchAction(token, { action: "grill", item: "seared_meat", pack: true }, T0);
+    expect(packed.lunch).toEqual(["bread", "meat_sandwich", "seared_meat"]);
+    expect(packed.inventory).toMatchObject({ bread: 1, meat: 0 });
+    await writeStackAcresEnergy(id, 0, { level: 0, updatedAt: T0.toISOString() });
+    const eat = (item: "bread" | "meat_sandwich" | "seared_meat") => lunchAction(token, { action: "eat-lunch", item }, T0);
+    expect((await eat("bread")).energy.level).toBe(20);
+    expect((await eat("meat_sandwich")).energy.level).toBe(45);
+    expect((await eat("seared_meat")).energy.level).toBe(57);
+    const bites = await lunchAction(token, { action: "grill", item: "bread_bites", pack: false }, T0);
+    expect(bites.energy.level).toBe(67);
+    expect(bites.inventory.bread).toBe(0);
+  });
+
   it("charges 2,000 Gold once for a Lunch Bag and eats one of three packed meals at a time", async () => {
     const { token, id } = await funded(1_999);
     await adjustStackAcresInventory(id, "bread", 3);

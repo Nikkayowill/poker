@@ -524,3 +524,9 @@
   cursor: pointer;
 }
 .sa-shell .sa-lunch button:disabled { opacity: .55; cursor: default; }
+.sa-shell .sa-store-card.sa-fire-card {
+  width: min(96vw, 390px);
+  height: auto;
+  max-height: 90dvh;
+}
+.sa-shell .sa-lunch select { width: 100%; }

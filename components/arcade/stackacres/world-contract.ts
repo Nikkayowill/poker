@@ -365,6 +365,7 @@ export interface StackAcresWorldCallbacks {
   onLandTap: (obstacleId: string, at: TapPoint) => void;
   onGreenhouseTap: () => void;
   onRayTap: (at: TapPoint) => void;
+  onFireTap: (id: string) => void;
   onHouseTap: (at: TapPoint) => void;
   onBedTap: (at: TapPoint) => void;
   onMirrorTap: () => void;

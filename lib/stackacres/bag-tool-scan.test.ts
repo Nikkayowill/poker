@@ -9,13 +9,21 @@ const noop = () => undefined;
 function bag(overrides: Partial<ComponentProps<typeof StackAcresBag>> = {}) {
   return renderToStaticMarkup(createElement(StackAcresBag, {
     held: "sprinkler", sprinklerKind: "stone", nearWater: true, baitOn: true,
-    baitHeld: 3, canBuild: true, onHomestead: true, onOpenBuild: noop,
+    baitHeld: 3, canBuild: true, onHomestead: true, onOpenBuild: noop, onSetUpFire: noop,
     onPickFence: noop, onPickSprinkler: noop, onPickPath: noop, onPickGear: noop,
     onToggleBait: noop, onClose: noop, ...overrides,
   }));
 }
 
 describe("Bag tool selection", () => {
+  it("shows free fire setup on the Homestead and keeps packed food usable away at zero energy", () => {
+    const lunch = { meals: ["bread" as const], inventory: {}, busy: false, energy: 0, ask: noop };
+    expect(bag({ lunch })).toContain("Set up campfire");
+    const away = bag({ lunch, onHomestead: false, canBuild: false });
+    expect(away).not.toContain("Set up campfire");
+    expect(away).toMatch(/<button type="button">Eat 1 Bread/);
+  });
+
   it("shows each sprinkler's reach and materials while keeping bait separate from the held tool", () => {
     const html = bag();
     const buttons = html.match(/<button.*?<\/button>/g) ?? [];

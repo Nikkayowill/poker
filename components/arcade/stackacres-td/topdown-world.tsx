@@ -333,6 +333,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onLandTap: (obstacleId, at) => p().onLandTap(obstacleId, at),
           onGreenhouseTap: () => p().onGreenhouseTap(),
           onRayTap: (at) => p().onRayTap(at),
+          onFireTap: (id) => p().onFireTap(id),
           onHouseTap: (at) => p().onHouseTap(at),
           onBedTap: (at) => p().onBedTap(at),
           onMirrorTap: () => p().onMirrorTap(),

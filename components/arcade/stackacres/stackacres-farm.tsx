@@ -204,6 +204,7 @@ import { StackAcresToolbelt } from "./stackacres-toolbelt";
 import { StackAcresKitButton } from "./stackacres-kit-button";
 import { nextSeed } from "@/lib/stackacres/smart-action";
 import { StackAcresSeedWheel, type SeedWheelItem } from "./stackacres-seed-wheel";
+import { Campfire } from "./lunch";
 import { StackAcresBag } from "./stackacres-bag";
 import {
   type BeltTool,
@@ -632,6 +633,7 @@ function StackAcresFarmScreen({
   const [showContracts, setShowContracts] = useState(false);
   const [showWorkshop, setShowWorkshop] = useState(false);
   const [showGreenhouse, setShowGreenhouse] = useState(false);
+  const [fireId, setFireId] = useState<string | null>(null);
   const [showHouse, setShowHouse] = useState(false);
   const [greenhouse, setGreenhouse] = useState<GreenhouseSite | null>(null);
   const [cropFieldsUnlocked, setCropFieldsUnlocked] = useState(false);
@@ -2913,6 +2915,7 @@ function StackAcresFarmScreen({
               onLandTap={onWorldLandTap}
               onGreenhouseTap={onWorldGreenhouseTap}
               onRayTap={onWorldRayTap}
+              onFireTap={id => { panelSound(); setFireId(id); }}
               onHouseTap={onWorldHouseTap}
               onBedTap={onWorldBedTap}
               clockHour={gameHourNow}
@@ -3025,7 +3028,12 @@ function StackAcresFarmScreen({
             {bagOpen && kitOpen && (
               <StackAcresBag
                 lunch={lunch}
-                indoors={!!building}
+                onSetUpFire={() => {
+                  panelSound();
+                  setBagOpen(false);
+                  setKitOpen(false);
+                  build.setUpFire();
+                }}
                 held={pinned}
                 sprinklerKind={sprinklerKind}
                 nearWater={nearWater}
@@ -3262,6 +3270,7 @@ function StackAcresFarmScreen({
           }}
         />
       )}
+      {fireId && <Campfire {...lunch} fireId={fireId} onClose={() => setFireId(null)} />}
       {showHouse && (
         <StackAcresHouse
           lunch={lunch}

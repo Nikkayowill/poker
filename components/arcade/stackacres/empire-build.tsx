@@ -10,6 +10,7 @@ import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import {
   EMPIRE_BUILDINGS,
   EMPIRE_BUILDING_KINDS,
+  isCookingFire,
   isFree,
   isSoldIn,
   isWalkedOver,
@@ -102,6 +103,7 @@ interface EmpireBuild {
   cancel: () => void;
   ghost: BuildGhost | null;
   open: () => void;
+  setUpFire: () => void;
   onBuildTap: (tile: Tile, pieceId?: string | null) => void;
   controls: React.ReactNode;
 }
@@ -229,7 +231,7 @@ export function useEmpireBuild({ active, area, empire, inventory, gold, unlimite
     }
     const more = isFree(kind) && (placing.from === "buy" || placing.stored);
     setDownSound();
-    send(edit, more ? another(edit, kind, { tx, ty }) : undefined);
+    send(edit, isCookingFire(kind) ? { at: "off" } : more ? another(edit, kind, { tx, ty }) : undefined);
   };
 
   /** Another of the same, next to the last one, so a row of trees takes no trips to the tray. */
@@ -303,7 +305,7 @@ export function useEmpireBuild({ active, area, empire, inventory, gold, unlimite
                   Close
                 </button>
               </header>
-              {tabs.length > 0 && tab !== "buildings" && <p className="sa-build-note">These are just for looks.</p>}
+              {tabs.length > 0 && tab !== "buildings" && <p className="sa-build-note">{tab === "comforts" ? "Tap a placed fire to cook." : "These are just for looks."}</p>}
               <ul key={tab} className="sa-build-list">
                 {showing.map((kind) => {
                   const def = EMPIRE_BUILDINGS[kind];
@@ -357,7 +359,7 @@ export function useEmpireBuild({ active, area, empire, inventory, gold, unlimite
             label={EMPIRE_BUILDINGS[mode.placing.kind].label}
             notice={notice}
             problem={problem}
-            say={mode.placing.from === "buy" && !isFree(mode.placing.kind) ? `Tap to move it. ✓ builds the ${EMPIRE_BUILDINGS[mode.placing.kind].label} here.` : "Walk or tap to aim. ✓ sets it down for free."}
+            say={isCookingFire(mode.placing.kind) ? "✓ sets it down for free. Tap the fire to cook." : mode.placing.from === "buy" && !isFree(mode.placing.kind) ? `Tap to move it. ✓ builds the ${EMPIRE_BUILDINGS[mode.placing.kind].label} here.` : "Walk or tap to aim. ✓ sets it down for free."}
             storeLabel="Store"
             onConfirm={confirm}
             onStore={mode.placing.from === "owned" && !mode.placing.stored ? pickUp : null}
@@ -369,5 +371,5 @@ export function useEmpireBuild({ active, area, empire, inventory, gold, unlimite
   }
 
   const cancel = () => setMode((now) => (now.at === "tray" || now.at === "placing" ? { at: "arrange" } : { at: "off" }));
-  return { shown, buildMode: active && mode.at !== "off", ghost: active ? ghost : null, open, onBuildTap, controls, cancel };
+  return { shown, buildMode: active && mode.at !== "off", ghost: active ? ghost : null, open, setUpFire: () => choose("campfire"), onBuildTap, controls, cancel };
 }

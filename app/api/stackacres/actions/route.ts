@@ -16,8 +16,7 @@ import {
 import { PEN_ZONE_IDS } from "@/lib/stackacres/zones";
 import { MACHINE_KINDS } from "@/lib/stackacres/machines";
 import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_IDS } from "@/lib/stackacres/recipes";
-import { FISH_SPECIES } from "@/lib/stackacres/fishing";
-import { LUNCH_ITEMS } from "@/lib/stackacres/lunch";
+import { GRILL_CHOICES, LUNCH_ITEMS } from "@/lib/stackacres/lunch";
 import { FOOD_ITEMS } from "@/lib/stackacres/energy";
 import { LOUNGE_SNACK_ITEMS } from "@/lib/stackacres/lounge";
 import { COOK_STEPS, MAX_PRESSES } from "@/lib/stackacres/restaurant-cooking";
@@ -306,7 +305,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("build-market-booth") }),
   z.object({ action: z.literal("buy-bakery-bread") }),
   z.object({ action: z.literal("ship-livestock") }),
-  z.object({ action: z.literal("grill"), item: z.enum(FISH_SPECIES), pack: z.boolean() }),
+  z.object({ action: z.literal("grill"), item: z.enum(GRILL_CHOICES), pack: z.boolean(), fireId: z.string().min(1).max(100).optional() }),
   z.object({ action: z.literal("pack"), item: z.enum(FOOD_ITEMS) }),
   z.object({ action: z.literal("eat-lunch"), item: z.enum(LUNCH_ITEMS) }),
   z.object({ action: z.literal("eat"), item: z.enum(FOOD_ITEMS) }),

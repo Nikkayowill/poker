@@ -5,7 +5,11 @@ import "server-only";
  */
 
 import { z } from "zod";
-import { LUNCH_ENERGY, type LunchAction } from "@/lib/stackacres/lunch";
+import { isCookingFire, isPlaced } from "@/lib/stackacres/empire-buildings";
+import { isPlacedInHouse } from "@/lib/stackacres/house-layout";
+import { readStackAcresHouse } from "../stackacres-house-store";
+import { listEmpireBuildings } from "../stackacres-empire-building-store";
+import { lunchRecipe, LUNCH_ENERGY, type LunchAction } from "@/lib/stackacres/lunch";
 import { changeLunch } from "../stackacres-tables/energy";
 import { biteFor, type CastReport } from "../stackacres-fishing";
 import { claimStackAcresIntent, completeStackAcresIntent, releaseStackAcresIntent } from "../stackacres-intent-store";
@@ -240,7 +244,18 @@ export async function eatStackAcresFoodAction(
 export async function lunchAction(token: string, action: LunchAction, now = new Date()): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
   const pack = action.action === "pack" || (action.action === "grill" && action.pack);
-  const meal = action.action === "grill" ? "grilled_fish" : action.item;
+  const { meal } = lunchRecipe(action);
+  if (action.action === "grill" && action.fireId !== undefined) {
+    const buildings = await listEmpireBuildings(profile.id);
+    if (!buildings.some(b => b.id === action.fireId && b.area === "homestead" && isPlaced(b) && isCookingFire(b.kind))) {
+      throw await refusal(profile.id, now, "Set up a campfire on your Homestead first.");
+    }
+  } else if (action.action === "grill") {
+    const { layout } = await readStackAcresHouse(profile.id);
+    if (!layout.some(piece => piece.kind === "stove" && isPlacedInHouse(piece))) {
+      throw await refusal(profile.id, now, "Set out your house stove or use a campfire.");
+    }
+  }
   for (let attempt = 0; attempt < 3; attempt++) {
     const stored = pack ? null : await readStackAcresEnergy(profile.id);
     if (!pack && energyAt(stored, now) >= ENERGY_MAX) {

@@ -222,7 +222,7 @@ import { SPEAKER_DUCK, roomMusicGain, roomOf } from "@/lib/stackacres/ambience-p
 import { duckStackAcresMusic, setStackAcresMusicRoomGain } from "@/lib/audio/stackacres-music";
 import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
 import { GREENHOUSE_TILES_DEEP, GREENHOUSE_TILES_WIDE, greenhouseDoor, greenhouseFront, greenhouseSquares, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
-import { EMPIRE_BUILDINGS, buildingTiles, doorTile, yardCounterAt, isPlaced, isWalkedOver, type EmpireBuildingKind, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
+import { EMPIRE_BUILDINGS, buildingTiles, doorTile, fireAt, yardCounterAt, isPlaced, isWalkedOver, type EmpireBuildingKind, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
 import { isYardDecor, YARD_DECOR, yardDecorFrames } from "@/lib/stackacres/yard-decor";
 import type { Acre } from "@/lib/stackacres/acres";
 import { composeHouse, houseFingerprint, houseFootprint, houseFrameName, HOUSE_ITEMS, housePieces, houseSpot, houseStandingSquare, isPlacedInHouse, STARTING_HOUSE_LAYOUT, withHousePiece, type HousePlacement } from "@/lib/stackacres/house-layout";
@@ -3169,6 +3169,13 @@ export class TopdownScene extends Phaser.Scene {
       Math.floor(spec.x / SOIL_TILE) === Math.floor(map.x / SOIL_TILE) && Math.floor((spec.y - 1) / SOIL_TILE) === Math.floor(map.y / SOIL_TILE);
     if (this.areaName === "homestead") {
       const { tile } = this.area;
+      const fire = fireAt(this.empireBuildings, Math.floor(map.x / tile), Math.floor(map.y / tile));
+      if (fire) {
+        const blocks = buildingTiles(fire.kind, fire.tx, fire.ty).map(({ tx, ty }) => [tx, ty] as const);
+        const reach = footprintOf(tile, blocks)!;
+        const at = { x: (reach.x0 + reach.x1) / 2, y: (reach.y0 + reach.y1) / 2 };
+        return { kind: "tag", tag: "campfire", buildingId: fire.id, reach, ...approachFootprint(this.grid, this.pos, at, reach) };
+      }
       const counter = yardCounterAt(this.empireBuildings, Math.floor(map.x / tile), Math.floor(map.y / tile));
       if (counter) {
         const anchor = { x: (counter.door.tx + 0.5) * tile, y: (counter.door.ty + 0.5) * tile };
@@ -3921,6 +3928,9 @@ export class TopdownScene extends Phaser.Scene {
         return cb.onSeedSellerTap();
       case "greenhouse":
         return cb.onGreenhouseTap();
+      case "campfire":
+        if (target.buildingId && !target.buildingId.startsWith("pending-")) cb.onFireTap(target.buildingId);
+        return;
       case "farmhouse":
         return cb.onHouseTap(at);
       case "bed":

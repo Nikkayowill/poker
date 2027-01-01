@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { groundTakenFor, offLimitsGround } from "@/lib/stackacres/building-ground";
-import { EMPIRE_BUILDINGS, EMPIRE_MAP, buildingTiles, isPlaced, mapForArea, placementProblem, placementProblemForArea, type EmpireBuildingKind, type PlacedEmpireBuilding } from "@/lib/stackacres/empire-buildings";
+import { EMPIRE_BUILDINGS, EMPIRE_MAP, fireAt, buildingTiles, isPlaced, mapForArea, placementProblem, placementProblemForArea, type EmpireBuildingKind, type PlacedEmpireBuilding } from "@/lib/stackacres/empire-buildings";
 import { FAR_FIELD_MAP_X, isFarFieldHoeable } from "@/lib/stackacres/far-field-ground";
 import { farFieldObstacleKeys } from "@/lib/stackacres/far-field-obstacles";
 import { isFenceableMapTile } from "@/lib/stackacres/fences";
@@ -19,6 +19,7 @@ import { layoutFingerprint } from "@/lib/stackacres/empire-buildings";
 import {
   StackAcresRequestError,
   buyEmpireBuilding,
+  lunchAction,
   buyStackAcresGuardDog,
   buyStackAcresStock,
   pickUpOwnedEmpireBuilding,
@@ -32,7 +33,7 @@ import {
 } from "./stackacres-service";
 import { __resetStackAcresFencesForTest } from "./stackacres-fence-store";
 import { __resetStackAcresPathsForTest } from "./stackacres-path-store";
-import { __resetStackAcresForTest, adjustStackAcresInventory, readStackAcresInventory } from "./stackacres-store";
+import { __resetStackAcresForTest, writeStackAcresEnergy, adjustStackAcresInventory, readStackAcresInventory } from "./stackacres-store";
 
 const T0 = new Date("2026-09-30T12:00:00Z");
 
@@ -90,6 +91,22 @@ describe("trees and yard pieces", () => {
     throw new Error("no grass");
   };
   const standing = async (id: string) => (await listEmpireBuildings(id)).filter(isPlaced);
+
+  it.each(["campfire", "cooking-fire"] as const)("uses a placed %s without tools, Gold, wood or energy", async kind => {
+    const { token, id } = await player({ gold: 0, wood: 0 });
+    await writeStackAcresEnergy(id, 0, { level: 0, updatedAt: T0.toISOString() });
+    await adjustStackAcresInventory(id, "trout", 2);
+    const at = grass(kind);
+    await buyEmpireBuilding(token, { kind, area: "homestead", ...at }, T0);
+    const fire = fireAt(await standing(id), at.tx + EMPIRE_BUILDINGS[kind].w - 1, at.ty)!;
+    const grill = { action: "grill", item: "trout", pack: false, fireId: fire.id } as const;
+    const view = await lunchAction(token, grill, T0);
+    expect(view.energy.level).toBe(10);
+    expect(view.inventory.trout).toBe(1);
+    await pickUpOwnedEmpireBuilding(token, { id: fire.id }, T0);
+    await expect(lunchAction(token, grill, T0)).rejects.toThrow(/campfire/);
+    expect((await readStackAcresInventory(id)).trout).toBe(1);
+  });
 
   it("cost nothing, even for a player with nothing", async () => {
     const { token, id } = await player({ gold: 0, wood: 0 });

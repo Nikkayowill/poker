@@ -9,7 +9,7 @@ import type { FoodItem, StackAcresEnergyAnchor } from "@/lib/stackacres/energy";
 import { adminClient } from "../supabase-admin";
 import { memoryInventory } from "./inventory";
 import { memoryEquipment, memoryLunch } from "../stackacres-equipment-store";
-import { LUNCH_CAPACITY, type LunchAction } from "@/lib/stackacres/lunch";
+import { lunchRecipe, LUNCH_CAPACITY, type LunchAction } from "@/lib/stackacres/lunch";
 
 export const memoryEnergy = farmMemory("Energy", () => new Map<string, StoredStackAcresEnergy>());
 
@@ -119,17 +119,22 @@ export async function changeLunch(
   next: StackAcresEnergyAnchor | null,
 ): Promise<"ok" | "no-bag" | "full" | "missing" | "stale"> {
   const supabase = adminClient();
-  const meal = action.action === "grill" ? "grilled_fish" : action.item;
+  const { meal, input } = lunchRecipe(action);
+  const sandwich = action.action === "grill" && meal === "meat_sandwich";
   const fromBag = action.action === "eat-lunch";
   if (!supabase) {
     const lunch = memoryLunch.get(profileId) ?? [];
     if ((fromBag || !next) && !memoryEquipment.get(profileId)?.has("lunch_bag")) return "no-bag";
     if (!next && lunch.length >= LUNCH_CAPACITY) return "full";
-    const key = `${profileId}:${action.item}`;
+    const key = `${profileId}:${input}`;
+    const breadKey = `${profileId}:bread`;
+    const bread = memoryInventory.get(breadKey) ?? 0;
+    if (sandwich && bread < 1) return "missing";
     const held = memoryInventory.get(key) ?? 0;
     const index = lunch.indexOf(meal);
     if (fromBag ? index < 0 : held < 1) return "missing";
     if (next && (memoryEnergy.get(profileId)?.version ?? 0) !== expectedVersion) return "stale";
+    if (sandwich) memoryInventory.set(breadKey, bread - 1);
     if (fromBag) memoryLunch.set(profileId, lunch.filter((_, i) => i !== index));
     else memoryInventory.set(key, held - 1);
     if (!next) memoryLunch.set(profileId, [...lunch, meal]);
@@ -137,9 +142,9 @@ export async function changeLunch(
     return "ok";
   }
 
-  const { data, error } = await supabase.rpc("change_homestead_lunch", {
+  const { data, error } = await supabase.rpc(sandwich ? "make_homestead_sandwich" : "change_homestead_lunch", {
     p_profile_id: profileId,
-    p_input: fromBag ? null : action.item,
+    p_input: input,
     p_meal: meal,
     p_expected_version: expectedVersion,
     p_level: next?.level ?? null,

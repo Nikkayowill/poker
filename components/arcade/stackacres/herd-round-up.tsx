@@ -5,7 +5,7 @@ import clsx from "clsx";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { isHerdStock, isPlaced, type HerdUnit } from "@/lib/stackacres/herd";
-import { herdBellSound, refusedSound, sowSound } from "@/lib/audio/stackacres-sfx";
+import { herdCallSound, refusedSound, setDownSound } from "@/lib/audio/stackacres-sfx";
 import type { FarmActionResult } from "./farm-action-result";
 import type { StackAcresWorldApi } from "./world-contract";
 
@@ -104,7 +104,7 @@ export function useHerdRoundUp({ active, busy, area, units, dogs, world, act }: 
   };
 
   const ring = () => {
-    herdBellSound();
+    herdCallSound();
     world.current?.ringBell();
     setNotice(null);
     setRinging(true);
@@ -117,7 +117,7 @@ export function useHerdRoundUp({ active, busy, area, units, dogs, world, act }: 
       setNotice("Find a patch of clear ground.");
       return;
     }
-    sowSound();
+    setDownSound();
     void act({ action: "settle-herd", moves, area }).then((result) => {
       // The bar has gone by now, so a refusal is said on the map just above where it was.
       if (!result.ok && result.unsaid && bar) world.current?.floatAt({ x: bar.x + bar.width / 2, y: bar.y - 8 }, result.message, "deny");

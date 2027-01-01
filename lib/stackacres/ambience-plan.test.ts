@@ -8,37 +8,25 @@ describe("livestockCue", () => {
   });
 });
 
+const names = (cues: ReturnType<typeof roomCues>) => cues.map((cue) => cue.cue);
+
 describe("wet weather", () => {
-  it.each([true, "rain", "storm", "snow"] as const)("leaves the rain to the score and the birds sheltered in %s", (falling) => {
+  it.each([true, "rain", "storm", "snow"] as const)("leaves the rain to the score and the animals sheltered in %s", (falling) => {
     for (const tod of ["day", "dusk", "night"] as const) {
-      const cues = roomCues("outdoors", tod, falling).map((cue) => cue.cue);
-      for (const quiet of ["water-drop", "bird-high", "bird-low", "cricket", "crow-caw", "owl-hoot", "pigeon-coo"]) {
-        expect(cues).not.toContain(quiet);
+      for (const quiet of ["place-water", "chick", "duck", "bee", "horse", "hog"]) {
+        expect(names(roomCues("outdoors", tod, falling))).not.toContain(quiet);
       }
-      expect(roomCues("house", tod, falling)).toEqual([]);
-      expect(roomCues("grocery", tod, falling).map((cue) => cue.cue)).toEqual(["fridge-hum"]);
     }
   });
 });
 
-describe("winter outdoors", () => {
-  const names = (cues: ReturnType<typeof roomCues>) => cues.map((cue) => cue.cue);
+it("is quiet indoors, and the animals sleep at night", () => {
+  for (const room of ["house", "barn", "workshop", "grocery"] as const) expect(roomCues(room, "day")).toEqual([]);
+  expect(names(roomCues("outdoors", "day"))).toContain("chick");
+  expect(names(roomCues("outdoors", "night"))).not.toContain("chick");
+});
 
-  it("has no crickets, by day or night", () => {
-    for (const tod of ["day", "dusk", "night"] as const) {
-      expect(names(roomCues("outdoors", tod, false, 3))).not.toContain("cricket");
-    }
-    expect(names(roomCues("outdoors", "night", false, 1))).toContain("cricket");
-  });
-
-  it("keeps the songbirds, singing half as often", () => {
-    const high = (season: number) => roomCues("outdoors", "day", false, season).find((cue) => cue.cue === "bird-high")!;
-    expect(high(3).minGapMs).toBe(high(0).minGapMs * 2);
-    expect(high(3).gain).toBe(high(0).gain);
-  });
-
-  it("leaves the other seasons and every room as they were", () => {
-    for (const season of [0, 1, 2]) expect(roomCues("outdoors", "day", false, season)).toEqual(roomCues("outdoors", "day"));
-    expect(roomCues("house", "day", false, 3)).toEqual(roomCues("house", "day"));
-  });
+it("has bees by day in every season but winter", () => {
+  for (const season of [0, 1, 2]) expect(names(roomCues("outdoors", "day", false, season))).toContain("bee");
+  expect(names(roomCues("outdoors", "day", false, 3))).not.toContain("bee");
 });

@@ -93,8 +93,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     apply: (enabled, cause) => {
       setSoundEnabled(enabled);
       // Plays only as confirmation of an actual unmute, and only after the
-      // line above has unmuted the channel it plays through.
-      if (enabled && cause === "change") playSound("ui");
+      // line above has unmuted the channel it plays through. The farm has its own taps.
+      if (enabled && cause === "change" && !farmRoute && !isStackAcresSiteHost(window.location.host)) playSound("ui");
     },
   });
   const [musicEnabled, setMusicEnabledState] = useStoredPreference<boolean>({

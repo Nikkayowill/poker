@@ -7,20 +7,7 @@ import { clamp01 } from "./maths";
 
 export type AmbienceTimeOfDay = "day" | "dusk" | "night";
 
-export type AmbienceCueName =
-  | "bird-high"
-  | "bird-low"
-  | "cricket"
-  | "frog"
-  | "water-drop"
-  | "pigeon-coo"
-  | "crow-caw"
-  | "owl-hoot"
-  | "farm-bell"
-  | "straw-rustle"
-  | "windmill-creak"
-  | "gate-creak"
-  | "fridge-hum";
+export type AmbienceCueName = "chick" | "duck" | "bee" | "horse" | "hog" | "place-water" | "rustle" | "windmill-creak" | "gate-creak";
 
 export interface AmbienceCue {
   cue: AmbienceCueName;
@@ -30,44 +17,21 @@ export interface AmbienceCue {
 }
 
 function ambienceCues(tod: AmbienceTimeOfDay): AmbienceCue[] {
-  const cues: AmbienceCue[] = [];
-  const night = tod === "night";
-  const dusk = tod === "dusk";
+  const cues: AmbienceCue[] = [
+    { cue: "windmill-creak", minGapMs: 14_000, maxGapMs: 34_000, gain: 0.24 },
+    { cue: "gate-creak", minGapMs: 28_000, maxGapMs: 80_000, gain: 0.3 },
+    { cue: "rustle", minGapMs: 9_000, maxGapMs: 24_000, gain: 0.3 },
+    { cue: "place-water", minGapMs: 6_000, maxGapMs: 18_000, gain: 0.25 },
+  ];
+  if (tod === "night") return cues;
   const day = tod === "day";
-
-  if (night || dusk) {
-    cues.push({
-      cue: "cricket",
-      minGapMs: night ? 1_200 : 2_200,
-      maxGapMs: night ? 3_600 : 5_500,
-      gain: night ? 0.62 : 0.46,
-    });
+  cues.push({ cue: "chick", minGapMs: day ? 3_500 : 6_000, maxGapMs: day ? 9_000 : 15_000, gain: 0.3 });
+  cues.push({ cue: "duck", minGapMs: 16_000, maxGapMs: 44_000, gain: 0.26 });
+  if (day) {
+    cues.push({ cue: "bee", minGapMs: 9_000, maxGapMs: 26_000, gain: 0.45 });
+    cues.push({ cue: "horse", minGapMs: 60_000, maxGapMs: 150_000, gain: 0.2 });
+    cues.push({ cue: "hog", minGapMs: 45_000, maxGapMs: 120_000, gain: 0.2 });
   }
-  if (day || dusk) {
-    cues.push({
-      cue: "bird-high",
-      minGapMs: day ? 1_000 : 1_600,
-      maxGapMs: day ? 2_400 : 3_800,
-      gain: day ? 0.6 : 0.44,
-    });
-    cues.push({
-      cue: "bird-low",
-      minGapMs: day ? 1_500 : 2_500,
-      maxGapMs: day ? 4_200 : 6_500,
-      gain: 0.44,
-    });
-    cues.push({ cue: "crow-caw", minGapMs: 9_000, maxGapMs: 22_000, gain: 0.38 });
-  }
-  if (day) cues.push({ cue: "pigeon-coo", minGapMs: 6_000, maxGapMs: 16_000, gain: 0.38 });
-  if (dusk) cues.push({ cue: "farm-bell", minGapMs: 60_000, maxGapMs: 150_000, gain: 0.16 });
-  if (night) cues.push({ cue: "owl-hoot", minGapMs: 14_000, maxGapMs: 34_000, gain: 0.4 });
-
-  cues.push({ cue: "windmill-creak", minGapMs: 11_000, maxGapMs: 26_000, gain: 0.24 });
-  cues.push({ cue: "gate-creak", minGapMs: 28_000, maxGapMs: 80_000, gain: 0.17 });
-  cues.push({ cue: "straw-rustle", minGapMs: 8_000, maxGapMs: 21_000, gain: 0.3 });
-  cues.push({ cue: "water-drop", minGapMs: 2_500, maxGapMs: 8_000, gain: 0.28 });
-  cues.push({ cue: "frog", minGapMs: night ? 1_800 : 4_000, maxGapMs: night ? 4_500 : 10_000, gain: 0.46 });
-
   return cues;
 }
 
@@ -122,25 +86,13 @@ export type Falling = boolean | "rain" | "storm" | "snow";
 /** Winter, as the season's number in the farm's calendar. */
 const WINTER = 3;
 
-/** The outdoor cues for the season: in winter the crickets are gone and the songbirds sing half as often. Crows and
- *  owls keep their hours. */
-function seasonCues(tod: AmbienceTimeOfDay, season: number): AmbienceCue[] {
-  const cues = ambienceCues(tod);
-  if (season !== WINTER) return cues;
-  return cues
-    .filter((cue) => cue.cue !== "cricket")
-    .map((cue) => (cue.cue === "bird-high" || cue.cue === "bird-low" ? { ...cue, minGapMs: cue.minGapMs * 2, maxGapMs: cue.maxGapMs * 2 } : cue));
-}
-
 export function roomCues(room: SoundRoom, tod: AmbienceTimeOfDay, falling: Falling = false, season = 0): AmbienceCue[] {
-  if (room === "grocery") return [{ cue: "fridge-hum", minGapMs: 14_000, maxGapMs: 32_000, gain: 0.5 }];
   if (room !== "outdoors") return [];
-  const cues = seasonCues(tod, season);
-  // Rainy Day + FX already supplies the rainfall. Snow is silent.
-  return falling ? cues.filter((cue) => !QUIET_IN_RAIN.has(cue.cue)) : cues;
+  // Rainy Day + FX already supplies the rainfall, and the animals shelter from it. Bees are in for the winter.
+  return ambienceCues(tod).filter(({ cue }) => !(falling && QUIET_IN_RAIN.has(cue)) && !(season === WINTER && cue === "bee"));
 }
 
-const QUIET_IN_RAIN: ReadonlySet<AmbienceCueName> = new Set(["bird-high", "bird-low", "crow-caw", "pigeon-coo", "cricket", "owl-hoot", "water-drop"]);
+const QUIET_IN_RAIN: ReadonlySet<AmbienceCueName> = new Set(["chick", "duck", "bee", "horse", "hog", "place-water"]);
 
 export function roomHearsLivestock(room: SoundRoom): boolean {
   return room === "outdoors" || room === "barn";

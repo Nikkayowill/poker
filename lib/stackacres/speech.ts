@@ -46,8 +46,9 @@ const STOP_MS = 240;
 const COMMA_MS = 130;
 const MAX_TYPE_MS = 4500;
 
-const TALK_OPEN = [2, 3];
-const TALK_LOOP = [4, 5, 6, 7, 8, 9];
+/** The talking frames are only the chest in and the chest out, so they go at the pace of a calm breath. */
+const BREATH_MS = 1100;
+const BREATH = [0, 1];
 const GESTURE_FRAMES: Record<Gesture, readonly number[]> = {
   nod: [1, 2, 3, 4, 5, 6, 7, 8],
   shake: [1, 2, 3, 4, 5, 6, 7, 8, 9],
@@ -82,9 +83,7 @@ export function charsShown(text: string, elapsed: number): number {
 
 export function talkFrame(text: string, elapsed: number): PortraitFrame {
   if (elapsed >= typingMs(text)) return REST;
-  const step = Math.floor(elapsed / FRAME_MS);
-  if (step < TALK_OPEN.length) return { row: 0, col: TALK_OPEN[step] };
-  return { row: 0, col: TALK_LOOP[(step - TALK_OPEN.length) % TALK_LOOP.length] };
+  return { row: 0, col: BREATH[Math.floor(elapsed / BREATH_MS) % BREATH.length] };
 }
 
 export function gestureMs(gesture: Gesture): number {

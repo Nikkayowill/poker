@@ -1,141 +1,227 @@
 import type { cookingStyle } from "@/lib/stackacres/restaurant-cooking";
 import type { StepSurface } from "@/lib/stackacres-td/step-surface";
-import { loadRifleSamples, playFarmAnimal, playFarmSample, playFarmVoice, startFarmLoop, startFarmTone, type FarmLoop, type FarmTone } from "./stackacres-ambience";
+import { loadRifleSamples, playFarmAnimal, playFarmSample, startFarmLoop, type FarmLoop } from "./stackacres-ambience";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
+import type { FoodItem } from "@/lib/stackacres/energy";
 import { comboRate } from "@/lib/stackacres/combo";
 import { PULL_CATCH_MS, PULL_POP_MS } from "@/lib/stackacres-td/pull";
 
 export function sowSound() {
-  playFarmVoice("sow-seed", 0.9);
-  window.setTimeout(() => playFarmSample("seed-pat", 0.6), 160);
+  playFarmSample("pat");
 }
 
-let harvests = 0;
+const LEAFY: ReadonlySet<StackAcresStock> = new Set(["lettuce", "spinach", "cabbage", "broccoli", "celery", "wheat"]);
+const ROOTS: ReadonlySet<StackAcresStock> = new Set(["radish", "onion", "carrot", "potato"]);
 
-/** A crop comes up in three parts, each on its moment of the pull. The pop climbs as one pick follows another. */
+/** Whether the stock is an animal, and if so its voice. */
+function animalSound(stock: StackAcresStock, gain: number): boolean {
+  if (stock === "hen" || stock === "pig" || stock === "cattle") playFarmAnimal(stock, gain);
+  else if (stock === "steer") playFarmAnimal("cattle", gain);
+  else if (stock === "hog") playFarmSample("hog", gain);
+  else return false;
+  return true;
+}
+
+/** A tug, then the crop pops free and lands in his hands on a note that climbs as one pick follows another. */
 export function collectSound(stock: StackAcresStock, combo = 1) {
-  const take = ((harvests++ % 3) + 1) as 1 | 2 | 3;
-  if (stock === "hen" || stock === "pig" || stock === "cattle") {
-    playFarmAnimal(stock, 0.55);
-    window.setTimeout(() => playFarmSample(`harvest-catch-${take}`), 220);
+  if (animalSound(stock, 0.55)) {
+    window.setTimeout(() => playFarmSample("item-collect"), 220);
     return;
   }
-  playFarmSample(`harvest-tug-${take}`);
-  window.setTimeout(() => playFarmSample("harvest-pop", 1, 0.01, comboRate(combo)), PULL_POP_MS);
-  window.setTimeout(() => playFarmSample(`harvest-catch-${take}`), PULL_CATCH_MS);
+  playFarmSample("tug");
+  window.setTimeout(() => {
+    playFarmSample("harvest-pop");
+    // Well under the pop: the cut of a stalk, or soil falling off a root.
+    if (LEAFY.has(stock)) playFarmSample("crop-chop", 0.4);
+    else if (ROOTS.has(stock)) playFarmSample("rustle", 0.3);
+  }, PULL_POP_MS);
+  window.setTimeout(() => playFarmSample("pick-note", 1, 0, comboRate(combo)), PULL_CATCH_MS);
 }
 
 export function feedSound(stock: StackAcresStock) {
-  playFarmVoice("feed-scatter", 0.9);
-  if (stock === "hen" || stock === "pig" || stock === "cattle") {
-    window.setTimeout(() => playFarmAnimal(stock, 0.45), 340);
-  }
+  playFarmSample("place-dirt");
+  window.setTimeout(() => animalSound(stock, 0.45), 340);
 }
 
 /** Looking in on an animal: straw underfoot, and it answers. */
 export function tendSound(stock: StackAcresStock) {
-  playFarmVoice("straw-rustle", 0.7);
-  if (stock === "hen" || stock === "pig" || stock === "cattle") {
-    window.setTimeout(() => playFarmAnimal(stock, 0.4), 160);
-  }
+  playFarmSample("rustle", 0.6);
+  window.setTimeout(() => animalSound(stock, 0.4), 160);
 }
 
-/** Watering a dry field: a splash over the row. */
+/** The can poured over a row. */
+export function pourSound() {
+  playFarmSample("pour");
+}
+
+/** The can filled at the well. */
+export function scoopSound() {
+  playFarmSample("scoop");
+}
+
+/** Something big breaking the water, out fishing. */
 export function waterSound() {
-  playFarmSample("water-splash", 0.9);
+  playFarmSample("scoop");
 }
 
 export function muckSound() {
-  playFarmVoice("muck-clear", 1);
+  playFarmSample("dig");
+}
+
+/** The tool coming round, before it lands. */
+export function swingSound() {
+  playFarmSample("swing");
 }
 
 export function hoeSound() {
-  playFarmSample("hoe-crunch", 1);
+  playFarmSample("till");
 }
 
 export function axeSound() {
-  playFarmSample("axe-chop", 1);
+  playFarmSample("chop");
 }
 
 export function pickSound() {
-  playFarmSample("pick-crack", 1);
+  playFarmSample("stone-hit");
 }
 
 export function piecesSound() {
-  playFarmSample("pieces-gather", 0.8, 0);
+  playFarmSample("pick-up");
+}
+
+/** The trunk going over: a creak, with the crash as it lands (FELL_MS). */
+export function timberSound() {
+  playFarmSample("timber", 1, 0);
 }
 
 export function treeFallSound() {
-  playFarmSample("crate-drop", 1);
-  playFarmSample("leaf-rustle", 0.7);
+  playFarmSample("tree-fell", 0.6);
+}
+
+/** A whole row pressed in. */
+export function sowRowSound() {
+  playFarmSample("pat-row");
+}
+
+/** Morning: the rooster, the crops coming on, and the sprinklers if there are any. */
+export function morningSound(sprinklers: boolean) {
+  playFarmSample("rooster", 0.8);
+  window.setTimeout(() => playFarmSample("grow"), 900);
+  if (sprinklers) window.setTimeout(() => playFarmSample("spray"), 1600);
+}
+
+export function rockBreakSound() {
+  playFarmSample("stone-break");
+}
+
+/** Brush cleared, or a fence taken out. */
+export function breakSound() {
+  playFarmSample("break");
+}
+
+/** Something set down, by what it is made of. */
+export function placeSound(material: "wood" | "stone" | "dirt") {
+  playFarmSample(`place-${material}`);
+}
+
+export function sprinklerSound() {
+  playFarmSample("place-wood", 0.7);
+  window.setTimeout(() => playFarmSample("spray"), 120);
+}
+
+/** Furniture, a building or an animal picked up and put down. */
+export function setDownSound() {
+  playFarmSample("drop");
+}
+
+export function liftSound() {
+  playFarmSample("pick-up");
+}
+
+const SOUP: ReadonlySet<FoodItem> = new Set(["stew", "venison_stew", "fish_chowder", "catfish_stew"]);
+const CRUNCHY: ReadonlySet<FoodItem> = new Set(["biscuits", "salad", "coleslaw", "fish_fry"]);
+
+export function eatSound(food: FoodItem) {
+  playFarmSample(SOUP.has(food) ? "sip" : CRUNCHY.has(food) ? "crunch" : "chew");
+  window.setTimeout(() => playFarmSample("swallow"), 900);
+}
+
+export function petSound(pet: "dog" | "cat") {
+  playFarmSample(pet, 0.7);
+}
+
+/** A newborn. A hen's is a chick. */
+export function babySound(stock: StackAcresStock) {
+  playFarmSample("rustle", 0.6);
+  window.setTimeout(() => {
+    if (stock === "hen") playFarmSample("chick", 0.7);
+    else animalSound(stock, 0.4);
+  }, 160);
 }
 
 export function buySound() {
-  playFarmVoice("buy-latch", 1);
+  playFarmSample("item-collect");
 }
 
-/** Gold arriving from the exchange window. The only place coins are heard. */
+/** Gold arriving: three notes going up. */
 export function goldSound() {
-  playFarmVoice("coins-pour", 0.9);
+  for (const [i, step] of [1, 3, 6].entries()) {
+    window.setTimeout(() => playFarmSample("pick-note", 0.9, 0, comboRate(step)), i * 75);
+  }
 }
 
 export function sellSound() {
-  playFarmSample("crate-drop", 0.8);
-  window.setTimeout(() => playFarmSample("coins-small", 0.6, 0), 220);
+  playFarmSample("drop");
+  window.setTimeout(() => playFarmSample("item-collect"), 220);
 }
 
 /** Paying Gold to raise a capacity ceiling: a new fence post going in. */
 export function expandSound() {
-  playFarmVoice("post-hammer", 0.9);
-  window.setTimeout(() => playFarmVoice("post-hammer", 0.6), 260);
+  playFarmSample("place-wood");
+  window.setTimeout(() => playFarmSample("place-wood", 0.7), 260);
 }
 
 export function refusedSound() {
-  playFarmSample("refuse-blip", 1, 0);
+  playFarmSample("drop", 1, 0, 0.75);
 }
 
 export function panelSound() {
-  playFarmSample("whoosh", 0.45);
+  playFarmSample("pick-up", 0.8);
 }
 
 export function toolSound() {
-  playFarmVoice("tool-tap", 0.8);
+  playFarmSample("pick-up", 0.8);
 }
 
-/** A Town Favor rung reached: a glass ping struck twice. */
+/** A Town Favor rung reached. */
 export function townFavorSound() {
-  playFarmSample("glass-ping", 0.6, 0);
-  window.setTimeout(() => playFarmSample("glass-ping", 0.45, 0), 300);
+  for (const [i, step] of [1, 2, 4, 6].entries()) {
+    window.setTimeout(() => playFarmSample("pick-note", 0.9, 0, comboRate(step)), i * 110);
+  }
 }
 
 const STEP_LEVEL: Readonly<Record<StepSurface, number>> = { grass: 0.26, dirt: 0.26, stone: 0.2, wood: 0.22 };
 
-export function footstepSound(surface: StepSurface, step: number, loudness = 1) {
-  const foot = step % 2;
-  const take = (lastTake[foot] + 1 + Math.floor(Math.random() * 2)) % 3;
-  lastTake[foot] = take;
-  const name = `step-${surface}-${(take * 2 + foot + 1) as 1 | 2 | 3 | 4 | 5 | 6}` as const;
-  playFarmSample(name, STEP_LEVEL[surface] * loudness * (0.85 + Math.random() * 0.25), 0.1);
+export function footstepSound(surface: StepSurface, loudness = 1) {
+  playFarmSample(`step-${surface}`, STEP_LEVEL[surface] * loudness * (0.85 + Math.random() * 0.25), 0.1);
 }
-
-const lastTake = [0, 0];
 
 /** A boot in a puddle, over the step itself and quieter than it. Set by reading the levels round it, not by ear. */
 export function puddleStepSound() {
-  playFarmSample("water-splash", 0.12, 0.3);
+  playFarmSample("place-water", 0.1, 0.3);
 }
 
 export function scannerBeepSound() {
-  playFarmVoice("scanner-beep", 1);
+  playFarmSample("tick", 0.6);
 }
 
 export function storeChimeSound() {
-  playFarmVoice("store-chime", 1);
+  playFarmSample("item-collect", 0.8);
 }
 
 /** A breath drawn in and held, behind the scope. */
 export function breathSound() {
-  playFarmVoice("breath-in", 0.8);
+  playFarmSample("swing", 0.4);
 }
 
 /** The rifle, its echo off the trees, and the bolt being worked. */
@@ -147,50 +233,47 @@ export function rifleShotSound() {
 
 /** The string let go: a short rush of air. */
 export function bowShotSound() {
-  playFarmSample("whoosh", 0.9, 0.04);
+  playFarmSample("swing", 1, 0.04);
 }
 
+/** The call that stops an animal in its tracks. */
 export function whistleSound() {
-  const whistle = startFarmTone(0.042, 1_150);
-  if (!whistle) return;
-  window.setTimeout(() => whistle.pitch(1_650), 55);
-  window.setTimeout(() => whistle.pitch(1_480), 155);
-  window.setTimeout(() => whistle.stop(), 215);
+  playFarmSample("duck");
 }
 
 /** What he hears on the stalk: one blowing as its head comes up, the brush as they run. */
 export function stalkSound(sound: "looked" | "fled" | "charge") {
-  if (sound === "fled") playFarmSample("leaf-rustle", 1);
-  else playFarmVoice("snort", sound === "charge" ? 1.4 : 0.8);
+  if (sound === "fled") playFarmSample("rustle", 1);
+  else playFarmSample("snort", sound === "charge" ? 1.3 : 0.8);
 }
 
 /** Where the bullet ends up: a dull thud, or brush thrashing as it bolts. */
 export function bulletSound(hit: boolean) {
-  if (hit) playFarmSample("crate-drop", 0.45);
-  else playFarmSample("leaf-rustle", 0.9);
+  if (hit) playFarmSample("drop");
+  else playFarmSample("rustle", 0.9);
 }
 
-/** The hand bell that calls the herd in. */
-export function herdBellSound() {
-  playFarmVoice("farm-bell", 1.3);
+/** Calling the herd in. */
+export function herdCallSound() {
+  playFarmSample("dog");
 }
 
-/** Walking into or out of a building. */
-export function doorSound() {
-  playFarmSample("door-open", 0.6);
+/** Walking into a building, or out and shutting it behind him. */
+export function doorSound(leaving: boolean) {
+  playFarmSample(leaving ? "door-close" : "door-open", 0.7);
 }
 
 export function journalSound() {
-  playFarmSample("page-turn", 0.7);
+  playFarmSample("paper");
 }
 
 export function mapSound() {
-  playFarmSample("map-rustle", 0.7);
+  playFarmSample("paper");
 }
 
 export function forageSound() {
-  playFarmSample("leaf-rustle", 0.6);
-  window.setTimeout(() => playFarmSample("berry-pop", 0.5), 220);
+  playFarmSample("rustle", 0.6);
+  window.setTimeout(() => playFarmSample("item-collect"), 220);
 }
 
 let reel: { slow: FarmLoop | null; fast: FarmLoop | null } | null = null;
@@ -240,26 +323,27 @@ export function underwaterStop() {
 }
 
 export function castSwishSound() {
-  playFarmSample("rod-swish", 0.9, 0.08);
+  playFarmSample("swing", 1, 0.08);
 }
 
 export function floatPlopSound() {
-  playFarmSample("water-splash", 0.3, 0.25);
+  playFarmSample("place-water", 0.7, 0.25);
 }
 
 export function perfectCastSound() {
-  playFarmSample("glass-ping", 0.7, 0);
+  playFarmSample("pick-note", 1, 0, comboRate(6));
 }
 
-let charge: FarmTone | null = null;
+let charge: FarmLoop | null = null;
 
+/** The cast winding up: the reel ticking faster as the power builds. */
 export function chargeStart() {
   charge?.stop();
-  charge = startFarmTone(0.03, 220);
+  charge = startFarmLoop("reel-slow", 0.7, 1);
 }
 
 export function chargePower(power: number) {
-  charge?.pitch(220 + 660 * power);
+  charge?.set(0.7, 1 + 1.5 * power);
 }
 
 export function chargeStop() {
@@ -270,32 +354,32 @@ export function chargeStop() {
 type KitchenStation = ReturnType<typeof cookingStyle>;
 
 export function kitchenPrepSound(baking: boolean, perfect: boolean) {
-  playFarmVoice(baking ? "kitchen-fold" : "kitchen-chop");
-  if (perfect) playFarmVoice("kitchen-spark", .8);
+  playFarmSample(baking ? "pat" : "crop-chop");
+  if (perfect) playFarmSample("pick-note", 0.8, 0, comboRate(6));
 }
 
 export function kitchenHeatSound(style: KitchenStation, level: number) {
   const gain = .22 + level * .45;
-  if (style === "bowl") playFarmVoice("straw-rustle", gain);
-  else if (style === "pot") playFarmVoice("kitchen-bubble", gain);
-  else playFarmVoice("kitchen-sizzle", style === "oven" ? gain * .65 : gain);
+  if (style === "bowl") playFarmSample("rustle", gain);
+  else if (style === "pot") playFarmSample("bubble", gain);
+  else playFarmSample("sizzle", style === "oven" ? gain * .65 : gain);
 }
 
 export function kitchenTurnSound(style: KitchenStation, hit: boolean) {
-  if (style === "oven") playFarmVoice("kitchen-tray");
-  if (style === "pot") playFarmVoice("kitchen-bubble");
-  if (style === "bowl") playFarmSample("leaf-rustle", .8);
-  if (style === "pan") playFarmVoice("kitchen-sizzle");
-  if (style !== "oven") playFarmSample("whoosh", .32);
-  if (hit) playFarmVoice("kitchen-spark");
+  if (style === "oven") playFarmSample("door-open");
+  if (style === "pot") playFarmSample("bubble");
+  if (style === "bowl") playFarmSample("rustle", .8);
+  if (style === "pan") playFarmSample("sizzle");
+  if (style !== "oven") playFarmSample("swing", .5);
+  if (hit) playFarmSample("pick-note", 0.8, 0, comboRate(6));
 }
 
 export function kitchenPlateSound(part: number, preview: boolean) {
   const gain = preview ? .42 : .85;
-  if (part === 0) playFarmVoice("kitchen-clink", gain);
-  if (part === 1) playFarmVoice("kitchen-fold", gain);
-  if (part === 2) playFarmVoice("kitchen-bubble", gain);
-  if (part === 3) playFarmVoice("leaf-snip", gain);
+  if (part === 0) playFarmSample("place-stone", gain);
+  if (part === 1) playFarmSample("pat", gain);
+  if (part === 2) playFarmSample("sauce", gain);
+  if (part === 3) playFarmSample("crop-chop", gain);
 }
 
 export { loadRifleSamples };

@@ -4,80 +4,82 @@ import {
   roomCues,
   roomHearsLivestock,
   type AmbienceCue,
-  type AmbienceCueName,
   type AmbienceTimeOfDay,
   type SoundRoom,
   type Falling,
 } from "@/lib/stackacres/ambience-plan";
-import { playVoice, type SynthVoice } from "./synth-voices";
 import { respectSilentSwitch } from "./audio-session";
 import { noteSound } from "./sound-count";
 
+/** Recordings of one sound, cut from the Cute & Cozy pack by art/stackacres-td/audio/cozy.py. */
+const cozy = (name: string, takes: number, type = "mp3") =>
+  Array.from({ length: takes }, (_, i) => `/audio/stackacres/sfx/cozy/${name}-${i + 1}.${type}`);
+
 const SAMPLE_FILES = {
-  "windmill-creak": "/audio/stackacres/sfx/windmill-creak.mp3",
-  "gate-creak": "/audio/stackacres/sfx/gate-creak.mp3",
-  hen: "/audio/stackacres/sfx/hen-cluck.mp3",
-  "hen-fuss": "/audio/stackacres/sfx/hen-fuss.mp3",
-  pig: "/audio/stackacres/sfx/sheep-bleat.mp3",
-  cattle: "/audio/stackacres/sfx/cow-moo-near.mp3",
-  "hoe-crunch": "/audio/stackacres/sfx/hoe-crunch.mp3",
-  "axe-chop": "/audio/stackacres/sfx/axe-chop.mp3",
-  "pick-crack": "/audio/stackacres/sfx/pick-crack.mp3",
-  "pieces-gather": "/audio/stackacres/sfx/pieces-gather.mp3",
-  // Synthesized by art/stackacres-td/audio/soft.py.
-  "harvest-tug-1": "/audio/stackacres/sfx/harvest-tug-1.wav",
-  "harvest-tug-2": "/audio/stackacres/sfx/harvest-tug-2.wav",
-  "harvest-tug-3": "/audio/stackacres/sfx/harvest-tug-3.wav",
-  "harvest-pop": "/audio/stackacres/sfx/harvest-pop.wav",
-  "harvest-catch-1": "/audio/stackacres/sfx/harvest-catch-1.wav",
-  "harvest-catch-2": "/audio/stackacres/sfx/harvest-catch-2.wav",
-  "harvest-catch-3": "/audio/stackacres/sfx/harvest-catch-3.wav",
-  "seed-pat": "/audio/stackacres/sfx/seed-pat.mp3",
-  "water-splash": "/audio/stackacres/sfx/water-splash.mp3",
-  whoosh: "/audio/stackacres/sfx/whoosh.mp3",
-  "crate-drop": "/audio/stackacres/sfx/crate-drop.mp3",
-  "coins-small": "/audio/stackacres/sfx/coins-small.mp3",
-  "refuse-blip": "/audio/stackacres/sfx/refuse-blip.mp3",
-  "glass-ping": "/audio/stackacres/sfx/glass-ping.mp3",
-  "step-grass-1": "/audio/stackacres/sfx/step-grass-1.mp3",
-  "step-grass-2": "/audio/stackacres/sfx/step-grass-2.mp3",
-  "step-grass-3": "/audio/stackacres/sfx/step-grass-3.mp3",
-  "step-grass-4": "/audio/stackacres/sfx/step-grass-4.mp3",
-  "step-grass-5": "/audio/stackacres/sfx/step-grass-5.mp3",
-  "step-grass-6": "/audio/stackacres/sfx/step-grass-6.mp3",
-  "step-dirt-1": "/audio/stackacres/sfx/step-dirt-1.mp3",
-  "step-dirt-2": "/audio/stackacres/sfx/step-dirt-2.mp3",
-  "step-dirt-3": "/audio/stackacres/sfx/step-dirt-3.mp3",
-  "step-dirt-4": "/audio/stackacres/sfx/step-dirt-4.mp3",
-  "step-dirt-5": "/audio/stackacres/sfx/step-dirt-5.mp3",
-  "step-dirt-6": "/audio/stackacres/sfx/step-dirt-6.mp3",
-  "step-stone-1": "/audio/stackacres/sfx/step-stone-1.mp3",
-  "step-stone-2": "/audio/stackacres/sfx/step-stone-2.mp3",
-  "step-stone-3": "/audio/stackacres/sfx/step-stone-3.mp3",
-  "step-stone-4": "/audio/stackacres/sfx/step-stone-4.mp3",
-  "step-stone-5": "/audio/stackacres/sfx/step-stone-5.mp3",
-  "step-stone-6": "/audio/stackacres/sfx/step-stone-6.mp3",
-  "step-wood-1": "/audio/stackacres/sfx/step-wood-1.mp3",
-  "step-wood-2": "/audio/stackacres/sfx/step-wood-2.mp3",
-  "step-wood-3": "/audio/stackacres/sfx/step-wood-3.mp3",
-  "step-wood-4": "/audio/stackacres/sfx/step-wood-4.mp3",
-  "step-wood-5": "/audio/stackacres/sfx/step-wood-5.mp3",
-  "step-wood-6": "/audio/stackacres/sfx/step-wood-6.mp3",
-  "door-open": "/audio/stackacres/sfx/door-open.mp3",
-  "page-turn": "/audio/stackacres/sfx/page-turn.mp3",
-  "map-rustle": "/audio/stackacres/sfx/map-rustle.mp3",
-  "leaf-rustle": "/audio/stackacres/sfx/leaf-rustle.mp3",
-  "berry-pop": "/audio/stackacres/sfx/berry-pop.mp3",
-  "reel-slow": "/audio/stackacres/sfx/reel-slow.wav",
-  "reel-fast": "/audio/stackacres/sfx/reel-fast.wav",
-  "line-out": "/audio/stackacres/sfx/line-out.wav",
-  // Synthesized by art/stackacres-td/audio/underwater.py.
-  underwater: "/audio/stackacres/sfx/underwater.wav",
-  "rod-swish": "/audio/stackacres/sfx/rod-swish.mp3",
-  // The hunting rifle, from StackDead's recordings (public/stackdead/audio/CREDITS.md).
-  "rifle-shot": "/stackdead/audio/shot-shotgun-1.wav",
-  "rifle-echo": "/stackdead/audio/tail-shotgun.wav",
-  "rifle-bolt": "/stackdead/audio/shotgun-rack.wav",
+  bee: cozy("bee", 7),
+  break: cozy("break", 3),
+  bubble: cozy("bubble", 2),
+  cat: cozy("cat", 12),
+  chew: cozy("chew", 3),
+  chick: cozy("chick", 5),
+  chop: cozy("chop", 5),
+  cattle: cozy("cow", 11),
+  "crop-chop": cozy("crop-chop", 5),
+  crunch: cozy("crunch", 4),
+  dig: cozy("dig", 6),
+  dog: cozy("dog", 5),
+  "door-close": cozy("door-close", 3),
+  "door-open": cozy("door-open", 3),
+  drop: cozy("drop", 3),
+  duck: cozy("duck", 11),
+  grow: cozy("grow", 3),
+  "harvest-pop": cozy("harvest-pop", 5),
+  hen: cozy("hen", 12),
+  hog: cozy("hog", 12),
+  horse: cozy("horse", 3),
+  "item-collect": cozy("item-collect", 6),
+  "line-out": cozy("line-out", 1, "wav"),
+  paper: cozy("paper", 3),
+  pat: cozy("pat", 6),
+  "pat-row": cozy("pat-row", 3),
+  "pick-note": cozy("pick-note", 1),
+  "pick-up": cozy("pick-up", 3),
+  "place-dirt": cozy("place-dirt", 3),
+  "place-stone": cozy("place-stone", 3),
+  "place-water": cozy("place-water", 3),
+  "place-wood": cozy("place-wood", 3),
+  pour: cozy("pour", 3),
+  "reel-fast": cozy("reel-fast", 1, "wav"),
+  "reel-slow": cozy("reel-slow", 1, "wav"),
+  "rifle-bolt": cozy("rifle-bolt", 1),
+  "rifle-echo": cozy("rifle-echo", 1),
+  "rifle-shot": cozy("rifle-shot", 1),
+  rooster: cozy("rooster", 4),
+  rustle: cozy("rustle", 5),
+  sauce: cozy("sauce", 2),
+  scoop: cozy("scoop", 3),
+  // The stored animal id is `pig`, but it is a sheep.
+  pig: cozy("sheep", 8),
+  sip: cozy("sip", 3),
+  sizzle: cozy("sizzle", 1),
+  snort: cozy("snort", 2),
+  spray: cozy("spray", 2),
+  "step-dirt": cozy("step-dirt", 5),
+  "step-grass": cozy("step-grass", 5),
+  "step-stone": cozy("step-stone", 5),
+  "step-wood": cozy("step-wood", 5),
+  "stone-break": cozy("stone-break", 3),
+  "stone-hit": cozy("stone-hit", 3),
+  swallow: cozy("swallow", 3),
+  swing: cozy("swing", 10),
+  tick: cozy("tick", 3),
+  till: cozy("till", 5),
+  timber: cozy("timber", 3),
+  "tree-fell": cozy("tree-fell", 3),
+  tug: cozy("tug", 1),
+  underwater: cozy("underwater", 1, "wav"),
+  "windmill-creak": cozy("windmill", 1),
+  "gate-creak": cozy("door-open", 3),
 } as const;
 
 /** Loaded when a hunt starts, not with the farm. */
@@ -85,20 +87,12 @@ const RIFLE_SAMPLES = ["rifle-shot", "rifle-echo", "rifle-bolt"] as const;
 
 type SampleName = keyof typeof SAMPLE_FILES;
 
-const CUE_AND_ANIMAL_SAMPLES = ["windmill-creak", "gate-creak", "hen", "hen-fuss", "pig", "cattle"] as const;
+/** Background life, loaded shortly before it is first heard. */
+const LATER_SAMPLES: readonly SampleName[] = ["windmill-creak", "gate-creak", "hen", "pig", "cattle", "horse", "bee", ...RIFLE_SAMPLES];
 
-type FarmSample = Exclude<SampleName, (typeof CUE_AND_ANIMAL_SAMPLES)[number]>;
-
-const FARM_SAMPLES = (Object.keys(SAMPLE_FILES) as SampleName[]).filter(
-  (name): name is FarmSample => !([...CUE_AND_ANIMAL_SAMPLES, ...RIFLE_SAMPLES] as readonly string[]).includes(name),
-);
+const FARM_SAMPLES = (Object.keys(SAMPLE_FILES) as SampleName[]).filter((name) => !LATER_SAMPLES.includes(name));
 
 const FARM_SAMPLE_PREFETCH_MS = 2500;
-
-
-function isSample(cue: AmbienceCueName): cue is AmbienceCueName & SampleName {
-  return cue === "windmill-creak" || cue === "gate-creak";
-}
 
 const TICK_MS = 250;
 const SAME_SOUND_GAP_S = 0.045;
@@ -125,7 +119,8 @@ class Ambience {
   private cueBus: GainNode | null = null;
   private sfxBus: GainNode | null = null;
   private sfxMuted = false;
-  private buffers = new Map<SampleName, AudioBuffer>();
+  private buffers = new Map<SampleName, AudioBuffer[]>();
+  private lastTake = new Map<SampleName, AudioBuffer>();
   /** Samples already fetched or in flight, so `ensureSample` is idempotent. */
   private requested = new Set<SampleName>();
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -200,6 +195,7 @@ class Ambience {
     this.cues = [];
     this.livestock = [];
     this.buffers.clear();
+    this.lastTake.clear();
     this.requested.clear();
     // A new context starts its clock again from nought.
     this.lastPlayed.clear();
@@ -225,23 +221,10 @@ class Ambience {
     if (this.sfxBus) this.sfxBus.gain.value = muted ? 0 : 1;
   }
 
-  playAction(voice: SynthVoice, gain = 1): void {
-    const ctx = this.ctx;
-    const bus = this.sfxBus;
-    if (!ctx || !bus || this.sfxMuted || ctx.state !== "running" || !this.takeTurn(voice, ctx.currentTime)) return;
-    noteSound();
-    const level = ctx.createGain();
-    level.gain.value = gain;
-    level.connect(bus);
-    const at = ctx.currentTime + 0.005;
-    const stopAt = playVoice(ctx, level, voice, at);
-    setTimeout(() => level.disconnect(), Math.max(0, (stopAt - ctx.currentTime) * 1000) + 250);
-  }
-
   playAnimal(kind: "hen" | "pig" | "cattle", gain = 0.7): void {
     const ctx = this.ctx;
     const bus = this.sfxBus;
-    const buffer = this.buffers.get(kind);
+    const buffer = this.nextTake(kind);
     if (!ctx || !bus || !buffer || this.sfxMuted || ctx.state !== "running") return;
     noteSound();
     const level = ctx.createGain();
@@ -255,18 +238,20 @@ class Ambience {
     source.onended = () => level.disconnect();
   }
 
-  playFarmSample(name: FarmSample, gain = 1, spread = 0.06, rate = 1): void {
+  playFarmSample(name: SampleName, gain = 1, spread = 0.06, rate = 1): void {
     const ctx = this.ctx;
     const bus = this.sfxBus;
     if (!ctx || !bus || this.sfxMuted || ctx.state !== "running") return;
-    const buffer = this.buffers.get(name);
+    const buffer = this.nextTake(name);
     if (!buffer) {
       this.ensureSample(name);
       return;
     }
-    if (!this.takeTurn(name, ctx.currentTime)) return;
-    // Footsteps are not an answer to a tap, and walking must not silence one.
-    if (!name.startsWith("step-")) noteSound();
+    // Footsteps are not an answer to a tap, and two people can land one at once.
+    if (!name.startsWith("step-")) {
+      if (!this.takeTurn(name, ctx.currentTime)) return;
+      noteSound();
+    }
     const level = ctx.createGain();
     level.gain.value = gain;
     level.connect(bus);
@@ -276,6 +261,15 @@ class Ambience {
     source.connect(level);
     source.start(ctx.currentTime + 0.005);
     source.onended = () => level.disconnect();
+  }
+
+  /** Any recording of a sound but the one heard last. */
+  private nextTake(name: SampleName): AudioBuffer | undefined {
+    const takes = this.buffers.get(name) ?? [];
+    const fresh = takes.length > 1 ? takes.filter((take) => take !== this.lastTake.get(name)) : takes;
+    const take = fresh[Math.floor(Math.random() * fresh.length)];
+    if (take) this.lastTake.set(name, take);
+    return take;
   }
 
   /** The same sound asked for again within a few frames only doubles its loudness, so the second is dropped. */
@@ -290,11 +284,11 @@ class Ambience {
     for (const name of RIFLE_SAMPLES) this.ensureSample(name);
   }
 
-  startLoop(name: FarmSample, gain: number, rate: number): FarmLoop | null {
+  startLoop(name: SampleName, gain: number, rate: number): FarmLoop | null {
     const ctx = this.ctx;
     const bus = this.sfxBus;
     if (!ctx || !bus || this.sfxMuted || ctx.state !== "running") return null;
-    const buffer = this.buffers.get(name);
+    const buffer = this.nextTake(name);
     if (!buffer) {
       this.ensureSample(name);
       return null;
@@ -328,38 +322,6 @@ class Ambience {
         level.gain.linearRampToValueAtTime(0, at + fadeS);
         source.stop(at + fadeS + 0.02);
         source.onended = () => level.disconnect();
-      },
-    };
-  }
-
-  startTone(gain: number, hz: number): FarmTone | null {
-    const ctx = this.ctx;
-    const bus = this.sfxBus;
-    if (!ctx || !bus || this.sfxMuted || ctx.state !== "running") return null;
-    noteSound();
-    const level = ctx.createGain();
-    level.gain.value = 0;
-    level.gain.linearRampToValueAtTime(gain, ctx.currentTime + 0.05);
-    level.connect(bus);
-    const osc = ctx.createOscillator();
-    osc.type = "sine";
-    osc.frequency.value = hz;
-    osc.connect(level);
-    osc.start();
-    let stopped = false;
-    return {
-      pitch(next: number) {
-        if (!stopped) osc.frequency.setTargetAtTime(next, ctx.currentTime, 0.015);
-      },
-      stop() {
-        if (stopped) return;
-        stopped = true;
-        const at = ctx.currentTime;
-        level.gain.cancelScheduledValues(at);
-        level.gain.setValueAtTime(level.gain.value, at);
-        level.gain.linearRampToValueAtTime(0, at + 0.05);
-        osc.stop(at + 0.07);
-        osc.onended = () => level.disconnect();
       },
     };
   }
@@ -422,7 +384,6 @@ class Ambience {
       if (!timing) continue;
       this.livestock.push({ kind, timing, nextAt: now + rollGapMs(timing, Math.random) / 1000 });
       this.ensureSample(kind);
-      if (kind === "hen") this.ensureSample("hen-fuss");
     }
   }
 
@@ -434,26 +395,17 @@ class Ambience {
     const prefetchHorizon = ctx.currentTime + SAMPLE_PREFETCH_S;
 
     for (const entry of this.cues) {
-      if (isSample(entry.cue.cue) && entry.nextAt <= prefetchHorizon) {
-        this.ensureSample(entry.cue.cue);
-      }
+      if (entry.nextAt <= prefetchHorizon) this.ensureSample(entry.cue.cue);
       if (entry.nextAt > horizon) continue;
-      this.fire(entry.cue.cue, Math.max(entry.nextAt, ctx.currentTime), entry.cue.gain);
+      this.playSample(entry.cue.cue, Math.max(entry.nextAt, ctx.currentTime), entry.cue.gain);
       entry.nextAt = entry.nextAt + rollGapMs(entry.cue, Math.random) / 1000;
     }
 
     for (const animal of this.livestock) {
       if (animal.nextAt > horizon) continue;
-      const sample: SampleName =
-        animal.kind === "hen" && Math.random() < 0.22 ? "hen-fuss" : animal.kind;
-      this.playSample(sample, Math.max(animal.nextAt, ctx.currentTime), animal.timing.gain);
+      this.playSample(animal.kind, Math.max(animal.nextAt, ctx.currentTime), animal.timing.gain);
       animal.nextAt += rollGapMs(animal.timing, Math.random) / 1000;
     }
-  }
-
-  private fire(cue: AmbienceCueName, at: number, gain: number): void {
-    if (isSample(cue)) this.playSample(cue, at, gain);
-    else this.playSynth(cue as SynthVoice, at, gain);
   }
 
   private voiceChain(ctx: AudioContext, gain: number, distance: number): GainNode {
@@ -471,18 +423,9 @@ class Ambience {
     return level;
   }
 
-  private playSynth(voice: SynthVoice, at: number, gain: number): void {
-    const ctx = this.ctx;
-    if (!ctx) return;
-    const distance = Math.random() * 0.55;
-    const chain = this.voiceChain(ctx, gain * (1 - distance * 0.5), distance);
-    const stopAt = playVoice(ctx, chain, voice, at);
-    setTimeout(() => chain.disconnect(), Math.max(0, (stopAt - ctx.currentTime) * 1000) + 250);
-  }
-
   private playSample(name: SampleName, at: number, gain: number): void {
     const ctx = this.ctx;
-    const buffer = this.buffers.get(name);
+    const buffer = this.nextTake(name);
     if (!ctx || !buffer) return;
     const distance = Math.random() * 0.6;
     const chain = this.voiceChain(ctx, gain * (1 - distance * 0.55), distance);
@@ -498,18 +441,19 @@ class Ambience {
     const ctx = this.ctx;
     if (!ctx || this.requested.has(name)) return;
     this.requested.add(name);
-    void (async () => {
-      try {
-        const response = await fetch(SAMPLE_FILES[name]);
-        if (!response.ok) return;
-        const bytes = await response.arrayBuffer();
-        const buffer = await ctx.decodeAudioData(bytes);
-        if (this.ctx !== ctx) return;
-        this.buffers.set(name, buffer);
-      } catch {
-        // A missing sample should not interrupt the other cues.
-      }
-    })();
+    for (const file of SAMPLE_FILES[name]) void this.loadTake(ctx, name, file);
+  }
+
+  private async loadTake(ctx: AudioContext, name: SampleName, file: string): Promise<void> {
+    try {
+      const response = await fetch(file);
+      if (!response.ok) return;
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      if (this.ctx !== ctx) return;
+      this.buffers.set(name, [...(this.buffers.get(name) ?? []), buffer]);
+    } catch {
+      // A missing sample should not interrupt the other cues.
+    }
   }
 }
 
@@ -554,11 +498,7 @@ export function setFarmSfxMuted(muted: boolean): void {
   ambience.setSfxMuted(muted);
 }
 
-export function playFarmVoice(voice: SynthVoice, gain?: number): void {
-  ambience.playAction(voice, gain);
-}
-
-export function playFarmSample(name: FarmSample, gain?: number, spread?: number, rate?: number): void {
+export function playFarmSample(name: SampleName, gain?: number, spread?: number, rate?: number): void {
   ambience.playFarmSample(name, gain, spread, rate);
 }
 
@@ -575,15 +515,6 @@ export interface FarmLoop {
   stop(fadeS?: number): void;
 }
 
-export interface FarmTone {
-  pitch(hz: number): void;
-  stop(): void;
-}
-
-export function startFarmLoop(name: FarmSample, gain: number, rate: number): FarmLoop | null {
+export function startFarmLoop(name: SampleName, gain: number, rate: number): FarmLoop | null {
   return ambience.startLoop(name, gain, rate);
-}
-
-export function startFarmTone(gain: number, hz: number): FarmTone | null {
-  return ambience.startTone(gain, hz);
 }

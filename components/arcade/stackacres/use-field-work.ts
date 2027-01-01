@@ -5,7 +5,7 @@
 import { herdKey, herdSquares } from "@/lib/stackacres/herd";
 import { dogSquares, type GuardDog } from "@/lib/stackacres/guard-dog";
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { buySound, collectSound, feedSound, hoeSound, muckSound, sowSound, tendSound } from "@/lib/audio/stackacres-sfx";
+import { breakSound, collectSound, feedSound, hoeSound, liftSound, muckSound, placeSound, sowRowSound, sowSound, sprinklerSound, swingSound, tendSound } from "@/lib/audio/stackacres-sfx";
 import { isLivestock, type StackAcresCrop, type StackAcresStock } from "@/lib/stackacres/catalogue";
 import { ACTION_BATCH_WINDOW_MS, actionForUnits, type BatchableAction } from "@/lib/stackacres/action-batch";
 import { type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
@@ -32,6 +32,10 @@ import { type FarmProcessing } from "./farm-response";
 import type { AcreDeed } from "@/components/arcade/stackacres/acre-deed";
 import type { RefObject } from "react";
 import type { SoilMap } from "@/lib/stackacres/soil";
+
+const PATH_SOUND: Readonly<Record<PathKind, "wood" | "stone" | "dirt">> = {
+  cobble: "stone", flagstone: "stone", herringbone: "stone", planks: "wood", decking: "wood", dirt: "dirt", clay: "dirt", sand: "dirt",
+};
 
 interface UseFieldWorkInput {
   act: (body: Action, options?: { after?: Promise<unknown>; replay?: Replay; }) => Promise<FarmActionResult>;
@@ -140,7 +144,7 @@ export function useFieldWork({
 
   const onRemoveSoilTile = useCallback(
     (tx: number, ty: number) => {
-      buySound();
+      muckSound();
       ask({ action: "remove-soil-tile", tx, ty });
     },
     [ask],
@@ -348,10 +352,11 @@ export function useFieldWork({
         worldRef.current?.farmerAction(want === "till" ? "hoe" : "plant", square.at);
         worldRef.current?.rowImpact(run, want === "till" ? "hoe" : "plant");
         if (want === "till") {
+          swingSound();
           window.setTimeout(hoeSound, HOE_STRIKE_MS);
           onPlaceSoilRow(run);
         } else if (seed) {
-          sowSound();
+          sowRowSound();
           onSowRow(seed, run);
         }
         return;
@@ -429,7 +434,10 @@ export function useFieldWork({
           ask({ action: "clear", unitId: action.unitId });
           return;
         case "till":
-          if (voice) window.setTimeout(hoeSound, HOE_STRIKE_MS);
+          if (voice) {
+            swingSound();
+            window.setTimeout(hoeSound, HOE_STRIKE_MS);
+          }
           onPlaceSoilTile(action.tx, action.ty);
           return;
         case "lift":
@@ -445,32 +453,35 @@ export function useFieldWork({
           onSowTile(action.tx, action.ty, action.stock);
           return;
         case "fence": {
-          if (voice) buySound();
+          if (voice) placeSound("wood");
           const { mx, my } = soilToMapTile(action.tx, action.ty);
           ask({ action: "place-fence", tx: mx, ty: my });
           return;
         }
         case "unfence": {
+          breakSound();
           setArmedLift(null);
           const { mx, my } = soilToMapTile(action.tx, action.ty);
           ask({ action: "remove-fence", tx: mx, ty: my });
           return;
         }
         case "sprinkler":
-          if (voice) buySound();
+          if (voice) sprinklerSound();
           ask({ action: "place-sprinkler", tx: action.tx, ty: action.ty, kind: action.sprinklerKind });
           return;
         case "unsprinkler":
+          liftSound();
           setArmedLift(null);
           ask({ action: "remove-sprinkler", tx: action.tx, ty: action.ty });
           return;
         case "path": {
-          if (voice) buySound();
+          if (voice) placeSound(PATH_SOUND[action.pathKind]);
           const { mx, my } = soilToMapTile(action.tx, action.ty);
           ask({ action: "place-path", tx: mx, ty: my, kind: action.pathKind });
           return;
         }
         case "unpath": {
+          muckSound();
           setArmedLift(null);
           const { mx, my } = soilToMapTile(action.tx, action.ty);
           ask({ action: "remove-path", tx: mx, ty: my });

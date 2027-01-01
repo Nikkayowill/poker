@@ -133,7 +133,12 @@ import {
   reelStop,
   scannerBeepSound,
   storeChimeSound,
+  timberSound,
   treeFallSound,
+  breakSound,
+  pourSound,
+  rockBreakSound,
+  swingSound,
   waterSound,
 } from "@/lib/audio/stackacres-sfx";
 import { bedIsWet, showsSeeds, soilTint } from "@/lib/stackacres/soil-moisture";
@@ -1138,7 +1143,7 @@ export class TopdownScene extends Phaser.Scene {
    *  tab), the place still changes. */
   private crossTo(to: TopdownArea, spawn: Point): void {
     const leaving = this.area.indoor;
-    if (leaving || this.specs.get(to)?.indoor) doorSound();
+    if (leaving || this.specs.get(to)?.indoor) doorSound(leaving);
     let done = false;
     const go = (grab: HTMLImageElement | null): void => {
       if (done) return;
@@ -1630,7 +1635,6 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private bindFootsteps(sprite: Phaser.GameObjects.Sprite, own: boolean): void {
-    let step = 0;
     sprite.on(Phaser.Animations.Events.ANIMATION_UPDATE, (anim: Phaser.Animations.Animation, frame: Phaser.Animations.AnimationFrame) => {
       if (!anim.key.startsWith("walk_")) return;
       const localFrame = anim.frames.indexOf(frame);
@@ -1640,7 +1644,7 @@ export class TopdownScene extends Phaser.Scene {
       if (!contactFrame) return;
       if (own) {
         const surface = this.surfaceAt(sprite.x, sprite.y);
-        footstepSound(surface, step++);
+        footstepSound(surface);
         if (this.rain.inPuddle(sprite.x, sprite.y)) puddleStepSound();
         if (!this.reducedMotion) this.rain.step(sprite.x, sprite.y, this.time.now);
         if (surface === "dirt" && !this.area.indoor && groundIsDusty(this.sky)) this.stepDust({ x: sprite.x, y: sprite.y }, STEP_DUST);
@@ -1649,7 +1653,7 @@ export class TopdownScene extends Phaser.Scene {
       }
       if (!sprite.visible) return;
       const near = 1 - Phaser.Math.Distance.Between(sprite.x, sprite.y, this.player.x, this.player.y) / NPC_STEP_HEARD_PX;
-      if (near > 0) footstepSound(this.surfaceAt(sprite.x, sprite.y), step++, near * NPC_STEP_LOUDNESS);
+      if (near > 0) footstepSound(this.surfaceAt(sprite.x, sprite.y), near * NPC_STEP_LOUDNESS);
     });
   }
 
@@ -3412,7 +3416,7 @@ export class TopdownScene extends Phaser.Scene {
     const squares = fresh ? this.pourQueue : this.lastPour ? [this.lastPour] : [];
     this.pourQueue = [];
     if (squares.length === 0) return;
-    if (fresh) waterSound();
+    if (fresh) pourSound();
     this.lastPour = squares[squares.length - 1];
     if (this.reducedMotion) return;
     for (const square of squares.slice(0, -1)) this.splashOn(square, square);
@@ -3518,6 +3522,7 @@ export class TopdownScene extends Phaser.Scene {
     this.swungAt.set(tag, this.time.now);
     this.player.once(Phaser.Animations.Events.ANIMATION_COMPLETE, this.onSwingDone);
     this.player.play({ key: `${tool}_${this.facing}`, repeat: 0 });
+    swingSound();
     this.time.delayedCall(SWING_STRIKE_MS, () => this.strike(tag, tool));
     return true;
   }
@@ -3601,6 +3606,8 @@ export class TopdownScene extends Phaser.Scene {
       return;
     }
     const wood = landKind === "scrub";
+    if (wood) breakSound();
+    else rockBreakSound();
     this.dustAt(base, wood ? CHIP_COLOURS.axe : CHIP_COLOURS.pick);
     const rests = chunkRests(wood ? CHUNKS_PER_BREAK.scrub : CHUNKS_PER_BREAK.rock, null);
     this.drops.drop(
@@ -3612,6 +3619,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private fell(images: Phaser.GameObjects.Image[], base: Point, canopy: Phaser.GameObjects.Image | undefined): void {
+    timberSound();
     const side: FallSide = fallSide(this.player.x, base.x);
     const corner = (image: Phaser.GameObjects.Image): Point => ({
       x: image.x - image.originX * image.displayWidth,

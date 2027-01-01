@@ -32,25 +32,25 @@ mix='[score]'
 count=1
 cue() {
   local frame=$1 sample=$2 gain=$3
-  inputs+=(-i "public/audio/stackacres/sfx/$sample.mp3")
+  inputs+=(-i "public/audio/stackacres/sfx/cozy/$sample.mp3")
   graph+="[${count}:a]aresample=48000,volume=${gain}dB,adelay=$((frame*2000))S:all=1[c$count];"
   mix+="[c$count]"
   count=$((count+1))
 }
-cue 112 glass-ping -8
-cue 247 door-open -3
-cue 333 door-open -6
-cue 1259 glass-ping -10
+cue 112 item-collect-5 -6
+cue 247 door-open-1 -12
+cue 333 door-close-1 -14
+cue 1259 item-collect-5 -8
 # LANDINGS in lib/stackacres/arrival-timing.ts
 cue 276 step-wood-1 -10
 cue 291 step-wood-2 -10
 cue 306 step-dirt-1 -9
 cue 321 step-dirt-2 -9
 for frame in 522 534 546 558 570 582 594 606; do
-  cue "$frame" "step-dirt-$((1+(frame-522)/12%6))" -10
+  cue "$frame" "step-dirt-$((1+(frame-522)/12%5))" -10
 done
 for frame in 540 552 564 576; do
-  cue "$frame" "step-dirt-$((3+(frame-540)/12))" -13
+  cue "$frame" "step-dirt-$((1+(frame-540)/12))" -13
 done
 ffmpeg -nostdin -loglevel error -y "${inputs[@]}" \
   -filter_complex "${graph}${mix}amix=inputs=$count:duration=first:normalize=0" \

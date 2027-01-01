@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
+import { liftSound, setDownSound } from "@/lib/audio/stackacres-sfx";
 import { intentOf, type Action } from "@/lib/stackacres/farm-actions";
 import type { Cell } from "@/lib/stackacres/grocery-layout";
 import {
@@ -139,8 +140,12 @@ export function useHouseArrange({
     if (!placing) return;
     const { id, kind, tx, ty } = placing;
     const now = problemAt(placing);
-    if (now) setNotice(now);
-    else if (id !== null) send({ action: { action: "house-place", id, to: { tx, ty } }, apply: (was) => withHousePiece(was, { id, kind, tx, ty }) });
+    if (now) {
+      setNotice(now);
+      return;
+    }
+    setDownSound();
+    if (id !== null) send({ action: { action: "house-place", id, to: { tx, ty } }, apply: (was) => withHousePiece(was, { id, kind, tx, ty }) });
     else {
       const pending = `${PENDING}${++added.current}`;
       // Once the server's own copy is in the room, this one steps aside.
@@ -152,6 +157,7 @@ export function useHouseArrange({
   const putAway = () => {
     if (!placing || placing.id === null) return;
     const { id, kind } = placing;
+    liftSound();
     send({ action: { action: "house-place", id, to: null }, apply: (was) => withHousePiece(was, { id, kind, tx: null, ty: null }) });
   };
 

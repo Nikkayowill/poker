@@ -1,5 +1,6 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { renderTap, runRate, TAPS, tapKind, type TapKind } from "./stackacres-taps";
+import { runRate, tapFile, TAPS, tapKind, type TapKind } from "./stackacres-taps";
 
 /** An element that matches whichever of these selectors appear in what is asked of it. */
 const element = (is: string[], attrs: Record<string, string> = {}, text = "") => ({
@@ -36,16 +37,8 @@ describe("tapKind", () => {
   });
 });
 
-describe("renderTap", () => {
-  const rate = 44100;
-
-  it.each(Object.keys(TAPS) as TapKind[])("keeps %s short, level and free of clicks at both ends", (kind) => {
-    const samples = renderTap(kind, rate);
-    expect(samples.length / rate).toBeLessThan(0.45);
-    expect(Math.max(...samples.map(Math.abs))).toBeCloseTo(0.5, 1);
-    expect(Math.abs(samples[0])).toBeLessThan(0.01);
-    expect(Math.abs(samples[samples.length - 1])).toBeLessThan(0.001);
-  });
+it.each(Object.keys(TAPS) as TapKind[])("has a recording for %s", (kind) => {
+  expect(existsSync(`public${tapFile(kind)}`)).toBe(true);
 });
 
 describe("runRate", () => {

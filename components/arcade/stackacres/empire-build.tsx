@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
+import { setDownSound } from "@/lib/audio/stackacres-sfx";
 import { intentOf, type Action } from "@/lib/stackacres/farm-actions";
 import { groundTakenFor, offLimitsGround, type FarmGround } from "@/lib/stackacres/building-ground";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
@@ -227,6 +228,7 @@ export function useEmpireBuild({ active, area, empire, inventory, gold, unlimite
       edit = { action: { action: "place-building", id, tx, ty }, apply: (was) => was.map((b) => (b.id === id ? { ...b, tx, ty } : b)) };
     }
     const more = isFree(kind) && (placing.from === "buy" || placing.stored);
+    setDownSound();
     send(edit, more ? another(edit, kind, { tx, ty }) : undefined);
   };
 

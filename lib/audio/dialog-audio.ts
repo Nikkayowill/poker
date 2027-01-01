@@ -8,7 +8,7 @@ export interface DialogSoundOutput {
   locked?: boolean;
 }
 
-export const KEY_FILES = Array.from({ length: 6 }, (_, i) => `/audio/stackacres/sfx/keys/creamy_key_0${i + 1}.wav`);
+export const KEY_FILES = Array.from({ length: 6 }, (_, i) => `/audio/stackacres/sfx/cozy/talk-${i + 1}.mp3`);
 
 /** Base pitches in cents to give a villager: small and cute, ordinary, or large and grumpy. */
 export const VILLAGER_PITCH = { small: 300, standard: 0, large: -340 } as const;

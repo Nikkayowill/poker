@@ -21,24 +21,25 @@ afterEach(() => {
 it("sounds a harvest on each moment of the pull", () => {
   collectSound("carrot");
   vi.runAllTimers();
-  expect(played.map(({ name, at }) => [name.replace(/-\d$/, ""), at])).toEqual([
-    ["harvest-tug", 0],
+  expect(played.map(({ name, at }) => [name, at])).toEqual([
+    ["tug", 0],
     ["harvest-pop", PULL_POP_MS],
-    ["harvest-catch", PULL_CATCH_MS],
+    ["rustle", PULL_POP_MS],
+    ["pick-note", PULL_CATCH_MS],
   ]);
 });
 
 it("climbs an octave over a run of picks and holds there", () => {
   for (let combo = 1; combo <= 12; combo += 1) collectSound("carrot", combo);
   vi.runAllTimers();
-  const rates = played.filter(({ name }) => name === "harvest-pop").map(({ rate }) => rate);
+  const rates = played.filter(({ name }) => name === "pick-note").map(({ rate }) => rate);
   expect(rates[0]).toBe(1);
   expect(rates.slice(1, 6).every((rate, i) => rate > rates[i])).toBe(true);
   expect(rates.slice(5)).toEqual(Array(7).fill(2));
 });
 
-it("lets an animal answer before its goods are caught", () => {
+it("lets an animal answer before its goods are picked up", () => {
   collectSound("hen");
   vi.runAllTimers();
-  expect(played.map(({ name }) => name.replace(/-\d$/, ""))).toEqual(["hen", "harvest-catch"]);
+  expect(played.map(({ name }) => name)).toEqual(["hen", "item-collect"]);
 });

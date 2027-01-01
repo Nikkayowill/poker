@@ -15,7 +15,7 @@ import { type ClaimKey, type FarmFields, guessClaims, GuessClaims, isClaimOnUnit
 import { actionToSend, canResend, isResend, retryIdentity, type SentAction, throttleSettlesAction } from "@/lib/stackacres/sent-actions";
 import { sendActionWithRetry } from "@/lib/stackacres/action-retry";
 import { cacheStackAcresView, type StackAcresResponse } from "./farm-response";
-import { collectSound, goldSound, panelSound, refusedSound, tendSound } from "@/lib/audio/stackacres-sfx";
+import { babySound, collectSound, goldSound, panelSound, refusedSound } from "@/lib/audio/stackacres-sfx";
 import { levelUpLine, levelUpsBetween } from "@/lib/stackacres/skills";
 import { isLivestock, isStackAcresCrop, rentalsReturnedLine } from "@/lib/stackacres/catalogue";
 import { machineItemLabel } from "@/lib/stackacres/machine-items";
@@ -530,7 +530,7 @@ export function useFarmActions({
           const baby = data.herd?.animals.find((animal) => animal.unitId === unitId);
           const coat = baby ? coatOf(baby.coat) : "plain";
           if (baby && isKeptAnimal(baby.stock)) {
-            tendSound(baby.stock);
+            babySound(baby.stock);
             toast(`A new ${KIND_WORDS[baby.stock].young}!${coat === "plain" ? "" : ` And a ${COAT_WORDS[coat].toLowerCase()} coat!`} Tap it in Animals to name it`);
           }
         }

@@ -1,6 +1,6 @@
 "use client";
 
-import type { RgbaImage } from "@/lib/stackacres/wardrobe/bake";
+import type { RgbaImage } from "@/lib/stackacres/wardrobe/lpc/bake";
 import { lookKey } from "@/lib/stackacres/wardrobe/look";
 import type { FarmerLook } from "@/lib/stackacres/wardrobe/types";
 import type { BakeReply, BakeRequest } from "./wardrobe-bake.worker";

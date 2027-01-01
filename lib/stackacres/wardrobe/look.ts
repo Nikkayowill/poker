@@ -67,7 +67,7 @@ export function normalizeLook(
     if (!pick) return null;
     if (pick.item === null) {
       if (!OPTIONAL_SLOTS.includes(slot)) return null;
-      picks[slot] = { item: null, colour: null };
+      if (slot === "hat") picks[slot] = { item: null, colour: null };
       continue;
     }
     if (typeof pick.item !== "string") return null;
@@ -86,23 +86,39 @@ export function normalizeLook(
 }
 
 export function lookKey(look: FarmerLook): string {
-  return [look.body, ...WARDROBE_SLOTS.map((slot) => `${slot}=${look.picks[slot].item ?? "-"}/${look.picks[slot].colour ?? "-"}`)].join(".");
+  return [look.body, ...WARDROBE_SLOTS.map((slot) => `${slot}=${look.picks[slot]?.item ?? "-"}/${look.picks[slot]?.colour ?? "-"}`)].join(".");
 }
 
 export function sameLook(a: FarmerLook, b: FarmerLook): boolean {
   return lookKey(a) === lookKey(b);
 }
 
+export function withBody(look: FarmerLook, body: WardrobeBody, catalogue: WardrobeCatalogue): FarmerLook {
+  const picks = { ...look.picks };
+  for (const slot of WARDROBE_SLOTS) {
+    const current = picks[slot]?.item;
+    if (!current || wardrobeItem(catalogue, current)?.bodies.includes(body)) continue;
+    const fallback = catalogue.defaultLook.picks[slot];
+    picks[slot] = OPTIONAL_SLOTS.includes(slot) ? { item: null, colour: null } : fallback ?? { item: null, colour: null };
+  }
+  return { body, picks };
+}
+
 export function withItem(look: FarmerLook, slot: WardrobeSlot, item: WardrobeItem | null): FarmerLook {
-  const colour = look.picks[slot].colour;
+  const colour = look.picks[slot]?.colour;
   const pick: WardrobePick = item
     ? { item: item.id, colour: item.colours.length === 0 ? null : colour && colourAllowed(item, colour) ? colour : item.colours[0] }
     : { item: null, colour: null };
-  return { ...look, picks: { ...look.picks, [slot]: pick } };
+  const picks = { ...look.picks, [slot]: pick };
+  if (slot === "outfit") {
+    delete picks.top;
+    delete picks.bottom;
+  }
+  return { ...look, picks };
 }
 
 export function withColour(look: FarmerLook, slot: WardrobeSlot, colour: string): FarmerLook {
-  return { ...look, picks: { ...look.picks, [slot]: { ...look.picks[slot], colour } } };
+  return { ...look, picks: { ...look.picks, [slot]: { item: look.picks[slot]?.item ?? null, colour } } };
 }
 
 function startingWardrobe(catalogue: WardrobeCatalogue): FarmerWardrobeState {
@@ -112,12 +128,12 @@ function startingWardrobe(catalogue: WardrobeCatalogue): FarmerWardrobeState {
 function wearableLook(look: FarmerLook, catalogue: WardrobeCatalogue, owned: ReadonlySet<string>): FarmerLook {
   const picks = { ...look.picks };
   for (const slot of WARDROBE_SLOTS) {
-    const id = picks[slot].item;
+    const id = picks[slot]?.item;
     const item = id ? wardrobeItem(catalogue, id) : null;
     if (!item || isWearable(item, owned)) continue;
     const start = catalogue.defaultLook.picks[slot];
-    const startItem = start.item ? wardrobeItem(catalogue, start.item) : null;
-    if (startItem && startItem.bodies.includes(look.body) && isWearable(startItem, owned)) {
+    const startItem = start?.item ? wardrobeItem(catalogue, start.item) : null;
+    if (start && startItem && startItem.bodies.includes(look.body) && isWearable(startItem, owned)) {
       picks[slot] = start;
       continue;
     }

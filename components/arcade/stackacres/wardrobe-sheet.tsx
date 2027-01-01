@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight, Lock, Shirt, X } from "lucide-react";
-import { isWearable, itemsFor, lookKey, sameLook, wardrobeItem, withColour, withItem } from "@/lib/stackacres/wardrobe/look";
+import { isWearable, itemsFor, lookKey, sameLook, wardrobeItem, withBody, withColour, withItem } from "@/lib/stackacres/wardrobe/look";
 import { EARNED_PIECES } from "@/lib/stackacres/wardrobe/earned";
 import { INSTITUTION_LABELS } from "@/lib/stackacres/institutions";
 import {
@@ -23,6 +23,12 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "hair", label: "Hair" },
   { id: "outfit", label: "Clothes" },
   { id: "hat", label: "Hat" },
+  { id: "top", label: "Tops" },
+  { id: "bottom", label: "Bottoms" },
+  { id: "shoes", label: "Shoes" },
+  { id: "beard", label: "Beard" },
+  { id: "glasses", label: "Glasses" },
+  { id: "neck", label: "Neckwear" },
   { id: "outfits", label: "Outfits" },
 ];
 
@@ -179,7 +185,7 @@ export function WardrobeSheet({
   const elsewhere = unowned.filter((item) => item.id !== pickedItem?.id);
 
   const swatches = (target: WardrobeSlot) => {
-    const item = look.picks[target].item ? wardrobeItem(catalogue, look.picks[target].item!) : null;
+    const item = look.picks[target]?.item ? wardrobeItem(catalogue, look.picks[target]?.item!) : null;
     if (!item || item.colours.length === 0) return null;
     return (
       <div className="sa-wardrobe-swatches" role="radiogroup" aria-label="Colour">
@@ -190,10 +196,10 @@ export function WardrobeSheet({
               key={id}
               type="button"
               role="radio"
-              aria-checked={look.picks[target].colour === id}
+              aria-checked={look.picks[target]?.colour === id}
               aria-label={colour?.label ?? id}
               title={colour?.label ?? id}
-              className={clsx("sa-wardrobe-swatch", look.picks[target].colour === id && "is-on")}
+              className={clsx("sa-wardrobe-swatch", look.picks[target]?.colour === id && "is-on")}
               style={{ background: colour?.swatch ?? "#888" }}
               onClick={() => setLook(withColour(look, target, id))}
             />
@@ -233,7 +239,7 @@ export function WardrobeSheet({
 
           <div className="sa-wardrobe-picker">
             <div className="sa-store-tabs" role="tablist" aria-label="Part">
-              {TABS.map(({ id, label }) => (
+              {TABS.filter(({ id }) => id !== "beard" || look.body === "male").map(({ id, label }) => (
                 <button
                   key={id}
                   type="button"
@@ -257,6 +263,15 @@ export function WardrobeSheet({
 
               {tab === "body" && (
                 <>
+                  <div className="sa-wardrobe-choices" role="radiogroup" aria-label="Body type">
+                    {(["male", "female"] as const).map(body => (
+                      <button type="button" key={body} role="radio" aria-checked={look.body === body}
+                        className={clsx("sa-store-tab", look.body === body && "sa-store-tab-active")}
+                        onClick={() => setLook(withBody(look, body, catalogue))}>
+                        {body === "male" ? "Male" : "Female"}
+                      </button>
+                    ))}
+                  </div>
                   <p className="sa-wardrobe-label">Skin</p>
                   {swatches("skin")}
                   <p className="sa-wardrobe-label">Eyes</p>
@@ -271,11 +286,11 @@ export function WardrobeSheet({
                       <button
                         type="button"
                         role="radio"
-                        aria-checked={picked?.item === null}
-                        className={clsx("sa-wardrobe-choice", picked?.item === null && "is-on")}
+                        aria-checked={!picked?.item}
+                        className={clsx("sa-wardrobe-choice", !picked?.item && "is-on")}
                         onClick={() => setLook(withItem(look, slot, null))}
                       >
-                        None
+                        {slot === "top" || slot === "bottom" || slot === "shoes" ? "Use outfit" : "None"}
                       </button>
                     )}
                     {items.map((item) => (

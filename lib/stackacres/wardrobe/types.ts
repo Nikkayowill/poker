@@ -2,10 +2,12 @@
 
 export type WardrobeBody = "male" | "female";
 
-export const WARDROBE_SLOTS = ["skin", "eyes", "hair", "outfit", "hat"] as const;
+const CORE_SLOTS = ["skin", "eyes", "hair", "outfit", "hat"] as const;
+export const INDIVIDUAL_SLOTS = ["top", "bottom", "shoes", "beard", "glasses", "neck"] as const;
+export const WARDROBE_SLOTS = [...CORE_SLOTS, ...INDIVIDUAL_SLOTS] as const;
 export type WardrobeSlot = (typeof WARDROBE_SLOTS)[number];
 
-export const OPTIONAL_SLOTS: readonly WardrobeSlot[] = ["hat"];
+export const OPTIONAL_SLOTS: readonly WardrobeSlot[] = ["hat", ...INDIVIDUAL_SLOTS];
 
 export interface WardrobePick {
   readonly item: string | null;
@@ -14,7 +16,7 @@ export interface WardrobePick {
 
 export interface FarmerLook {
   readonly body: WardrobeBody;
-  readonly picks: Readonly<Record<WardrobeSlot, WardrobePick>>;
+  readonly picks: Readonly<Record<(typeof CORE_SLOTS)[number], WardrobePick> & Partial<Record<(typeof INDIVIDUAL_SLOTS)[number], WardrobePick>>>;
 }
 
 export const OUTFIT_SLOTS = 4;

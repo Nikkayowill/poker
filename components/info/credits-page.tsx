@@ -37,15 +37,21 @@ export function CreditsPage() {
           <h2>Licensed &amp; sourced art</h2>
           <ul>
             <li>
-              <strong>Homestead grass</strong> — Mana Seed&rsquo;s Gentle Forest (v01) by{" "}
+              <strong>Outdoor grass</strong> — Mana Seed&rsquo;s Gentle Forest (v01) by{" "}
               <a href="https://seliel-the-shaper.itch.io/">Seliel the Shaper</a>, with colours adjusted for StackAcres.
             </li>
             <li>
-              <strong>Buildings, vegetation, rooms and people of StackAcres</strong> — the Homestead,
-              the City, the Far Field, the Deep Woods, every room, and every character and their animations are from{" "}
+              <strong>StackAcres buildings, scenery and rooms</strong> — from{" "}
               <a href="https://limezu.itch.io/">LimeZu</a>&rsquo;s Modern Farm, Modern Exteriors and Modern Interiors
-              packs, and the dialogue portraits are from their Modern User Interface pack, all used under their
-              licence.
+              packs.
+            </li>
+            <li>
+              <strong>StackAcres characters, clothing and dialogue portraits</strong> — adapted from the{" "}
+              <a href="https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator">
+                Universal LPC Spritesheet Character Generator
+              </a>
+              . The <a href="/stackacres-td/characters/CREDITS.md">individual sprite credits</a> list the artists,
+              licences and modifications. The LPC Revised baskets, crate and produce are also credited there.
             </li>
             <li>
               <strong>The forest beyond the edge of the map</strong> — the trees seen past the edge of the outdoor

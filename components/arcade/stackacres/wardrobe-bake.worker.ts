@@ -1,8 +1,9 @@
-import { bakeFarmerSheet, bakePreview, decodePng, type BakeData, type RgbaImage } from "@/lib/stackacres/wardrobe/bake";
-import { WARDROBE_CATALOGUE } from "@/lib/stackacres/wardrobe/catalogue";
+import { bakeFarmerSheet, decodePng, type BakeData, type RgbaImage } from "@/lib/stackacres/wardrobe/lpc/bake";
+import { LPC_CATALOGUE, toLpcLook } from "@/lib/stackacres/wardrobe/lpc/convert";
+import { farmerCell, fitFarmer, toGameSheet } from "@/lib/stackacres/wardrobe/lpc/game-sheet";
 import type { FarmerLook } from "@/lib/stackacres/wardrobe/types";
 
-const ROOT = "/stackacres-td/wardrobe/";
+const ROOT = "/stackacres-td/wardrobe/lpc/";
 
 export type BakeRequest =
   | { readonly id: number; readonly kind: "sheet"; readonly look: FarmerLook }
@@ -52,13 +53,14 @@ scope.onmessage = (event) => {
   const request = event.data;
   void (async () => {
     const bake = await loadBakeData();
+    const native = await bakeFarmerSheet(toLpcLook(request.look), LPC_CATALOGUE, bake, loadLayer);
+    fitFarmer(native, bake, request.look.body);
     if (request.kind === "sheet") {
-      const sheet = await bakeFarmerSheet(request.look, WARDROBE_CATALOGUE, bake, loadLayer);
+      const sheet = toGameSheet(native);
       scope.postMessage({ id: request.id, sheet }, [sheet.data.buffer]);
       return;
     }
-    const baked = await bakePreview(request.look, WARDROBE_CATALOGUE, bake, loadLayer, request.frames);
-    const frames = [...baked.entries()];
+    const frames = request.frames.map(frame => [frame, farmerCell(native, frame)] as const);
     scope.postMessage({ id: request.id, frames }, frames.map(([, frame]) => frame.data.buffer));
   })().catch((error: unknown) => {
     scope.postMessage({ id: request.id, error: error instanceof Error ? error.message : "wardrobe: bake failed" }, []);

@@ -10,6 +10,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Outdoor grass and LPC cast · `codex/acres-art-rollout`
+
+- Extend Gentle Forest v01 grass to the City, Roadside, Far Field and Deep Woods and regenerate their map thumbnails.
+- Switch the farmer, town cast, Market clerk and dialogue portraits to LPC. Keep the atlas frame IDs, outfit slots and earned cosmetic IDs. The mirror has two adult bodies and separate tops, bottoms, shoes, facial hair, glasses and neckwear.
+- Ship the tailored farmer at 80% of the LPC preview's original size.
+
 ## Homestead grass and low plants · `feature/acre-grass`
 
 - Bake Mana Seed Gentle Forest 01 grass into the green areas of the Homestead. Match the existing weeds and small bushes to the grass while keeping their silhouettes, flowers and positions. The golden fields, water shader, farmer and movement grid stay the same.

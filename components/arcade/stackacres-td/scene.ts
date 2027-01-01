@@ -80,6 +80,7 @@ import {
   type CastSide,
 } from "@/lib/stackacres-td/fishing-cast";
 import type { FishingDepth } from "@/lib/stackacres/fishing";
+import lpcRodTips from "@/public/stackacres-td/wardrobe/lpc/rod-tips.json";
 import { northRodPixels, northRodPose } from "@/lib/stackacres-td/north-rod";
 import { castNetTexture } from "./cast-net";
 import type { FishingGear } from "@/lib/stackacres/toolbelt";
@@ -304,6 +305,8 @@ const RAY_CALL_ANSWERS = 12;
 const GATHERING_JOIN_REACH = 72;
 const GATHERING_GREET_REACH = 150;
 const VISITOR_SHEET_RETRY_MS = 60_000;
+
+const LPC_ROD_TIP: Readonly<Record<string, Point | undefined>> = lpcRodTips;
 
 export class TopdownScene extends Phaser.Scene {
   private readonly callbacks: TopdownCallbacks;
@@ -4810,7 +4813,7 @@ export class TopdownScene extends Phaser.Scene {
   private castTip(run: CastRun): Point | null {
     if (run.gear === "net") return netHand(this.player, run.side);
     const frame = this.player.frame.name;
-    const tip = run.side === "up" ? northRodPose(frame)?.tip : ROD_TIP[String(frame)];
+    const tip = run.side === "up" ? northRodPose(frame)?.tip : LPC_ROD_TIP[String(frame)] ?? ROD_TIP[String(frame)];
     return tip ? { x: this.player.x + tip.x, y: this.player.y + tip.y } : null;
   }
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BuildBar } from "./build-bar";
+import { petSound, setDownSound } from "@/lib/audio/stackacres-sfx";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { herdKey, isHerdStock, isPlaced, unplacedHerd, type HerdUnit } from "@/lib/stackacres/herd";
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
@@ -151,6 +152,8 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
           : next.kind === "dog"
             ? { action: "move-dog", id: next.id, tx: tile.tx, ty: tile.ty }
             : { action: "buy-dog", tx: tile.tx, ty: tile.ty };
+      setDownSound();
+      if (next.kind !== "animal") petSound("dog");
       if (next.kind === "animal") sending.current.add(next.id);
       void (next.kind === "animal" ? askAbout(next.id, request) : act(request)).then((result) => {
         if (next.kind === "animal") sending.current.delete(next.id);

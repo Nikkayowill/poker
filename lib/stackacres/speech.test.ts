@@ -6,7 +6,7 @@ import { StackAcresSpeech } from "@/components/arcade/stackacres/stackacres-spee
 import { describe, expect, it } from "vitest";
 import { STORE_PEOPLE, STORE_SHOPPERS } from "@/lib/stackacres-td/store-cast";
 import { PEOPLE } from "./talk/people";
-import { charsShown, isSpeaker, speakerSheet, typingMs } from "./speech";
+import { charsShown, isSpeaker, REST, speakerSheet, talkFrame, typingMs } from "./speech";
 
 describe("LPC portraits", () => {
   it("covers every character and every dialogue ID with a ten-column, three-row sheet", async () => {
@@ -30,6 +30,21 @@ describe("speech box timing", () => {
     expect(charsShown(line, typingMs(line))).toBe(line.length);
     expect(charsShown("", 0)).toBe(0);
   });
+});
+
+describe("the text box rhythm", () => {
+  it("holds after a sentence and a comma, not inside a number", () => {
+    expect(typingMs("Hm. Yes") - typingMs("Hm Yesx")).toBe(240);
+    expect(typingMs("Oh, you") - typingMs("Ohx you")).toBe(130);
+    expect(typingMs("1,200")).toBe(typingMs("12000"));
+  });
+});
+
+it("breathes calmly while talking and rests when done", () => {
+  const line = "a".repeat(100);
+  const cols = Array.from({ length: 40 }, (_, i) => talkFrame(line, i * 100).col);
+  expect(cols.filter((col, i) => i > 0 && col !== cols[i - 1])).toHaveLength(3);
+  expect(talkFrame(line, typingMs(line))).toEqual(REST);
 });
 
 describe("the speech box", () => {

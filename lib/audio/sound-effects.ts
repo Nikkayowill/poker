@@ -7,6 +7,7 @@ import {
   type SoundEffect,
 } from "./manifest";
 import { respectSilentSwitch } from "./audio-session";
+import { noteSound } from "./sound-count";
 
 export type { SoundEffect };
 
@@ -63,6 +64,7 @@ export function playSound(effect: SoundEffect) {
   if (!enabled) return;
   const audio = playerFor(effect);
   if (!audio) return;
+  noteSound();
   fire(audio);
 
   const repeat = SOUND_REPEAT[effect];

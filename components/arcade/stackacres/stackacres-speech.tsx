@@ -8,10 +8,13 @@ import {
   gestureMs,
   speakerSheet,
   talkFrame,
+  typedAt,
   typingMs,
+  voiceCents,
   type Gesture,
   type SpeakerId,
 } from "@/lib/stackacres/speech";
+import { dialogAudio, type SpokenLine } from "@/lib/audio/dialog-audio";
 
 interface StackAcresSpeechProps {
   who?: SpeakerId;
@@ -58,6 +61,14 @@ function SpeechBody({ who, name, line, gesture, bare, className }: StackAcresSpe
   const lineStart = useRef<number | null>(null);
   const gestureStart = useRef<{ kind: Gesture; nonce: number; at: number | null } | null>(null);
 
+  const voice = useRef<SpokenLine | null>(null);
+  useEffect(() => {
+    // A line that arrives all at once, skipped or with motion off, is not being spoken.
+    if (reduced || skipped) return;
+    voice.current = dialogAudio.startLine(line, typedAt(line), voiceCents(who));
+    return () => { voice.current = null; };
+  }, [line, who, reduced, skipped]);
+
   const gestureKind = gesture?.kind ?? null;
   const gestureNonce = gesture?.nonce ?? null;
 
@@ -70,6 +81,7 @@ function SpeechBody({ who, name, line, gesture, bare, className }: StackAcresSpe
     const tick = (now: number) => {
       lineStart.current ??= now;
       const elapsed = now - lineStart.current;
+      voice.current?.advance(elapsed);
       const g = gestureStart.current;
       if (g && g.at === null) g.at = now;
       const gElapsed = g && g.at !== null ? now - g.at : null;
@@ -92,6 +104,7 @@ function SpeechBody({ who, name, line, gesture, bare, className }: StackAcresSpe
     <div
       className={["sa-speech", bare ? "is-bare" : "", className ?? ""].filter(Boolean).join(" ")}
       data-typing={shown < line.length || undefined}
+      data-tap={shown < line.length ? "tap" : undefined}
       onClick={shown < line.length ? () => setSkipped(true) : undefined}
     >
       {who && (

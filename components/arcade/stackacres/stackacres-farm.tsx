@@ -48,17 +48,21 @@ import {
   buySound,
   collectSound,
   expandSound,
+  eatSound,
   feedSound,
   forageSound,
   journalSound,
   mapSound,
+  morningSound,
   panelSound,
   refusedSound,
   sellSound,
   sowSound,
   toolSound,
   townFavorSound,
-  waterSound,
+  petSound,
+  pourSound,
+  scoopSound,
 } from "@/lib/audio/stackacres-sfx";
 import {
   STACKACRES_CATALOGUE,
@@ -1359,6 +1363,7 @@ function StackAcresFarmScreen({
           dayTally().add({ ready: (confirmedFarm.current.units ?? []).filter((unit) => unit.state === "ready").length });
           daySummaryOpen.current = true;
           setDaySummary(dayTally().get());
+          morningSound(sprinklers.length > 0);
         }
       } finally {
         sleepingFrom.current = null;
@@ -1375,9 +1380,12 @@ function StackAcresFarmScreen({
       }
     };
     void finish();
-  }, [act, syncClock, refresh, drainFarm, dayTally, growDayNow]);
+  }, [act, syncClock, refresh, drainFarm, dayTally, growDayNow, sprinklers.length]);
 
-  const onEat = useCallback((item: FoodItem) => act({ action: "eat", item }), [act]);
+  const onEat = useCallback((item: FoodItem) => {
+    eatSound(item);
+    return act({ action: "eat", item });
+  }, [act]);
   /** No optimistic patch: this moves Gold. */
   const onClaimBoard = useCallback((code: string) => act({ action: "claim-farm-board", code }), [act]);
   const builtKinds = useMemo(
@@ -1995,7 +2003,7 @@ function StackAcresFarmScreen({
         world.current?.floatAt(at, "Your watering can is already full.", "deny");
         return;
       }
-      waterSound();
+      scoopSound();
       world.current?.floatAt(at, `+${canCapacity - water} water`, "gain");
       ask({ action: "draw-water" });
     },
@@ -2034,7 +2042,7 @@ function StackAcresFarmScreen({
 
   const onWaterGreenhouse = useCallback(
     (unitIds: string[]) => {
-      waterSound();
+      pourSound();
       const every = unitIds.length > 1 ? actionForUnits("water", unitIds) : null;
       if (every) ask(every);
       else tapBatched("water", unitIds[0]);
@@ -3400,7 +3408,7 @@ function StackAcresFarmScreen({
           fences={fencedSquares}
           dogs={guardDogs}
           onTend={onTendAnimal}
-          onBuyCat={onHomesteadMap && !ownsCat ? () => { ask({ action: "buy-cat" }); } : null}
+          onBuyCat={onHomesteadMap && !ownsCat ? () => { petSound("cat"); ask({ action: "buy-cat" }); } : null}
           catPurchaseDisabled={isPending("buy-cat")}
           onBuyDog={herdPlace.buyDog ? () => {
             panelSound();

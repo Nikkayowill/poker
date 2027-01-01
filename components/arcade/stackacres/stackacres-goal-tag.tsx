@@ -52,7 +52,7 @@ export function StackAcresGoalTag({ goal, onSeeList }: { goal: FarmGoal; onSeeLi
       </button>
       {open && (
         // It can lie over a stove or a workbench, so a tap anywhere on it puts it away.
-        <div ref={note} id={GOAL_NOTE_ID} className={styles.note} onClick={() => setOpen(false)}>
+        <div ref={note} id={GOAL_NOTE_ID} data-tap="close" className={styles.note} onClick={() => setOpen(false)}>
           <span role="status">{goal.hint}</span>{" "}
           <button type="button" aria-label={goal.opens ? "Open the Farm Board" : "See the whole list"} onClick={() => { setOpen(false); onSeeList(); }}>{goal.opens ? "Farm Board" : "Full list"}</button>
         </div>

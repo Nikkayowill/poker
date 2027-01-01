@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback } from "react";
-import { toggleSound } from "@/lib/audio/ui-sounds";
 import { setStackAcresMusicMuted } from "@/lib/audio/stackacres-music";
 import { setAmbienceMuted } from "@/lib/audio/stackacres-ambience";
 import { useStoredPreference } from "@/components/use-stored-preference";
@@ -18,7 +17,6 @@ export function useFarmSound() {
   });
 
   const toggle = useCallback(() => {
-    toggleSound();
     setMuted((current) => !current);
   }, [setMuted]);
 

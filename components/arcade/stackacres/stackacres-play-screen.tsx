@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { startAmbience, stopAmbience } from "@/lib/audio/stackacres-ambience";
-import { tapSound, toggleSound } from "@/lib/audio/ui-sounds";
 import { useAppShell } from "@/components/shell/app-shell";
 import { useFarmSite } from "@/components/shell/use-farm-site";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
@@ -77,7 +76,6 @@ export function StackAcresPlayScreen({ notice, musicEnabled, toggleMenuMusic, on
 
   const handlePlay = () => {
     if (isStarting) return;
-    tapSound();
     setSaveSlotsLoading(true);
     setSaveSlotsError(null);
     setMenu("saves");
@@ -112,7 +110,6 @@ export function StackAcresPlayScreen({ notice, musicEnabled, toggleMenuMusic, on
     if (!save) return;
     setSelectingSlot(slot);
     setSaveSlotsError(null);
-    tapSound();
     // Started inside the tap, before any await: iOS suspends a context built after the gesture.
     startAmbience();
     try {
@@ -167,7 +164,6 @@ export function StackAcresPlayScreen({ notice, musicEnabled, toggleMenuMusic, on
   };
 
   const open = (view: MenuView) => {
-    tapSound();
     setMenu(view);
   };
 
@@ -205,7 +201,6 @@ export function StackAcresPlayScreen({ notice, musicEnabled, toggleMenuMusic, on
               type="button"
               className="sa-play-item"
               onClick={() => {
-                tapSound();
                 leave();
               }}
             >
@@ -302,7 +297,6 @@ function StackAcresSaveSlotsPanel({
             ref={closeButtonRef}
             className="modal-close"
             onClick={() => {
-              tapSound();
               onClose();
             }}
             aria-label="Back to title screen"
@@ -342,7 +336,7 @@ function StackAcresSaveSlotsPanel({
                     <button type="submit" className="sa-save-keep" disabled={busyAny || !name}>
                       {busy ? "Starting…" : "Start farm"}
                     </button>
-                    <button type="button" className="sa-save-keep" disabled={busyAny} onClick={() => { tapSound(); setNaming(null); }}>
+                    <button type="button" className="sa-save-keep" disabled={busyAny} onClick={() => { setNaming(null); }}>
                       Back
                     </button>
                   </div>
@@ -359,7 +353,7 @@ function StackAcresSaveSlotsPanel({
                     <button type="button" className="sa-save-delete" disabled={busyAny} onClick={() => void onDelete(slot.slot).then(() => setConfirming(null))}>
                       {deleting ? "Deleting…" : "Delete farm"}
                     </button>
-                    <button type="button" className="sa-save-keep" disabled={busyAny} onClick={() => { tapSound(); setConfirming(null); }}>
+                    <button type="button" className="sa-save-keep" disabled={busyAny} onClick={() => { setConfirming(null); }}>
                       Keep it
                     </button>
                   </div>
@@ -374,7 +368,7 @@ function StackAcresSaveSlotsPanel({
                   disabled={busyAny}
                   onClick={() => {
                     if (slot.exists) onSelect(slot.slot);
-                    else { tapSound(); setFarmName(""); setNaming(slot.slot); }
+                    else { setFarmName(""); setNaming(slot.slot); }
                   }}
                   aria-label={!fresh ? `Open farm save ${slot.slot}` : `Start a new farm in save slot ${slot.slot}`}
                 >
@@ -390,7 +384,7 @@ function StackAcresSaveSlotsPanel({
                     type="button"
                     className="sa-save-delete-open"
                     disabled={busyAny}
-                    onClick={() => { tapSound(); setConfirming(slot.slot); }}
+                    onClick={() => { setConfirming(slot.slot); }}
                     aria-label={`Delete farm save ${slot.slot}`}
                   >
                     Delete
@@ -438,7 +432,6 @@ function StackAcresSettingsPanel({
             ref={closeButtonRef}
             className="modal-close"
             onClick={() => {
-              tapSound();
               onClose();
             }}
             aria-label="Close settings"
@@ -451,7 +444,6 @@ function StackAcresSettingsPanel({
             type="button"
             className="sa-settings-row"
             onClick={() => {
-              toggleSound();
               onToggleSound();
             }}
           >
@@ -508,7 +500,6 @@ function StackAcresCreditsPanel({ onClose }: { onClose: () => void }) {
             ref={closeButtonRef}
             className="modal-close"
             onClick={() => {
-              tapSound();
               onClose();
             }}
             aria-label="Close credits"

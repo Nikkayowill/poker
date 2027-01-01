@@ -1,11 +1,6 @@
+import { existsSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setAmbienceMuted, setAmbienceRain, setAmbienceRoom, startAmbience, stopAmbience } from "./stackacres-ambience";
-import { playVoice } from "./synth-voices";
-
-// Exercise the real scheduler and its lookahead without playing samples or synthesising sound.
-vi.mock("./synth-voices", () => ({
-  playVoice: vi.fn<typeof playVoice>((_ctx, _bus, _voice, at) => at),
-}));
+import { playFarmSample, setAmbienceHerd, setAmbienceMuted, setAmbienceRain, setAmbienceRoom, startAmbience, stopAmbience } from "./stackacres-ambience";
 
 class FakeNode {
   gain = { value: 0, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} };
@@ -27,45 +22,74 @@ class FakeContext {
   async close() {}
 }
 
-describe("ambience scheduling", () => {
+describe("sounds with several recordings", () => {
+  const heard: unknown[] = [];
+  class PlayingContext extends FakeContext {
+    createBufferSource() {
+      const source = Object.assign(new FakeNode(), { buffer: null as unknown, playbackRate: { value: 1 }, onended: null, start: () => heard.push(source.buffer) });
+      return source;
+    }
+    async decodeAudioData(file: ArrayBuffer) { return file; }
+  }
+
   beforeEach(() => {
     vi.useFakeTimers({ now: 0 });
-    vi.stubGlobal("window", Object.assign(new EventTarget(), { AudioContext: FakeContext, setTimeout }));
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
-    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    vi.stubGlobal("window", Object.assign(new EventTarget(), { AudioContext: PlayingContext, setTimeout }));
+    vi.stubGlobal("fetch", vi.fn(async (file: string) => ({ ok: true, arrayBuffer: async () => file })));
+    heard.length = 0;
     setAmbienceMuted(false);
-    setAmbienceRoom("grocery");
-    setAmbienceRain(true);
+    setAmbienceRain(false);
+    setAmbienceRoom("house");
+    setAmbienceHerd({});
     startAmbience();
   });
-
   afterEach(() => {
     stopAmbience();
-    vi.useRealTimers();
     vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-    vi.clearAllMocks();
+    vi.useRealTimers();
   });
 
-  it("resumes room sounds without replaying missed cues", () => {
-    setAmbienceMuted(true);
-    vi.advanceTimersByTime(30_000);
-    expect(playVoice).not.toHaveBeenCalled();
-    setAmbienceMuted(false);
-    vi.advanceTimersByTime(23_000);
-    expect(playVoice).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(playVoice).mock.calls[0][2]).toBe("fridge-hum");
+  it("never plays the same one twice running, and uses them all", async () => {
+    playFarmSample("till");
+    for (let i = 0; i < 60; i += 1) {
+      await vi.advanceTimersByTimeAsync(100);
+      playFarmSample("till");
+    }
+    expect(heard).toHaveLength(60);
+    expect(heard.some((take, i) => take === heard[i + 1])).toBe(false);
+    expect(new Set(heard).size).toBe(5);
   });
 
-  it("never starts a continuous noise source or layers extra rainfall over the score", () => {
-    // FakeContext deliberately has no createBufferSource for background noise.
+  it("has a file for every recording it asks for", async () => {
     setAmbienceRoom("outdoors");
-    vi.advanceTimersByTime(12_000);
-    expect(playVoice).toHaveBeenCalled();
-    expect(vi.mocked(playVoice).mock.calls.map((call) => call[2])).not.toContain("water-drop");
-    setAmbienceRoom("house");
-    vi.mocked(playVoice).mockClear();
-    vi.advanceTimersByTime(25_000);
-    expect(playVoice).not.toHaveBeenCalled();
+    setAmbienceHerd({ hen: 2, pig: 2, cattle: 2 });
+    await vi.advanceTimersByTimeAsync(3000);
+    const asked = vi.mocked(fetch).mock.calls.map(([file]) => String(file));
+    expect(asked.length).toBeGreaterThan(100);
+    expect(asked.filter((file) => !existsSync(`public${file}`))).toEqual([]);
+  });
+
+  it("does not replay what it missed while muted", async () => {
+    setAmbienceRoom("outdoors");
+    setAmbienceMuted(true);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(heard).toEqual([]);
+    setAmbienceMuted(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(heard.length).toBeLessThanOrEqual(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(heard.length).toBeGreaterThan(5);
+  });
+
+  it("is silent in a room, and leaves the rain to the score", async () => {
+    setAmbienceRoom("outdoors");
+    setAmbienceRain(true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(heard.length).toBeGreaterThan(0);
+    expect(heard.filter((file) => /place-water|chick|duck|bee/.test(String(file)))).toEqual([]);
+    setAmbienceRoom("grocery");
+    heard.length = 0;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(heard).toEqual([]);
   });
 });

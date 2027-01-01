@@ -4,6 +4,7 @@ import { StackAcresFarmDynamic } from "@/components/arcade/stackacres/stackacres
 import { stackAcresDisplay, stackAcresPixel } from "@/components/arcade/stackacres/stackacres-font";
 import { StackAcresLock } from "@/components/arcade/stackacres/stackacres-lock";
 import { StackAcresSiteEntry } from "@/components/arcade/stackacres/stackacres-site-entry";
+import { StackAcresSounds } from "@/components/arcade/stackacres/stackacres-sounds";
 import { ChronoDevPanel } from "@/components/dev/ChronoDevPanel";
 import { tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
 import { findProfileBySessionToken } from "@/lib/server/profile-store";
@@ -94,6 +95,7 @@ export default async function StackAcresPage() {
 
   return (
     <div className={`sa-theme ${ownSite ? "sa-own-site " : ""}${stackAcresDisplay.variable} ${stackAcresPixel.variable}`}>
+      <StackAcresSounds />
       {ownSite && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: STRUCTURED_DATA }} />}
       {ownSite ? <StackAcresSiteEntry known={profile !== null}>{farm}</StackAcresSiteEntry> : farm}
       {allowed && CHRONO_DELOREAN_PANEL_ENABLED && <ChronoDevPanel />}

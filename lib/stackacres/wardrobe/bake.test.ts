@@ -22,16 +22,37 @@ async function render(look: FarmerLook) {
   return bakeFarmerSheet(toLpcLook(look), LPC_CATALOGUE, bake, load);
 }
 
-function checkToolAnchors(sheet: RgbaImage) {
+function checkToolAnchors(sheet: RgbaImage, look: FarmerLook) {
+  const skin = toLpcLook(look).picks.skin.colour!;
+  const knuckles = bake.ramps.body[bake.colourRamps[skin].ramp][5];
   const frames = Object.values(atlas.frames);
-  function painted(index: number, x: number, y: number) {
+  function pixel(index: number, x: number, y: number) {
     const cell = frames[index].frame;
-    return sheet.data[((cell.y + 56 + y) * sheet.width + cell.x + 40 + x) * 4 + 3] > 0;
+    const at = ((cell.y + 56 + y) * sheet.width + cell.x + 40 + x) * 4;
+    return sheet.data.subarray(at, at + 4);
+  }
+  function painted(index: number, x: number, y: number) {
+    return pixel(index, x, y)[3] > 0;
   }
   for (const [frame, tip] of Object.entries(tips)) {
     expect(painted(Number(frame), tip.x, tip.y), `Rod tip in frame ${frame}`).toBe(true);
   }
   for (const side of CAST_SIDES) {
+    const profile = side === "left" || side === "right";
+    const sign = side === "left" ? -1 : 1;
+    for (const tool of ["axe", "hoe", "pick"]) {
+      const { from } = atlas.meta.frameTags.find(t => t.name === `${tool}_${side}`)!;
+      // At the apex both fists and the tool head clear the hat.
+      const fists = profile ? [[4 * sign, -28], [-sign, -31]] : [[-3, -30], [3, -32]];
+      for (const [dx, dy] of fists) {
+        expect([...pixel(from + 2, dx, dy)], `${tool} grip facing ${side}`).toEqual([...knuckles, 255]);
+      }
+      expect(painted(from + 2, profile ? -11 * sign : 14, profile ? -37 : -36)).toBe(true);
+      if (profile) {
+        expect(painted(from + 4, sign * 19, tool === "axe" ? -10 : -4)).toBe(true);
+        expect(pixel(from + 4, -5 * sign, -2)).toEqual(pixel(from + 2, -5 * sign, -2));
+      }
+    }
     const index = atlas.meta.frameTags.find(t => t.name === `water_${side}`)!.to;
     const { x, y } = SPOUT[side].at;
     expect(painted(index, x, y), `Spout facing ${side}`).toBe(true);
@@ -41,7 +62,7 @@ function checkToolAnchors(sheet: RgbaImage) {
 describe("LPC wardrobe", () => {
   it("reproduces the shipped default farmer sheet", async () => {
     const actual = toGameSheet(await render(WARDROBE_CATALOGUE.defaultLook));
-    checkToolAnchors(actual);
+    checkToolAnchors(actual, WARDROBE_CATALOGUE.defaultLook);
     const expected = await sharp(join(root, "characters/farmer.png")).raw().toBuffer();
     expect(Buffer.from(actual.data).equals(expected)).toBe(true);
   });
@@ -101,7 +122,7 @@ describe("LPC wardrobe", () => {
     const female = await render(changed);
     expect(Buffer.from(farmerCell(male, 1).data).equals(Buffer.from(farmerCell(female, 1).data))).toBe(false);
     const sheet = toGameSheet(female);
-    checkToolAnchors(sheet);
+    checkToolAnchors(sheet, changed);
     expect([sheet.width, sheet.height]).toEqual([atlas.meta.size.w, atlas.meta.size.h]);
     for (const { frame } of Object.values(atlas.frames)) {
       let hasArt = false;

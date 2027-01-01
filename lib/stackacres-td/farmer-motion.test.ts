@@ -35,9 +35,11 @@ describe("LPC farmer motion", () => {
     expect(new Set(poses.slice(walk.from, walk.to + 1)).size).toBe(8);
     for (const tool of ["axe", "hoe", "pick"]) {
       const { from, to } = tag(`${tool}_${side}`);
-      expect(frames.slice(from, from + 3).reduce((ms, f) => ms + f.duration, 0)).toBe(SWING_STRIKE_MS);
-      expect(poses[from + 3]).not.toBe(poses[from + 2]);
-      expect(poses[to]).not.toBe(poses[from + 3]);
+      const swing = frames.slice(from, to + 1);
+      expect(swing).toHaveLength(8);
+      expect(new Set(poses.slice(from, to + 1)).size).toBe(8);
+      expect(swing.slice(0, 4).reduce((ms, f) => ms + f.duration, 0)).toBe(SWING_STRIKE_MS);
+      expect(swing.reduce((ms, f) => ms + f.duration, 0)).toBe(tool === "axe" ? 480 : 720);
     }
   });
 

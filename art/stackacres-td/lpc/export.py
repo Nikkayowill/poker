@@ -56,6 +56,18 @@ def farmer_motion(contract, native, tags):
         tag["to"] = start - 1
     assert start == stop
 
+    # The 96 swing cells fit eight poses per direction for each tool.
+    # Load, lift, hold at the apex, drive down and strike at 240 ms.
+    swings = [t for t in contract["meta"]["frameTags"] if t["name"].split("_")[0] in build.SWINGS]
+    start, stop = swings[0]["from"], swings[-1]["to"] + 1
+    for tag in swings:
+        recovery = [80, 45, 55, 60] if tag["name"].startswith("axe_") else [120, 80, 120, 160]
+        tag["from"], tag["to"] = start, start + 7
+        for ms in [50, 55, 90, 45] + recovery:
+            contract["frames"][str(start)]["duration"] = ms
+            start += 1
+    assert start == stop
+
     # Append new actions without shifting the IDs used by the scene.
     for action, durations in (("net", build.NET_MS), ("plant", build.PLANT_MS)):
         for direction in build.DIRS:
@@ -98,16 +110,6 @@ def export_sprite(name, native_dir):
             # The net's first pose is the empty two-hand hold in every direction.
             hold = tags[f"net_{direction}"][0]
             mapping[start:end + 1] = [low] * 3 + [low + 1] * 2 + [low + 2] * 2 + [hold] * 2
-            continue
-        if name == "farmer" and action in build.SWINGS:
-            # Build anticipation, accelerate through the blur, hit at 240 ms,
-            # then settle. Keep the original total time for each tool.
-            durations = [120, 75, 45, 90, 70, 80] if action == "axe" else [120, 75, 45, 90, 70, 80, 80, 80, 80]
-            for i, ms in enumerate(durations):
-                contract["frames"][str(start + i)]["duration"] = ms
-            columns = [0, 2, 4, 5, 6, 7] if action == "axe" else [0, 2, 4, 5, 6, 6, 7, 7, 7]
-            assert len(columns) == end - start + 1
-            mapping[start:end + 1] = [low + col for col in columns]
             continue
         if phase and key in tags:
             low, high = low + phase[0], min(high, low + phase[1])

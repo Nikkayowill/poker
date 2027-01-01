@@ -119,8 +119,6 @@ test("crops ripen and the Mill finishes while the player is away, and a contract
   let milled = harvested;
   for (let batch = 1; batch <= order!.quantity; batch += 1) {
     await must(context, { action: "process", recipe: "flour" });
-    expect((await advance(context, 60 * 1000)).ok()).toBe(true);
-    await must(context, { action: "work" });
     milled = await read(context);
     expect(milled.inventory.wheat ?? 0).toBe(harvested.inventory.wheat - 3 * batch);
     expect(milled.inventory.flour, "each completed batch adds one Flour").toBe(batch);
@@ -208,20 +206,17 @@ test("double taps on sowing, harvesting and milling each land once", async ({ co
   expect(wheat).toBeGreaterThanOrEqual(6);
   expect(onlyMill(harvested).status).toBe("idle");
 
+  // Both requests claim the entire harvest. Only one can spend that grain.
+  const load = Math.floor(wheat / 3);
   const batches = await Promise.all([
-    act(context, { action: "process", recipe: "flour" }),
-    act(context, { action: "process", recipe: "flour" }),
+    act(context, { action: "process", recipe: "flour", batches: load }),
+    act(context, { action: "process", recipe: "flour", batches: load }),
   ]);
-  expect(batches.map((batch) => batch.status()).sort(), "one start and one conflict").toEqual([200, 409]);
-  const running = await read(context);
-  expect(running.inventory.wheat ?? 0).toBe(wheat - 3);
-  expect(running.inventory.flour ?? 0).toBe(0);
-  expect(onlyMill(running)).toMatchObject({ status: "working", recipeId: "flour", unitsProcessing: 1 });
-
-  expect((await advance(context, 60 * 1000)).ok()).toBe(true);
-  await must(context, { action: "work" });
+  expect(batches.map((batch) => batch.status()).sort(), "one grind and one conflict").toEqual([200, 409]);
   const milled = await read(context);
-  expect(milled.inventory.wheat ?? 0).toBe(wheat - 3);
-  expect(milled.inventory.flour).toBe(1);
+  expect(milled.inventory.wheat ?? 0).toBe(wheat - 3 * load);
+  expect(milled.inventory.flour).toBe(load);
   expect(onlyMill(milled).status).toBe("idle");
+  await must(context, { action: "work" });
+  expect((await read(context)).inventory.flour).toBe(load);
 });

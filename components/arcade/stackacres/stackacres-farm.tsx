@@ -170,8 +170,8 @@ import { useGamepadMenus } from "./use-gamepad-menus";
 import { useControlPrefsOnPage } from "../stackacres-td/control-prefs";
 import { useWakeLock } from "./use-wake-lock";
 import { useKeyLabel, withKey } from "../stackacres-td/use-key-label";
+import { HomeScreenButton, HomeScreenHost } from "@/components/pwa/stackacres-home-screen";
 import { StackAcresCookieNotice } from "./stackacres-cookie-notice";
-import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
 import { STOCK_ICON } from "./stock-icon";
 import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
 import { StackAcresDaySummary } from "./stackacres-day-summary";
@@ -2601,7 +2601,6 @@ function StackAcresFarmScreen({
 
   return (
     <main className={clsx("duel-shell ante-shell sa-shell", fighting && "is-fishing", huntGame.active && "is-hunting")}>
-      <HomeScreenNudge />
       {placeTag && (
         <div key={placeTag.n} className="sa-place-tag" role="status">
           {placeTag.name}

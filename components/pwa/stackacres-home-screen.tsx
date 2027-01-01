@@ -17,10 +17,9 @@ import { useFarmSite } from "@/components/shell/use-farm-site";
 import { isStackAcresSiteHost, STACKACRES_SITE_ART } from "@/lib/stackacres/site";
 import { keptInstallPrompt, onInstallPrompt, spendInstallPrompt } from "./install-event";
 
+const INSTALL_AVAILABLE = process.env.NEXT_PUBLIC_STACKACRES_INSTALL_AVAILABLE === "1";
 const NUDGE_DONE_KEY = "stackacres.homeScreenNudge";
-const STAYED_KEY = "stackacres.stayedInApp";
-const NUDGE_AFTER_MS = 3 * 60 * 1000;
-const BUSY = ".driver-overlay, .profile-overlay, [aria-modal='true'], .is-fishing, .is-hunting, .sa-hunt-verdict, .sa-build-bar";
+const INSTALL_NOTICE_COOKIE = "stackacres_install_seen";
 const ICONS = { more: Ellipsis, dots: EllipsisVertical, menu: Menu, share: Share, add: PlusSquare, check: Check, open: ExternalLink };
 
 function farmUrl(): string {
@@ -28,40 +27,11 @@ function farmUrl(): string {
   return isStackAcresSiteHost(host) ? `${origin}/` : `${origin}/games/stackacres`;
 }
 
-function stored(key: string): boolean {
-  try {
-    return window.localStorage.getItem(key) !== null;
-  } catch {
-    return false;
-  }
-}
-
-function remember(key: string): void {
-  try {
-    window.localStorage.setItem(key, "1");
-  } catch {
-  }
-}
-
-function stayedInApp(): boolean {
-  try {
-    return window.sessionStorage.getItem(STAYED_KEY) !== null;
-  } catch {
-    return false;
-  }
-}
-
-function rememberStayed(): void {
-  try {
-    window.sessionStorage.setItem(STAYED_KEY, "1");
-  } catch {
-  }
-}
-
 /** The phone this is, or null when there is nothing to offer: a computer, the store app, or already added. */
 function usePhone(): PhoneEnvironment | null {
   const [phone, setPhone] = useState<PhoneEnvironment | null>(null);
   useEffect(() => {
+    if (!INSTALL_AVAILABLE) return;
     const timer = window.setTimeout(() => {
       if (Capacitor.isNativePlatform() || openedAsApp()) return;
       setPhone(phoneEnvironment(window.navigator.userAgent, window.navigator.maxTouchPoints));
@@ -130,7 +100,7 @@ function HomeScreenGuide({ phone, onClose }: { phone: PhoneEnvironment; onClose:
     spendInstallPrompt();
     setPrompt(null);
     if (outcome === "accepted") {
-      remember(NUDGE_DONE_KEY);
+      rememberInstallNotice();
       setAdded(true);
     }
   };
@@ -166,7 +136,7 @@ function HomeScreenGuide({ phone, onClose }: { phone: PhoneEnvironment; onClose:
         ) : (
           <>
             {!oneTap && <p className="sa-a2hs-upright">Hold your phone upright while you follow these.</p>}
-            <p>It opens full screen from its own icon, like any other app. Nothing to download.</p>
+            <p>Open StackAcres from its home screen icon for full-screen play.</p>
             {oneTap ? (
               <button type="button" className="sa-a2hs-button is-primary" onClick={() => void install()}>
                 <PlusSquare size={16} aria-hidden="true" /> Add StackAcres
@@ -185,39 +155,54 @@ function HomeScreenGuide({ phone, onClose }: { phone: PhoneEnvironment; onClose:
 }
 
 let guideAsked = false;
-const guideListeners = new Set<() => void>();
+let noticeHandled = false;
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 
 function setGuideAsked(next: boolean): void {
   guideAsked = next;
-  guideListeners.forEach((listener) => listener());
+  listeners.forEach((listener) => listener());
 }
 
-function useGuideAsked(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      guideListeners.add(listener);
-      return () => guideListeners.delete(listener);
-    },
-    () => guideAsked,
-    () => false,
-  );
+function hasSeenInstallNotice(): boolean {
+  if (noticeHandled || document.cookie.split(";").some((cookie) => cookie.trim() === `${INSTALL_NOTICE_COOKIE}=1`)) return true;
+  try {
+    return window.localStorage.getItem(NUDGE_DONE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function rememberInstallNotice(): void {
+  noticeHandled = true;
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${INSTALL_NOTICE_COOKIE}=1; Max-Age=31536000; Path=/; SameSite=Lax${secure}`;
+  try {
+    window.localStorage.setItem(NUDGE_DONE_KEY, "1");
+  } catch {
+    // The cookie and this page's state still remember the choice.
+  }
+  listeners.forEach((listener) => listener());
 }
 
 export function HomeScreenHost() {
   const phone = usePhone();
-  const asked = useGuideAsked();
-  const [dismissed, setDismissed] = useState(false);
+  const asked = useSyncExternalStore(subscribe, () => guideAsked, () => false);
+  const seen = useSyncExternalStore(subscribe, hasSeenInstallNotice, () => false);
   useEffect(() => () => setGuideAsked(false), []);
   if (!phone) return null;
 
-  const inApp = phone.browser === "in-app" && !dismissed && !stayedInApp();
+  const inApp = phone.browser === "in-app" && !seen;
   if (!asked && !inApp) return null;
   return (
     <HomeScreenGuide
       phone={phone}
       onClose={() => {
-        if (phone.browser === "in-app") rememberStayed();
-        setDismissed(true);
+        if (phone.browser === "in-app") rememberInstallNotice();
         setGuideAsked(false);
       }}
     />
@@ -226,54 +211,31 @@ export function HomeScreenHost() {
 
 export function HomeScreenButton({ className }: { className: string }) {
   const phone = usePhone();
+  const seen = useSyncExternalStore(subscribe, hasSeenInstallNotice, () => false);
   if (!phone) return null;
+
+  const showNotice = !seen && phone.browser !== "in-app";
   return (
-    <button type="button" className={className} onClick={() => setGuideAsked(true)}>
-      <PlusSquare size={16} aria-hidden="true" /> Add to Home Screen
-    </button>
-  );
-}
-
-let playedMs = 0;
-
-export function HomeScreenNudge() {
-  const phone = usePhone();
-  const [show, setShow] = useState(false);
-
-  useEffect(() => {
-    if (!phone || stored(NUDGE_DONE_KEY)) return;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
-      playedMs += 1000;
-      // It waits its turn: never over the farm's own tutorial spotlight, an open pop-up, a fish on the line or a hunt.
-      if (playedMs < NUDGE_AFTER_MS || document.querySelector(BUSY)) return;
-      window.clearInterval(timer);
-      setShow(true);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [phone]);
-
-  if (!phone || !show) return null;
-  const done = () => {
-    remember(NUDGE_DONE_KEY);
-    setShow(false);
-  };
-  return (
-    <aside className="sa-a2hs-nudge" aria-label="Add StackAcres to your home screen">
-      <p>Keep your farm one tap away.</p>
+    <div className="sa-a2hs-entry">
       <button
         type="button"
-        className="sa-cta"
+        className={className}
         onClick={() => {
-          done();
+          rememberInstallNotice();
           setGuideAsked(true);
         }}
       >
-        Show me how
+        <PlusSquare size={16} aria-hidden="true" />
+        <span>
+          Add to Home Screen
+          {showNotice && <small className="sa-a2hs-message">Best played full screen</small>}
+        </span>
       </button>
-      <button type="button" className="sa-sheet-close" onClick={done}>
-        Not now
-      </button>
-    </aside>
+      {showNotice && (
+        <button type="button" className="sa-a2hs-dismiss" onClick={rememberInstallNotice} aria-label="Dismiss install notice">
+          <X size={16} aria-hidden="true" />
+        </button>
+      )}
+    </div>
   );
 }

@@ -185,7 +185,7 @@ export function StackAcresPlayScreen({ notice, musicEnabled, toggleMenuMusic, on
           >
             {isStarting ? "LOADING…" : "PLAY"}
           </button>
-          <HomeScreenButton className="sa-a2hs-entry" />
+          <HomeScreenButton className="sa-a2hs-title-action" />
           <button
             type="button"
             className="sa-play-item"

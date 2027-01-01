@@ -5108,9 +5108,46 @@
 .sa-dock-choice:active { transform: translateY(1px); }
 .sa-dock-choice:focus-visible { outline: 2px solid #3a3a50; outline-offset: 2px; }
 
-/* Add to Home Screen: the title screen button, the guide and the reminder
-   (components/pwa/stackacres-home-screen.tsx). */
-.sa-play-menu .sa-a2hs-entry { grid-column: 1 / -1; gap: 8px; }
+/* The install notice shares the entry button on the title and rotate screens. */
+.sa-a2hs-entry {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.sa-play-menu .sa-a2hs-entry { grid-column: 1 / -1; }
+.sa-play-menu .sa-a2hs-title-action,
+.sa-a2hs-entry > .sa-a2hs-button {
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  white-space: normal;
+}
+
+.sa-a2hs-message {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.sa-a2hs-entry > .sa-a2hs-dismiss {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  min-height: 44px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.sa-rotate .sa-a2hs-dismiss {
+  border: 1px solid currentColor;
+  border-radius: 9px;
+  background: #241039e6;
+  color: var(--sa-cream);
+}
 
 .sa-a2hs {
   position: fixed;
@@ -5224,28 +5261,6 @@
   text-decoration: underline;
   cursor: pointer;
 }
-
-.sa-a2hs-nudge {
-  position: fixed;
-  top: var(--hud-below-top, 64px);
-  left: 50%;
-  z-index: 41;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: max-content;
-  max-width: calc(100vw - 16px);
-  padding: 0 4px;
-  border: 10px solid transparent;
-  border-image: var(--sa-9-panel) 5 fill / 10px stretch;
-  color: var(--sa-ink);
-  font: 700 14px/1.3 var(--sa-font);
-  image-rendering: pixelated;
-  transform: translateX(-50%);
-}
-.sa-a2hs-nudge > button { width: auto; margin: 0; min-height: 44px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
-.sa-a2hs-nudge p { margin: 0; }
-.sa-shell:is(.is-hunting, .is-fishing, :has(.sa-hunt-verdict)) .sa-a2hs-nudge { display: none; }
 
 .sa-store-card .sa-seed-plan .sa-stock-wanted,
 .sa-store-card .sa-seed-plan details {

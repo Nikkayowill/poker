@@ -76,3 +76,9 @@ it.each(["city", "homestead"])("%s loads the new scenery at native size without 
     expect(prop.blocks).toEqual([]);
   }
 });
+
+it("leaves the open surface above the Homestead dock clear for the shader", async () => {
+  const sheet = sharp(`${assets}/homestead/decor.png`);
+  const strip = await sheet.extract({ left: 6, top: 4, width: 380, height: 49 }).ensureAlpha().raw().toBuffer();
+  expect(strip.some((value, i) => i % 4 === 3 && value !== 0)).toBe(false);
+});

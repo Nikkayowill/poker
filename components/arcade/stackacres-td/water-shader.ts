@@ -2,9 +2,9 @@ import { DEPTH_RANGE } from "@/lib/stackacres-td/water-depth";
 
 // RGB channels in [0, 1]. Speed is a multiplier, sheen is the peak blend.
 export const WATER_STYLE = {
-  uShallow: [0.13, 0.72, 0.73],
+  uShallow: [0.19, 0.59, 0.74],
   uDeep: [0.045, 0.25, 0.49],
-  uFoam: [0.85, 0.99, 1],
+  uFoam: [1, 1, 1],
   uWaveSpeed: 1,
   uSheen: 0.32,
 };
@@ -33,7 +33,7 @@ void main() {
   float a = texture2D(uSwell, fract(world / vec2(168., 96.) + t * vec2(.018, -.011))).r;
   float b = texture2D(uRipple, fract(world / vec2(128., 72.) + t * vec2(-.026, .019))).r;
   float light = 1.0 - smoothstep(.015, .13, abs(a + b - 1.));
-  vec3 rgb = mix(uShallow, uDeep, smoothstep(.0, 1., depth));
+  vec3 rgb = mix(uShallow, uDeep, smoothstep(.0, .87, depth));
   rgb = mix(rgb, vec3(.79, .98, 1.), uSheen * (light * (.35 + .65 * a) + .18 * b));
 
   vec2 mirror = (local + vec2((a - .5) * 2., 0.) - uMirrorBox.xy) / uMirrorBox.zw;
@@ -46,8 +46,8 @@ void main() {
   float lap = 2.6 + 1.45 * sin(t * 2. + 4. * a) + 1.8 * (b - .5);
   float crest = 1. - smoothstep(.25, 1.55, abs(shore - lap));
   float foam = crest * smoothstep(.27, .62, .35 * a + .65 * b);
-  rgb = mix(rgb, uFoam, .84 * foam);
-  float alpha = .9;
+  rgb = mix(rgb, uFoam, .97 * foam);
+  float alpha = .9 + .1 * foam;
   gl_FragColor = vec4(rgb * alpha, alpha);
 }
 `;

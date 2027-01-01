@@ -67,7 +67,18 @@ export class WaterFilm {
   /** Where each area's reflections sit on its mask, in mask pixels, by the picture's key. */
   private readonly mirrorBoxes = new Map<string, MirrorBox>();
   /** Cached until the area art is unloaded. */
-  private readonly wet = new Map<string, WetMap>();
+  private readonly wet = new Map<string, WetMap & { depth: Uint8Array }>();
+
+  /** Read the same bytes uploaded to Beam, without a GPU readback. */
+  fishOpacity(x: number, y: number): number {
+    const map = this.wet.get(this.maskKey);
+    if (!map || !this.water) return 0.2;
+    const u = Math.floor(x - this.water.x);
+    const v = Math.floor(y - this.water.y);
+    if (!isWet(map, u, v)) return 0;
+    const depth = map.depth[(v * map.width + u) * 4] / 255;
+    return 0.24 - 0.13 * depth;
+  }
   /** The same box for the area on screen, in world units. */
   private mirrorAt: MirrorBox = { x: 0, y: 0, w: 1, h: 1 };
   private readonly webgl: boolean;
@@ -189,8 +200,9 @@ export class WaterFilm {
     const pixels = context.getImageData(0, 0, w, h).data;
     context.drawImage(ground.texture.getSourceImage() as HTMLImageElement, -x, -y, ground.displayWidth, ground.displayHeight);
     includeBanks(pixels, context.getImageData(0, 0, w, h).data, water, pond, tile);
-    this.wet.set(maskKey, wetMap(pixels, w, h));
-    this.scene.textures.addUint8Array(maskKey + ":depth", shoreDepth(pixels, w, h, 1), w, h);
+    const depth = shoreDepth(pixels, w, h, 1);
+    this.wet.set(maskKey, { ...wetMap(pixels, w, h), depth });
+    this.scene.textures.addUint8Array(maskKey + ":depth", depth, w, h);
   }
 
   private waterProbe(maskKey: string, water: WaterSpec): ((x: number, y: number, item: ReflectSource) => boolean) | null {

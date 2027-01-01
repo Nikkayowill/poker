@@ -636,8 +636,8 @@ export class TopdownScene extends Phaser.Scene {
     this.sunlight = new SunlightLayer(this, (object) => this.keep(object), this.wind);
     this.smoke = new ChimneySmoke(this, (object) => this.keep(object));
     this.loops = new AmbientAnims(this, (object) => this.keep(object));
-    this.life = new AmbientLife(this, (object) => this.keep(object));
     this.water = new WaterFilm(this, (object) => this.keep(object));
+    this.life = new AmbientLife(this, (object) => this.keep(object), (x, y) => this.water.fishOpacity(x, y));
     this.anglers = new AnglerRig(this, (object) => this.keep(object));
     this.people = new PeopleLife(this, (object) => this.keep(object), STANDING);
     this.people.closeTo = (name) => this.isCloseTo(name);

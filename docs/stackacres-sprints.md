@@ -517,6 +517,12 @@ Regression: `tests/e2e/stackacres-wardrobe-dec31-claude-8.spec.ts`.
 
 - [ ] Try it on a real phone.
 
+## Trail sign hidden on phones · `fix/trail-sign-and-wardrobe-tests`
+
+On a phone the clock covered the Deep Woods trail sign and a tap on it could open the forecast. The sign now stands further down the path, clear of the top bar and the Deep Woods pointer. The wardrobe browser tests use the names and controls of the LPC wardrobe.
+
+Regression: `tests/e2e/stackacres-trail-sign.spec.ts`.
+
 ## Family tree shows who has left · `claude/dec31-1`
 
 A relative no longer on the farm now reads "left the farm" in the family tree. An animal's page also tells this season's fair ribbon from earlier ones, says when the next fair is, uses an entrant's current name after a rename, and says how much Gold is missing. While a young one is on the way, the other parent's page says so instead of "has had young this year". Display only. Unit tested and checked at 844×390 and 568×320. Not on a real phone.

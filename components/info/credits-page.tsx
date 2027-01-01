@@ -115,22 +115,18 @@ export function CreditsPage() {
         </section>
 
         <section className="info-page-section">
+          <h2>StackAcres music</h2>
+          <p>The title screen and farm use The Seasons Music Pack by Micah Fischer.</p>
+        </section>
+
+        <section className="info-page-section">
           <h2>Unattributed, pending a source</h2>
-          <p>
-            Two assets currently in the game arrived as files with no vendor
-            or license recorded anywhere in the project. They&rsquo;re listed
-            here rather than left off entirely:
-          </p>
           <ul>
             <li>
               <strong>Wild flora</strong> — the trees, pines, bushes, grass,
               scrub, and weeds scattered across the map come from a supplied
               &ldquo;isometric plant pack,&rdquo; but no pack name or license
               was ever recorded.
-            </li>
-            <li>
-              <strong>Background music</strong> — the day, dusk, and night
-              ambient loops have no source on file.
             </li>
           </ul>
         </section>

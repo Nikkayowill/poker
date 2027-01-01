@@ -39,13 +39,11 @@ import { useFarmSite } from "@/components/shell/use-farm-site";
 import {
   setAmbienceAwake,
   setAmbienceHerd,
-  setAmbiencePlace,
-  setAmbienceRiverUnlocked,
   setFarmSfxMuted,
   startAmbience,
   stopAmbience,
 } from "@/lib/audio/stackacres-ambience";
-import { stopStackAcresMusic, timeOfDay } from "@/lib/audio/stackacres-music";
+import { stopStackAcresMusic } from "@/lib/audio/stackacres-music";
 import {
   buySound,
   collectSound,
@@ -350,6 +348,7 @@ const NO_CLAIMS: ReadonlySet<ClaimKey> = new Set();
 const ACRE_BOUGHT_READ_MS = 5_000;
 const UPKEEP_RETRY_MS = 30_000;
 
+const OUTDOOR_PLACES = new Set(["The Homestead", "The Far Field", "Town Square", "Country Road", "The Deep Woods"]);
 const FIRST_RUN_OFF = process.env.NEXT_PUBLIC_STACKACRES_SKIP_FIRST_RUN === "1";
 /** Whether the page address carries `?name=1`. Read when asked, since the address changes without a reload. */
 const urlAsks = (name: string) => typeof window !== "undefined" && new URLSearchParams(window.location.search).get(name) === "1";
@@ -792,7 +791,6 @@ function StackAcresFarmScreen({
   );
   useOnboardingTour(tourProfile, STACKACRES_TOUR_STEPS, farmFree, STACKACRES_TOUR_LOOK);
 
-  useStackAcresMusic(hasStarted && !moviePending, gameHourNow);
   useFarmPlaytime(hasStarted, farmFetch);
 
   /** An AudioContext built before a user gesture stays suspended, and every queued cue would then fire at once. */
@@ -1451,7 +1449,7 @@ function StackAcresFarmScreen({
   const [onEmpireMap, setOnEmpireMap] = useState(false);
   const [onGroceryMap, setOnGroceryMap] = useState(false);
   const [onRestaurantMap, setOnRestaurantMap] = useState(false);
-  const [inside, setInside] = useState(false);
+  const [building, setBuilding] = useState<string | null>(null);
   const [loungeOpen, setLoungeOpen] = useState(false);
   const arriveInLounge = useRef(urlAsks("lounge"));
   const [loungeCompact, setLoungeCompact] = useState(false);
@@ -1468,7 +1466,7 @@ function StackAcresFarmScreen({
     setOnRestaurantMap(kitchen);
     setEnteringKitchen(false);
     setVenue(name === "The Bakery" ? "bakery" : "restaurant");
-    setInside(name === "Workshop" || name === "Your House" || name === "The Market" || name === "The Lantern Lounge" || name === "The Gym" || name === "The Post Office" || kitchen);
+    setBuilding(OUTDOOR_PLACES.has(name) ? null : name);
     if (name !== "The Market") setDesk(null);
   }, []);
   const onPlaceEntered = useCallback((name: string) => {
@@ -2159,18 +2157,7 @@ function StackAcresFarmScreen({
     [liveUnits, place],
   );
 
-  const [tod, setTod] = useState(() => timeOfDay(gameHourAt(Date.now(), 0)));
-  useEffect(() => {
-    const timer = window.setInterval(() => setTod(timeOfDay(gameHourNow())), 5_000);
-    return () => window.clearInterval(timer);
-  }, [gameHourNow]);
-  useEffect(() => {
-    setAmbiencePlace(tod);
-  }, [tod]);
-  useEffect(() => {
-    if (!hasStarted) return;
-    setAmbienceRiverUnlocked(isSectorUnlocked("wallow", sectors));
-  }, [hasStarted, sectors]);
+  useStackAcresMusic({ step, clockHour, growDay, sky: todaySky, building });
 
   useEffect(() => {
     const herd = { hen: 0, pig: 0, cattle: 0 };
@@ -2560,6 +2547,8 @@ function StackAcresFarmScreen({
     return (
       <StackAcresPlayScreen
         notice={notice}
+        musicEnabled={!farmSound.muted}
+        toggleMenuMusic={farmSound.toggle}
         onStart={(fresh, first) => {
           setFirstFarm(first);
           setNewSlot(fresh);
@@ -2755,7 +2744,7 @@ function StackAcresFarmScreen({
         </div>
       )}
 
-      {rainy && <RainNotice inside={inside} />}
+      {rainy && <RainNotice inside={building !== null} />}
 
       <div className="sa-main">
         <div

@@ -1,42 +1,48 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import {
-  initStackAcresMusic,
   playStackAcresMusic,
+  resumeStackAcresMusic,
   stopStackAcresMusic,
+  syncStackAcresMusicVisibility,
+  farmTrack,
   timeOfDay,
 } from "@/lib/audio/stackacres-music";
+import { setAmbiencePlace } from "@/lib/audio/stackacres-ambience";
+import { calendar } from "@/lib/stackacres/regional";
+import type { Sky } from "@/lib/stackacres-td/sky";
+import type { openingStep } from "@/lib/stackacres/intro";
 
-const CHECK_MS = 5_000;
+const gestures = ["pointerdown", "touchend", "keydown"] as const;
 
-export function useStackAcresMusic(shouldPlay: boolean, gameHour: () => number): void {
-  const lastTimeOfDayRef = useRef<string>("");
-  const hourRef = useRef(gameHour);
+interface FarmScore {
+  step: ReturnType<typeof openingStep>;
+  clockHour: number;
+  growDay: number;
+  sky: Sky;
+  building: string | null;
+}
+
+export function useStackAcresMusic({ step, clockHour, growDay, sky, building }: FarmScore): void {
+  const score = farmTrack(clockHour, calendar(growDay).season, sky, building);
+  const track = step === "movie" ? null : step === "farm" ? score : "waiting";
+  const tod = timeOfDay(clockHour);
   useEffect(() => {
-    hourRef.current = gameHour;
-  }, [gameHour]);
+    setAmbiencePlace(tod);
+  }, [tod]);
 
   useEffect(() => {
-    initStackAcresMusic();
-
-    const current = timeOfDay(hourRef.current());
-    lastTimeOfDayRef.current = current;
-    if (shouldPlay) {
-      void playStackAcresMusic(current);
-    }
-
-    const timer = setInterval(() => {
-      const next = timeOfDay(hourRef.current());
-      if (next !== lastTimeOfDayRef.current && shouldPlay) {
-        lastTimeOfDayRef.current = next;
-        void playStackAcresMusic(next);
-      }
-    }, CHECK_MS);
-
+    for (const event of gestures) window.addEventListener(event, resumeStackAcresMusic, { capture: true, passive: true });
+    document.addEventListener("visibilitychange", syncStackAcresMusicVisibility);
     return () => {
-      clearInterval(timer);
+      for (const event of gestures) window.removeEventListener(event, resumeStackAcresMusic, true);
+      document.removeEventListener("visibilitychange", syncStackAcresMusicVisibility);
       stopStackAcresMusic();
     };
-  }, [shouldPlay]);
+  }, []);
+
+  useEffect(() => {
+    playStackAcresMusic(track);
+  }, [track]);
 }

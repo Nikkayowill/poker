@@ -20,7 +20,7 @@ describe("asking for the map's art by its hash", () => {
   });
 
   it("leaves alone anything outside the map's art, and anything that already has a query", () => {
-    expect(versionedArt("/audio/stackacres/day.mp3", versions)).toBe("/audio/stackacres/day.mp3");
+    expect(versionedArt("/audio/stackacres/seasons/waiting.mp3", versions)).toBe("/audio/stackacres/seasons/waiting.mp3");
     expect(versionedArt("blob:http://x/1", versions)).toBe("blob:http://x/1");
     expect(versionedArt("/stackacres-td/common/sprites.png?x=1", versions)).toBe("/stackacres-td/common/sprites.png?x=1");
   });

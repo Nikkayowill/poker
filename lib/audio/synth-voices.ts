@@ -20,42 +20,6 @@ function noiseBuffers(ctx: BaseAudioContext) {
   return built;
 }
 
-export function noiseSource(ctx: AudioContext): AudioBufferSourceNode {
-  const source = ctx.createBufferSource();
-  source.buffer = noiseBuffers(ctx).white;
-  source.loop = true;
-  source.start(0, Math.random() * 9);
-  return source;
-}
-
-export class RandomWalk {
-  private timer: ReturnType<typeof setInterval> | null = null;
-
-  constructor(
-    private readonly param: AudioParam,
-    private readonly min: number,
-    private readonly max: number,
-    private readonly stepMs: number,
-    private readonly ctx: AudioContext,
-  ) {}
-
-  start(): void {
-    if (this.timer) return;
-    this.step();
-    this.timer = setInterval(() => this.step(), this.stepMs);
-  }
-
-  stop(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
-  }
-
-  private step(): void {
-    const target = this.min + Math.random() * (this.max - this.min);
-    this.param.linearRampToValueAtTime(target, this.ctx.currentTime + (this.stepMs / 1000) * 1.25);
-  }
-}
-
 interface Envelope {
   attack: number;
   decay: number;

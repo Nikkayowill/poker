@@ -14,7 +14,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 - Preview outfits in the mirror as you change them. Retry a failed wardrobe load without losing the saved look.
 - Open the Workshop on Machines. Goods and tools have their own tab. Choose one batch or the largest available load of Flour or Cattle Feed, then tap the handle around the wheel. The fourth tap spends the grain and gives the goods. The grinder no longer starts itself. Old batches still finish and pay once.
-- Grill a fish at the stove or an outdoor campfire for 10 energy. Pack up to three servings in a Lunch Bag for later.
+- Grill a fish at the stove or an outdoor campfire for 10 energy. Buy a Lunch Bag for 2,000 Gold at the General Store and pack up to three servings for later.
 - Buy Bread at the Bakery for 40 Gold. Get a free selling license at the Post Office and build a booth for 5 Wood beside Cora at the Farmers’ Market. Sell farm goods there. The Grain Elevator and Sale Barn keep their trades.
 - Earl follows a walkable route to each reachable bed on the saved Homestead. He skips blocked beds, accounting for fences, sprinklers, buildings and cleared ground.
 - Checked the farm rules, server actions, saves and access. Focused Chromium runs covered the mirror, grinding and baking the first loaf, and licensing, building and selling at the booth. The new database functions were checked in disposable PGlite databases.

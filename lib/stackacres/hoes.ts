@@ -25,7 +25,7 @@ export const STACKACRES_EQUIPMENT_DEFS: Readonly<Record<StackAcresEquipment, Sta
   lunch_bag: {
     label: "Lunch Bag",
     blurb: "Pack three meals in your Bag and eat anywhere.",
-    gold: 60,
+    gold: 2_000,
     tool: "bag",
     rowLength: 1,
     needs: null,

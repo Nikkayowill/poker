@@ -3382,17 +3382,19 @@ describe("Chapter 1: the bread basket", () => {
     await expect(lunchAction(token, grill, T0)).rejects.toThrow(/food/);
   });
 
-  it("reserves three meals per purchased bag and eats exactly one at a time", async () => {
-    const { token, id } = await funded();
+  it("charges 2,000 Gold once for a Lunch Bag and eats one of three packed meals at a time", async () => {
+    const { token, id } = await funded(1_999);
     await adjustStackAcresInventory(id, "bread", 3);
     await adjustStackAcresInventory(id, "trout", 1);
     const pack = { action: "pack", item: "bread" } as const;
     const eat = { action: "eat-lunch", item: "bread" } as const;
     await expect(lunchAction(token, pack, T0)).rejects.toThrow(/General Store/);
-    const before = await balance(token);
+    await expect(buyStackAcresEquipment(token, "lunch_bag", T0)).rejects.toThrow(/2,000 Gold/);
+    expect(await balance(token)).toBe(1_999);
+    await adjustGold(id, 1);
     await buyStackAcresEquipment(token, "lunch_bag", T0);
     await expect(buyStackAcresEquipment(token, "lunch_bag", T0)).rejects.toThrow(/already/);
-    expect(await balance(token)).toBe(before - 60);
+    expect(await balance(token)).toBe(0);
     await lunchAction(token, pack, T0);
     await lunchAction(token, pack, T0);
     const view = await lunchAction(token, { action: "grill", item: "trout", pack: true }, T0);

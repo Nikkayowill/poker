@@ -77,6 +77,8 @@ const EMPTY_SPOT = { x: 3300, y: 1000 };
 const MID_SPOT = { x: 1750, y: 1550 };
 
 const read = (page: Page) => page.evaluate(() => window.__stackdead!.state());
+/** Held as long as a finger holds a key: the game looks at E once a frame, so an instant press can fall between two. */
+const pressUse = (page: Page) => page.keyboard.press("e", { delay: 120 });
 const interaction = (page: Page) => page.evaluate(() => window.__stackdead!.interaction());
 const centre = (page: Page, kind: "button" | "pad", name: string) =>
   page.evaluate(
@@ -173,7 +175,7 @@ test("desktop: pressing E at a wall gun buys it, and a pauper is turned away", a
     state.players[0].pos.y = spot.y;
   }, SMG_SPOT);
   await expect.poll(async () => (await interaction(page))?.kind, { timeout: 20_000 }).toBe("gun");
-  await page.keyboard.press("e");
+  await pressUse(page);
   await page.waitForTimeout(400);
   expect((await read(page)).players[0].weaponIds).toEqual(["pistol"]);
   expect((await read(page)).players[0].points).toBe(300);
@@ -182,7 +184,7 @@ test("desktop: pressing E at a wall gun buys it, and a pauper is turned away", a
     const state = window.__stackdead!.state();
     state.players[0].points = 1000;
   });
-  await page.keyboard.press("e");
+  await pressUse(page);
   await expect.poll(async () => (await read(page)).players[0].weaponIds, { timeout: 20_000 }).toEqual(["pistol", "smg"]);
   expect((await read(page)).players[0].points).toBe(0);
 });
@@ -199,7 +201,7 @@ test("desktop: the Chop Shop machine upgrades the gun in hand for 5000, once", a
     state.players[0].pos.y = spot.y;
   }, PACK_SPOT);
   await expect.poll(async () => (await interaction(page))?.kind, { timeout: 20_000 }).toBe("pack");
-  await page.keyboard.press("e");
+  await pressUse(page);
   await page.waitForTimeout(400);
   expect((await read(page)).players[0].tiers).toEqual([0]);
   expect((await read(page)).players[0].points).toBe(4000);
@@ -208,7 +210,7 @@ test("desktop: the Chop Shop machine upgrades the gun in hand for 5000, once", a
     const state = window.__stackdead!.state();
     state.players[0].points = 5200;
   });
-  await page.keyboard.press("e");
+  await pressUse(page);
   await expect.poll(async () => (await read(page)).players[0].tiers, { timeout: 20_000 }).toEqual([1]);
   const after = await read(page);
   expect(after.players[0].points).toBe(200);
@@ -237,7 +239,7 @@ test("desktop: the machines are dead until the generator runs on all three fuses
 
   await teleport(TAP_SPOT.x, TAP_SPOT.y, 2500);
   await expect.poll(async () => (await kind())?.label, { timeout: 20_000 }).toBe("Needs power");
-  await page.keyboard.press("e");
+  await pressUse(page);
   await page.waitForTimeout(400);
   expect((await read(page)).players[0].perks).toEqual([]);
   expect((await read(page)).players[0].points).toBe(2500);
@@ -249,28 +251,28 @@ test("desktop: the machines are dead until the generator runs on all three fuses
   for (const { x, y } of FUSE_SPOTS.slice(0, 2)) {
     await teleport(x, y, 50_000);
     await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("fuse");
-    await page.keyboard.press("e");
+    await pressUse(page);
     await page.waitForTimeout(300);
   }
   expect((await read(page)).egg.fuses).toEqual(["fuse-1", "fuse-2"]);
   await teleport(GENERATOR_SPOT.x, GENERATOR_SPOT.y, 50_000);
   await expect.poll(async () => (await kind())?.label, { timeout: 20_000 }).toContain("2/3");
-  await page.keyboard.press("e");
+  await pressUse(page);
   await page.waitForTimeout(400);
   expect((await read(page)).power).toBe(false);
 
   await teleport(FUSE_SPOTS[2].x, FUSE_SPOTS[2].y, 50_000);
   await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("fuse");
-  await page.keyboard.press("e");
+  await pressUse(page);
   await expect.poll(async () => (await read(page)).egg.fuses.length, { timeout: 20_000 }).toBe(3);
   await teleport(GENERATOR_SPOT.x, GENERATOR_SPOT.y, 2500);
   await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("generator");
-  await page.keyboard.press("e");
+  await pressUse(page);
   await expect.poll(async () => (await read(page)).power, { timeout: 20_000 }).toBe(true);
 
   await teleport(TAP_SPOT.x, TAP_SPOT.y, 2500);
   await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("perk");
-  await page.keyboard.press("e");
+  await pressUse(page);
   await expect.poll(async () => (await read(page)).players[0].perks, { timeout: 20_000 }).toEqual(["tap"]);
   expect((await read(page)).players[0].points).toBe(500);
 });
@@ -292,17 +294,17 @@ test("desktop: a note can be read, fuses picked up, and a full generator starts 
 
   await teleport(MEMO_SPOT.x, MEMO_SPOT.y);
   await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("log");
-  await page.keyboard.press("e");
+  await pressUse(page);
   await expect.poll(async () => (await read(page)).logs, { timeout: 20_000 }).toEqual(["memo"]);
 
   await teleport(FUSE_SPOTS[0].x, FUSE_SPOTS[0].y);
   await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("fuse");
-  await page.keyboard.press("e");
+  await pressUse(page);
   await expect.poll(async () => (await read(page)).egg.fuses, { timeout: 20_000 }).toEqual(["fuse-1"]);
 
   await teleport(GENERATOR_SPOT.x, GENERATOR_SPOT.y);
   await expect.poll(async () => (await kind())?.label, { timeout: 20_000 }).toContain("1/3");
-  await page.keyboard.press("e");
+  await pressUse(page);
   await page.waitForTimeout(400);
   expect((await read(page)).egg.stage).toBe("hunting");
 
@@ -311,7 +313,7 @@ test("desktop: a note can be read, fuses picked up, and a full generator starts 
     state.egg.fuses = ["fuse-1", "fuse-2", "fuse-3"];
   });
   await expect.poll(async () => (await kind())?.label, { timeout: 20_000 }).toContain("Install the fuses");
-  await page.keyboard.press("e");
+  await pressUse(page);
   await expect.poll(async () => (await read(page)).egg.stage, { timeout: 20_000 }).toBe("lockdown");
 });
 
@@ -358,7 +360,7 @@ test("desktop: the Foreman rises after the lockdown, and once it is down the bus
     state.egg.stage = "done";
   });
   await expect.poll(async () => (await interaction(page))?.kind, { timeout: 20_000 }).toBe("exit");
-  await page.keyboard.press("e");
+  await pressUse(page);
   await expect.poll(async () => (await read(page)).arena.chapter, { timeout: 30_000 }).toBe(2);
   expect((await read(page)).status).toBe("playing");
   expect(errors).toEqual([]);

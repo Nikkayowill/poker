@@ -21,7 +21,6 @@ import {
 } from "@/lib/server/stackacres-service";
 import {
   __resetStackAcresForTest,
-  adjustStackAcresFeed,
   adjustStackAcresInventory,
   createStackAcresMachine,
   createStackAcresUnit,

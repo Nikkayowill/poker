@@ -2,6 +2,8 @@ import { composeHouse, STARTING_HOUSE_LAYOUT } from "@/lib/stackacres/house-layo
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { isHomesteadHoeableMapTile, isWildMapTile } from "@/lib/stackacres/hoeable";
+import { cropFieldObstacleKeys, yardObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
+import { tileKey } from "@/lib/stackacres-td/movement";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "@/lib/stackacres/homestead-ground";
 import { expect, type APIRequestContext, type BrowserContext, type Page } from "./fixtures";
 
@@ -175,12 +177,19 @@ export async function tapSeedStall(page: Page) {
   await tapWorld(page, stall);
 }
 
+/** Squares in a row a new farm can hoe at once: nothing lying on them, and no tree close enough to take the tap. */
 export function grassRun(length: number, near = { tx: 29, ty: 25 }): { tx: number; ty: number }[] {
+  const littered = cropFieldObstacleKeys(new Set());
+  const trees = yardObstaclePlacements.filter((placement) => placement.kind === "tree");
+  const { open } = homesteadSquares();
+  const bare = (tx: number, ty: number) =>
+    isHomesteadHoeableMapTile(tx, ty) && !isWildMapTile(tx, ty) && open(tx, ty) && !littered.has(tileKey(tx, ty)) &&
+    !trees.some((tree) => Math.abs(tree.tx - tx) <= 1 && ty <= tree.ty && ty >= tree.ty - 3);
   let best: { tx: number; ty: number } | null = null;
   const off = (at: { tx: number; ty: number }) => Math.hypot(at.tx - near.tx, at.ty - near.ty);
   for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT; ty++) {
     for (let tx = 0; tx + length <= HOMESTEAD_MAP_WIDTH; tx++) {
-      const clear = Array.from({ length }, (_, dx) => isHomesteadHoeableMapTile(tx + dx, ty) && !isWildMapTile(tx + dx, ty));
+      const clear = Array.from({ length }, (_, dx) => bare(tx + dx, ty));
       if (clear.every(Boolean) && (!best || off({ tx, ty }) < off(best))) best = { tx, ty };
     }
   }

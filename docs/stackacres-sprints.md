@@ -12,6 +12,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Shoreline and lake rendering · `feature/beam-water`
 
+- White foam now breaks in successive waves, leaving scattered froth between the incoming crest and the wash at the bank.
 - Removed the painted turquoise streaks at the Homestead dock. Shallows blend into blue sooner, foam crests are white and swimming shadows fade with depth.
 - The StackAcres map and its fishing scene use Phaser 4.3.0. The water follows the pond tiles and painted banks, with depth, two generated noise textures and lapping foam. Canvas keeps the painted ground. Fishing and movement rules are unchanged.
 - Checked the shore distance transform, the Homestead dock in Chromium and the StackAcres save and access tests.

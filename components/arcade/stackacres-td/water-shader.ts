@@ -43,9 +43,24 @@ void main() {
   }
 
   float shore = depth * ${DEPTH_RANGE.toFixed(1)};
-  float lap = 2.6 + 1.45 * sin(t * 2. + 4. * a) + 1.8 * (b - .5);
-  float crest = 1. - smoothstep(.25, 1.55, abs(shore - lap));
-  float foam = crest * smoothstep(.27, .62, .35 * a + .65 * b);
+  float foam = 0.;
+  if (shore < 16.) {
+    // The wash clings to the bank while a broken wave rolls in behind it.
+    float fine = texture2D(uRipple, fract(world.yx / 52. + t * vec2(.013, -.021))).r;
+    float lap = 2.6 + 1.45 * sin(t * 2. + 4. * a) + 1.8 * (b - .5);
+    float wash = 1. - smoothstep(.35, 1.95, abs(shore - lap));
+    wash *= smoothstep(.2, .62, .35 * a + .65 * b);
+    float phase = shore * .8 + t * 1.85 + 2.5 * a + 1.6 * b;
+    float breaker = smoothstep(.4, .96, cos(phase + .7 * (fine - .5)));
+    breaker *= smoothstep(2., 5., shore) * (1. - smoothstep(9., 16., shore));
+    breaker *= smoothstep(.27, .68, .65 * a + .35 * fine);
+
+    // Small clusters of bubbles linger between crests and thin out offshore.
+    float froth = smoothstep(.52, .79, .72 * fine + .28 * b);
+    froth *= 1. - smoothstep(3., 13., shore);
+    foam = max(wash, .88 * breaker);
+    foam += (1. - foam) * .73 * froth;
+  }
   rgb = mix(rgb, uFoam, .97 * foam);
   float alpha = .9 + .1 * foam;
   gl_FragColor = vec4(rgb * alpha, alpha);

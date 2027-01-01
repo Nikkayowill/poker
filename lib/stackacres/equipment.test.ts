@@ -1,3 +1,4 @@
+import { NO_SKILL_XP, xpForLevel } from "./skills";
 import { describe, expect, it } from "vitest";
 import {
   STACKACRES_STARTING_TIER,
@@ -52,13 +53,23 @@ describe("toStackAcresToolTier", () => {
 });
 
 describe("rollHarvestCrit", () => {
+  it("rewards only the relevant skill on the same draw, capped at five points", () => {
+    const farming = { ...NO_SKILL_XP, farming: xpForLevel(1) };
+    const ranching = { ...NO_SKILL_XP, husbandry: 99_999 };
+    expect(rollHarvestCrit("trowel", () => 0.064, "carrot", farming)).toBe(true);
+    expect(rollHarvestCrit("trowel", () => 0.064, "hen", farming)).toBe(false);
+    expect(rollHarvestCrit("trowel", () => 0.109, "hen", ranching)).toBe(true);
+    expect(rollHarvestCrit("trowel", () => 0.111, "hen", ranching)).toBe(false);
+    expect(rollHarvestCrit("trowel", () => 0.064, "carrot", ranching)).toBe(false);
+  });
+
   it("crits exactly when the roll lands under the rung's own chance", () => {
     for (const tier of STACKACRES_TOOL_TIERS) {
       const chance = STACKACRES_TOOL_TIER_DEFS[tier].critChance;
       if (chance === 0) continue;
-      expect(rollHarvestCrit(tier, () => chance - 1e-9), tier).toBe(true);
-      expect(rollHarvestCrit(tier, () => chance), tier).toBe(false);
-      expect(rollHarvestCrit(tier, () => 0.999), tier).toBe(false);
+      expect(rollHarvestCrit(tier, () => chance - 1e-9, "wheat", NO_SKILL_XP), tier).toBe(true);
+      expect(rollHarvestCrit(tier, () => chance, "wheat", NO_SKILL_XP), tier).toBe(false);
+      expect(rollHarvestCrit(tier, () => 0.999, "wheat", NO_SKILL_XP), tier).toBe(false);
     }
   });
 });

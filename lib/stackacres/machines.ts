@@ -22,10 +22,10 @@ interface MachineDef {
 }
 
 export const MACHINE_CATALOGUE: Readonly<Record<MachineKind, MachineDef>> = {
-  mill: { label: "Feed Grinder", placeCost: 200, materials: [{ item: "wood", quantity: 15 }] },
+  mill: { label: "Feed Grinder", placeCost: 600, materials: [{ item: "wood", quantity: 15 }] },
   dairy: { label: "Cream Separator", placeCost: 700 },
   loom: { label: "Loom", placeCost: 350, materials: [{ item: "wood", quantity: 25 }] },
-  oven: { label: "Oven", placeCost: 500 },
+  oven: { label: "Oven", placeCost: 1_000 },
   stew_pot: { label: "Stew Pot", placeCost: 1_000 },
   counter: { label: "Kitchen Counter", placeCost: 800 },
   feed_silo: { label: "Feed Silo", placeCost: 12_000, materials: [{ item: "stone", quantity: 20 }] },

@@ -14,7 +14,7 @@ const act = async (context: BrowserContext, data: Record<string, unknown>) => {
   expect(answer.ok(), await answer.text()).toBe(true);
 };
 
-/** A farm whose list is ticked as far as `done`, with Ray's seeds and Carrots in the pouch. */
+/** A farm whose list is ticked as far as `done`, with Ray's seeds in the pouch. */
 async function farmAt(context: BrowserContext, page: Page, done: readonly string[]) {
   const id = await admitGuest(context);
   await act(context, { action: "claim-starter-seeds" });
@@ -91,6 +91,8 @@ test("the tag and signs lead to the first sale, and a double tap sells only what
     await act(context, { action: "stock", stock: "radish", ...bed });
   }
   for (const unit of (await farm(context)).units) await act(context, { action: "water", unitId: unit.id });
+  // A prior harvest is ready for sale while the next beds grow.
+  await give(context, id, "carrot", 3);
   await give(context, id, "wood", 10);
 
   await openSave(page, { hour: 9 });
@@ -184,7 +186,8 @@ test("while the wheat grows, the tag offers a paid job and counts the mornings",
   }
   for (const { id: unitId, stock } of (await farm(context)).units) if (stock === "radish") await act(context, { action: "water", unitId });
 
-  // And the Carrots are sold, which would come first as well.
+  // The farm has already sold a harvest.
+  await give(context, id, "carrot", 3);
   await give(context, id, "wood", 5);
   await act(context, { action: "selling-license" });
   await act(context, { action: "build-market-booth" });

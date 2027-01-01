@@ -28,6 +28,7 @@ const RUNG_INFLUENCE = [10, 25, 60] as const;
 
 const SUPPLY_LADDERS: ReadonlyArray<readonly [MachineItemId, readonly [number, number, number]]> = [
   ["flour", [2, 4, 8]],
+  ["bread", [2, 4, 8]],
   ...FRESH_SUPPLY_CROPS.map((crop) => [crop, [3, 6, 12]] as const),
   ["bluegill", [4, 8, 16]],
   ["trout", [2, 4, 8]],

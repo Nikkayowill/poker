@@ -38,6 +38,7 @@ export const GOAL_NOTE_ID = "sa-goal-note";
 
 export interface FarmGoalInput {
   marketProgress?: MarketProgress;
+  readonly gold?: number;
   readonly state: FirstDaysState | null;
   readonly units: readonly Pick<StackAcresUnitSnapshot, "stock" | "state" | "isWatered" | "growDays" | "daysGrown">[];
   readonly inventory: StackAcresInventory;
@@ -247,11 +248,11 @@ function fishingOver({ hour, canFish }: FarmGoalInput): boolean {
   return !canFish || hour < 12;
 }
 
-function sellFish(input: FarmGoalInput): FarmGoal | null {
+function sellFish(input: FarmGoalInput, forSeed = false): FarmGoal | null {
   const { inventory, hour } = input;
-  if (!timeForTown(hour) || !fishingOver(input)) return null;
+  if (!forSeed && (!timeForTown(hour) || !fishingOver(input))) return null;
   const worth = FISH_SPECIES.reduce((sum, fish) => sum + machineItemSellPrice(fish) * inventoryQuantity(inventory, fish), 0);
-  if (worth < FISH_TRIP_GOLD) return null;
+  if (worth < (forSeed ? 1 : FISH_TRIP_GOLD)) return null;
   const { title } = TOWN_BUYERS["market-booth"];
   return {
     id: "sell-fish",
@@ -373,6 +374,10 @@ function stewGoal(input: FarmGoalInput, crops: FarmGoalInput["units"], noSeed: b
 export function farmGoal(input: FarmGoalInput): FarmGoal | null {
   const goal = nextGoal(input);
   if (goal?.place?.name !== TOWN_BUYERS["market-booth"].title || input.marketProgress === "built") return goal;
+  return boothSetup(input);
+}
+
+function boothSetup(input: FarmGoalInput): FarmGoal {
   const licensed = input.marketProgress === "licensed";
   return {
     id: licensed ? "build-booth" : "selling-license",
@@ -387,6 +392,18 @@ function nextGoal(input: FarmGoalInput): FarmGoal | null {
   const state = firstDaysChecklist(input.state, input.units);
   const crops = input.units.filter((unit) => !isLivestock(unit.stock));
   const noSeed = !Object.values(input.seedStock).some((held) => held && held > 0);
+  if (input.gold === 0 && noSeed && !crops.length) {
+    const produce = STACKACRES_CROPS.find((crop) => inventoryQuantity(input.inventory, crop) > 0 && townBuyerFor(crop));
+    if (produce) return sellInTown(produce);
+    const fish = sellFish(input, true);
+    if (fish) return fish;
+    if (input.canFish) {
+      return {
+        id: "fish-for-seed", label: "Fish for seed money", place: { name: "Home", tag: DOCK_GOAL },
+        hint: "Cast without bait at the dock. Sell your catch at the market booth.",
+      };
+    }
+  }
   if (firstDaysComplete(state)) return loafGoal(input, crops, noSeed) ?? (input.stewAhead ? stewGoal(input, crops, noSeed) : null);
 
   // Someone who planted without pulling a weed has moved past the weeds.
@@ -406,11 +423,18 @@ function nextGoal(input: FarmGoalInput): FarmGoal | null {
   }
   const produce = sellBeforeNight(state, input.inventory, input.hour);
   if (produce) return sellInTown(produce);
+  if (!firstDaysDone(state, "sell")) {
+    const catchToSell = sellFish(input);
+    if (catchToSell) return catchToSell;
+    if (!picked && noSeed && crops.length && timeForTown(input.hour) && input.marketProgress !== "built") {
+      return boothSetup(input);
+    }
+  }
   if (picked) return listed;
   if (!noSeed && canSowAt(input.hour)) return sowSeed(input);
   if (canSleepAt(input.hour)) return { id: "sleep", label: "Sleep until morning", hint: "Your bed is in the house. Crops grow at 6 AM.", place: HOUSE };
   // Seed bought today grows tonight, so the shop comes before an early bed.
-  if (noSeed && crops.length <= STARTER_SEED_COUNT) {
+  if (input.gold !== 0 && noSeed && crops.length <= STARTER_SEED_COUNT) {
     return { id: "seed", label: "Buy more seed", hint: `Your pouch is empty. Cora sells seed at ${SEED_SELLER_WHERE}.`, place: SEED_PLACE };
   }
   if (!picked && earlyNight(input.hour, crops)) {

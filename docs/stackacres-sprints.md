@@ -10,6 +10,15 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## First farm investments · `codex/acres-playtest`
+
+- A new account already gets 2,000 Gold once in memory and Postgres. Save slots share that wallet. Ray now gives three radish seeds once per farm, with no ready-to-sell carrots. Existing goods and Gold stay put. The optional list can point to the free license and 5 Wood booth while seeds grow. At zero Gold with no seed or crop, it points to unbaited fishing and accepts even one small catch as worth selling.
+- The Workshop costs 500 Gold, the Feed Grinder rises from 200 to 600 and the Oven from 500 to 1,000. Together they cost 2,100 Gold, 39 Wood and 12 Stone. The Grinder opens corn and green beans, the Oven opens eggplant and broccoli. The Lunch Bag stays at 2,000. A Copper Watering Can at 3,000 waters three beds at once and a Steel Hoe at 4,000 sows three.
+- An example with no other earnings, mild weather, daily hand watering, no lucky picks or discounts and all seed planted on day one gives 12 Gold from Ray’s radishes on day two and 96 net from four carrot beds on day three. Deduct 3 for one wheat seed and 2,100 for the buildings to leave 5. On day five the bed gives four Wheat. Grind three (21 Gold raw) for one Flour (24), then bake for 30 seconds for two loaves (26 total at the booth or 40 energy). Supply Board orders for 2, 4 or 8 Bread pay 30, 60 or 120 Gold when posted. Store Bread costs 40 each. Apply the new Bread order migration before enabling these orders.
+- Farming and Husbandry each add half a percentage point per level to the chance of extra goods in their own harvests, up to five points. At 15 and 60 XP the Trowel goes from 6% to 6.5% and 7%. No change to cash per item, hunting, animal costs, business prices or the daily crop payout rule.
+- The first three catches widen the fishing bar by 1.5% of the track (was 0.6%). Twelve catches reach 2% and level ten still reaches 6%. A model of 20 casts at five energy each estimates 69, 113, 163 and 265 Gold for short, mid, long and baited perfect casts. These use 20,000 samples per style, seed 1, both waters, assumed misses of 30%, 20%, 10% and 5% and 2 Gold per bait. The model assumes about seven minutes of casting. These figures describe different player inputs, not guaranteed earnings from leveling.
+- Checked farm rules and service actions, the opening model, `pnpm test:acres`, types and lint. An isolated PGlite check accepted Bread and legacy orders and rejected an unknown good. No live balances or production database were touched.
+
 ## Five playtest fixes · `codex/acres-playtest`
 
 - Preview outfits in the mirror as you change them. Retry a failed wardrobe load without losing the saved look.

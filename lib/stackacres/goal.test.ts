@@ -229,7 +229,7 @@ describe("the next step", () => {
     expect(at({ state: after("dig") })?.id).toBe("plant");
   });
 
-  it("fills the first wait: other seeds, then Ray's carrots, then bed", () => {
+  it("fills the first wait: other seeds, then produce already in the bag, then bed", () => {
     expect(at({ state: watered, units: growing, seedStock: { radish: 2 }, inventory: { carrot: 3 } })?.id).toBe("rest");
     expect(at({ state: watered, units: growing, seedStock: {}, inventory: { carrot: 3 } })).toMatchObject({ id: "sell", place: { name: "Market Booth", tag: "stall:2" } });
     expect(at({ state: watered, units: growing, seedStock: {}, inventory: { carrot: 3 }, hour: 19 })?.id).toBe("sleep");
@@ -283,6 +283,16 @@ describe("the next step", () => {
     const tags = new Set<string | undefined>(city.props.map((prop) => (prop as { tag?: string }).tag));
     for (const tag of ["generalstore", "elevator", "stall:2"]) expect(tags.has(tag)).toBe(true);
   });
+});
+
+it("can prepare a booth with no free produce and earn seed money from one fish", () => {
+  const planted = { state: watered, units: growing, seedStock: {}, inventory: {} };
+  expect(at({ ...planted, marketProgress: "unlicensed" })?.id).toBe("selling-license");
+  expect(at({ ...planted, marketProgress: "licensed" })?.id).toBe("build-booth");
+  const broke = { state: watered, units: [], seedStock: {}, gold: 0, canFish: true };
+  expect(at(broke)?.id).toBe("fish-for-seed");
+  expect(at({ ...broke, inventory: { perch: 1 } })?.id).toBe("sell-fish");
+  expect(at({ ...broke, state: { ...watered, hidden: true } })).toBeNull();
 });
 
 it("routes a new seller to the counter, the plot, then the booth", () => {

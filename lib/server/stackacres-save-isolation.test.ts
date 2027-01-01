@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { ensureProfile, listFarmSaves, selectFarmSave } from "./profile-store";
-import { issueStackAcresSellingLicense, buyStackAcresSeed, readStackAcres, runStackAcresAction } from "./stackacres-service";
+import { claimStackAcresStarterSeeds, issueStackAcresSellingLicense, buyStackAcresSeed, readStackAcres, runStackAcresAction } from "./stackacres-service";
 import { withStackAcresSaveSlot } from "./stackacres-save-slot-context";
 
 /** One account, two farms: each action reaches only the farm it names, and Gold is the account's. */
@@ -18,6 +18,13 @@ describe("separate farm saves", () => {
       withStackAcresSaveSlot(save, () =>
         runStackAcresAction(token, key, "buy-seed", () => buyStackAcresSeed(token, { crop: "carrot", quantity: 1 })));
 
+    expect((await read(one)).profile.goldBalance).toBe(2_000);
+    for (const save of [one, two, one]) {
+      const farm = await withStackAcresSaveSlot(save, () => claimStackAcresStarterSeeds(token));
+      expect(farm.seedStock.radish).toBe(3);
+      expect(farm.inventory.carrot ?? 0).toBe(0);
+      expect(farm.profile.goldBalance).toBe(2_000);
+    }
     const [beforeOne, beforeTwo] = [await read(one), await read(two)];
     expect(beforeTwo.profile.id).not.toBe(beforeOne.profile.id);
     await withStackAcresSaveSlot(one, () => issueStackAcresSellingLicense(token));

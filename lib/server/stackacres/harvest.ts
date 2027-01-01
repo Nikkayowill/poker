@@ -44,6 +44,7 @@ import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import { enrichesSoil } from "@/lib/stackacres/soil-enrich";
 import { critBonusQuantity, rollHarvestCrit } from "@/lib/stackacres/equipment";
 import { isHerdStock } from "@/lib/stackacres/herd";
+import { readStackAcresSkillXp } from "../stackacres-skill-store";
 import { SKILL_XP } from "@/lib/stackacres/skills";
 import { listStackAcresSoilTiles } from "../stackacres-soil-store";
 import { soilSlotTile } from "@/lib/stackacres/soil";
@@ -104,11 +105,12 @@ export async function harvestStackAcres(
   // The Feed Silo settles first, so an animal it would have fed on time is
   // collected on time rather than losing the time it stood hungry.
   await runFeedSilo(profile.id, now);
-  const [rows, comfort, day, tool] = await Promise.all([
+  const [rows, comfort, day, tool, skills] = await Promise.all([
     rowsWithLives(profile.id),
     barnComfortFor(profile.id),
     farmGrowDay(profile.id, now),
     readStackAcresToolTier(profile.id),
+    readStackAcresSkillXp(profile.id),
   ]);
   // A sprinkled crop is never dry, so it ripens on its own clock; without this it
   // read as dry and could not be brought in.
@@ -194,13 +196,16 @@ export async function harvestStackAcres(
 
   // With the database function, units and crop land together or not at all. The crit is rolled first here, since
   // each unit carries its own share of it; nothing is shown until the write has landed, so it still can't be re-rolled.
-  let critical: boolean | null = null;
+  // One draw for the whole action, including retries. A mixed harvest uses each line's own skill.
+  let roll: number | undefined;
+  const draw = () => roll ??= secureRandom();
+  const lucky = (stock: StackAcresStock) => rollHarvestCrit(tool, draw, stock, skills);
   let shelvedTogether = false;
   let shelvedAt: number | null = null;
   const atOnce = async (batch: readonly StoredStackAcresUnit[]): Promise<boolean> => {
     let plans: HarvestUnitPlan[] | null = null;
     const plan = () => plans ??= batch.map((row): HarvestUnitPlan => {
-      const crit = critical ??= rollHarvestCrit(tool, secureRandom);
+      const crit = lucky(row.stock);
       const credits = new Map<MachineItemId, number>();
       for (const line of settleHarvest([candidateOf(row)]).lines) {
         credits.set(line.item, line.quantity + (crit ? critBonusQuantity(line.quantity, tool) : 0));
@@ -276,18 +281,14 @@ export async function harvestStackAcres(
     throw await refusal(profile.id, now, "That moved on.");
   }
 
-  // Without the database function the crit comes after the settlements, as it always did.
-  critical ??= rollHarvestCrit(tool, secureRandom);
-
   const actual: HarvestSettlement =
     settled.length === ready.length ? planned : settleHarvest(settled.map(candidateOf));
 
   const critBonusTally = new Map<StackAcresItem, number>();
-  if (critical) {
-    for (const line of actual.lines) {
-      const bonus = critBonusQuantity(line.quantity, tool);
-      if (bonus > 0) critBonusTally.set(line.item, (critBonusTally.get(line.item) ?? 0) + bonus);
-    }
+  for (const line of actual.lines) {
+    if (!lucky(line.stock)) continue;
+    const bonus = critBonusQuantity(line.quantity, tool);
+    if (bonus > 0) critBonusTally.set(line.item, (critBonusTally.get(line.item) ?? 0) + bonus);
   }
 
   const baseTally = harvestTally(actual);
@@ -335,7 +336,7 @@ export async function harvestStackAcres(
       tally: credited,
       gross: actual.gross,
       mucked,
-      crit: critical,
+      crit: critBonusTally.size > 0,
       critBonus: [...critBonusTally].map(([item, quantity]) => ({ item, quantity })),
       careBonus: settled.reduce((total, row) => total + (row.careBonus ?? 0), 0),
     },

@@ -2359,8 +2359,8 @@ function StackAcresFarmScreen({
   const canFish = energyAt(energy, new Date(nowMs)) >= 3 * FISHING_CAST_ENERGY;
   const bareBeds = Math.max(0, soilTiles.length - liveUnits.filter((unit) => unit.soilSlot !== null).length);
   const goal = useMemo(
-    () => farmGoal({ marketProgress, state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking, loafGrowing, loafBusy: journal.milestoneBusy, jobs: farmBoard?.lines, kitchen, stewAhead, openSeeds, bareBeds, canFish, day: growDay }),
-    [marketProgress, firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt, loafMaking, loafGrowing, journal.milestoneBusy, farmBoard, kitchen, stewAhead, openSeeds, bareBeds, canFish, growDay],
+    () => farmGoal({ gold, marketProgress, state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking, loafGrowing, loafBusy: journal.milestoneBusy, jobs: farmBoard?.lines, kitchen, stewAhead, openSeeds, bareBeds, canFish, day: growDay }),
+    [gold, marketProgress, firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt, loafMaking, loafGrowing, journal.milestoneBusy, farmBoard, kitchen, stewAhead, openSeeds, bareBeds, canFish, growDay],
   );
   const previousList = useRef(firstDays.state);
   useEffect(() => {
@@ -3405,7 +3405,7 @@ function StackAcresFarmScreen({
       {showWorkshop && (
         <WorkshopModal
           spadeUpgrade={
-            <SpadeUpgrade toolTier={toolTier} units={units} influence={influence} shopProgress={shopProgress}
+            <SpadeUpgrade skills={skills} toolTier={toolTier} units={units} influence={influence} shopProgress={shopProgress}
               gold={gold} isPending={isPending} ask={ask} needGold={needGold} />
           }
           inventory={processing.inventory}

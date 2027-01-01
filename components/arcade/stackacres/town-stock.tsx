@@ -15,7 +15,7 @@ import { HUNTING_TAG_PRICE, tagWorthLines } from "@/lib/stackacres/hunting-tags"
 import { Fragment } from "react";
 import { STACKACRES_EQUIPMENT, STACKACRES_EQUIPMENT_DEFS } from "@/lib/stackacres/hoes";
 import { batchFor, type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
-import { nextToolTier, stackacresToolTierDef, toolGainLine, toolUpgradePrice } from "@/lib/stackacres/equipment";
+import { harvestChance, nextToolTier, stackacresToolTierDef, toolGainLine, toolUpgradePrice } from "@/lib/stackacres/equipment";
 import { isStackAcresBuyableCutter, type StackAcresCutter, stackacresCutterDef } from "@/lib/stackacres/cutters";
 import { type PainterName } from "./stackacres-art";
 import type { BuyOption } from "@/lib/stackacres/district-panel";
@@ -371,8 +371,8 @@ export function TownStock({
 }
 
 export function SpadeUpgrade({
-  toolTier, units, gold, influence, shopProgress, ask, isPending, needGold,
-}: Pick<TownStockProps, "gold" | "influence" | "shopProgress" | "ask" | "isPending" | "needGold"> & {
+  toolTier, units, skills, gold, influence, shopProgress, ask, isPending, needGold,
+}: Pick<TownStockProps, "skills" | "gold" | "influence" | "shopProgress" | "ask" | "isPending" | "needGold"> & {
   toolTier: "trowel" | "iron-shovel" | "golden-spade";
   units: readonly StackAcresUnitSnapshot[];
 }) {
@@ -416,8 +416,8 @@ export function SpadeUpgrade({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={def.sprite} alt="" className="sa-tool-art" width={72} height={72} />
               <h3>{def.label}</h3>
-              <p className="sa-stock-terms">{def.blurb}</p>
-              <p className="sa-stock-terms">{toolGainLine(toolTier, next, price, batches)}</p>
+              <p className="sa-stock-terms">{def.blurb} With your skills, {Number((100 * harvestChance(next, "carrot", skills)).toFixed(1))}% for crops and {Number((100 * harvestChance(next, "hen", skills)).toFixed(1))}% for animal goods.</p>
+              <p className="sa-stock-terms">{toolGainLine(toolTier, next, price, batches, skills)}</p>
               <p className="sa-stock-yield">
                 {price < listPrice && (
                   <span className="sa-stock-was">{listPrice.toLocaleString()}</span>

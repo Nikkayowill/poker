@@ -20,7 +20,7 @@ export const RAY_LETTER: readonly string[] = [
   "Take the west gate to town. The Sale Barn rents and sells animals. The General Store has feed, tools and hunting supplies.",
   "Chop trees for Wood and break boulders for Stone. Open your bag and choose Build & arrange to put up a Workshop or Barn. You pick the spot and can move it for free.",
   `I left you ${STARTER_SEED_COUNT} radish seeds. The number on your pouch shows how many are left. Pull the weeds beside the house, dig beds with the hoe and plant one seed in each. Water them from the well and they'll be up tomorrow.`,
-  `I left you a few carrots too. Take the west road to town. Get a free selling license at the Post Office. Bring ${MARKET_BOOTH_WOOD} Wood to the sign left of Cora to build your booth.`,
+  `Sell your harvest or fish in town, or keep the radishes for bait. Get a free selling license at the Post Office. Bring ${MARKET_BOOTH_WOOD} Wood to the sign left of Cora to build your booth.`,
   "Most mornings I'm by the well. Come say hello.",
 ];
 
@@ -108,8 +108,7 @@ export function timeForTown(hour: number): boolean {
   return hour >= 6 && hour < LAST_TOWN_TRIP_HOUR;
 }
 
-/** A crop to take to town. Ray leaves carrots so there is something to sell while the first seeds grow, and
- * once a crop has been picked the hour no longer matters. */
+/** A crop to take to town. Once a crop has been picked the hour no longer matters. */
 export function sellBeforeNight(state: FirstDaysState, inventory: StackAcresInventory, hour: number): StackAcresCrop | null {
   if (firstDaysDone(state, "sell")) return null;
   if (!firstDaysDone(state, "pick") && !timeForTown(hour)) return null;

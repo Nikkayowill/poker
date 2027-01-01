@@ -179,7 +179,7 @@ import {
   stackacresCapacityPrice,
   type StackAcresStock,
 } from "@/lib/stackacres/catalogue";
-import { STARTER_CARROT_COUNT, STARTER_SEED_COUNT, STARTER_SEED_CROP } from "@/lib/stackacres/starter-seeds";
+import { STARTER_SEED_COUNT, STARTER_SEED_CROP } from "@/lib/stackacres/starter-seeds";
 import { hungryAtFor } from "@/lib/stackacres/units";
 import {
   __resetStackAcresSeedStockForTest,
@@ -554,7 +554,7 @@ describe("claimStackAcresStarterSeeds, Ray's first pouch", () => {
     const view = await claimStackAcresStarterSeeds(token, T0);
 
     expect(view.seedStock[STARTER_SEED_CROP]).toBe(STARTER_SEED_COUNT);
-    expect(view.inventory.carrot).toBe(STARTER_CARROT_COUNT);
+    expect(view.inventory.carrot ?? 0).toBe(0);
     expect(await balance(token)).toBe(start);
   });
 
@@ -1872,6 +1872,21 @@ describe("the equipment ladder", () => {
     });
     afterEach(() => {
       __setTrowelCritChanceForTest(0);
+    });
+
+    it("applies earned Husbandry to the stored eggs and the receipt", async () => {
+      const { token, id } = await funded();
+      const bought = await buyStackAcresStock(token, { stock: "hen" }, T0);
+      await addStackAcresSkillXp(id, "husbandry", xpForLevel(1));
+      const roll = vi.spyOn(Math, "random").mockReturnValue(0.064);
+      try {
+        const result = await collectOne(token, unitOf(bought, "hen").id, HEN_READY);
+        expect(result.harvest.crit).toBe(true);
+        expect(result.inventory.eggs).toBeGreaterThan(HEN_YIELD.quantity);
+        expect((await readStackAcresInventory(id)).eggs).toBe(result.inventory.eggs);
+      } finally {
+        roll.mockRestore();
+      }
     });
 
     it("pays at least one extra unit when the roll lands, and no Gold", async () => {
@@ -3310,12 +3325,12 @@ describe("Chapter 1: the bread basket", () => {
     expect(await readStackAcresFeed(id)).toBe(feedBefore);
   });
 
-  it("builds the Oven for 500 Gold and bakes 1 Flour into 1 Bread on a short timer", async () => {
+  it("builds the Oven for 1,000 Gold and bakes 1 Flour into 2 Bread on a short timer", async () => {
     const { token, id } = await funded();
     const before = await balance(token);
     const view = await placeStackAcresMachine(token, "oven", T0);
-    expect(MACHINE_CATALOGUE.oven.placeCost).toBe(500);
-    expect(await balance(token)).toBe(before - 500);
+    expect(MACHINE_CATALOGUE.oven.placeCost).toBe(1_000);
+    expect(await balance(token)).toBe(before - 1_000);
     expect(view.machines.find((machine) => machine.kind === "oven")).toMatchObject({ status: "idle" });
 
     await adjustStackAcresInventory(id, "flour", 2);
@@ -5157,7 +5172,7 @@ describe("skills", () => {
       expect([await balance(plain.token), await balance(skilled.token)]).toEqual(goldBefore);
     });
 
-    it("never changes what a harvest pays, whatever the Farming and Husbandry level", async () => {
+    it("keeps base yields and Gold unchanged at every level on an ordinary harvest", async () => {
       const results: unknown[] = [];
       for (const level of [0, 10]) {
         const { token, id } = await funded();
@@ -5176,9 +5191,15 @@ describe("skills", () => {
           permanent: false,
         });
         const gold = await balance(token);
-        const harvest = (await harvestStackAcres(token, { unitIds: [unit.id] }, T0)).harvest;
-        expect(await balance(token)).toBe(gold);
-        results.push({ tally: harvest.tally, gross: harvest.gross });
+        const roll = vi.spyOn(Math, "random").mockReturnValue(0.99);
+        try {
+          const { harvest } = await harvestStackAcres(token, { unitIds: [unit.id] }, T0);
+          expect(harvest.crit).toBe(false);
+          expect(await balance(token)).toBe(gold);
+          results.push({ tally: harvest.tally, gross: harvest.gross });
+        } finally {
+          roll.mockRestore();
+        }
       }
       expect(results[1]).toEqual(results[0]);
     });

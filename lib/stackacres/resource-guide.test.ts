@@ -186,7 +186,7 @@ describe("itemPurposeLine", () => {
       expect(itemPurposeLine(item), item).not.toContain("Goes into");
     }
     expect(itemPurposeLine("flour")).toBe("Goes into Cake, Bread, Biscuits and 3 more. Town orders ask for it.");
-    expect(itemPurposeLine("bread")).toMatch(/^Eat it for \d+ energy\.$/);
+    expect(itemPurposeLine("bread")).toBe("Eat it for 20 energy. Town orders ask for it.");
   });
 });
 

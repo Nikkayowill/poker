@@ -18,7 +18,6 @@ import {
 } from "@/lib/stackacres/catalogue";
 import { isHerdStock } from "@/lib/stackacres/herd";
 import {
-  adjustStackAcresInventory,
   adjustStackAcresSecretLedger,
   countGreenhouseStackAcresUnits,
   countOccupiedStackAcresUnits,
@@ -45,7 +44,7 @@ import { sowStackAcresCrop } from "../stackacres-sow-store";
 import { listStackAcresSoilTiles } from "../stackacres-soil-store";
 import { enrichmentHelps } from "@/lib/stackacres/crop-days";
 import { enrichedGrowthMultiplier, isSoilTileEnriched } from "@/lib/stackacres/soil-enrich";
-import { STARTER_CARROT_COUNT, STARTER_SEED_COUNT, STARTER_SEED_CROP, STARTER_SEEDS_LEDGER_KEY } from "@/lib/stackacres/starter-seeds";
+import { STARTER_SEED_COUNT, STARTER_SEED_CROP, STARTER_SEEDS_LEDGER_KEY } from "@/lib/stackacres/starter-seeds";
 import {
   adoptCommittedRevision,
   assignSoilSlot,
@@ -524,16 +523,10 @@ export async function claimStackAcresStarterSeeds(token: string, now = new Date(
   const profile = await ensureProfile(token);
   const claimed = await adjustStackAcresSecretLedger(profile.id, STARTER_SEEDS_LEDGER_KEY, 1);
   if (claimed === 1) {
-    let seedLanded = false;
     try {
       const held = await adjustStackAcresSeedStock(profile.id, STARTER_SEED_CROP, STARTER_SEED_COUNT);
       if (held === null) throw new Error("Could not shelve the starter seed.");
-      seedLanded = true;
-      const sack = await adjustStackAcresInventory(profile.id, "carrot", STARTER_CARROT_COUNT);
-      if (sack === null) throw new Error("Could not shelve the starter carrots.");
     } catch (error) {
-      // Whatever landed comes back out with the claim, so the next try is not a second helping.
-      if (seedLanded) await adjustStackAcresSeedStock(profile.id, STARTER_SEED_CROP, -STARTER_SEED_COUNT).catch(lost("starter seeds"));
       await adjustStackAcresSecretLedger(profile.id, STARTER_SEEDS_LEDGER_KEY, -1).catch(lost("starter seed claim"));
       throw error;
     }

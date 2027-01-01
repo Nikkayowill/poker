@@ -10,6 +10,10 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Kitchen garden weeds · `feature/acre-blooms`
+
+- Use the current LimeZu grass, wildflowers and mirrored grass for the three starting weeds. Check that each has a distinct outline on the existing Mana Seed lawn. Keep the atlas, placements, tap targets and clearing rules unchanged.
+
 ## Outdoor grass and LPC cast · `codex/acres-art-rollout`
 
 - Extend Gentle Forest v01 grass to the City, Roadside, Far Field and Deep Woods and regenerate their map thumbnails.

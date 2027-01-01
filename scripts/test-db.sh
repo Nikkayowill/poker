@@ -5,6 +5,9 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo"
+# The summary is searched for at the end, and colour codes would hide it. Vitest turns colour on in CI.
+export NO_COLOR=1
+unset FORCE_COLOR
 . scripts/stackacres-pg/migrations.sh
 
 name="stackchips-test-db-$$"

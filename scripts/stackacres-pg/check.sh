@@ -8,6 +8,9 @@ set -euo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 bin="${PGBIN:-/usr/lib/postgresql/16/bin}"
 . "$repo/scripts/stackacres-pg/migrations.sh"
+# The summaries below are searched for, and colour codes would hide them. Vitest turns colour on in CI.
+export NO_COLOR=1
+unset FORCE_COLOR
 unset PGHOST PGHOSTADDR PGPORT PGDATABASE PGUSER PGSERVICE DATABASE_URL
 
 work="$(mktemp -d)"

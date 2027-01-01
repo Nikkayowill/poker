@@ -1,6 +1,7 @@
 import { BrowserOnly } from "@/components/shell/browser-only";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { RestoreFarm } from "./restore-farm";
+import { StackAcresCookieNotice } from "./stackacres-cookie-notice";
 import { StackAcresBuy } from "./stackacres-buy";
 import { formatStackAcresPrice, type StackAcresOffer } from "./stackacres-offer";
 import { STORE_FACTS, STORE_GROW_LINE, STORE_HERO, STORE_PITCH, STORE_TOUR, type StoreShot } from "@/lib/stackacres/store-page";
@@ -28,7 +29,15 @@ function Shot({ shot, eager = false, sizes }: { shot: StoreShot; eager?: boolean
  * The page a visitor decides on. It shows the game before it names the price: what the farm looks like, what there
  * is to do, and what the money does and does not buy.
  */
-export function StackAcresStorePage({ offer, registered }: { offer: StackAcresOffer; registered: boolean }) {
+export function StackAcresStorePage({
+  offer,
+  registered,
+  farmSite = false,
+}: {
+  offer: StackAcresOffer;
+  registered: boolean;
+  farmSite?: boolean;
+}) {
   const price = formatStackAcresPrice(offer);
   return (
     <div className="sa-shop">
@@ -48,6 +57,7 @@ export function StackAcresStorePage({ offer, registered }: { offer: StackAcresOf
             </div>
             <StackAcresBuy offer={offer} registered={registered} />
           </BrowserOnly>
+          <StackAcresCookieNotice farmSite={farmSite} />
         </div>
       </section>
 

@@ -5,6 +5,7 @@ import { FloorBackLink } from "@/components/arcade/floor-back-link";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { StackAcresAccount } from "./stackacres-account";
 import type { StackAcresOffer } from "./stackacres-offer";
+import { StackAcresCookieNotice } from "./stackacres-cookie-notice";
 import { StackAcresStorePage } from "./stackacres-store-page";
 
 export function StackAcresLock({
@@ -25,7 +26,7 @@ export function StackAcresLock({
       </header>
 
       {offer ? (
-        <StackAcresStorePage offer={offer} registered={registered} />
+        <StackAcresStorePage offer={offer} registered={registered} farmSite={farmSite} />
       ) : (
         <div className="sa-gate">
           <div className="sa-gate-card">
@@ -39,6 +40,7 @@ export function StackAcresLock({
             <BrowserOnly fallback={<RestoreFarm registered={registered} />}>
               <p>StackAcres is not open yet. Ask for access and it will be waiting.</p>
             </BrowserOnly>
+            <StackAcresCookieNotice farmSite={farmSite} />
           </div>
         </div>
       )}

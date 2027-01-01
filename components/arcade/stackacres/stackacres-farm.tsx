@@ -171,6 +171,7 @@ import { useControlPrefsOnPage } from "../stackacres-td/control-prefs";
 import { useWakeLock } from "./use-wake-lock";
 import { useKeyLabel, withKey } from "../stackacres-td/use-key-label";
 import { HomeScreenButton, HomeScreenHost } from "@/components/pwa/stackacres-home-screen";
+import { StackAcresCookieNotice } from "./stackacres-cookie-notice";
 import { STOCK_ICON } from "./stock-icon";
 import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
 import { StackAcresDaySummary } from "./stackacres-day-summary";
@@ -404,6 +405,7 @@ function RotateScreen() {
         <p>{prompt.line}</p>
         {prompt.turn && <StackAcresTurnButton label={prompt.turn} />}
         <HomeScreenButton className="sa-a2hs-button is-primary" />
+        <StackAcresCookieNotice farmSite={farmSite} />
       </div>
     </div>
   );

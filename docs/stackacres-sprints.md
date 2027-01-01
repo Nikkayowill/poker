@@ -377,6 +377,11 @@ the address is added in Vercel: see [the switch-on steps](stackacres-own-site.md
 - After changing how the map is mounted or torn down, run
   `STACKACRES_BROWSER=1 pnpm exec playwright test stackacres-leaving-frees-the-map --trace off`.
 
+## Browser cookie notice · `codex/acres-cookie-notice`
+
+- Explain the sign-in and session cookies and link the Privacy Policy on the StackAcres site and the StackAcres page inside StackChips.
+- Place the disclosure alongside the browser entry controls and legal links. Reading it does not require a response or save an acknowledgement.
+
 ## Before an app store release
 
 Not needed for the web launch. Check landscape, background and resume on a physical device. Native purchases stay hidden. See [native release checks](native-app-launch-readiness.md).

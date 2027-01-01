@@ -11,6 +11,7 @@ import { useFloorBack } from "@/components/arcade/floor-back-link";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { ProfileModal } from "@/components/profile/profile-modal";
 import type { PlayerProfile } from "@/lib/profile/types";
+import { StackAcresCookieNotice } from "./stackacres-cookie-notice";
 import { HomeScreenButton } from "@/components/pwa/stackacres-home-screen";
 import { StackAcresBuzzSetting, StackAcresKeyboardSettings, StackAcresStickSideSetting } from "../stackacres-td/controls-settings";
 import { StackAcresFullscreenRow } from "./fullscreen-controls";
@@ -209,13 +210,15 @@ export function StackAcresPlayScreen({ notice, musicEnabled, toggleMenuMusic, on
             </button>
           )}
         </nav>
-        {farmSite && (
-          <p className="sa-site-legal">
-            <a href={`${STACKCHIPS_ORIGIN}/legal/terms`}>Terms</a>
-            <a href={`${STACKCHIPS_ORIGIN}/legal/privacy`}>Privacy</a>
-            <a href={`${STACKCHIPS_ORIGIN}/legal/support`}>Support</a>
-          </p>
-        )}
+        <div className="sa-site-legal">
+          <StackAcresCookieNotice farmSite={farmSite} />
+          {farmSite && (
+            <p className="sa-site-legal-links">
+              <a href={`${STACKCHIPS_ORIGIN}/legal/terms`}>Terms</a>
+              <a href={`${STACKCHIPS_ORIGIN}/legal/support`}>Support</a>
+            </p>
+          )}
+        </div>
       </div>
 
       {menu === "settings" && (

@@ -152,6 +152,16 @@
   background-clip: content-box;
 }
 
+.sa-theme .sa-cookie-notice {
+  margin: 0;
+  font: 600 13px/1.35 var(--sa-font);
+  text-wrap: pretty;
+}
+
+.sa-cookie-notice a { color: inherit; text-decoration: underline; }
+.sa-theme .sa-gate-card .sa-cookie-notice { margin-top: 12px; }
+.sa-theme .sa-rotate-card .sa-cookie-notice { color: var(--sa-cream); }
+
 .sa-shell {
   position: relative;
   height: 100vh;
@@ -2254,6 +2264,16 @@
   width: 200px;
   height: 200px;
   margin: 6px 0 2px;
+}
+
+@media (orientation: portrait) and (max-height: 620px) {
+  .sa-rotate:has(.sa-cookie-notice) {
+    overflow-y: auto;
+    place-items: safe center;
+    padding-block: max(12px, env(safe-area-inset-top)) calc(12px + var(--safe-bottom));
+  }
+  .sa-rotate-card:has(.sa-cookie-notice) { gap: 6px; }
+  .sa-rotate-card:has(.sa-cookie-notice) .sa-rotate-stage { height: 128px; scale: .7; }
 }
 
 .sa-rotate-phone {

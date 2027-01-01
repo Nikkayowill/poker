@@ -10,7 +10,6 @@ export const STACKACRES_SITE_HOST =
   process.env.NEXT_PUBLIC_STACKACRES_SITE_HOST?.trim().toLowerCase() || FARM_HOST;
 export const STACKACRES_SITE_ORIGIN = `https://${STACKACRES_SITE_HOST}`;
 export const STACKCHIPS_ORIGIN = "https://www.stackchips.app";
-export const STACKACRES_COOKIE_NOTICE = "stackacres_cookie_notice";
 
 /** Opens the account panel at the farm's own address. */
 export const STACKACRES_SITE_SIGN_IN = "/?signin=1";

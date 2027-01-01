@@ -374,7 +374,7 @@ the address is added in Vercel: see [the switch-on steps](stackacres-own-site.md
 ## Browser cookie notice · `codex/acres-cookie-notice`
 
 - Explain the sign-in and session cookies and link the Privacy Policy on the StackAcres site and the StackAcres page inside StackChips.
-- Remember acknowledgement in a first-party cookie with a value of `1` and a 180-day lifetime. The browser notice covers access and gameplay entry alike.
+- Place the disclosure alongside the browser entry controls and legal links. Reading it does not require a response or save an acknowledgement.
 
 ## Before an app store release
 

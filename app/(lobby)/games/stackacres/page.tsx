@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
-import { StackAcresCookieNotice } from "@/components/arcade/stackacres/stackacres-cookie-notice";
 import { StackAcresFarmDynamic } from "@/components/arcade/stackacres/stackacres-farm-dynamic";
 import { stackAcresDisplay, stackAcresPixel } from "@/components/arcade/stackacres/stackacres-font";
 import { StackAcresLock } from "@/components/arcade/stackacres/stackacres-lock";
@@ -14,7 +13,6 @@ import { stackAcresFree } from "@/lib/server/stackacres-launch";
 import { resolveStackAcresPrice } from "@/lib/server/stripe";
 import {
   isStackAcresSiteHost,
-  STACKACRES_COOKIE_NOTICE,
   STACKACRES_DESCRIPTION,
   STACKACRES_SITE_ART,
   STACKACRES_SITE_ORIGIN,
@@ -98,7 +96,6 @@ export default async function StackAcresPage() {
   return (
     <div className={`sa-theme ${ownSite ? "sa-own-site " : ""}${stackAcresDisplay.variable} ${stackAcresPixel.variable}`}>
       <StackAcresSounds />
-      <StackAcresCookieNotice acknowledged={store.get(STACKACRES_COOKIE_NOTICE)?.value === "1"} farmSite={ownSite} />
       {ownSite && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: STRUCTURED_DATA }} />}
       {ownSite ? <StackAcresSiteEntry known={profile !== null}>{farm}</StackAcresSiteEntry> : farm}
       {allowed && CHRONO_DELOREAN_PANEL_ENABLED && <ChronoDevPanel />}

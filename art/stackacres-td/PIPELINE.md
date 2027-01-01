@@ -56,6 +56,11 @@ Run `python3 -I art/stackacres-td/limezu/farmyard.py .` once after a fresh
 It finishes the yard, repairs the pier sprite and writes matching client
 footprints and server walkability. It leaves crop and acre masks intact.
 
+For the Homestead, run `node art/stackacres-td/limezu/homestead-grass.mjs "/path/to/gentle sheets/gentle forest v01.png"`
+once after `farmyard.py` and before `overview.py`. It uses the four grass tiles in Mana Seed Gentle Forest v01
+by Seliel the Shaper and adjusts the LimeZu foliage greens. Keep the original sheet outside the repository.
+An optional second argument points to a clean folder of pre-grass `ground-0.png` and `props.png` for repeat exports.
+
 After regenerating the City, Homestead or workshop, run
 `node art/stackacres-td/limezu/waterfront.mjs` from the repository root.
 It finishes the City collision grid, places both waterfronts and builds the

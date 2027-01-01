@@ -15,7 +15,7 @@ export function CreditsPage() {
         <section className="info-page-section">
           <h2>How the farm is drawn</h2>
           <p>
-            StackAcres&rsquo; world is LimeZu pixel art. The logo, menus, icons, crops and a few farm sprites are
+            StackAcres combines LimeZu and Mana Seed pixel art. The logo, menus, icons, crops and a few farm sprites are
             drawn for the game in its own pixel art, and the rest is credited below.
           </p>
         </section>
@@ -37,7 +37,11 @@ export function CreditsPage() {
           <h2>Licensed &amp; sourced art</h2>
           <ul>
             <li>
-              <strong>The land, the buildings, the rooms and the people of StackAcres</strong> — the Homestead,
+              <strong>Homestead grass</strong> — Mana Seed&rsquo;s Gentle Forest (v01) by{" "}
+              <a href="https://seliel-the-shaper.itch.io/">Seliel the Shaper</a>, with colours adjusted for StackAcres.
+            </li>
+            <li>
+              <strong>Buildings, vegetation, rooms and people of StackAcres</strong> — the Homestead,
               the City, the Far Field, the Deep Woods, every room, and every character and their animations are from{" "}
               <a href="https://limezu.itch.io/">LimeZu</a>&rsquo;s Modern Farm, Modern Exteriors and Modern Interiors
               packs, and the dialogue portraits are from their Modern User Interface pack, all used under their

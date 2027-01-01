@@ -1,3 +1,5 @@
+import { KITCHEN_GARDEN_WEEDS } from "../stackacres/land-clearing";
+import { surfaceOfColour } from "./step-surface";
 import { cropFieldObstacleKeys, cropFieldObstaclePlacements, yardObstaclePlacements } from "../stackacres/crop-field-obstacles";
 import { placementProblemForArea, type PlacedEmpireBuilding } from "../stackacres/empire-buildings";
 import { offLimitsGround } from "../stackacres/building-ground";
@@ -147,4 +149,16 @@ it("supports over a million arrangements of five different pieces after clearing
     }
   }
   expect(kinds.reduce((count, _, i) => count * (sites.length - i), 1)).toBeGreaterThan(1_000_000);
+});
+
+it("keeps the textured grass under the garden weeds readable by footsteps and frost", async () => {
+  const ground = sharp("public/stackacres-td/areas/homestead/ground-0.png");
+  const size = yard.tile * 2;
+  for (const { tx, ty } of KITCHEN_GARDEN_WEEDS) {
+    // Match the scene's one sample per tile. A blade or twig may cover a few pixels.
+    const [r, g, b] = await ground.clone()
+      .extract({ left: tx * size, top: ty * size, width: size, height: size })
+      .resize(1, 1).removeAlpha().raw().toBuffer();
+    expect(surfaceOfColour(r, g, b, false)).toBe("grass");
+  }
 });

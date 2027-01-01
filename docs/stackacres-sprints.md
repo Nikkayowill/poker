@@ -10,6 +10,11 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Homestead grass and low plants · `feature/acre-grass`
+
+- Bake Mana Seed Gentle Forest 01 grass into the green areas of the Homestead. Match the existing weeds and small bushes to the grass while keeping their silhouettes, flowers and positions. The golden fields, water shader, farmer and movement grid stay the same.
+- Check the garden, dock, porch, forage bushes and woodland clearing in Chromium. See `art/stackacres-td/PIPELINE.md` for the export step.
+
 ## Shoreline and lake rendering · `feature/beam-water`
 
 - White foam now breaks in successive waves, leaving scattered froth between the incoming crest and the wash at the bank.

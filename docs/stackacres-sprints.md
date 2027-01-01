@@ -10,6 +10,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Campfire and snacks · `codex/acres-playtest`
+
+- Set up a free campfire on the Homestead from the Bag and tap it to cook. Quick snacks also work at the starter stove without buying an Oven. Both work at zero energy.
+- Eat straight away or pack up to three portions in the optional 2,000 Gold Lunch Bag. Grilled Fish and Bread Bites restore 10 energy each, Seared Meat restores 12 and a Meat Sandwich restores 25. Apply the sandwich migration to spend both ingredients together.
+- Two focused Chromium tests covered the fire and stove and eating packed food in town. The packed-food check started with 3,000 Gold to cover the bag and Bakery purchase. Checked sandwich preparation in a disposable PGlite database.
+
 ## First farm investments · `codex/acres-playtest`
 
 - A new account already gets 2,000 Gold once in memory and Postgres. Save slots share that wallet. Ray now gives three radish seeds once per farm, with no ready-to-sell carrots. Existing goods and Gold stay put. The optional list can point to the free license and 5 Wood booth while seeds grow. At zero Gold with no seed or crop, it points to unbaited fishing and accepts even one small catch as worth selling.

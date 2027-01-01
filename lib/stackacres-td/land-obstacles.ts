@@ -202,8 +202,7 @@ const LAND_ART: Readonly<Record<"boulder" | "scrub", readonly string[]>> = {
   boulder: ["land-boulder-0", "land-boulder-1", "land-boulder-2", "land-boulder-3"],
   scrub: ["land-scrub-0", "land-scrub-1", "land-scrub-2", "land-scrub-3", "land-scrub-4", "land-scrub-5"],
 };
-const GARDEN_WEED_ART = ["land-grass", "land-wildflowers"];
-const WILD_LAND_SCRUB_ART = [...GARDEN_WEED_ART, "land-branch", "land-scrub-0", "land-scrub-3", "land-scrub-4"];
+const WILD_LAND_SCRUB_ART = ["land-grass", "land-wildflowers", "land-branch", "land-scrub-0", "land-scrub-3", "land-scrub-4"];
 const WOODLAND_SCRUB_ART = ["yard-stump-oak", "yard-log", "yard-stump-pine", ...WILD_LAND_SCRUB_ART];
 interface LandArt {
   readonly texture: string;
@@ -216,7 +215,10 @@ interface LandArt {
  */
 export function landArt(kind: "boulder" | "scrub", id: string): LandArt {
   let pool = LAND_ART[kind];
-  if (kind === "scrub" && id.startsWith("garden-weed-")) pool = GARDEN_WEED_ART;
+  // The three starting weeds sit in the same view. Give each a distinct outline.
+  if (kind === "scrub" && id === "garden-weed-1") return { texture: "land-grass", flip: false };
+  if (kind === "scrub" && id === "garden-weed-2") return { texture: "land-wildflowers", flip: false };
+  if (kind === "scrub" && id === "garden-weed-3") return { texture: "land-grass", flip: true };
   if (kind === "scrub" && id.startsWith("cropfields-")) pool = WILD_LAND_SCRUB_ART;
   if (kind === "scrub" && id.startsWith("yard-")) pool = ["land-branch", "yard-log", "yard-wood", "land-grass", "yard-log"];
   if (kind === "scrub" && id.startsWith("yard-expansion-")) pool = WOODLAND_SCRUB_ART;

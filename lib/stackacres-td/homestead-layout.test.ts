@@ -1,6 +1,7 @@
 import { KITCHEN_GARDEN_WEEDS } from "../stackacres/land-clearing";
 import { surfaceOfColour } from "./step-surface";
-import { cropFieldObstacleKeys, cropFieldObstaclePlacements, yardObstaclePlacements } from "../stackacres/crop-field-obstacles";
+import { landArt } from "./land-obstacles";
+import { cropFieldObstacleKeys, kitchenGardenWeedPlacements, cropFieldObstaclePlacements, yardObstaclePlacements } from "../stackacres/crop-field-obstacles";
 import { placementProblemForArea, type PlacedEmpireBuilding } from "../stackacres/empire-buildings";
 import { offLimitsGround } from "../stackacres/building-ground";
 import { isWildMapTile } from "../stackacres/hoeable";
@@ -161,4 +162,26 @@ it("keeps the textured grass under the garden weeds readable by footsteps and fr
       .resize(1, 1).removeAlpha().raw().toBuffer();
     expect(surfaceOfColour(r, g, b, false)).toBe("grass");
   }
+});
+
+it("gives each garden weed distinct, visible artwork within one tile", async () => {
+  const dir = "public/stackacres-td/areas/homestead";
+  const { frames } = JSON.parse(readFileSync(dir + "/props.json", "utf8"));
+  const sheet = sharp(dir + "/props.png");
+  const silhouettes = new Set<string>();
+  for (const { kind, id } of kitchenGardenWeedPlacements) {
+    expect(kind).toBe("scrub");
+    const { texture, flip } = landArt("scrub", id);
+    expect(["land-grass", "land-wildflowers"]).toContain(texture);
+    const { x, y, w, h } = frames[texture].frame;
+    expect([w, h]).toEqual([yard.tile, yard.tile]);
+    const alpha = await sheet.clone().extract({ left: x, top: y, width: w, height: h }).extractChannel("alpha").raw().toBuffer();
+    expect(alpha.includes(255)).toBe(true);
+    // Apply the same horizontal flip as the scene before comparing the outlines.
+    if (flip) {
+      for (let row = 0; row < h; row++) alpha.subarray(row * w, (row + 1) * w).reverse();
+    }
+    silhouettes.add(alpha.toString("base64"));
+  }
+  expect(silhouettes.size).toBe(kitchenGardenWeedPlacements.length);
 });

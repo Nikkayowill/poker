@@ -6,7 +6,7 @@ import { WORKSITE_TUNING } from "@/lib/stackacres-td/worksite";
 import { STAFF_SPRITES, STORE_SHOPPERS } from "@/lib/stackacres-td/store-cast";
 import { MARKET_OWNER } from "@/lib/stackacres/market-deal";
 import type { Footprint, Point } from "@/lib/stackacres-td/movement";
-import Phaser from "phaser";
+import Phaser from "phaser4";
 import type { CastOut, FarmerAction, StackAcresSceneUnit, StackAcresWorldCallbacks, TapPoint } from "../stackacres/world-contract";
 import type { SwingTool } from "@/lib/stackacres-td/swing";
 import type { RevivalGate } from "@/lib/stackacres/revival";

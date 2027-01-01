@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 import type { EmoteKind } from "../stackacres/world-contract";
 
 type Dir = "down" | "up" | "left" | "right";

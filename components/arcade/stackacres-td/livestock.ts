@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 import type { Coat } from "@/lib/stackacres/bloodlines";
 import type { StackAcresLivestock } from "@/lib/stackacres/catalogue";
 import {

@@ -14,7 +14,7 @@ import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import type { Point } from "@/lib/stackacres-td/movement";
 // Type-only, so neither Phaser nor the gauge scene lands in this file's
 // bundle: both are loaded at runtime by the effect below.
-import type * as PhaserNS from "phaser";
+import type * as PhaserNS from "phaser4";
 import type { HuntAimScene } from "./hunt-aim-scene";
 import { HUNT_MIN_STALK_MS, type HuntPick } from "@/lib/stackacres/hunt-shot";
 import { WEAPON_LABELS, type HuntingWeapon } from "@/lib/stackacres/hunting";
@@ -268,7 +268,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     if (!host) return;
 
     void (async () => {
-      const [Phaser, { TopdownScene: SceneClass }] = await Promise.all([import("phaser"), import("./scene")]);
+      const [Phaser, { TopdownScene: SceneClass }] = await Promise.all([import("phaser4"), import("./scene")]);
       if (cancelled) return;
       const p = () => propsRef.current;
       const touch = navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches;

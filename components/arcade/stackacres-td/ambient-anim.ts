@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 import { ownHours } from "@/lib/stackacres-td/daylight";
 import type { Body } from "@/lib/stackacres-td/elbow-room";
 import type { Point } from "@/lib/stackacres-td/movement";

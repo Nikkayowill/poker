@@ -1,6 +1,6 @@
 import { gatheringNow } from "@/lib/stackacres/gatherings";
 import { gatheringHeart } from "@/lib/stackacres-td/gathering-dressing";
-import Phaser from "phaser";
+import Phaser from "phaser4";
 import { INSTITUTION_IDS, type CommunitySupply } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
 import { preparePaths, type Grid, type Point } from "@/lib/stackacres-td/movement";

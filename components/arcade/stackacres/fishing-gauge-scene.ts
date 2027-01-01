@@ -25,7 +25,7 @@ import { LEGENDS } from "@/lib/stackacres/fishing-trips";
  * FIXED COST: every object is made in `create` and reused. A resize rebuilds the lot.
  */
 
-import * as Phaser from "phaser";
+import * as Phaser from "phaser4";
 import {
   BOLT_TELL_MS,
   FISH_MARKER_SPAN,

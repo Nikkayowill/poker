@@ -18,6 +18,12 @@ pnpm dev               # the whole app; with no Supabase settings it keeps every
 The farm opens at `/games/stackacres`. Everything works without a database: each store has an in-memory copy
 that is used when Supabase is not configured, and the tests run on it.
 
+## Map water
+
+The map and its fishing gauge share the `phaser4` package alias. The pnpm patch scopes Phaser 4’s TypeScript declarations to that module so other games can keep Phaser 3. It changes no runtime code.
+
+In `components/arcade/stackacres-td/`, `water-film.ts` bakes two periodic simplex textures at WebGL startup. Each area supplies the water box, pond tiles and painted ground. `lib/stackacres-td/water-depth.ts` fills the exported mask’s missing bank strip and measures shore distance once per area load. A world-space Beam quad sits above the ground and below the props. Tune `WATER_STYLE` in `water-shader.ts`. Canvas uses the painted ground alone.
+
 ## How one tap travels
 
 ```

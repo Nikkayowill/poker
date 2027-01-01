@@ -400,7 +400,8 @@ async function exportArea(name, paint) {
 await exportArea("workshop", workshop);
 await exportArea("homestead", (area, place, lamp) => {
   start(12, 18, 584, 182);
-  ripples(18, 22, 540, 50, 90);
+  // Preserve the original reeds and dock grain after removing the painted wave lines.
+  seed = 779701017;
   for (const [x, y] of [[46, 142], [106, 113], [193, 86], [288, 119], [441, 114], [503, 90], [558, 78]]) reeds(x, y);
   for (const [x, y] of [[75, 119], [105, 82], [217, 95], [238, 122], [310, 96], [460, 89], [480, 78], [545, 48]]) lilies(x, y);
   deck(384, 80, true);

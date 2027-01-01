@@ -38,6 +38,7 @@
     "lucide-react": "^0.468.0",
     "next": "^16.4.6",
     "phaser": "3.90.0",
+    "phaser4": "npm:phaser@4.3.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "sharp": "0.35.5",
@@ -77,6 +78,9 @@
       "semver@6": "^6.3.2",
       "xcode>uuid": "^11.1.1",
       "semver@7": "^7.8.6"
+    },
+    "patchedDependencies": {
+      "phaser@4.3.0": "patches/phaser@4.3.0.patch"
     }
   }
 }

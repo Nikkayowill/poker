@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 import type { Point } from "@/lib/stackacres-td/movement";
 import { RUSTLE_COOLDOWN_MS, RUSTLE_REACH, rustleOffset, swayOffset } from "@/lib/stackacres-td/wind";
 

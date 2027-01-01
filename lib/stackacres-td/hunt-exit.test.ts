@@ -3,7 +3,7 @@ import { HuntAimScene, type HuntAimOptions } from "@/components/arcade/stackacre
 import { resolveArrows, type Arrow } from "@/lib/stackacres/hunt-shot";
 
 // Exercise the real trigger, flight, second chance and result callbacks without a canvas.
-vi.mock("phaser", () => ({ Scene: class {} }));
+vi.mock("phaser4", () => ({ Scene: class {} }));
 
 function clearing(practice = false, weapon: HuntAimOptions["weapon"] = "bow") {
   const options: HuntAimOptions = {

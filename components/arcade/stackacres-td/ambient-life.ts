@@ -1,4 +1,4 @@
-import Phaser from "phaser";
+import Phaser from "phaser4";
 import {
   BIRD_EVERY,
   BUTTERFLIES,
@@ -134,6 +134,7 @@ export class AmbientLife {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly keep: Keep,
+    private readonly fishOpacity: (x: number, y: number) => number,
   ) {}
 
   build(spec: AmbientSpec): void {
@@ -502,8 +503,7 @@ export class AmbientLife {
           const image = this.keep(
             this.scene.add
               .image(x, y, "fish", i % 2 === 0 ? SHADOW_SHAPES[0] : SHADOW_SHAPES[1])
-              .setTintFill(0x0c3350)
-              .setAlpha(0.3)
+              .setTint(0x0c3350).setTintMode(Phaser.TintModes.FILL)
               .setScale(size)
               .setDepth(WATER_DEPTH),
           );
@@ -524,7 +524,7 @@ export class AmbientLife {
         const x = lead.x + dx * heading;
         const y = lead.y + dy + Math.sin(time / 800 + swimmer.seed) * 1.5;
         const wet = this.pond.has(tileId([Math.floor(x / TILE), Math.floor(y / TILE)]));
-        swimmer.image.setVisible(on && wet).setFlipX(heading < 0).setPosition(Math.round(x), Math.round(y));
+        swimmer.image.setVisible(on && wet).setAlpha(this.fishOpacity(x, y)).setFlipX(heading < 0).setPosition(Math.round(x), Math.round(y));
       }
     });
   }

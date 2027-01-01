@@ -17,7 +17,7 @@ import { DRESSING, dressedFor, dressingTiles, gatheringHeart } from "@/lib/stack
 import { FARM_GATE, LAST_CHAPTER } from "@/lib/stackacres-td/npc-townsfolk";
 import { RAY_CALLS_FROM } from "@/lib/stackacres-td/npc-schedules";
 import type { Reply } from "@/lib/stackacres/talk/types";
-import Phaser from "phaser";
+import Phaser from "phaser4";
 import { FRIEND_FROM } from "@/lib/stackacres/closeness";
 import { type NpcId } from "@/lib/stackacres/friendship";
 import { isCityHome } from "@/lib/stackacres/housing";
@@ -570,7 +570,6 @@ export class TopdownScene extends Phaser.Scene {
     this.load.spritesheet("fence", `${ASSETS}/common/fence.png`, { frameWidth: FENCE_FRAME.width, frameHeight: FENCE_FRAME.height });
     for (const [key, file] of Object.entries(PRODUCE_ART)) this.load.image(key, `${ASSETS}/icons/${file}.png`);
     this.load.image("waterfall", `${ASSETS}/common/waterfall.png`);
-    this.load.image("water-film", `${ASSETS}/common/water-film.png`);
     this.load.spritesheet("fish", `${ASSETS}/common/fish.png`, { frameWidth: FISH_CELL, frameHeight: FISH_CELL });
     if (this.greenhouse) this.load.image(GREENHOUSE.source, GREENHOUSE.art);
     for (const name of CHARACTERS) {
@@ -637,8 +636,8 @@ export class TopdownScene extends Phaser.Scene {
     this.sunlight = new SunlightLayer(this, (object) => this.keep(object), this.wind);
     this.smoke = new ChimneySmoke(this, (object) => this.keep(object));
     this.loops = new AmbientAnims(this, (object) => this.keep(object));
-    this.life = new AmbientLife(this, (object) => this.keep(object));
     this.water = new WaterFilm(this, (object) => this.keep(object));
+    this.life = new AmbientLife(this, (object) => this.keep(object), (x, y) => this.water.fishOpacity(x, y));
     this.anglers = new AnglerRig(this, (object) => this.keep(object));
     this.people = new PeopleLife(this, (object) => this.keep(object), STANDING);
     this.people.closeTo = (name) => this.isCloseTo(name);
@@ -1534,7 +1533,7 @@ export class TopdownScene extends Phaser.Scene {
     this.life.build(this.area.ambient);
     // Once every prop has its final picture and anchor: the looping ones were just given theirs.
     if (!this.area.indoor) this.cullStillScenery();
-    this.water.build(this.area.water, `water:${name}`, `ground:${name}:0`, this.reflectable(), name === "city" ? 1 : 2);
+    this.water.build(this.area, `water:${name}`, this.reflectable(), this.ground);
 
     if (name !== "city") this.applyGates();
     this.drawSoil();
@@ -4749,7 +4748,7 @@ export class TopdownScene extends Phaser.Scene {
     this.time.delayedCall(420, ripple);
     if (this.reducedMotion) return;
     const silhouette = run.legend ? LEGENDS[waterOf(this.areaName)].species : "trout";
-    const shadow = this.keep(this.add.image(x, y, "fish", fishFrame(silhouette)).setTintFill(0x0b2c46).setAlpha(0).setDepth(y - 6));
+    const shadow = this.keep(this.add.image(x, y, "fish", fishFrame(silhouette)).setTint(0x0b2c46).setTintMode(Phaser.TintModes.FILL).setAlpha(0).setDepth(y - 6));
     run.shadow = shadow;
     const turns = 1.25;
     const start = Math.random() * Math.PI * 2;
@@ -4891,7 +4890,9 @@ export class TopdownScene extends Phaser.Scene {
     stepRope(line, tip, far, delta);
     if (net) gfx.lineStyle(1, 0xeeb96c, 0.95);
     else gfx.lineStyle(1.3 / this.zoom, 0xeef4ea, run.phase === "snap" ? 0.5 : 0.85);
-    gfx.strokePoints(line.points, false);
+    gfx.beginPath().moveTo(line.points[0].x, line.points[0].y);
+    for (const point of line.points) gfx.lineTo(point.x, point.y);
+    gfx.strokePath();
   }
 
   private stopCastSounds(): void {

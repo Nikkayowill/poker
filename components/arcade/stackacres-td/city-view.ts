@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 
 /** Map coordinates. Phaser updates worldView at render time, after the scene's update. */
 export type CityView = Pick<Phaser.Geom.Rectangle, "x" | "y" | "right" | "bottom">;

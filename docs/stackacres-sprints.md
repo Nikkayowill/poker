@@ -10,6 +10,13 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Shoreline and lake rendering · `feature/beam-water`
+
+- White foam now breaks in successive waves, leaving scattered froth between the incoming crest and the wash at the bank.
+- Removed the painted turquoise streaks at the Homestead dock. Shallows blend into blue sooner, foam crests are white and swimming shadows fade with depth.
+- The StackAcres map and its fishing scene use Phaser 4.3.0. The water follows the pond tiles and painted banks, with depth, two generated noise textures and lapping foam. Canvas keeps the painted ground. Fishing and movement rules are unchanged.
+- Checked the shore distance transform, the Homestead dock in Chromium and the StackAcres save and access tests.
+
 ## Farm controls and longer conversations · `codex/acres-polish`
 
 - The farm groups Gold and energy and marks low energy. The Bag groups tools and focuses the equipped tool. Shops show the balance after a proposed purchase or the shortfall. Settings has shortcuts for the available controls. The dialogue dock frames existing portraits and gives long replies room to wrap and scroll.

@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import type Phaser from "phaser4";
 import { describe, expect, it } from "vitest";
 import { WindSway, standWhere } from "@/components/arcade/stackacres-td/wind-sway";
 

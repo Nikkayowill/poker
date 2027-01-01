@@ -167,7 +167,7 @@ describe("cobblestone paths the player lays", () => {
         if (isHoeableMapTile(tx, ty) && !isWildMapTile(tx, ty) && !overgrownSoilTile(at.tx, at.ty, new Set())) pieces.push({ tx, ty });
       }
     }
-    if (pieces.length < PATH_CAP + 1) return;
+    expect(pieces).toHaveLength(PATH_CAP + 1);
     for (const piece of pieces.slice(0, PATH_CAP)) await placeStackAcresPathPiece(token, piece, T0);
     await expect(placeStackAcresPathPiece(token, pieces[PATH_CAP], T0)).rejects.toThrow("as much path");
   }, 120_000);

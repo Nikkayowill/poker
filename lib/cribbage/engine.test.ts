@@ -292,9 +292,8 @@ describe("the automatic count", () => {
   });
 
   it("deals into the next hand, dealer rotated, when nobody has won yet", () => {
-    const dealt = createCribbageState(555, T0, 3);
+    const dealt = createCribbageState(555, T0, 3, seededRandomInt(555));
     const pegged = playOutPegging(discardAll(dealt));
-    if (pegged.phase === "done") return;
     expect(pegged.phase).toBe("discard");
     expect(pegged.dealerSeat).toBe(1);
     expect(pegged.handNumber).toBe(1);
@@ -337,7 +336,7 @@ describe("dealing", () => {
       if (!("next" in outcome)) throw new Error(outcome.reject);
       state = outcome.next;
     }
-    if (state.phase === "done") return;
+    expect(state.phase).toBe("discard");
     expect(draws).toBe(51);
     expect(state.handNumber).toBe(1);
   });

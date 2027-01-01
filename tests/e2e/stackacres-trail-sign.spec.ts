@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 import { grantAccess, pickSaveOne, unlockAdmin } from "./farm";
 
-test.use({ viewport: { width: 932, height: 430 } });
+test.use({ viewport: { width: 932, height: 430 }, hasTouch: true, isMobile: true });
 
 test("the trail sign beside the cave says where the Hunting Tags are sold", async ({ context, page }) => {
   test.setTimeout(120_000);
@@ -20,6 +20,6 @@ test("the trail sign beside the cave says where the Hunting Tags are sold", asyn
   await inScene((scene) => scene.placeFarmer("homestead", { x: 970, y: 90 }));
   await page.waitForTimeout(1500);
   const post = await inScene((scene) => scene.clientPointFor(1008, 26));
-  await page.mouse.click(post.x, post.y);
+  await page.touchscreen.tap(post.x, post.y);
   await expect(page.locator("[data-landmark-label]")).toContainText("Hunting Tags are sold at the General Store", { timeout: 3_000 });
 });

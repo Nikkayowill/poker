@@ -3,7 +3,8 @@
 import type { Point } from "@/lib/stackacres-td/movement";
 import type { Action } from "./farm-actions";
 import { STARTER_SEED_COUNT } from "./starter-seeds";
-import { GENERAL_STORE_LOCATION, townBuyerFor } from "./town-buyers";
+import { MARKET_BOOTH_WOOD } from "./town-trade";
+import { townBuyerFor } from "./town-buyers";
 import type { RayMood } from "./ray-portrait";
 import { STACKACRES_CROPS, isStackAcresCrop, type StackAcresCrop } from "./catalogue";
 import { inventoryQuantity, type StackAcresInventory } from "./inventory";
@@ -19,7 +20,7 @@ export const RAY_LETTER: readonly string[] = [
   "Take the west gate to town. The Sale Barn rents and sells animals. The General Store has feed, tools and hunting supplies.",
   "Chop trees for Wood and break boulders for Stone. Open your bag and choose Build & arrange to put up a Workshop or Barn. You pick the spot and can move it for free.",
   `I left you ${STARTER_SEED_COUNT} radish seeds. The number on your pouch shows how many are left. Pull the weeds beside the house, dig beds with the hoe and plant one seed in each. Water them from the well and they'll be up tomorrow.`,
-  `I left you a few carrots too. Take the west road to town. The General Store ${GENERAL_STORE_LOCATION} buys vegetables and fish. Tap the counter inside.`,
+  `I left you a few carrots too. Take the west road to town. Get a free selling license at the Post Office. Bring ${MARKET_BOOTH_WOOD} Wood to the sign left of Cora to build your booth.`,
   "Most mornings I'm by the well. Come say hello.",
 ];
 
@@ -38,7 +39,7 @@ export const FIRST_DAYS_ITEMS: readonly FirstDaysItem[] = [
   { id: "plant", label: "Plant some seed", hint: "Tap a bed to use one seed. Check the pouch for how many are left." },
   { id: "water", label: "Water it", hint: "Tap the bed. The can comes out on its own. The well fills it." },
   { id: "pick", label: "Pick a crop", hint: "Crops grow overnight. Sleep from 6 PM, then tap what's ripe." },
-  { id: "sell", label: "Sell something in town", hint: `Take the west road. Sell vegetables and fish at the General Store ${GENERAL_STORE_LOCATION}. Tap the counter inside.` },
+  { id: "sell", label: "Sell something in town", hint: `Take the west road. Get licensed at the Post Office, then build your booth left of Cora with ${MARKET_BOOTH_WOOD} Wood.` },
 ];
 
 export interface FirstDaysState {
@@ -166,7 +167,7 @@ export const RAY_ON_STEW =
 
 /** Iris, over the first thing a new farmer ever sells her. */
 export function irisFirstSale(item: string): string {
-  return `${item}, from Ray's old farm? I haven't had a delivery from out there in years. These are going right in the window.`;
+  return `${item}, from Ray's old farm? I’m glad to see you here at the market. I’ll take them!`;
 }
 
 export function firstDaysStorageKey(profileId: string): string {

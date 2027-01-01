@@ -175,7 +175,7 @@ describe("predictStackAcresAction: the processing track", () => {
   it("sells: the goods leave the shelf at once, the Gold waits for the server", () => {
     const contract = { id: "c1", status: "open" } as FarmPredictContext["contract"];
     const patch = predictStackAcresAction(
-      { action: "sell", buyer: "general-store", item: "eggs", quantity: 3 },
+      { action: "sell", buyer: "market-booth", item: "eggs", quantity: 3 },
       ctx({ inventory: { eggs: 5, milk: 2 }, contract }),
     );
     expect(patch?.inventory).toEqual({ eggs: 2, milk: 2 });

@@ -592,6 +592,13 @@ export class TopdownScene extends Phaser.Scene {
       return;
     }
     for (const area of AREAS) this.specs.set(area, this.cache.json.get(`area:${area}`) as AreaSpec);
+    // Reserve the pitch beside Cora in both states so building never traps a walker.
+    const city = this.specs.get("city")!;
+    const pitch: PropSpec = {
+      ...city.props.find(p => p.tag === "stall:5")!, x: 824, y: 704,
+      tag: "market-booth", blocks: [[50, 43], [51, 43], [52, 43]],
+    };
+    this.specs.set("city", { ...city, props: [...city.props, pitch], blocked: [...city.blocked, ...pitch.blocks] });
     this.composeGrocery();
     this.composeRestaurant();
     this.composeHouse();
@@ -794,7 +801,7 @@ export class TopdownScene extends Phaser.Scene {
     if (cityView) this.citySigns.update(
       p => this.mapToCss(p), this.hostSize?.width ?? this.host.clientWidth,
       this.hostSize?.height ?? this.host.clientHeight, this.canEnter("gym"), this.canEnter("restaurant"),
-      this.ownedHomes, this.revival.shelter >= 1,
+      this.ownedHomes, this.revival.shelter >= 1, this.boothBuilt,
     );
     this.updateTownChoices(time);
     this.drawArrivals(time);
@@ -1498,6 +1505,7 @@ export class TopdownScene extends Phaser.Scene {
         });
       }
     }
+    if (name === "city") this.drawBooth();
     this.buildLandObstacles();
     this.placeGreenhouse();
     this.drawGreenhouseGhost();
@@ -3864,8 +3872,11 @@ export class TopdownScene extends Phaser.Scene {
       case "lounge-card-table":
         return cb.onLoungeCardTableTap();
       case "signpost":
-      case "postoffice-counter":
         return cb.onSignpostTap();
+      case "postoffice-counter":
+        return cb.onSignpostTap(true);
+      case "market-booth":
+        return cb.onTownBuyerTap("market-booth");
       case "elevator-counter":
         return cb.onTownBuyerTap("grain-elevator");
       case "generalstore-counter":
@@ -6481,6 +6492,22 @@ export class TopdownScene extends Phaser.Scene {
     if (area === "other") return;
     const animals = this.units.flatMap((unit) => (isHerdStock(unit.stock) ? (this.unitNodes.get(unit.id)?.sprite ?? []) : []));
     this.busRig.veil([this.pos, ...animals], this.game.loop.delta, this.reducedMotion);
+  }
+
+  private boothBuilt = false;
+
+  setBoothBuilt(built: boolean): void {
+    this.boothBuilt = built;
+    if (this.booted && this.areaName === "city") this.drawBooth();
+  }
+
+  private drawBooth(): void {
+    const pitch = this.propImages.find(p => p.spec.tag === "market-booth");
+    const board = this.area.props.find(p => p.tag === "noticeboard");
+    if (!pitch || !board) return;
+    const { image, spec } = pitch;
+    const art = this.boothBuilt ? spec : board;
+    image.setFrame(art.frame).setPosition(spec.x - art.ax, spec.y - art.ay);
   }
 
   setShelvesBare(bare: boolean): void {

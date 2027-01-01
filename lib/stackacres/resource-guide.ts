@@ -18,7 +18,7 @@ import {
   machineItemSellPrice,
   type MachineItemId,
 } from "./machine-items";
-import { GENERAL_STORE_LOCATION, TOWN_BUYERS, townBuyerFor } from "./town-buyers";
+import { MARKET_BOOTH_LOCATION, TOWN_BUYERS, townBuyerFor } from "./town-buyers";
 import { RECIPE_CATALOGUE, RECIPE_IDS, type RecipeId } from "./recipes";
 import { SOIL_ENRICH_USE_LABEL, isSoilEnrichingItem } from "./soil-enrich";
 import { isHerdStock } from "./herd";
@@ -366,8 +366,8 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
       kind: "sell",
       // Crop prices of 10 or more move with the town's supply (regional-supply.ts `marketQuote`).
       label: `Sell for ${isStackAcresCrop(item) && price >= 10 ? "about " : ""}${price.toLocaleString()} Gold each`,
-      detail: buyerId === "general-store"
-        ? `Take the west road from the farm. Tap the counter in the General Store ${GENERAL_STORE_LOCATION}.`
+      detail: buyerId === "market-booth"
+        ? `Take the west road from the farm. Get licensed at the Post Office and build your booth ${MARKET_BOOTH_LOCATION}.`
         : `${buyer.name} buys it at ${buyer.place} in town.`,
     });
   }

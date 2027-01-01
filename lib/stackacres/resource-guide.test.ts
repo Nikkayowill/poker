@@ -45,7 +45,7 @@ it("locates both machines and gives the recipe amounts even before the first bag
   expect(description).toContain(`${RECIPE_CATALOGUE.bread.inputs[0].quantity} Flour to the Oven in the House`);
 });
 
-it("sends every fish to the counter south of the square and left of the Grain Elevator", () => {
+it("sends every fish to the player booth after licensing", () => {
   const city = JSON.parse(readFileSync(join(AREAS_DIR, "city/area.json"), "utf8"));
   const door = (name: string) => city.exits.find((exit: { to: string }) => exit.to === name);
   expect(door("generalstore").x).toBeLessThan(door("elevator").x);
@@ -53,7 +53,7 @@ it("sends every fish to the counter south of the square and left of the Grain El
   expect(mapTags()).toContain("generalstore-counter");
   for (const fish of FISH_SPECIES) {
     const sale = resourceUses(fish).find((use) => use.kind === "sell");
-    expect(sale?.detail, fish).toMatch(/counter.*General Store.*left of the Grain Elevator/);
+    expect(sale?.detail, fish).toMatch(/Post Office.*booth.*Farmers’ Market/);
   }
 });
 

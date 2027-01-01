@@ -161,6 +161,9 @@ export {
   settleStackAcresSupplyBuses,
   claimStackAcresFarmBoard,
   sellStackAcresItem,
+  issueStackAcresSellingLicense,
+  buildStackAcresBooth,
+  buyStackAcresBakeryBread,
 } from "./stackacres/town-orders";
 export {
   placeStackAcresSprinklerPiece,

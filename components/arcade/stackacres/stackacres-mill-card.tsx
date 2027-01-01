@@ -71,7 +71,7 @@ export function StackAcresMillCard({
             <>
               <FlourDestinations choices={flour} />
               <p className="sa-stock-terms">
-                The Grain Elevator pays {machineItemSellPrice("flour")} Gold per Flour. The General Store pays {machineItemSellPrice("bread")} Gold per Bread.
+                The Grain Elevator pays {machineItemSellPrice("flour")} Gold per Flour. Your booth earns {machineItemSellPrice("bread")} Gold per Bread.
               </p>
             </>
           )}

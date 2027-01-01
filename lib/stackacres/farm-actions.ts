@@ -109,6 +109,9 @@ export type Action =
   | { action: "gather-forage"; nodeId: string }
   | { action: "clear"; unitId: string }
   | { action: "buy-feed"; itemId: string; quantity: number }
+  | { action: "selling-license" }
+  | { action: "build-market-booth" }
+  | { action: "buy-bakery-bread" }
   | { action: "sell"; buyer: TownBuyerId; item: MachineItemId; quantity: number }
   | { action: "ship-livestock" }
   | { action: "upgrade-tool" }

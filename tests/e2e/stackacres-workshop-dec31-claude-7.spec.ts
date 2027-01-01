@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from "./fixtures";
-import { admitGuest, tapCounter } from "./farm";
+import { admitGuest, tapCounter, standAt, tapWorld } from "./farm";
 import { grant, must } from "./stackacres-api";
 
 test.use({ hasTouch: true, isMobile: true, actionTimeout: 10_000 });
@@ -91,13 +91,17 @@ test("a repair's refusal leaves Done in reach", async ({ context, page }) => {
   await expectClear(page, "revival", sheet, sheet.getByRole("alert"), sheet.getByRole("button", { name: "Done", exact: true }));
 });
 
-test("the General Store's message stays below its header", async ({ context, page }) => {
+test("the Market Booth's message stays below its header", async ({ context, page }) => {
   const id = await admitGuest(context);
   for (const fish of ["trout", "bluegill", "catfish"]) await grant(context, id, fish, 12);
+  await grant(context, id, "wood", 5);
+  await must(context, { action: "selling-license" });
+  await must(context, { action: "build-market-booth" });
   await openFarm(context, page);
-  await tapCounter(page, "generalstore", "generalstore-counter");
-  const store = page.getByRole("dialog", { name: "General Store" });
+  await standAt(page, "city", { x: 824, y: 728 });
+  await tapWorld(page, { x: 824, y: 694 });
+  const store = page.getByRole("dialog", { name: "Market Booth" });
   await refuse(page, "sell");
   await store.getByRole("button", { name: "Sell 1", exact: true }).first().click();
-  await expectClear(page, "general-store", store.locator(".sa-store-panel"), store.getByRole("alert"), store.getByRole("button", { name: "Close", exact: true }));
+  await expectClear(page, "market-booth", store.locator(".sa-store-panel"), store.getByRole("alert"), store.getByRole("button", { name: "Close", exact: true }));
 });

@@ -23,7 +23,8 @@ import { machineItemLabel } from "./machine-items";
 import { canSleepAt, clockLabel } from "./clock";
 import { earlyNight } from "./early-night";
 import { firstDaysComplete, firstDaysDone, firstDaysTip, sellBeforeNight, type FirstDaysState } from "./first-days";
-import { GENERAL_STORE_LOCATION, TOWN_BUYERS, townBuyerFor } from "./town-buyers";
+import { marketDirections, type MarketProgress } from "./town-trade";
+import { TOWN_BUYERS, townBuyerFor } from "./town-buyers";
 import { BUS_LEAVES_HOUR, TRUCK_WHERE, type BusPhase, type StackAcresSupplyBusView } from "./supply-bus";
 import { MACHINE_CATALOGUE, type MachineKind, type StackAcresMachineSnapshot } from "./machines";
 import { buildingCues, finishedRunCount, roomHasMachines } from "./building-cues";
@@ -203,7 +204,7 @@ function journalMarket(input: JournalInput): JournalMarket | null {
     target: MARKET_PRICE,
     fill: Math.min(1, Math.max(0, input.gold / MARKET_PRICE)),
     steps: [
-      { text: "Sell vegetables and fish at the General Store, grain at the Grain Elevator, or hogs and steers at the Sale Barn.", done: enough },
+      { text: "Sell vegetables and fish at your market booth, grain at the Grain Elevator, or hogs and steers at the Sale Barn.", done: enough },
       { text: `Save ${goldLabel(MARKET_PRICE)}, or ask him for a loan: nothing down, and you owe ${goldLabel(loanTerms(0).owed)}.`, done: enough },
       {
         text: visit.here
@@ -224,6 +225,7 @@ export interface JournalBus {
 }
 
 export interface JournalInput {
+  marketProgress?: MarketProgress;
   readonly workshop?: "unbuilt" | "stored" | "placed";
   /** Servings of bought feed left. */
   readonly feed?: number;
@@ -537,18 +539,18 @@ function firstDaysCue(input: JournalInput, milestone: JournalCue | null): Journa
     );
     if (!growing) return null;
     const early = sellBeforeNight(state, input.inventory, hour);
-    if (early) return cue("sell", `Crops grow at 6 AM. ${sellLine(early, input.inventory)}`);
+    if (early) return cue("sell", `Crops grow at 6 AM. ${sellLine(early, input.inventory, input.marketProgress)}`);
     const sleep = canSleepAt(hour) || earlyNight(hour, input.units) ? "You can sleep in the house now" : "You can sleep in the house from 6 PM";
     return cue("grow", `Crops grow at 6 AM. ${sleep}.`);
   }
   const crop = sellBeforeNight(state, input.inventory, hour);
-  return crop && cue("sell", sellLine(crop, input.inventory));
+  return crop && cue("sell", sellLine(crop, input.inventory, input.marketProgress));
 }
 
-function sellLine(crop: StackAcresCrop, inventory: StackAcresInventory): string {
+function sellLine(crop: StackAcresCrop, inventory: StackAcresInventory, progress?: MarketProgress): string {
   const buyer = townBuyerFor(crop)!;
-  const place = buyer === "general-store" ? GENERAL_STORE_LOCATION : "in Town Square";
-  return `You've got ${machineItemLabel(crop, inventoryQuantity(inventory, crop))}. Take the west road to the ${TOWN_BUYERS[buyer].title} ${place}. Tap the counter inside.`;
+  if (buyer === "market-booth") return `You've got ${machineItemLabel(crop, inventoryQuantity(inventory, crop))}. Take the west road. ${marketDirections(progress)}`;
+  return `You've got ${machineItemLabel(crop, inventoryQuantity(inventory, crop))}. Take the west road to the ${TOWN_BUYERS[buyer].title} in Town Square. Tap the counter inside.`;
 }
 
 function candidateCues(input: JournalInput, milestone: JournalCue | null): JournalCue[] {

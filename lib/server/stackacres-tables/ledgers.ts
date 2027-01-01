@@ -9,6 +9,8 @@ import { farmMemory } from "../stackacres-memory";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
 import { adminClient } from "../supabase-admin";
 import { HOMESTEAD_CAT_FLAG } from "@/lib/stackacres/pets";
+import { MARKET_BOOTH_FLAG, MARKET_BOOTH_WOOD, SELLING_LICENSE_FLAG } from "@/lib/stackacres/town-trade";
+import { memoryInventory } from "./inventory";
 
 export const memoryHarvests = farmMemory("Harvests", () => [] as StackAcresHarvestEntry[]);
 
@@ -124,4 +126,28 @@ export async function adjustStackAcresSecretLedger(
     throw new Error(`Could not update your secrets: ${error.message}`);
   }
   return data === null ? null : Number(data);
+}
+
+export async function buildStackAcresMarketBooth(profileId: string): Promise<"built" | "unlicensed" | "short"> {
+  const supabase = adminClient();
+  if (!supabase) {
+    const license = `${profileId}:${SELLING_LICENSE_FLAG}`;
+    const booth = `${profileId}:${MARKET_BOOTH_FLAG}`;
+    const wood = `${profileId}:wood`;
+    if (!memoryStackAcresSecretLedger.has(license)) return "unlicensed";
+    if (memoryStackAcresSecretLedger.has(booth)) return "built";
+    const available = memoryInventory.get(wood) ?? 0;
+    if (available < MARKET_BOOTH_WOOD) return "short";
+    memoryInventory.set(wood, available - MARKET_BOOTH_WOOD);
+    memoryStackAcresSecretLedger.set(booth, 1);
+    return "built";
+  }
+  const { data, error } = await supabase.rpc("build_homestead_market_booth", {
+    p_profile_id: profileId,
+    p_wood: MARKET_BOOTH_WOOD,
+  });
+  if (error || (data !== "built" && data !== "unlicensed" && data !== "short")) {
+    throw new Error(`Could not build the booth: ${error?.message ?? "no answer"}`);
+  }
+  return data;
 }

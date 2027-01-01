@@ -126,6 +126,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     marketForSale,
     rayLetter,
     townGoal,
+    boothBuilt,
     shelvesBare,
     millRunning,
     rainy,
@@ -311,7 +312,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onRevivalTap: (institution) => p().onRevivalTap(institution),
           onGymTap: (station, at) => p().onGymTap(station, at),
           onSupplyBusTap: (area, at) => p().onSupplyBusTap(area, at),
-          onSignpostTap: () => p().onSignpostTap(),
+          onSignpostTap: (postOffice) => p().onSignpostTap(postOffice),
           onRayLetterTap: () => p().onRayLetterTap(),
           onWorkshopTap: () => p().onWorkshopTap(),
           onWellTap: (at) => p().onWellTap(at),
@@ -411,6 +412,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setMarketForSale(now.marketForSale);
       scene.setRayLetter(now.rayLetter);
       scene.setTownGoal(now.townGoal);
+      scene.setBoothBuilt(now.boothBuilt);
       scene.setShelvesBare(now.shelvesBare);
       scene.setMillRunning(now.millRunning);
       scene.setRainy(now.rainy);
@@ -723,6 +725,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useScenePush(sceneRef, "setMarketForSale", marketForSale);
   useScenePush(sceneRef, "setRayLetter", rayLetter);
   useScenePush(sceneRef, "setTownGoal", townGoal);
+  useScenePush(sceneRef, "setBoothBuilt", boothBuilt);
   useScenePush(sceneRef, "setShelvesBare", shelvesBare);
   useScenePush(sceneRef, "setMillRunning", millRunning);
   useScenePush(sceneRef, "setRainy", rainy);

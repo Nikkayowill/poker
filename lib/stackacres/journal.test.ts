@@ -92,7 +92,7 @@ describe("Ray's first days on the farm", () => {
 
   it("names a real buyer for what remains without repeating a sale made out of order", () => {
     const harvest = { units: [], inventory: { radish: 2, carrot: 3 } };
-    expect(now(picked, harvest).line).toMatch(/2 Radishes.*west road.*General Store/);
+    expect(now(picked, harvest).line).toMatch(/2 Radishes.*west road.*Post Office/);
     expect(now(picked, { units: [], inventory: { wheat: 3 } }).line).toContain("Grain Elevator");
     expect(now(picked, { units: [], inventory: { radish: 0, stone: 4 } }).kind).toBe("sow");
     expect(now(firstDaysMark(watered, "sell")).kind).toBe("grow");

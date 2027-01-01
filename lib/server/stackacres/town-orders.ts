@@ -6,6 +6,10 @@ import "server-only";
 
 import { isMachineItem, type MachineItemId, machineItemLabel, machineItemNoun, machineItemSellPrice } from "@/lib/stackacres/machine-items";
 import {
+  adjustStackAcresInventory,
+  buildStackAcresMarketBooth,
+  readStackAcresSecretLedgerQty,
+  recordStackAcresFlag,
   createStackAcresContract,
   listStackAcresFilledSupply,
   listStackAcresMachines,
@@ -42,7 +46,8 @@ import {
   view,
   viewAfresh,
 } from "./core";
-import { finishPendingPayments, PAYOUT_OWED, payReceipt, recordPayout } from "./payments";
+import { BAKERY_BREAD_PRICE, MARKET_BOOTH_FLAG, MARKET_BOOTH_WOOD, SELLING_LICENSE_FLAG } from "@/lib/stackacres/town-trade";
+import { finishPendingPayments, payForChange, PAYOUT_OWED, payReceipt, recordPayout } from "./payments";
 
 /**
  * The next order for this farm, from the goods it can make: with one contract at a time, an unfulfillable one
@@ -261,6 +266,9 @@ export async function sellStackAcresItem(
       throw await refusal(profile.id, now, `Nobody in town buys ${machineItemNoun(item, 2)}. Keep it for building.`, 400);
     }
     const right = TOWN_BUYERS[rightBuyer];
+    if (rightBuyer === "market-booth") {
+      throw await refusal(profile.id, now, `Sell ${machineItemNoun(item, 2)} at your market booth in Town Square.`, 400);
+    }
     const asked = isTownBuyer(input.buyer) ? TOWN_BUYERS[input.buyer].name : "They";
     throw await refusal(
       profile.id,
@@ -268,6 +276,10 @@ export async function sellStackAcresItem(
       `${asked} doesn't buy ${machineItemNoun(item, 2)}. ${right.name} does, at ${right.place}.`,
       400,
     );
+  }
+
+  if (input.buyer === "market-booth" && !(await readStackAcresSecretLedgerQty(profile.id, MARKET_BOOTH_FLAG))) {
+    throw await refusal(profile.id, now, "Get a selling license at the Post Office and build your market booth first.");
   }
 
   const sale = await recordStackAcresSale({
@@ -300,4 +312,31 @@ export async function sellStackAcresItem(
     console.error("stackacres.sale_unfinished", { receipt: receipt.id, error });
     throw new StackAcresRequestError("Your sale is saved and the payment is still going through.", 503);
   }
+}
+
+export async function issueStackAcresSellingLicense(token: string, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  await recordStackAcresFlag(profile.id, SELLING_LICENSE_FLAG);
+  return view(profile, now);
+}
+
+export async function buildStackAcresBooth(token: string, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  const result = await buildStackAcresMarketBooth(profile.id);
+  if (result === "unlicensed") throw await refusal(profile.id, now, "Get a selling license at the Post Office first.");
+  if (result === "short") throw await refusal(profile.id, now, `Bring ${MARKET_BOOTH_WOOD} Wood to build your booth.`);
+  return view(profile, now);
+}
+
+export async function buyStackAcresBakeryBread(token: string, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  const before = inventoryQuantity(await readStackAcresInventory(profile.id), "bread");
+  await payForChange(profile.id, now, {
+    gold: BAKERY_BREAD_PRICE,
+    reason: "stackacres_bakery_bread",
+    short: `A loaf costs ${BAKERY_BREAD_PRICE} Gold.`,
+    change: () => adjustStackAcresInventory(profile.id, "bread", 1),
+    landed: async () => inventoryQuantity(await readStackAcresInventory(profile.id), "bread") > before,
+  });
+  return viewAfresh(token, now);
 }

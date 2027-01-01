@@ -20,7 +20,7 @@ export const PIERRE: Persona = {
     { say: "Yusuf brought fish round. We spent half an hour arguing over a lemon.", when: (c) => c.talks >= 40 },
     { say: "The first time I cooked for Ray he asked for ketchup. I keep a bottle for him now.", when: (c) => c.talks >= 60 },
     { say: "I cook at the hall at noon now. Twelve plates, sometimes more. Nobody sends one back. I check.", when: heard("pierre", 4) },
-    { say: "I saw your {sold} at the general store. Good colour. I looked twice. You may be proud.", when: sold("garden") },
+    { say: "I saw your {sold} at your booth. Good colour. I looked twice. You may be proud.", when: sold("garden") },
     { say: "Yusuf puts lemon in everything when I am not looking. I am always looking. I let him.", when: heard("yusuf", 3) },
     { say: "I keep the menu in my pocket. Five dishes. I take it out and look at it. Do not tell anyone.", when: heard("pierre", 4) },
     "A kitchen needs people to feed.",

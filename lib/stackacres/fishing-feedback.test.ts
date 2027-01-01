@@ -86,8 +86,8 @@ describe("feedback for the next cast", () => {
     expect(html).toContain(`+${run.gained} pts`);
     expect(html).toContain(tip!);
     expect(html).toContain("Farm menu → Items");
-    expect(html).toContain("General Store");
-    expect(html).toContain("left of the Grain Elevator");
+    expect(html).toContain("your booth");
+    expect(html).toContain("Farmers’ Market");
     expect(html).toContain("Cast again");
   });
 

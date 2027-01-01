@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
-import { GENERAL_STORE_LOCATION } from "@/lib/stackacres/town-buyers";
+import { MARKET_BOOTH_LOCATION } from "@/lib/stackacres/town-buyers";
 import { DEPTH_LABEL, FISH_DEPTH, FISH, FISHING_WATERS, FISH_SPECIES, WATER_LABEL, fishInWater, fishLengthLabel } from "@/lib/stackacres/fishing";
 import { isTrophy, JONAH_PAGES, pageCount, kindsCaught } from "@/lib/stackacres/fish-log";
 import { LEGENDS, LEGEND_UNLOCK, memoryOf, waterCount, type Angler } from "@/lib/stackacres/fishing-trips";
@@ -26,7 +26,7 @@ export function StackAcresFishLog({ angler: { log, book, update }, inventory }: 
       </p>
       <p className="sa-sheet-note">
         Open Items and choose a fish to see recipes and orders. To sell, take the west road from the farm
-        to the General Store {GENERAL_STORE_LOCATION}. Tap the counter inside.
+        to your booth {MARKET_BOOTH_LOCATION}. Get licensed at the Post Office first.
       </p>
       <DailyFishingCard book={book} log={log} />
       <section className="sa-journal-block" aria-label="Jonah’s notebook">

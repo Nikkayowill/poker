@@ -25,6 +25,13 @@ describe("town buyers", () => {
     expect(new Set(listed)).toEqual(new Set(sellable));
   });
 
+  it("keeps the store buy-only and separates the booth from specialist buyers", () => {
+    expect(itemsBoughtBy("general-store")).toEqual([]);
+    expect(townBuyerFor("trout")).toBe("market-booth");
+    expect(townBuyerFor("wheat")).toBe("grain-elevator");
+    expect(townBuyerFor("flour")).toBe("grain-elevator");
+  });
+
   it("never lists something it would pay nothing for", () => {
     for (const buyer of TOWN_BUYER_IDS) {
       for (const item of itemsBoughtBy(buyer)) expect(machineItemSellPrice(item), item).toBeGreaterThan(0);
@@ -38,6 +45,6 @@ describe("town buyers", () => {
       for (const buyer of TOWN_BUYER_IDS) expect(buyerTakes(buyer, item), `${buyer} ${item}`).toBe(false);
       expect(whoBuysLine(item)).toBe("Nobody in town buys this. Keep it for building.");
     }
-    expect(whoBuysLine("wood")).toBe("The general store in town buys this.");
+    expect(whoBuysLine("wood")).toBe("Sell this from your market booth in Town Square.");
   });
 });

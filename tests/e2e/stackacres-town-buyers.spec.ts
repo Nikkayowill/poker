@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext } from "./fixtures";
-import { admitGuest, openSave, tapCounter, tapSeedStall } from "./farm";
+import { must } from "./stackacres-api";
+import { standAt, tapWorld, admitGuest, openSave, tapCounter, tapSeedStall } from "./farm";
 
 const farm = async (context: BrowserContext) =>
   (await (await context.request.get("/api/stackacres")).json()) as {
@@ -12,7 +13,7 @@ test("nobody in town buys Stone, so the farm keeps it for building", async ({ co
   const granted = await context.request.post("/api/admin/stackacres-items", { data: { profileId, item: "stone", delta: 3 } });
   expect(granted.ok()).toBe(true);
 
-  for (const buyer of ["grain-elevator", "general-store"]) {
+  for (const buyer of ["grain-elevator", "general-store", "market-booth"]) {
     const refused = await context.request.post("/api/stackacres/actions", {
       data: { action: "sell", buyer, item: "stone", quantity: 3, key: crypto.randomUUID() },
     });
@@ -32,20 +33,23 @@ test("nobody in town buys Stone, so the farm keeps it for building", async ({ co
   await tapCounter(page, "generalstore", "generalstore-counter");
   const store = page.getByRole("dialog", { name: "General Store" });
   await expect(store).toBeVisible();
-  await expect(store).toContainText("Nothing on hand that the general store buys.");
+  await expect(store.getByRole("tab", { name: "Sell" })).toHaveCount(0);
   await expect(store.locator(".sa-stock-card", { hasText: "Stone" })).toHaveCount(0);
 });
 
 test("both sell keys keep their words inside them on a sideways phone", async ({ context, page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   const profileId = await admitGuest(context);
-  for (const [item, delta] of [["trout", 12], ["bluegill", 3]] as const) {
+  for (const [item, delta] of [["wood", 5], ["trout", 12], ["bluegill", 3]] as const) {
     const granted = await context.request.post("/api/admin/stackacres-items", { data: { profileId, item, delta } });
     expect(granted.ok()).toBe(true);
   }
+  await must(context, { action: "selling-license" });
+  await must(context, { action: "build-market-booth" });
   await openSave(page, { hour: 11 });
-  await tapCounter(page, "generalstore", "generalstore-counter");
-  const store = page.getByRole("dialog", { name: "General Store" });
+  await standAt(page, "city", { x: 824, y: 728 });
+  await tapWorld(page, { x: 824, y: 694 });
+  const store = page.getByRole("dialog", { name: "Market Booth" });
   await expect(store.getByRole("button", { name: /^Sell all 12/ })).toBeVisible();
   const cut = await store.getByRole("button", { name: /^Sell (1|all)/ })
     .evaluateAll((all) => all.filter((key) => key.scrollWidth > key.clientWidth + 1 || key.clientWidth < 70).length);

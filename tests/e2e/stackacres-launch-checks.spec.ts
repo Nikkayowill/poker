@@ -59,7 +59,7 @@ test("refused actions spend nothing", async ({ context }) => {
   const before = await read(context);
 
   expect((await act(context, { action: "sell", buyer: "grain-elevator", item: "flour", quantity: 1, key: crypto.randomUUID() })).ok(), "selling what you do not hold").toBe(false);
-  expect((await act(context, { action: "sell", buyer: "general-store", item: "wood", quantity: 5, key: crypto.randomUUID() })).ok(), "selling Wood you do not hold").toBe(false);
+  expect((await act(context, { action: "sell", buyer: "market-booth", item: "wood", quantity: 5, key: crypto.randomUUID() })).ok(), "selling Wood you do not hold").toBe(false);
   expect((await act(context, { action: "place-machine", kind: "mill" })).ok(), "a Mill with no Wood").toBe(false);
   expect((await act(context, { action: "place-machine", kind: "loom" })).ok(), "a Loom with no Wood").toBe(false);
 
@@ -72,11 +72,13 @@ test("refused actions spend nothing", async ({ context }) => {
 test("a double-tapped sale pays once and never goes negative", async ({ context }) => {
   const id = await admit(context);
 
-  await grant(context, id, "wood", 2);
+  await grant(context, id, "wood", 7);
+  await must(context, { action: "selling-license" });
+  await must(context, { action: "build-market-booth" });
   const start = (await read(context)).profile.goldBalance;
   const taps = await Promise.all([
-    act(context, { action: "sell", buyer: "general-store", item: "wood", quantity: 2, key: crypto.randomUUID() }),
-    act(context, { action: "sell", buyer: "general-store", item: "wood", quantity: 2, key: crypto.randomUUID() }),
+    act(context, { action: "sell", buyer: "market-booth", item: "wood", quantity: 2, key: crypto.randomUUID() }),
+    act(context, { action: "sell", buyer: "market-booth", item: "wood", quantity: 2, key: crypto.randomUUID() }),
   ]);
   expect(taps.filter((tap) => tap.ok()), "exactly one of two simultaneous sales lands").toHaveLength(1);
   const doubled = await read(context);
@@ -85,7 +87,7 @@ test("a double-tapped sale pays once and never goes negative", async ({ context 
   expect(doubled.inventory.wood ?? 0).toBe(0);
 
   await grant(context, id, "wood", 2);
-  await must(context, { action: "sell", buyer: "general-store", item: "wood", quantity: 2, key: crypto.randomUUID() });
+  await must(context, { action: "sell", buyer: "market-booth", item: "wood", quantity: 2, key: crypto.randomUUID() });
   expect((await read(context)).profile.goldBalance - doubled.profile.goldBalance).toBe(paid);
 });
 

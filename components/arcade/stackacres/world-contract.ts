@@ -341,7 +341,7 @@ export interface StackAcresWorldCallbacks {
   visitorOn: (day: number) => string | null;
   onStoryHeard: (npc: NpcId, chapter: number) => void;
   onSupplyBusTap: (area: "homestead" | "city", at: TapPoint) => void;
-  onSignpostTap: () => void;
+  onSignpostTap: (postOffice?: boolean) => void;
   onRayLetterTap: () => void;
   onWorkshopTap: () => void;
   onWellTap: (at: TapPoint) => void;
@@ -397,6 +397,7 @@ export interface StackAcresWorldProps extends StackAcresWorldCallbacks {
   rayLetter: boolean;
   /** The building in town where the player's next step is, "home", or the player's own Workshop. The way there is pointed out in every area between. */
   townGoal: string | null;
+  boothBuilt: boolean;
   shelvesBare: boolean;
   millRunning: boolean;
   rainy: boolean;

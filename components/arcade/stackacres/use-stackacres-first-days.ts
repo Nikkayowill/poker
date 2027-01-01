@@ -85,7 +85,7 @@ export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimS
     setState((now) => {
       if (!now) return now;
       const next = firstDaysMark(now, task);
-      return action.action === "sell" && action.buyer === "general-store" && isStackAcresCrop(action.item)
+      return action.action === "sell" && action.buyer === "market-booth" && isStackAcresCrop(action.item)
         ? { ...next, soldVegetable: true }
         : next;
     });

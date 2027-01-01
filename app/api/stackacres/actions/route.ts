@@ -120,6 +120,9 @@ import {
   settleStackAcresSupplyBuses,
   prepareStackAcresAction,
   sellStackAcresItem,
+  issueStackAcresSellingLicense,
+  buildStackAcresBooth,
+  buyStackAcresBakeryBread,
   shipStackAcresLivestock,
   processStackAcresRecipeAction,
   placeStackAcresSoilTile,
@@ -296,6 +299,9 @@ const bodySchema = z.discriminatedUnion("action", [
     item: z.enum(ALL_MACHINE_ITEM_IDS),
     quantity: z.number().int().min(1).max(9_999),
   }),
+  z.object({ action: z.literal("selling-license") }),
+  z.object({ action: z.literal("build-market-booth") }),
+  z.object({ action: z.literal("buy-bakery-bread") }),
   z.object({ action: z.literal("ship-livestock") }),
   z.object({ action: z.literal("eat"), item: z.enum(FOOD_ITEMS) }),
   z.object({ action: z.literal("buy-lounge-refreshment"), item: z.enum(LOUNGE_SNACK_ITEMS) }),
@@ -577,6 +583,12 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return placeStackAcresMachine(token, action.kind, now);
     case "work":
       return workStackAcres(token, now);
+    case "selling-license":
+      return issueStackAcresSellingLicense(token, now);
+    case "build-market-booth":
+      return buildStackAcresBooth(token, now);
+    case "buy-bakery-bread":
+      return buyStackAcresBakeryBread(token, now);
     case "sell":
       // POST refuses a sale without a key before it gets here.
       return sellStackAcresItem(token, { item: action.item, quantity: action.quantity, buyer: action.buyer, key: action.key! }, now);

@@ -171,6 +171,7 @@ export interface StackAcresResponse {
     grantedKeepsake: KeepsakeId | null;
   };
   farmBoard?: FarmBoardView;
+  marketProgress?: import("@/lib/stackacres/town-trade").MarketProgress;
   supplyBus?: StackAcresSupplyBusView | null;
 }
 

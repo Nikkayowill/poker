@@ -24,6 +24,7 @@ import type { StackAcresToolTier } from "@/lib/stackacres/equipment";
 import type { AxeLevel } from "@/lib/stackacres/axe";
 import type { StackAcresCutter } from "@/lib/stackacres/cutters";
 import { canStartMachine, type MachineKind, type StackAcresMachineSnapshot, toMachineSnapshot } from "@/lib/stackacres/machines";
+import { marketProgress, MARKET_BOOTH_FLAG, SELLING_LICENSE_FLAG, type MarketProgress } from "@/lib/stackacres/town-trade";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import type { StackAcresContractRow } from "@/lib/stackacres/contracts";
 import { type CommunitySupply, communitySupplyFrom } from "@/lib/stackacres/institutions";
@@ -220,6 +221,7 @@ export interface StackAcresView {
   cutters: StackAcresCutter[];
   machines: (StackAcresMachineSnapshot & { canStart: boolean })[];
   inventory: StackAcresInventory;
+  marketProgress: MarketProgress;
   contract: StackAcresContractRow | null;
   community: CommunitySupply;
   revival: RevivalStages;
@@ -570,6 +572,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
   let contract: StoredContract | null;
   let influence: number;
   let catQty: number;
+  let market: MarketProgress;
   let made: ChapterGoal[];
   let greenhouse: GreenhouseSite | null;
   let cropFieldsUnlocked: boolean;
@@ -603,6 +606,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     influence = stackAcresInfluenceFromBatchRow(batch.influence);
     const ledgerQty = (key: string) => stackAcresSecretLedgerQtyFromBatchRows(batch.secret_ledger, key);
     catQty = ledgerQty(HOMESTEAD_CAT_FLAG);
+    market = marketProgress(ledgerQty);
     made = CHAPTER_GOALS.filter((goal) => ledgerQty(chapterMadeKey(goal)) > 0);
     greenhouse = stackAcresGreenhouseFromBatchRow(batch.greenhouse);
     cropFieldsUnlocked = stackAcresCropFieldsUnlockedFromBatchRow(batch.crop_fields);
@@ -654,6 +658,8 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
       groceryState,
       ownedAcres,
     ] = fallback;
+    const [license, booth] = await Promise.all([readStackAcresSecretLedgerQty(profile.id, SELLING_LICENSE_FLAG), readStackAcresSecretLedgerQty(profile.id, MARKET_BOOTH_FLAG)]);
+    market = marketProgress((flag) => flag === SELLING_LICENSE_FLAG ? license : booth);
     const madeQtys = await Promise.all(CHAPTER_GOALS.map((goal) => readStackAcresSecretLedgerQty(profile.id, chapterMadeKey(goal))));
     made = CHAPTER_GOALS.filter((_, index) => madeQtys[index] > 0);
     // Memory mode read the can before the shed was known, and a farm with no row yet starts full whatever it holds.
@@ -713,6 +719,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
       canStart: row.status === "idle" && canStartMachine(inventory, row.kind),
     })),
     inventory,
+    marketProgress: market,
     contract: contract ? toContractView(contract) : null,
     community: { ...communitySupplyFrom(filledSupply), lastDelivery: filledSupply.at(-1) },
     revival: revivalRead.stages,

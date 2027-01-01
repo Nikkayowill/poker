@@ -8,7 +8,7 @@ import { LEGENDS, derbyLine, type Derby, type FishingBook } from "@/lib/stackacr
 import { isTrophy } from "@/lib/stackacres/fish-log";
 import type { FishingRun } from "@/lib/stackacres/fishing-score";
 import { RotateCw, Trophy } from "lucide-react";
-import { GENERAL_STORE_LOCATION } from "@/lib/stackacres/town-buyers";
+import { MARKET_BOOTH_LOCATION } from "@/lib/stackacres/town-buyers";
 import { MACHINE_ITEM_CATALOGUE } from "@/lib/stackacres/machine-items";
 
 /** A landed fish as the server settled it, and whether it goes down as a first or a best. */
@@ -130,7 +130,7 @@ export function StackAcresCatchCard({ fish, tip, order = null, run, derby, daily
       {derby && <strong className="sa-derby-result">{derbyLine(derby)}</strong>}
       {order && <p className="sa-catch-tip" role="status">{order}</p>}
       {fish.news === "new" && !order && <p className="sa-catch-tip" role="status">
-        Farm menu → Items. Sell at the General Store {GENERAL_STORE_LOCATION}.
+        Farm menu → Items. Sell at your booth {MARKET_BOOTH_LOCATION}.
       </p>}
       {tip && <p className="sa-catch-tip">{tip}</p>}
       <CastButtons {...actions} />

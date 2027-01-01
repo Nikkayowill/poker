@@ -71,6 +71,7 @@ interface Contract {
 }
 
 interface TownContractsModalProps {
+  license?: React.ReactNode;
   inventory: StackAcresInventory;
   contract: StackAcresContractRow | null;
   community: CommunitySupply;
@@ -125,6 +126,7 @@ function readPassMark(): ContractPassMark | null {
 }
 
 export function TownContractsModal({
+  license,
   inventory,
   contract: current,
   community,
@@ -346,6 +348,7 @@ export function TownContractsModal({
             Done
           </button>
         </header>
+        {license}
 
         {rungUp && (
           <p key={rungUp.nonce} className="sa-rung-up" role="status">

@@ -91,17 +91,29 @@ test("the tag and signs lead to the first sale, and a double tap sells only what
     await act(context, { action: "stock", stock: "radish", ...bed });
   }
   for (const unit of (await farm(context)).units) await act(context, { action: "water", unitId: unit.id });
-  await give(context, id, "wood", 5);
+  await give(context, id, "wood", 10);
 
   await openSave(page, { hour: 9 });
-  await expect(goal(page)).toHaveAttribute("data-goal", "sell");
+  await expect(goal(page)).toHaveAttribute("data-goal", "selling-license");
   await standAt(page, "homestead", { x: 496, y: 344 });
   await expect(sign(page, "roadside")).toHaveText("Town Square");
-  await standAt(page, "city", doorOf("city", "generalstore"));
-  await expect(sign(page, "generalstore")).toHaveText("General Store");
+  await standAt(page, "city", doorOf("city", "postoffice"));
+  await expect(sign(page, "postoffice")).toHaveText("Post Office");
 
-  await tapCounter(page, "generalstore", "generalstore-counter");
-  const store = page.getByRole("dialog", { name: "General Store" });
+  await tapCounter(page, "postoffice", "postoffice-counter");
+  const board = page.getByRole("dialog", { name: "Supply Board" });
+  await board.getByRole("button", { name: /Get selling license/ }).click();
+  await expect(board).toContainText("Licensed.");
+  await board.getByRole("button", { name: "Done" }).click();
+
+  // The mat is drawn on the room's side of the door, and it is what people tap to leave.
+  const door = exitOf("postoffice", "city");
+  await tapSettledWorld(page, { x: door.x + door.w / 2, y: door.y - 10 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __stackacres: { scene: { areaName: string } } }).__stackacres.scene.areaName)).toBe("city");
+  await standAt(page, "city", { x: 824, y: 728 });
+  await tapSettledWorld(page, { x: 824, y: 698 });
+  const store = page.getByRole("dialog", { name: "Market Booth" });
+  await store.getByRole("button", { name: /Build booth/ }).click();
   await store.getByRole("button", { name: /^Sell all 3/ }).dblclick();
   await expect(store.locator(".sa-stock-card", { hasText: "Carrot" })).toHaveCount(0);
   await expect(goal(page)).toHaveAttribute("data-goal", "seed");
@@ -111,10 +123,6 @@ test("the tag and signs lead to the first sale, and a double tap sells only what
   expect(after.inventory.wood).toBe(5);
   await store.getByRole("button", { name: "Close" }).click();
 
-  // The mat is drawn on the room's side of the door, and it is what people tap to leave.
-  const door = exitOf("generalstore", "city");
-  await tapSettledWorld(page, { x: door.x + door.w / 2, y: door.y - 10 });
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __stackacres: { scene: { areaName: string } } }).__stackacres.scene.areaName)).toBe("city");
   await expect(sign(page, "stall:2")).toHaveText("Cora’s Seeds");
 });
 
@@ -177,7 +185,10 @@ test("while the wheat grows, the tag offers a paid job and counts the mornings",
   for (const { id: unitId, stock } of (await farm(context)).units) if (stock === "radish") await act(context, { action: "water", unitId });
 
   // And the Carrots are sold, which would come first as well.
-  await act(context, { action: "sell", buyer: "general-store", item: "carrot", quantity: 3, key: crypto.randomUUID() });
+  await give(context, id, "wood", 5);
+  await act(context, { action: "selling-license" });
+  await act(context, { action: "build-market-booth" });
+  await act(context, { action: "sell", buyer: "market-booth", item: "carrot", quantity: 3, key: crypto.randomUUID() });
   await openSave(page, { hour: 9 });
   await expect(goal(page)).toContainText(/Your wheat is ripe in \d mornings/);
   // Which jobs came up depends on the farm, and one it cannot do today is left out.

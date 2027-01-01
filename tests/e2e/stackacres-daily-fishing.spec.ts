@@ -75,7 +75,7 @@ test("phone Fish Log and Trips show the same saved target after reopening (fixtu
   await expect(unfilled).toContainText(/rod if the net/i);
   await expect(unfilled).not.toContainText(fishLengthLabel(lifetime));
   await expect(log.getByRole("listitem").filter({ hasText: "Mackerel" })).toHaveCount(0);
-  await expect(log).toContainText("General Store");
+  await expect(log).toContainText("your booth");
 
   // Simulate another device's book on the next UTC day. No local storage injection.
   day = daily.day;
@@ -182,7 +182,7 @@ test("a derby net landing uses the confirmed fish and settlement day, then recas
   await expect(card).toContainText("Daily target met");
   await expect(card).toContainText("Bluegill");
   await expect(card).toContainText("On the fish");
-  await expect(card).toContainText("General Store");
+  await expect(card).toContainText("your booth");
   await expect(card).toContainText("Cast 2/3");
   await expect(card.getByRole("button")).toHaveCount(2);
   await page.screenshot({ path: test.info().outputPath("phone-landing.png") });

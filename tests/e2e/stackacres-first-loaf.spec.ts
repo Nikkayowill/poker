@@ -36,23 +36,27 @@ test("harvest Wheat, grind Flour and bake the first Bread across visits to the s
   const workshop = page.getByRole("dialog", { name: "The Workshop" });
   const grinder = workshop.getByRole("article").filter({ has: page.getByRole("heading", { name: "Feed Grinder" }) });
   await tapCounter(page, "workshop", "workshop");
+  await workshop.getByRole("button", { name: "Goods & tools" }).click();
   await expect(workshop.locator(".sa-workshop-shelf").getByText(`${wheat} Wheat`, { exact: true })).toBeVisible();
+  await workshop.getByRole("button", { name: "Machines" }).click();
   await grinder.getByRole("button", { name: /^Build/ }).click();
-  await grinder.getByRole("button", { name: `Grind ${batches} Flour`, exact: true }).click();
-  await expect(workshop).toContainText(/Come back for/);
+  const load = grinder.getByRole("button", { name: `${batches > 1 ? "Max" : "Grind"} · ${batches} Flour`, exact: true });
+  await load.click();
+  await grinder.getByRole("button", { name: "Turn the crank, step 1 of 4" }).click();
+  await grinder.getByRole("button", { name: "Cancel" }).click();
+  expect((await read(context)).inventory.wheat).toBe(wheat);
+  await load.click();
+  for (let step = 1; step <= 4; step++) {
+    await grinder.getByRole("button", { name: `Turn the crank, step ${step} of 4` }).click();
+  }
+  await expect(grinder).toContainText(`Made ${batches} Flour.`);
   const grinding = await read(context);
   expect(grinding.inventory.wood ?? 0).toBe(0);
   expect(grinding.profile.goldBalance).toBe(harvested.profile.goldBalance - 200);
   expect(grinding.inventory.wheat ?? 0).toBe(wheat - 3 * batches);
-  expect(grinding.machines).toMatchObject([{ kind: "mill", recipeId: "flour", unitsProcessing: batches }]);
-
-  await finishWhileAway(page);
-  await tapCounter(page, "workshop", "workshop");
-  // Once built, the grinder opens its own controls at the workbench.
-  const mill = page.getByRole("dialog", { name: "The Feed Grinder" });
-  await mill.getByRole("button", { name: `Collect ${batches} Flour` }).click();
-  await expect(mill).toContainText(`${batches} Flour in barn`);
-  await mill.getByRole("button", { name: "Close" }).click();
+  expect(grinding.inventory.flour).toBe(batches);
+  expect(grinding.machines).toMatchObject([{ kind: "mill", status: "idle" }]);
+  await workshop.getByRole("button", { name: "Done", exact: true }).click();
 
   await tapCounter(page, "farmhouse", "farmhouse");
   const house = page.getByRole("dialog", { name: "Your House" });

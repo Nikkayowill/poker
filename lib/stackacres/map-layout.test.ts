@@ -41,7 +41,10 @@ describe("the world map layout", () => {
 
   it("names every shop that buys from the farm", () => {
     const names = at("city").labels.map((l) => l.text);
-    expect(names).toEqual(expect.arrayContaining(Object.values(TOWN_BUYERS).map((buyer) => buyer.title)));
+    // The booth occupies one stall inside the Farmers’ Market.
+    for (const [id, buyer] of Object.entries(TOWN_BUYERS)) {
+      expect(names).toContain(id === "market-booth" ? "Farmers’ Market" : buyer.title);
+    }
   });
 
   it.each([3, 4])("keeps each label close to the place it names, at %i px a tile", (px) => {

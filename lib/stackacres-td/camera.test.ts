@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { WHEEL_REST, clampCentre, ease, nearestWholeZoom, nudgeIntoView, outdoorZoom, pinchScaleStep, roomCentreY, roomZoom, steppedZoom, type WheelState, wheelZoomSteps } from "./camera";
+import { WHEEL_REST, cameraEdge, clampCentre, ease, nearestWholeZoom, nudgeIntoView, outdoorZoom, pinchScaleStep, roomCentreY, roomZoom, steppedZoom, type WheelState, wheelZoomSteps } from "./camera";
 
 const OLD_FIELDS = { w: 44 * 16, h: 40 * 16 };
 
@@ -176,5 +176,20 @@ describe("mouse wheel zoom", () => {
     expect(pinchScaleStep(1, 1.3)).toBe(1);
     expect(pinchScaleStep(1.3, 1)).toBe(-1);
     expect(pinchScaleStep(1, 0)).toBe(0);
+  });
+});
+
+describe("camera follow", () => {
+  it("keeps the farmer on the same screen pixel throughout a walk", () => {
+    for (const [pixels, zoom] of [[931, 1.5], [1921, 4.5], [1179, 3], [2531, 5], [932, 1.5]]) {
+      const positions = new Set<number>();
+      for (let step = 0; step < 1000; step++) {
+        const centre = Math.round((500 + step * 0.3) * zoom) / zoom;
+        const edge = cameraEdge(centre, pixels, zoom);
+        positions.add(Math.round((centre - edge) * zoom));
+      }
+      expect([...positions]).toEqual([Math.floor(pixels / 2)]);
+      expect(cameraEdge(pixels / (2 * zoom), pixels, zoom)).toBe(0);
+    }
   });
 });

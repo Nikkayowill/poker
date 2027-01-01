@@ -18,9 +18,9 @@ interface Member {
   near: number;
 }
 
-const CELL = 128;
+const CELL = 48;
 /** Kept drawn this far past the screen's edge, in map units. */
-const MARGIN = 32;
+const MARGIN = 16;
 /** Maps are a few thousand units across; this keeps a negative square's number from colliding with a positive one. */
 const ROW = 4096;
 const OFFSET = 1024;
@@ -31,7 +31,7 @@ const OFFSET = 1024;
  * `cullScenery` asks every picture, every frame, whether it is on screen: a thousand questions a frame in town, and
  * the Homestead, with as many pictures, was never asked at all and drew every one. This sorts the pictures into
  * squares once, when the map is built, and only does any work when the screen moves onto a new row or column of
- * squares, about once a second at a walk.
+ * squares, a few times a second at a walk.
  *
  * Only for pictures that stay where they were put. A picture may sway, turn about its anchor, shrink and grow back
  * inside its own outline, and be hidden or shown by anyone: none of that is touched. One that travels (a truck, a
@@ -56,19 +56,23 @@ export class SceneryGrid {
     this.y1 = this.y0 - 1;
   }
 
-  add(image: StillImage): void {
+  add(image: StillImage, rotates = true): void {
     if (this.known.has(image)) return;
     this.known.add(image);
     // The farthest corner from the anchor, so the square covers the picture however it is turned about it. A crown
     // sways about its trunk and a felled tree goes right over.
     const left = image.originX * image.displayWidth;
     const up = image.originY * image.displayHeight;
-    const reach = Math.hypot(Math.max(left, image.displayWidth - left), Math.max(up, image.displayHeight - up));
+    const right = image.displayWidth - left;
+    const down = image.displayHeight - up;
+    // A building never turns. A circle around its upper left corner can otherwise
+    // put it on screen hundreds of units before the camera reaches its wall.
+    const reach = rotates ? Math.hypot(Math.max(left, right), Math.max(up, down)) : null;
     const member: Member = { image, near: 0 };
-    const x0 = Math.floor((image.x - reach) / CELL);
-    const x1 = Math.floor((image.x + reach) / CELL);
-    const y0 = Math.floor((image.y - reach) / CELL);
-    const y1 = Math.floor((image.y + reach) / CELL);
+    const x0 = Math.floor((image.x - (reach ?? left)) / CELL);
+    const x1 = Math.floor((image.x + (reach ?? right)) / CELL);
+    const y0 = Math.floor((image.y - (reach ?? up)) / CELL);
+    const y1 = Math.floor((image.y + (reach ?? down)) / CELL);
     for (let cy = y0; cy <= y1; cy++) {
       for (let cx = x0; cx <= x1; cx++) {
         const key = (cy + OFFSET) * ROW + cx + OFFSET;

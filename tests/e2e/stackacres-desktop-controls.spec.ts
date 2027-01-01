@@ -1,8 +1,11 @@
 import { expect, test, type Page } from "./fixtures";
-import { admitGuest, enterFarm, grantAccess, grassRun, pickSaveOne, standAt, unlockAdmin } from "./farm";
+import { admitGuest, enterFarm, grantAccess, grassRun, openSave, pickSaveOne, standAt, unlockAdmin } from "./farm";
 import { BINDINGS_STORAGE_KEY, DEFAULT_BINDINGS } from "@/lib/stackacres-td/keyboard-controls";
 
 type FarmWindow = Window & { __stackacres: { scene: {
+  cameras: { main: { width: number; zoom: number; worldView: { x: number } } };
+  cameraState(): { zoom: number };
+  player: { x: number };
   stick: { x: number; y: number } | null;
   farmerPoint(): { x: number; y: number };
   placeFarmer(area: string, at: { x: number; y: number }): void;
@@ -336,4 +339,30 @@ test("the mouse wheel zooms the map a whole step at a time, and the page stays p
   await page.keyboard.down("ArrowDown");
   await expect.poll(async () => (await position(page)).y).toBeGreaterThan(before.y + 8);
   await page.keyboard.up("ArrowDown");
+});
+
+test("the first walk holds the farmer on one pixel at odd canvas widths", async ({ page, context }) => {
+  await page.setViewportSize({ width: 931, height: 431 });
+  await admitGuest(context);
+  await openSave(page, { hour: 12 });
+  await page.locator(".sa-loading").first().waitFor({ state: "hidden" });
+  await page.keyboard.down("ArrowRight");
+  const walk = await page.evaluate(async () => {
+    const { scene } = (window as unknown as FarmWindow).__stackacres;
+    const camera = scene.cameras.main;
+    const start = scene.player.x;
+    const anchors = new Set<number>();
+    for (let i = 0; i < 80; i++) {
+      await new Promise(requestAnimationFrame);
+      // He first walks away from the map edge, where the camera cannot centre him.
+      if (camera.worldView.x > 0) anchors.add(Math.round((scene.player.x - camera.worldView.x) * camera.zoom));
+    }
+    return { width: camera.width, zoom: camera.zoom, requested: scene.cameraState().zoom,
+      anchors: [...anchors], moved: scene.player.x - start };
+  });
+  await page.keyboard.up("ArrowRight");
+  expect(walk.width % 2).toBe(1);
+  expect(walk.zoom).toBe(walk.requested);
+  expect(walk.moved).toBeGreaterThan(30);
+  expect(walk.anchors).toEqual([Math.floor(walk.width / 2)]);
 });

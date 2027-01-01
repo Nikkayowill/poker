@@ -146,14 +146,16 @@ export class SunlightLayer {
       this.sun = sunlightAt(hour);
     }
     const shine = 1 - overcast;
+    const camera = this.scene.cameras.main;
     for (const { lit, canopy } of this.canopies) {
+      // The scenery grid updates before sunlight, including the first frame back in view.
+      if (lit.cameraFilter & camera.id) continue;
       const glow = CANOPY_ALPHA * this.sun.canopy * canopy.alpha * shine;
       // The first sets whether it is drawn at all, the second its corners.
       lit.setVisible(canopy.visible).setAlpha(glow).setAlpha(glow, glow, 0, 0).setScale(canopy.scaleX, canopy.scaleY);
       // A crown jumps aside under the axe, and its light goes with it.
       lit.setPosition(canopy.x, canopy.y);
     }
-    const camera = this.scene.cameras.main;
     const zoom = camera.zoom || 1;
     const viewW = camera.width / zoom;
     const viewH = camera.height / zoom;

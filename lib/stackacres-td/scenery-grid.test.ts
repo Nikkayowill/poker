@@ -64,6 +64,18 @@ describe("leaving still scenery out of the frame while it is off screen", () => 
     expect(left).toBeGreaterThan(600 * 400 * 0.7);
   });
 
+  it("uses the walls of a fixed building instead of the sweep of a rotating picture", () => {
+    const grid = new SceneryGrid(CAMERA);
+    const building = picture(650, 100, 300, 200);
+    grid.add(building, false);
+    grid.update(view(0, 0));
+    expect(drawn(building)).toBe(false);
+    grid.update(view(260, 0));
+    expect(drawn(building)).toBe(true);
+    grid.update(view(948, 0));
+    expect(drawn(building)).toBe(true);
+  });
+
   it("covers a picture however it is turned about its anchor", () => {
     const grid = new SceneryGrid(CAMERA);
     // A tree 160 tall held by its foot, standing 150 below the screen. Felled, it lies 160 to one side.

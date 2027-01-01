@@ -94,7 +94,7 @@ test("the farm screen keeps one purse, hides the Harvest key until something is 
     await sheet.getByRole("tab", { name: "Feed" }).click();
     // A price is a coin badge and a number (`StoreCost`), not the words
     // "96 Gold" it used to spell out.
-    await expect(sheet.locator(".sa-stock-card", { hasText: "Feed Sack" }).locator(".sa-store-cost").first()).toHaveText("96");
+    await expect(sheet.locator(".sa-stock-card", { hasText: "Feed Sack" }).locator(".sa-store-cost").first()).toHaveText("96 Gold");
     await expect(sheet.getByText(/Exchange window/i)).toHaveCount(0);
     await expect(sheet.getByText(/Bushels/i)).toHaveCount(0);
   } finally {

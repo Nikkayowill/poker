@@ -5,17 +5,17 @@
 | Command | Covers | Needs |
 |---|---|---|
 | `pnpm test:acres` | Saves, resends, access, payments, stored names | Nothing |
-| `pnpm test:acres:db` | Every StackAcres SQL test, on a database it creates and deletes | Postgres 16 binaries (`PGBIN`), Linux or macOS |
+| `pnpm test:acres:db` | Every StackAcres SQL test, on a database it creates and deletes | Postgres 16 binaries (`PGBIN`), or Docker with the `postgres:16` image |
 | `pnpm test:acres:integrity` | Interrupted saves, lost replies, double taps, access, in a browser | Playwright's Chromium |
 
 `test:acres:db` applies every migration in order to plain Postgres, with
-`scripts/stackacres-pg/supabase-stand-ins.sql` for what Supabase provides. It listens on a private socket and
-takes no connection settings. A new migration that needs more of Supabase needs a stand-in there. To run the
-tests against Docker instead, set `STACKACRES_PG_CONTAINER` to an empty `postgres:16` container (the schema
-tests drop `public`, so give each file its own) or `STACKACRES_PG_MIGRATED_CONTAINER` to a disposable one with
-every migration applied. Never point either at a database anyone uses.
+`scripts/stackacres-pg/supabase-stand-ins.sql` for what Supabase provides. It opens no network port and
+takes no connection settings. A new migration that needs more of Supabase needs a stand-in there. A new
+`lib/server/stackacres-*.sql.test.ts` is run on an empty database of its own; if it needs the full schema, add
+its name to `migrated` in `scripts/stackacres-pg/check.sh`.
 
-A skipped suite is not a pass. `pnpm test` and CI skip all the SQL tests.
+A skipped suite is not a pass. `pnpm test` skips all the SQL tests. CI runs them in their own job, and the script
+fails if any of them skips.
 
 ## How interruptions are simulated
 

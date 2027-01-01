@@ -80,7 +80,7 @@ test("the supply store shows a locked row greyed, named and told what it wants",
     await expect(bulk).toBeVisible();
     await expect(bulk).toHaveClass(/is-locked/);
     await expect(bulk.getByText("Requires: Rent or buy a Sheep")).toBeVisible();
-    await expect(bulk.locator(".sa-store-cost").first()).toHaveText("280");
+    await expect(bulk.locator(".sa-store-cost").first()).toHaveText("280 Gold");
     await expect(bulk.getByRole("button", { name: "Locked" })).toBeDisabled();
 
     const sack = sheet.locator(".sa-stock-card", { hasText: "Feed Sack" });

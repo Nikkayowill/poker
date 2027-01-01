@@ -11,7 +11,7 @@ import { recordSoloResult } from "./solo-earnings-store";
 import { adminClient } from "./supabase-admin";
 import { creditCashOut } from "./table-gold";
 
-// Writes to the database, so it only ever runs against one on this machine. See `npm run test:db`.
+// Writes to the database, so it only ever runs against one on this machine. See `pnpm test:db`.
 const local = /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
 
 describe.skipIf(!local)("the Gold ledger on Postgres", () => {

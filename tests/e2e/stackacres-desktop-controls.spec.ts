@@ -283,10 +283,14 @@ test("the mouse wheel zooms the map a whole step at a time, and the page stays p
     return { zoom: scene.zoom, min: scene.zooms.min, max: scene.zooms.max };
   });
   await standAt(page, "homestead", { x: 496, y: 344 });
-  const start = await view();
-  expect(Number.isInteger(start.zoom)).toBe(true);
-  expect(start.max).toBeGreaterThan(start.zoom);
+  // The desktop view opens between two whole zooms, so the first click of the wheel lands on the nearer one.
+  const opened = await view();
   await page.mouse.move(720, 500);
+  await page.mouse.wheel(0, -100);
+  await expect.poll(async () => (await view()).zoom).toBe(Math.floor(opened.zoom) + 1);
+  const start = await view();
+  expect(start.max).toBeGreaterThan(start.zoom);
+  await page.waitForTimeout(300);
 
   await page.mouse.wheel(0, -100);
   await expect.poll(async () => (await view()).zoom).toBe(start.zoom + 1);

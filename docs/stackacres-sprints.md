@@ -157,7 +157,7 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 - Every migration on main is applied to production, through `20261228013432`. Both sides hold 274. Do not reapply them.
 - Kayo has not yet played the herds, the hunt, breeding or fishing on a real phone.
 - Sunlight on the trees is drawn on the trees (#1010). Every swaying tree used to leave a pale copy of its top on the grass beside it. Unit tested, and looked at from morning to night at phone and desktop size.
-- CI runs types, lint, unit tests and a build. It skips the browser and database tests.
+- CI runs types, lint, unit tests, a build and the StackAcres database tests. It skips the browser tests.
 
 ## City exteriors · `feat/city-uplift`
 

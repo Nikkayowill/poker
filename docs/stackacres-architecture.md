@@ -134,7 +134,7 @@ where Gold enters and where it leaves.
 
 | Command | When |
 |---|---|
-| `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm test` | Always. CI runs these and a build |
+| `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm test` | Always. CI runs these, a build and the database tests below |
 | `pnpm test:acres` | Changes to saves, retries, access or payments |
 | `pnpm test:acres:db` | Changes to migrations, save slots, payments or Gold. See [recovery testing](stackacres-recovery-testing.md) |
 | `pnpm test:acres:integrity` | Serious risk to saves or money. Browser tests on the in-memory server, five minutes at most |

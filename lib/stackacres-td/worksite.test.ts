@@ -111,6 +111,24 @@ describe("a member of staff", () => {
 const DAY = { timeout: 30_000 };
 
 describe("a day at the market", () => {
+  it("seats clerks at their own tills and releases the pose when they leave", () => {
+    const site = market({ shifts: true, hourAt: now => 14 + now / 60_000 });
+    const atPost = site.view().workers.filter(w => w.atTill);
+    expect(atPost.length).toBeGreaterThan(0);
+    for (const clerk of atPost) {
+      expect(clerk).toMatchObject({ job: "cashier", facing: "left", doing: "idle" });
+    }
+    const seen = new Set<string>();
+    run(site, 180_000, () => {
+      for (const worker of site.view().workers) {
+        if (worker.job !== "cashier") continue;
+        if (worker.doing === "scan" && worker.atTill) seen.add("scanning");
+        if (worker.doing === "walk" && !worker.atTill) seen.add("walking");
+      }
+    });
+    expect(seen).toEqual(new Set(["scanning", "walking"]));
+  });
+
   it("runs the whole day: deliveries, restocking, produce served over the counter, sales, visits", DAY, () => {
     const events = run(market(), 14 * 60_000);
     for (const kind of ["delivered", "restocked", "served", "sold", "visit"] as const) {

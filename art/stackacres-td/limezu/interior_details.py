@@ -155,6 +155,21 @@ def till(sprite, number):
     return im
 
 
+def till_layers(sprite, produce):
+    """Separate the chair from the register, including the legs behind the bags."""
+    assert sprite.size == (31, 48)
+    mask = Image.new("1", sprite.size)
+    draw = ImageDraw.Draw(mask)
+    draw.rectangle((16, 0, 30, 28), fill=1)
+    draw.rectangle((28, 29, 30, 31), fill=1)
+    if produce:
+        # The bag sticks up four rows above the counter, in front of the seat.
+        for y, (left, right) in enumerate(((20, 20), (18, 21), (18, 24), (17, 25)), 25):
+            draw.line((left, y, right, y), fill=0)
+    clear = Image.new("RGBA", sprite.size)
+    return Image.composite(sprite, clear, mask), Image.composite(clear, sprite, mask)
+
+
 def seed_tray(sprite, colors):
     im = fitted(sprite)
     pen = ImageDraw.Draw(im)

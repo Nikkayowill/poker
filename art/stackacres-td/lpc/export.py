@@ -16,6 +16,16 @@ CELL = 80
 COLUMNS = 18
 FISH_PHASE = {"throw": (1, 2), "wait": (2, 2), "pull": (2, 3), "caught": (3, 3)}
 
+# LPC tool_rod columns in playback order. Column 5 is the release, four
+# ticks after the first moving frame. End in the same stance that starts wait.
+FARMER_ROD = {
+    "fish": [2, 3, 4, 5],
+    "throw": [2, 2, 3, 3, 4, 5, 6, 7, 8],
+    "wait": [8, 8, 7, 6, 6, 7],
+    "pull": [9, 10],
+    "caught": [9, 10, 11, 12, 2, 2, 2, 2, 2],
+}
+
 cast.CAST["postman"] = dict(
     items=[cast.BODY, ("heads_human_male", None), ("hair_plain", None),
            ("torso_clothes_longsleeve", "sky"), ("legs_pants2", "navy"),
@@ -32,12 +42,54 @@ def paste_cell(sheet, frame, index):
                                   index // COLUMNS * CELL + 56 - build.FEET_Y))
 
 
+def farmer_motion(contract, native, tags):
+    # The 48 old idle/walk cells fit four breaths and eight steps per direction.
+    # Preserve the surrounding action IDs and the standing frames used by the UI.
+    motion = [t for t in contract["meta"]["frameTags"] if t["name"].startswith(("idle_", "walk_"))]
+    start, stop = motion[0]["from"], motion[-1]["to"] + 1
+    for tag in motion:
+        low, high = tags[tag["name"]]
+        tag["from"] = start
+        for pose in range(low, high + 1):
+            contract["frames"][str(start)]["duration"] = native["frames"][str(pose)]["duration"]
+            start += 1
+        tag["to"] = start - 1
+    assert start == stop
+
+    # The 96 swing cells fit eight poses per direction for each tool.
+    # Load, lift, hold at the apex, drive down and strike at 240 ms.
+    swings = [t for t in contract["meta"]["frameTags"] if t["name"].split("_")[0] in build.SWINGS]
+    start, stop = swings[0]["from"], swings[-1]["to"] + 1
+    for tag in swings:
+        recovery = [80, 45, 55, 60] if tag["name"].startswith("axe_") else [120, 80, 120, 160]
+        tag["from"], tag["to"] = start, start + 7
+        for ms in [50, 55, 90, 45] + recovery:
+            contract["frames"][str(start)]["duration"] = ms
+            start += 1
+    assert start == stop
+
+    # Append new actions without shifting the IDs used by the scene.
+    for action, durations in (("net", build.NET_MS), ("plant", build.PLANT_MS)):
+        for direction in build.DIRS:
+            name = f"{action}_{direction}"
+            tag = next((t for t in contract["meta"]["frameTags"] if t["name"] == name), None)
+            if tag is None:
+                first = len(contract["frames"])
+                tag = {"name": name, "from": first, "to": first + len(durations) - 1, "direction": "forward"}
+                contract["meta"]["frameTags"].append(tag)
+            assert tag["to"] - tag["from"] + 1 == len(durations)
+            for i, ms in enumerate(durations):
+                contract["frames"][str(tag["from"] + i)] = dict(rotated=False, duration=ms)
+
+
 def export_sprite(name, native_dir):
     contract_path = SPRITES / f"{name}.json"
     contract = json.loads(contract_path.read_text())
     native = json.loads((native_dir / f"{name}.json").read_text())
     source = Image.open(native_dir / f"{name}.png").convert("RGBA")
     tags = {tag["name"]: (tag["from"], tag["to"]) for tag in native["meta"]["frameTags"]}
+    if name == "farmer":
+        farmer_motion(contract, native, tags)
     frame_count = len(contract["frames"])
     sheet = Image.new("RGBA", (COLUMNS * CELL, ((frame_count + COLUMNS - 1) // COLUMNS) * CELL))
     mapping = list(range(16)) + [1] * (frame_count - 16)
@@ -48,6 +100,17 @@ def export_sprite(name, native_dir):
         key = f"fish_{direction}" if phase else tag["name"]
         fallback = "walk" if action in {"carry", "basket"} else "idle"
         low, high = tags.get(key, tags[f"{fallback}_{direction}"])
+        if name == "farmer" and action in FARMER_ROD:
+            columns = FARMER_ROD[action]
+            assert len(columns) == end - start + 1 and high - low == 11
+            mapping[start:end + 1] = [low + col - 1 for col in columns]
+            continue
+        if name == "farmer" and action == "harvest":
+            # Grip at 160 ms, rise at 340 ms and receive the crop at 510 ms.
+            # The net's first pose is the empty two-hand hold in every direction.
+            hold = tags[f"net_{direction}"][0]
+            mapping[start:end + 1] = [low] * 3 + [low + 1] * 2 + [low + 2] * 2 + [hold] * 2
+            continue
         if phase and key in tags:
             low, high = low + phase[0], min(high, low + phase[1])
         for i in range(start, end + 1):

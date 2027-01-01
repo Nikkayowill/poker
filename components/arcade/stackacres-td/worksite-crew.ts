@@ -1,6 +1,6 @@
 import Phaser from "phaser4";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
-import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
+import { CHARACTER_CELL, CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import type { Dir } from "@/lib/stackacres-td/npc-routine";
 import type { Tile, WalkerView } from "@/lib/stackacres-td/work-board";
 import type { Mood } from "@/lib/stackacres-td/work-store";
@@ -26,8 +26,10 @@ interface CrewNode {
 const CART_TEXTURE = "shopping-cart";
 const CART_FRAMES = 3;
 const CART_FACINGS: readonly Dir[] = ["down", "up", "left", "right"];
-const CART_AHEAD: Record<Dir, { x: number; y: number }> = { down: { x: 0, y: 14 }, up: { x: 0, y: 0 }, left: { x: -15, y: 3 }, right: { x: 15, y: 3 } };
-const CART_STILL_FRAME = 2;
+const CART_AHEAD: Record<Dir, { x: number; y: number }> = {
+  down: { x: 0, y: 12 }, up: { x: 0, y: -9 }, left: { x: -19, y: 3 }, right: { x: 19, y: 3 },
+};
+const CART_STILL_FRAME = 0;
 const CART_ORIGIN_Y = 30 / 32;
 function fullness(items: number): number {
   return items <= 0 ? 0 : items < 3 ? 1 : items < 5 ? 2 : 3;
@@ -64,7 +66,7 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
     });
   }
 
-  update(delta: number, reducedMotion: boolean): void {
+  update(delta: number, reducedMotion: boolean): readonly WalkerView[] {
     this.clock += delta;
     this.owed = Math.min(this.owed + delta, MAX_CATCH_UP_MS);
     const happened: WorksiteEvent[] = [];
@@ -81,6 +83,7 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
       this.remove(node);
       this.nodes.delete(id);
     }
+    return view.workers;
   }
 
   view(): ReturnType<Site["view"]> {
@@ -91,7 +94,9 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
     for (const worker of this.site.view().workers) {
       const node = this.nodes.get(worker.id);
       if (!node) continue;
-      const { x, y } = node.sprite;
+      const { sprite } = node;
+      const x = sprite.x - (sprite.originX - 0.5) * CHARACTER_CELL;
+      const y = sprite.y - (sprite.originY - CHARACTER_ORIGIN_Y) * CHARACTER_CELL;
       if (at.x >= x - 9 && at.x <= x + 9 && at.y >= y - 30 && at.y <= y + 3) return { name: worker.id, x, y };
     }
     return null;
@@ -156,11 +161,24 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
       node.raise = walker.raise ?? 0;
       this.place(node, node.sprite.x, node.sprite.y);
     }
+    // The simulated feet stay on the walkable square below the seat.
+    // Scan frames have straight legs, so their upper body starts 5px higher.
+    const seated = walker.atTill && (reducedMotion || walker.doing === "idle");
+    const lift = walker.atTill ? (seated ? 10 : 5) : 0;
+    const originY = CHARACTER_ORIGIN_Y + lift / CHARACTER_CELL;
+    if (node.sprite.originY !== originY) {
+      node.sprite.setOrigin(0.5 + (walker.atTill ? 3 / CHARACTER_CELL : 0), originY);
+      node.shadow.setVisible(!walker.atTill);
+      if (node.sprite.isCropped) node.sprite.setCrop();
+    }
     this.pushCart(node, walker, reducedMotion);
     if (node.cart?.visible && this.holdStill(node, walker, reducedMotion)) return;
     if (reducedMotion) {
       if (node.sprite.anims.isPlaying) node.sprite.anims.stop();
-      if (node.sprite.frame.name !== this.standing[walker.facing]) node.sprite.setFrame(this.standing[walker.facing]);
+      const sit = seated ? node.sprite.anims.get(`sit_${walker.facing}`)?.frames[0]?.textureFrame : undefined;
+      const frame = sit ?? this.standing[walker.facing];
+      if (node.sprite.frame.name !== String(frame)) node.sprite.setFrame(frame);
+      if (seated && !node.sprite.isCropped) this.seatAtCounter(node);
       node.anim = "";
       return;
     }
@@ -171,15 +189,22 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
       MOVING.has(tag) && walker.stepMs > 0 ? (this.tile * 1000) / walker.stepMs / (stride ? STRIDE_TIMED_FOR : WALK_TIMED_FOR) : 1;
     if (key !== node.anim || !node.sprite.anims.isPlaying) {
       node.sprite.play({ key, repeat: -1, timeScale });
+      if (seated) this.seatAtCounter(node);
       node.anim = key;
     } else {
       node.sprite.anims.timeScale = timeScale;
     }
   }
 
+  private seatAtCounter(node: CrewNode): void {
+    // The seated pose extends two pixels beyond the narrow end of the
+    // counter. Hide the lap below its top edge, two pixels above the feet.
+    node.sprite.setCrop(0, 0, CHARACTER_CELL, CHARACTER_ORIGIN_Y * CHARACTER_CELL - 2);
+  }
+
   private holdStill(node: CrewNode, walker: WalkerView & { mood?: Mood }, reducedMotion: boolean): boolean {
     const still = walker.doing === "idle" || (reducedMotion && MOVING.has(walker.doing));
-    if (!still || (!reducedMotion && this.facingNow(walker) !== walker.facing)) return false;
+    if (!still) return false;
     const frame = node.sprite.anims.get(`basket_${walker.facing}`)?.frames[CART_STILL_FRAME]?.textureFrame;
     if (frame === undefined) return false;
     if (node.sprite.anims.isPlaying) node.sprite.anims.stop();
@@ -189,6 +214,7 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
   }
 
   private animKey(node: CrewNode, walker: WalkerView & { mood?: Mood }): string {
+    if (walker.atTill && walker.doing === "idle") return `sit_${walker.facing}`;
     const facing = this.facingNow(walker);
     const doing = walker.doing === "walk" && node.cart?.visible ? "basket" : walker.doing;
     const has = (tag: string) => node.sprite.anims.get(`${tag}_${facing}`) !== undefined || this.scene.anims.exists(`${tag}_${facing}`);
@@ -227,12 +253,13 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
     if (!has) return;
     const facing = walker.facing;
     const key = `cart_${fullness(walker.carrying)}_${facing}`;
-    const moving = !reducedMotion && MOVING.has(walker.doing) && walker.stepMs > 0;
+    const moving = !reducedMotion && MOVING.has(walker.doing) && walker.stepLeft > 0;
     if (key !== node.cartKey) {
       node.cartKey = key;
       node.cart.play({ key, repeat: -1 });
     }
     if (moving) {
+      node.cart.anims.timeScale = (this.tile * 1000) / walker.stepMs / WALK_TIMED_FOR;
       if (!node.cart.anims.isPlaying) node.cart.anims.resume();
     } else if (node.cart.anims.isPlaying) {
       node.cart.anims.pause();

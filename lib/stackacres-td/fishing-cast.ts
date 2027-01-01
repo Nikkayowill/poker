@@ -1,7 +1,7 @@
 /** The cast: everything between tapping the dock and the gauge coming up. */
 
 import rig from "./fishing-rig.json";
-import { NORTH_ROD_FRAMES } from "./north-rod";
+import lpcRodTips from "@/public/stackacres-td/wardrobe/lpc/rod-tips.json";
 
 export type CastSide = "left" | "right" | "up" | "down";
 
@@ -11,7 +11,6 @@ export type CastPhase = "aim" | "cast" | "nibble" | "tension" | "landing" | "sho
 
 export type RodBeat = keyof typeof rig;
 
-const ROD_UP_FRAME = 3;
 const SWING_FROM_FRAME = 1;
 export const FIGHT: readonly (readonly [RodBeat, number])[] = [
   ["wait", 0], ["wait", 1], ["wait", 2], ["wait", 3], ["pull", 0], ["pull", 1], ["pull", 0], ["pull", 1],
@@ -53,7 +52,7 @@ export function castAnims(): CastAnim[] {
   const anims: CastAnim[] = [];
   for (const side of CAST_SIDES) {
     const frames = (beat: RodBeat, first = 0, last = rig[beat][side].tips.length - 1) => range(rig[beat][side].from + first, rig[beat][side].from + last);
-    const sequence = side === "up" ? NORTH_ROD_FRAMES : {
+    const sequence = {
       cast: frames("throw", SWING_FROM_FRAME),
       nibble: frames("wait"),
       tension: FIGHT.map(([beat, i]) => rig[beat][side].from + i),
@@ -74,7 +73,7 @@ export function castAnimKey(beat: CastBeat, side: CastSide): string {
 }
 
 export function rodOutFrame(side: CastSide): string {
-  return String(side === "up" ? NORTH_ROD_FRAMES.nibble[0] : rig.wait[side].from);
+  return String(rig.wait[side].from);
 }
 
 export function rollNibbleMs(random: () => number = Math.random): number {
@@ -122,13 +121,10 @@ export function rodTipOn(beat: RodBeat, side: CastSide, index: number): { x: num
   return rig[beat][side].tips[index];
 }
 
-export const ROD_TIP: Readonly<Record<string, { x: number; y: number }>> = Object.fromEntries(
-  Object.values(rig).flatMap((beat) => Object.values(beat).flatMap(({ from, tips }) => tips.map((tip, i) => [String(from + i), tip]))),
-);
+export const ROD_TIP: Readonly<Record<string, { x: number; y: number } | undefined>> = lpcRodTips;
 
 export function aimFrame(side: CastSide): string {
-  if (side === "up") return String(NORTH_ROD_FRAMES.aim);
-  return String(rig.throw[side].from + (side === "down" ? 0 : ROD_UP_FRAME));
+  return String(rig.throw[side].from);
 }
 
 export const CAST_SWEEP_MS = 1000;
@@ -155,24 +151,33 @@ export function castApex(reach: number): number {
 
 export const REEL_IN_MS = 360;
 
-/** The net leaves the farmer's hands bundled and spreads flat as the weights fly out. */
-export function netSpread(progress: number): { x: number; y: number } {
-  const open = Math.min(1, Math.max(0, progress));
-  return { x: 0.3 + 0.7 * open, y: 0.6 + 0.4 * open };
-}
+export const NET_RELEASE_FRAME = 3;
 
-export function netHand(stand: { x: number; y: number }, side: CastSide): { x: number; y: number } {
-  if (side === "up") return { x: stand.x + 6, y: stand.y - 7 };
+// LPC net poses in order: gather, draw back, spread the rim, release.
+// The mesh spans both hands front and back. In profile it swings from
+// the near hand to the outstretched hand on the water side.
+const NET_POSES = {
+  // [centre x, centre y, handline x, horizontal scale, vertical scale]
+  up:   [[0, -11, 5, 0.65, 0.55], [0, -12, 9, 0.7, 0.5], [0, -16, 14, 0.85, 0.45], [0, -20, 13, 0.8, 0.45]],
+  down: [[0, -11, 2, 0.35, 0.5], [0, -11, 9, 0.55, 0.45], [0, -16, 14, 0.85, 0.4], [0, -20, 13, 0.8, 0.4]],
+  side: [[5, -11, 4, 0.35, 0.55], [-6, -12, -6, 0.4, 0.55], [-9, -16, -8, 0.45, 0.5], [12, -11, 9, 0.5, 0.5]],
+} as const;
+
+export function netPose(feet: { x: number; y: number }, side: CastSide, frame = 0) {
+  const poses = side === "up" || side === "down" ? NET_POSES[side] : NET_POSES.side;
+  const [x, y, grip, width, height] = poses[frame] ?? poses[0];
+  const sign = side === "left" ? -1 : 1;
   return {
-    x: stand.x + (side === "left" ? -8 : side === "right" ? 8 : 0),
-    y: stand.y - (side === "down" ? 7 : 10),
+    centre: { x: feet.x + sign * x, y: feet.y + y },
+    hand: { x: feet.x + sign * grip, y: feet.y + y },
+    scale: { x: width, y: height },
   };
 }
 
-/** The leading edge of the folded net meets the hand, where the rope stays tied. */
-export function netBundle(stand: { x: number; y: number }, side: CastSide) {
-  const grip = netHand(stand, side);
-  return side === "up" ? { x: grip.x + 5, y: grip.y } : grip;
+/** Start the flight at the width already held between the hands. */
+export function netSpread(progress: number, start: { x: number; y: number }) {
+  const open = Math.min(1, Math.max(0, progress));
+  return { x: start.x + (1 - start.x) * open, y: start.y + (1 - start.y) * open };
 }
 
 export function tackleDepth(feet: number, side: CastSide, offset: number): number {

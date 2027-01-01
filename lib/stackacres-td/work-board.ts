@@ -299,4 +299,5 @@ export interface WalkerView {
   doing: Act;
   carrying: number;
   raise?: number;
+  atTill?: boolean;
 }

@@ -14,6 +14,7 @@
 
 import { alphaBox, blankImage, compositeOver, drawnAt, recolour, rgbKey, type RgbaImage } from "./bake-pixels";
 import { colourAllowed } from "./look";
+import { overheadSwing } from "./overhead-swing";
 import { quantizeMedianCut } from "./quantize";
 import { shrinkLpc } from "./shrink";
 import { isHexColour, tintRamp, type Rgb, type TintProfile } from "./tint";
@@ -220,12 +221,9 @@ function bent(frame: RgbaImage, drop: number, dx: number, waist: number): RgbaIm
 
 /** Composite at original LPC resolution so the mirror can also show facial details. */
 function sourcePose(bake: BakeData, loaded: readonly Loaded[], s: number): RgbaImage {
-  // The scene draws the north-facing rod itself so it stays beside the head.
-  const northFish = bake.program.some(block => block.tag === "fish" && block.dir === "up" && block.frames.includes(s));
-  const eligible = northFish ? loaded.filter(({ layer }) => !layer.file.includes("fishing_rod")) : loaded;
   const slot = bake.slots[s];
   let canvas = blankImage(slot.size, slot.size);
-  for (const { layer, image } of eligible) {
+  for (const { layer, image } of loaded) {
     const ref = layer.layout.slots[s];
     if (!ref) continue;
     const [x, y, w, h] = layer.layout.crops[ref[0]];
@@ -378,7 +376,32 @@ export async function bakeFarmerSheet(
   const size = bake.frame;
   const sheet = blankImage(bake.columns * size, Math.ceil(count / bake.columns) * size);
   for (const [i, f] of frames) compositeOver(sheet, f, 0, 0, size, size, (i % bake.columns) * size, Math.floor(i / bake.columns) * size);
-  return paletted(bake, sheet);
+  // Replacing the slash cells after palette reduction preserves every
+  // other pose's colours and gives the tool edges their own steel ramp.
+  const result = paletted(bake, sheet);
+  const skin = rampFor(bake, look.picks.skin.colour, "body");
+  const cloth = rampFor(bake, look.picks.top.colour, "cloth");
+  let index = 0;
+  for (const block of bake.program) {
+    if (block.tag === "axe" || block.tag === "pick" || block.tag === "hoe") {
+      // The third net pose is the open-armed spellcast. The fourth has
+      // the wide stance of a lunge in profile.
+      const pose = bake.program.find(p => p.tag === "net" && p.dir === block.dir) ?? fail("missing open arm pose");
+      const body = slotAt(pose.frames[2]);
+      const stance = block.dir === "left" || block.dir === "right" ? slotAt(pose.frames[3]) : body;
+      const swing = overheadSwing(block.tag, block.dir, body, stance, skin, cloth, look.picks.top.item ?? "");
+      if (swing.length !== block.frames.length) fail("swing frame count");
+      for (const [i, frame] of swing.entries()) {
+        const x = ((index + i) % bake.columns) * size;
+        const y = Math.floor((index + i) / bake.columns) * size;
+        for (let row = 0; row < size; row++) {
+          result.data.set(frame.data.subarray(row * size * 4, (row + 1) * size * 4), ((y + row) * result.width + x) * 4);
+        }
+      }
+    }
+    index += block.frames.length;
+  }
+  return result;
 }
 
 /** Preview just the four standing poses. Only the final game sheet gets palette reduction. */
@@ -409,7 +432,7 @@ export async function bakeRodFrames(
   let index = 0;
   for (const block of bake.program) {
     for (const slot of block.frames) {
-      if (block.tag === "fish" && block.dir !== "up") {
+      if (block.tag === "fish") {
         const frame = placePose(bake, slot, sourcePose(bake, loaded, slot));
         compositeOver(sheet, frame, 0, 0, size, size, index % bake.columns * size, Math.floor(index / bake.columns) * size);
       }

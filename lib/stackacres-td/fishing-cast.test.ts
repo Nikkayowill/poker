@@ -5,7 +5,8 @@ import {
   castPowerAt,
   castSideFor,
   isCancellable,
-  netHand,
+  netPose,
+  NET_RELEASE_FRAME,
   netSpread,
   type CastPhase,
 } from "./fishing-cast";
@@ -48,9 +49,10 @@ describe("boat clearance", () => {
 
 describe("throwing a net", () => {
   it("leaves the hand folded and opens before it splashes clear of boats", () => {
-    expect(netHand({ x: 100, y: 20 }, "right")).toEqual({ x: 108, y: 10 });
-    expect(netSpread(0).x).toBeLessThan(netSpread(0.5).x);
-    expect(netSpread(1)).toEqual({ x: 1, y: 1 });
+    const { scale } = netPose({ x: 100, y: 20 }, "right", NET_RELEASE_FRAME);
+    expect(netSpread(0, scale)).toEqual(scale);
+    expect(netSpread(0.5, scale).x).toBeGreaterThan(scale.x);
+    expect(netSpread(1, scale)).toEqual({ x: 1, y: 1 });
     expect(clearOfBoats("city", { x: 844, y: 945 }, 19, 14, 12)).toBe(false);
   });
 });

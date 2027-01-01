@@ -1,26 +1,6 @@
 /**
- * A landed fish: it jumps out of the water, lands in the farmer's hands and
- * he holds it out in front of him while the catch card says what it is.
- *
- * Timed off Stardew Valley's own catch (decompiled 1.6, FishingRod.cs
- * `doPullFishFromWater` and `tickUpdate`). There the fish flies on a gravity
- * arc from the bobber to the farmer's hands without spinning, and half a
- * second into the flight he turns to face the camera to take it. Stardew's
- * side-on gravity is 0.001 px/ms² on 64px tiles, which is `FISH_GRAVITY` on
- * our 16px ones. Its flights run 0.6 to 1.2 s; the dock's comes out at about
- * one second.
- *
- * The pose is the sheet's `hold_down`, the end of the LimeZu farmer's harvest
- * row (art/stackacres-td/limezu/characters.py): straightening up with both
- * hands out in front of him. The pack has no arms-overhead pose, so the fish
- * stays in his hands. ./fish-catch.test.ts reads the frames out of the sheet
- * so a redraw that moves the hands fails a test instead of drifting.
- *
- * The art is public/stackacres-td/common/fish.png, one 32px cell per
- * species in `FISH_SPECIES` order (art/stackacres-td/fishing/fish_art.py), drawn
- * facing right.
- *
- * Pure and renderer-free, same split as ./pull.ts and ./fishing-cast.ts.
+ * A landed fish arcs into cupped hands. Each hold_down pose straightens
+ * the farmer by one pixel. Coordinates are relative to the feet.
  */
 import { FISH_SPECIES, type FishSpecies } from "@/lib/stackacres/fishing";
 
@@ -42,17 +22,7 @@ const FISH_APEX_PX = 28;
 
 export const FISH_TURN_MS = 500;
 
-/** Where the fish lands, above his feet: in his hands at his waist (the first `hold_down` frame). */
-export const FISH_AT_CHEST: Point = { x: 0, y: -8 };
-
-/** Where he holds it once he has straightened, above his feet: out in front of his chest, under his chin. */
-const FISH_HELD: Point = { x: 0, y: -10 };
-
-const HOLD_FRAME_MS = [140, 90, 90, 600] as const;
-
-const LIFT_START_MS = HOLD_FRAME_MS[0];
-
-export const LIFT_END_MS = HOLD_FRAME_MS[0] + HOLD_FRAME_MS[1] + HOLD_FRAME_MS[2];
+export const FISH_AT_CHEST: Point = { x: 0, y: -9 };
 
 export const DRIP_EVERY_MS = 280;
 export const DRIP_FALL_PX = 7;
@@ -81,13 +51,6 @@ export function fishFlight(from: Point, to: Point, apex = FISH_APEX_PX, gravity 
   };
 }
 
-export function heldOffset(t: number): Point {
-  if (t <= LIFT_START_MS) return FISH_AT_CHEST;
-  if (t >= LIFT_END_MS) return FISH_HELD;
-  const k = (t - LIFT_START_MS) / (LIFT_END_MS - LIFT_START_MS);
-  const eased = 1 - (1 - k) * (1 - k);
-  return {
-    x: FISH_AT_CHEST.x + (FISH_HELD.x - FISH_AT_CHEST.x) * eased,
-    y: FISH_AT_CHEST.y + (FISH_HELD.y - FISH_AT_CHEST.y) * eased,
-  };
+export function heldOffset(frameIndex: number): Point {
+  return { x: FISH_AT_CHEST.x, y: FISH_AT_CHEST.y - frameIndex };
 }

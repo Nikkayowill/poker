@@ -36,7 +36,9 @@ node art/stackacres-td/lpc/farmer-sheet.mjs
 The exporter reuses each character's frame IDs and tags, writes dialogue portraits and refreshes
 the opening film's Ray sheet. The trimming step keeps only the farmer in a grid for the wardrobe and phone rotation prompt.
 The final command renders the default farmer with the same 48px LPC frames as the rest of the cast.
-It also writes the matching rod tips. The wardrobe builds a portrait from the selected layers before shrinking them for the world.
+The wardrobe and the final command both use `lib/stackacres/wardrobe/lpc/overhead-swing.ts` to draw
+the two-handed swings after palette reduction. The Python exporter sets the timing and reserves eight
+cells per tool and direction. The final command also writes the matching rod tips. The wardrobe builds a portrait from the selected layers before shrinking them for the world.
 When adding a character, include its sheet ID in `lib/stackacres/speech.ts` and run the portrait coverage test.
 The older wardrobe catalogue supplies saved item IDs and unlocks.
 

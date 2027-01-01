@@ -103,7 +103,11 @@ describe("Town Square interiors", () => {
     for (const [n, frame] of frames.entries()) {
       const sign = room.props.find(p => p.frame === frame)!;
       const queue = room.zones.find(z => z.tag === `till:${n}:pay`)!;
-      expect(atlas.frames[frame].frame).toMatchObject({ w: sign.w, h: sign.h });
+      for (const part of [frame, `${frame}-chair`, `${frame}-counter`]) {
+        expect(atlas.frames[part].frame).toMatchObject({ w: sign.w, h: sign.h });
+      }
+      const clerk = room.zones.find(z => z.tag === `till:${n}:clerk`)!;
+      expect(sign.checkout).toEqual({ tx: clerk.x / room.tile, ty: clerk.y / room.tile });
       expect(sign.x - sign.ax).toBe(queue.x + room.tile);
       expect(sign.y).toBe(queue.y + room.tile - 1);
     }

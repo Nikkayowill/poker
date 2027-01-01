@@ -27,7 +27,7 @@ interface TopdownHandle {
       gear: string;
       depth: string;
       line: { points: { x: number; y: number }[] } | null;
-      fish: { frame: { name: string | number } } | null;
+      fish: { x: number; y: number; frame: { name: string | number } } | null;
     } | null;
     player: { anims: { currentAnim: { key: string } | null }; frame: { name: string } };
   };
@@ -270,6 +270,10 @@ test("a landed fish jumps into his hands and is held up, losing one snaps the ro
     const held = await read(page);
     expect(held.facing).toBe("down");
     expect(held.anim).toBe("hold_down");
+    expect(await page.evaluate(() => {
+      const { cast, pos } = (window as unknown as Handle).__stackacres.scene;
+      return cast?.fish && { x: cast.fish.x - pos.x, y: cast.fish.y - pos.y };
+    })).toEqual({ x: 0, y: -12 });
     expect(
       await page.evaluate(() => String((window as unknown as Handle).__stackacres.scene.cast?.fish?.frame.name)),
     ).toBe(String(fishFrame("trout")));

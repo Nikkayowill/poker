@@ -14,6 +14,7 @@ export interface Cell {
 type Rel = readonly [number, number];
 
 interface RoomProp {
+  checkout?: Cell;
   frame: string;
   frames: string[];
   x: number;
@@ -469,8 +470,11 @@ export function composeGroceryRoom<T extends GroceryRoomSpec>(base: T, layout: r
     // The painted number follows the spatial order used for cashier and queue zones.
     const look = item.kind === "lane" ? named.get(item.id)!.n : seen.get(item.kind) ?? 0;
     seen.set(item.kind, look + 1);
+    const itemZones = zonesOf(item, named.get(item.id)!);
+    const clerk = item.kind === "lane" ? itemZones.find(z => z.tag.endsWith(":clerk")) : undefined;
     for (const piece of looks[look % looks.length]) {
       props.push({
+        ...(clerk ? { checkout: { tx: clerk.tx, ty: clerk.ty } } : {}),
         frame: piece.frame,
         frames: [piece.frame],
         x: item.tx * TILE + piece.x,
@@ -486,7 +490,7 @@ export function composeGroceryRoom<T extends GroceryRoomSpec>(base: T, layout: r
       });
     }
     for (const c of itemSolid(item.kind, item.tx, item.ty)) blocked.add(key(c.tx, c.ty));
-    for (const z of zonesOf(item, named.get(item.id)!)) zones.push({ tag: z.tag, x: z.tx * TILE, y: z.ty * TILE, w: TILE, h: TILE });
+    for (const z of itemZones) zones.push({ tag: z.tag, x: z.tx * TILE, y: z.ty * TILE, w: TILE, h: TILE });
     if (def.light) lights.push({ kind: def.light.kind, x: item.tx * TILE + def.light.x, y: item.ty * TILE + TILE + def.light.y });
   }
   return {

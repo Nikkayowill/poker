@@ -44,15 +44,20 @@ export function toGameSheet(native: RgbaImage): RgbaImage {
 /** The end of each painted pole, relative to the world position of the farmer's feet. */
 export function rodTips(native: RgbaImage): Record<string, { x: number; y: number }> {
   const tips: Record<string, { x: number; y: number }> = {};
+  // The last fish_down cell is the first forward stroke in the native rod row.
+  const forward = frameMap[farmerAtlas.meta.frameTags.find(tag => tag.name === "fish_down")!.to];
   for (const tag of farmerAtlas.meta.frameTags) {
-    if (!/^(fish|throw|wait|pull|caught)_(down|left|right)$/.test(tag.name)) continue;
+    if (!/^(fish|throw|wait|pull|caught)_(up|down|left|right)$/.test(tag.name)) continue;
     for (let frame = tag.from; frame <= tag.to; frame++) {
       const cell = farmerCell(native, frameMap[frame]);
+      // Facing the camera the tip curls back down. The top of the bend
+      // is farther from the feet than the eyelet at the right-hand end.
+      const curled = tag.name.endsWith("_down") && frameMap[frame] >= forward;
       let reach = -1;
       for (let y = TOP; y < TOP + DRAW_SIZE; y++) {
         for (let x = LEFT; x < LEFT + DRAW_SIZE; x++) {
           if (!cell.data[(y * CELL + x) * 4 + 3]) continue;
-          const length = (x - 40) ** 2 + (y - 50) ** 2;
+          const length = curled ? x * CELL + y : (x - 40) ** 2 + (y - 50) ** 2;
           if (length <= reach) continue;
           reach = length;
           tips[frame] = { x: x - 40, y: y - 56 };

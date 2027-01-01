@@ -345,7 +345,17 @@ export class Worksite {
     return {
       workers: this.workers
         .filter(({ shift }) => shift !== "off")
-        .map(({ worker }) => ({ ...worker.view(), job: worker.job, energy: worker.energy, onBreak: worker.onBreak })),
+        .map(({ worker, post }) => {
+          const view = worker.view();
+          if (post.at === "till" && (view.doing === "idle" || view.doing === "scan") && view.stepLeft === 0) {
+            const clerk = this.layout.tills[post.till].clerk;
+            if (sameTile(view.tile, clerk)) {
+              view.atTill = true;
+              view.facing = clerk.facing;
+            }
+          }
+          return { ...view, job: worker.job, energy: worker.energy, onBreak: worker.onBreak };
+        }),
       customers: this.store.view(this.now),
       displays: this.store.displayView(),
       stockroom: this.store.stockroom,

@@ -5,11 +5,16 @@ const LANDSCAPE_PHONE = { width: 844, height: 390 };
 
 interface TopdownHandle {
   scene: {
+    setClock: (hour: number) => void;
+    setMarketForSale: (value: boolean) => void;
+    startWorksiteDemo: (seed: number) => void;
+    stopWorksiteDemo: () => void;
+    checkoutChairs: { chair: { visible: boolean } }[];
     clientPointFor: (x: number, y: number) => { x: number; y: number };
     placeFarmer: (area: string, at: { x: number; y: number }) => void;
     setEmpireBuildings: (buildings: import("../../lib/stackacres/empire-buildings").PlacedEmpireBuilding[]) => void;
     isWalking: () => boolean;
-    farmerAction: (action: "water" | "harvest" | "plant") => void;
+    farmerAction: (action: "water" | "harvest" | "plant" | "hoe") => void;
     currentPlace: () => string;
     pos: { x: number; y: number };
     areaName: string;
@@ -121,7 +126,8 @@ test("a tap walks the farmer without shaking, and his actions play", async ({ br
     for (const [action, anim] of [
       ["water", "water"],
       ["harvest", "harvest"],
-      ["plant", "chop"],
+      ["plant", "plant"],
+      ["hoe", "hoe"],
     ] as const) {
       const playing = await page.evaluate((a) => {
         const { scene } = (window as unknown as Handle).__stackacres;
@@ -290,6 +296,28 @@ test("the house is walked into as a room that floats whole on screen, and its ki
     await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("homestead");
     expect((await scene()).pos.y).toBeGreaterThan(160);
 
+    expect(errors).toEqual([]);
+  } finally {
+    await close();
+  }
+});
+
+test("checkout chairs only show at vacant lanes", async ({ browser }) => {
+  const { page, errors, close } = await openFarm(browser);
+  try {
+    await page.evaluate(async () => {
+      const scene = (window as unknown as Handle).__stackacres.scene;
+      scene.setClock(11);
+      await scene.placeFarmer("grocery", { x: 130, y: 265 });
+      scene.setMarketForSale(false);
+      scene.startWorksiteDemo(8);
+    });
+    const visibleChairs = () => page.evaluate(() =>
+      (window as unknown as Handle).__stackacres.scene.checkoutChairs.map(({ chair }) => chair.visible),
+    );
+    await expect.poll(visibleChairs).toEqual([false, false, false, true]);
+    await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.stopWorksiteDemo());
+    expect(await visibleChairs()).toEqual([true, true, true, true]);
     expect(errors).toEqual([]);
   } finally {
     await close();

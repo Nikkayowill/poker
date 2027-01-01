@@ -169,7 +169,8 @@ for left, top, right, bottom in [
 
 put(prop("Farmer_House_2"), 16.5, 20.2, trim=False, pad=2, tag="farmhouse")
 put(prop("Well_Stone"), 15.6, 24.4, tag="well")
-put(ext("11_Camping_Singles_16x16", "Camping_16x16_Sign_7"), 63.0, 3.0, block=False, tag="trail")
+# low enough on the path that the top bar and the Deep Woods pointer never cover it on a phone
+put(ext("11_Camping_Singles_16x16", "Camping_16x16_Sign_7"), 62.5, 6.0, block=False, tag="trail")
 
 # dock: one tagged picture, the planks running north out over the lake
 dock_x, dock_y, dock_length = 24, 5, 7

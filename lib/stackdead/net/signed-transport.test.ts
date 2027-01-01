@@ -5,6 +5,7 @@ import { NO_INPUT } from "../sim";
 import { createMemoryHub } from "./memory-transport";
 import { signedTransport } from "./signed-transport";
 
+/** Long enough for anything that is going to arrive. For a message that must arrive, wait on it with vi.waitFor instead. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
 
 /** Two devices on one topic, with everything the second one hears. */
@@ -23,15 +24,14 @@ describe("signed messages", () => {
   it("arrive in order, with the sender's id", async () => {
     const { ann, heard } = await pair();
     for (let n = 0; n < 20; n += 1) ann.send("main", { n });
-    await settle();
+    await vi.waitFor(() => expect(heard).toHaveLength(20));
     expect(heard).toEqual(Array.from({ length: 20 }, (_, n) => ({ message: { n }, from: ann.id })));
   });
 
   it("are dropped when altered, replayed, moved to another topic or posing as someone else", async () => {
     const { hub, ann, heard, outsider } = await pair();
     ann.send("main", { hello: 1 });
-    await settle();
-    expect(heard).toHaveLength(1);
+    await vi.waitFor(() => expect(heard).toHaveLength(1));
     const real = hub.log[0].message as { key: string; n: number; body: string; sig: string };
     outsider.send("main", real);
     outsider.send("in:1", real);
@@ -44,8 +44,7 @@ describe("signed messages", () => {
     expect(heard).toHaveLength(1);
     // None of that stops the real sender from being heard.
     ann.send("main", { hello: 3 });
-    await settle();
-    expect(heard).toHaveLength(2);
+    await vi.waitFor(() => expect(heard).toHaveLength(2));
   });
 
   it("are dropped in a different room", async () => {
@@ -63,8 +62,7 @@ describe("signed messages", () => {
     const { ann, heard } = await pair();
     ann.send("main", "goodbye");
     ann.close();
-    await settle();
-    expect(heard.map((entry) => entry.message)).toEqual(["goodbye"]);
+    await vi.waitFor(() => expect(heard.map((entry) => entry.message)).toEqual(["goodbye"]));
   });
 
   it("does not join a room it already left", async () => {
@@ -83,8 +81,7 @@ describe("signed messages", () => {
     await host.open();
     const guest = createGuest({ transport: signedTransport(hub.connect(), "ROOM1"), name: "Bo" });
     await guest.join();
-    await settle();
-    expect(guest.roster.map((entry) => entry.name)).toEqual(["Host", "Bo"]);
+    await vi.waitFor(() => expect(guest.roster.map((entry) => entry.name)).toEqual(["Host", "Bo"]));
 
     const state = host.start();
     const before = state.players[1].pos.x;
@@ -100,7 +97,6 @@ describe("signed messages", () => {
     expect(guest.state?.time).toBeGreaterThan(0);
 
     host.close();
-    await settle();
-    expect(guest.closeReason).toBe("host-left");
+    await vi.waitFor(() => expect(guest.closeReason).toBe("host-left"));
   });
 });

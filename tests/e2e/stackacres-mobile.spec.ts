@@ -33,8 +33,6 @@ const SIZES = process.env.MOBILE_MATRIX === "1" ? [...ROUTINE, ...MATRIX] : ROUT
 
 const PHONE: Size = { width: 844, height: 390 };
 
-test.describe.configure({ mode: "serial" });
-
 async function openPhoneFarm(context: BrowserContext): Promise<Page> {
   await admitGuest(context);
   const page = await context.newPage();
@@ -216,7 +214,7 @@ test("a pinch cannot zoom the page under the farm, and a list still scrolls unde
     await hand.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ id: 1, x, y: box.y + box.height - 12 - step * 14 }] });
   }
   await hand.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await expect.poll(() => bag.evaluate((list) => list.scrollTop)).toBeGreaterThan(20);
+  await expect.poll(() => bag.locator(".sa-bag-list").evaluate((list) => list.scrollTop)).toBeGreaterThan(20);
   expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
   await context.close();
 });

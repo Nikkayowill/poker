@@ -11,7 +11,7 @@ import * as sitAndGo from "./sit-and-go-store";
 
 /**
  * Every function of the three seated-table stores. The in-memory and Postgres branches must agree, so run this both
- * ways after changing either: as it is, and against a local database with `npm run test:db`.
+ * ways after changing either: as it is, and against a local database with `pnpm test:db`.
  */
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

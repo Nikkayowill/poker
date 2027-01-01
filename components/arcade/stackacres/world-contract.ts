@@ -205,7 +205,7 @@ export interface StackAcresWorldApi {
   /** `multiplier` is the total payout multiple (`1 + critBonus`), not the bonus alone. */
   celebrateCrit: (unitId: string, multiplier: number) => void;
   startTalk: (name: string) => boolean;
-  handChores: (jobs: { unitId: string; kind: "water" | "harvest" }[]) => void;
+  handChores: (jobs: { unitId: string; slot?: number; kind: "water" | "harvest" }[]) => void;
   farmerAction: (action: FarmerAction, impact?: TapPoint) => void;
   useFront: () => void;
   rowImpact: (tiles: readonly { tx: number; ty: number }[], kind: "hoe" | "plant" | "water") => void;

@@ -63,6 +63,9 @@ export interface HiredHandView {
 }
 
 export interface HiredHandChores {
+  /** The unit may already have been harvested and replaced when the response arrives. */
+  slots?: Record<string, number>;
+  blocked?: boolean;
   watered: string[];
   harvested: string[];
   wagePaid: number;

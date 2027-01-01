@@ -130,6 +130,7 @@ export function useFarmActions({
   setPendingIntents,
 }: UseFarmActionsInput) {
   /** Unit-creating requests still out. Until one lands, its crop has a made-up id the server would reject. */
+  const handBlockedRef = useRef(false);
   const pendingUnitCreatesRef = useRef(new Set<Promise<unknown>>());
   const unitsFromLastCreateRef = useRef<StackAcresUnitSnapshot[] | null>(null);
 
@@ -476,6 +477,7 @@ export function useFarmActions({
           });
         }
         if (body.action === "hire-hand" && data.hiredHand) {
+          handBlockedRef.current = false;
           goldSound();
           toast(`${HIRED_HAND_NAME} is on the farm. He waters, picks and replants your beds while your farm is open.`);
         }
@@ -485,15 +487,18 @@ export function useFarmActions({
           if (chores.quit) toast(HIRED_HAND_QUIT);
           else {
             const bare = outOfSeedLine(chores.outOfSeed);
+            const warn = chores.blocked && !handBlockedRef.current;
+            if (chores.blocked !== undefined) handBlockedRef.current = chores.blocked;
             const said = [
               bare,
+              warn ? "Earl can’t reach every bed. Leave a gap in the fence or move an obstacle." : null,
               chores.wagePaid > 0 ? `Paid ${HIRED_HAND_NAME} ${chores.wagePaid} Gold for this farm day` : null,
             ].filter((line) => line !== null);
-            if (said.length > 0) setLastCollect({ text: said.join(" "), hint: bare !== null, nonce: Date.now() });
+            if (said.length > 0) setLastCollect({ text: said.join(" "), hint: bare !== null || !!warn, nonce: Date.now() });
           }
           worldRef.current?.handChores([
-            ...chores.watered.map((unitId) => ({ unitId, kind: "water" as const })),
-            ...chores.harvested.map((unitId) => ({ unitId, kind: "harvest" as const })),
+            ...chores.watered.map((unitId) => ({ unitId, slot: chores.slots?.[unitId], kind: "water" as const })),
+            ...chores.harvested.map((unitId) => ({ unitId, slot: chores.slots?.[unitId], kind: "harvest" as const })),
           ]);
         }
         if (body.action === "buy-equipment" && data.boughtEquipment) {

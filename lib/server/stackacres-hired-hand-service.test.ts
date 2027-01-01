@@ -10,8 +10,10 @@ import {
   HIRED_HAND_NOT_ENOUGH_BEDS,
   outOfSeedLine,
 } from "@/lib/stackacres/hired-hand";
-import { SOIL_TILE, soilTileAt } from "@/lib/stackacres/soil";
-import { CROP_FIELD_BEDS } from "@/lib/stackacres/world";
+import { mapToSoilTile } from "@/lib/stackacres/hoeable";
+import { layoutFingerprint } from "@/lib/stackacres/empire-buildings";
+import { placeStackAcresFence, removeStackAcresFence } from "./stackacres-fence-store";
+import { placeEmpireBuilding, pickUpEmpireBuilding } from "./stackacres-empire-building-store";
 import { adjustGold, ensureProfile } from "./profile-store";
 import { __resetStackAcresHiredHandForTest, readStackAcresHiredHand } from "./stackacres-hired-hand-store";
 import { __resetStackAcresIntentsForTest } from "./stackacres-intent-store";
@@ -54,7 +56,7 @@ async function farm(gold: number, beds = HIRED_HAND_BEDS_TO_HIRE) {
   await recordStackAcresCropFieldsUnlocked(profile.id, T0);
   await adjustStackAcresSeedStock(profile.id, "wheat", 100);
   await adjustStackAcresSeedStock(profile.id, "carrot", 100);
-  const origin = soilTileAt(CROP_FIELD_BEDS.x + SOIL_TILE, CROP_FIELD_BEDS.y + SOIL_TILE);
+  const origin = mapToSoilTile(17, 12);
   const tiles = Array.from({ length: beds }, (_, i) => ({ tx: origin.tx + (i % 3), ty: origin.ty + Math.floor(i / 3) }));
   for (const tile of tiles) await placeStackAcresSoilTile(profile.id, tile.tx, tile.ty);
   return { token, profileId: profile.id, tiles };
@@ -168,6 +170,33 @@ describe("Earl's wage", () => {
 });
 
 describe("Earl's chores", () => {
+  it("skips a sealed bed, works the next one and notices when a gap opens", async () => {
+    const { token, profileId, tiles } = await farm(1_000);
+    await adjustStackAcresInventory(profileId, "wood", 50);
+    const remote = mapToSoilTile(38, 24);
+    await placeStackAcresSoilTile(profileId, remote.tx, remote.ty);
+    await stockStackAcres(token, { stock: "carrot", tile: remote }, T0);
+    await stockStackAcres(token, { stock: "carrot", tile: tiles[0] }, T0);
+    await hireStackAcresHand(token, T0);
+    for (const [x, y] of [[37, 24], [39, 24], [38, 23], [38, 25]]) {
+      expect(await placeStackAcresFence(profileId, x, y)).toBe("placed");
+    }
+    const pass = await runStackAcresHiredHand(token, at(PASS));
+    expect(pass.handChores.blocked).toBe(true);
+    expect(pass.handChores.watered).toHaveLength(1);
+
+    await removeStackAcresFence(profileId, 37, 24);
+    const tree = await placeEmpireBuilding(profileId, null, "apple-tree", "homestead", 37, 24, layoutFingerprint([]));
+    if (typeof tree === "string") throw new Error(tree);
+    expect((await runStackAcresHiredHand(token, at(2 * PASS))).handChores.watered).toEqual([]);
+    await pickUpEmpireBuilding(profileId, tree.placed);
+    const opened = await runStackAcresHiredHand(token, at(3 * PASS));
+    expect(opened.handChores.watered).toHaveLength(1);
+    const id = opened.handChores.watered[0];
+    expect(opened.handChores.slots?.[id]).toBe(opened.soilTiles.find(t => t.tx === remote.tx && t.ty === remote.ty)?.order);
+    expect((await runStackAcresHiredHand(token, at(3 * PASS))).handChores.watered).toEqual([]);
+  });
+
   it("waters sown seed from the well, never the player's can", async () => {
     const { token, profileId, tiles } = await farm(1_000);
     await stockStackAcres(token, { stock: "carrot", tile: tiles[0] }, T0);

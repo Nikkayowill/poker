@@ -723,7 +723,7 @@ export class TopdownScene extends Phaser.Scene {
       // Nothing to walk: the farmer is between two places.
     } else if (this.stick) this.walkByStick(delta);
     else if (this.path.length > 0) this.walk(delta);
-    if (this.areaName === "homestead") this.hand.update(time, delta, this.grid, this.pos, this.reducedMotion);
+    if (this.areaName === "homestead") this.hand.update(time, delta, this.grid, this.pos, this.reducedMotion, this.soil);
     if (this.charging !== null) this.updateCharge(time);
     if (this.sprinklerKind !== null) this.updateSprinklerPreview();
     if (this.placement) this.updatePlacement();
@@ -2417,7 +2417,7 @@ export class TopdownScene extends Phaser.Scene {
   private landmarkAt(map: Point): string | null {
     if (this.hand.drawn) {
       const earl = this.hand.position;
-      if (Math.abs(map.x - earl.x) <= 9 && map.y >= earl.y - 30 && map.y <= earl.y + 2) return nameOfPerson("earl");
+      if (Math.abs(map.x - earl.x) <= 9 && map.y >= earl.y - 30 && map.y <= earl.y + 2) return this.hand.label;
     }
     if (this.areaName === "city" && this.citySigns.hit(this.mapToCss(map))) return null;
     return this.nameOfTarget(this.targetAt(map));
@@ -4485,13 +4485,12 @@ export class TopdownScene extends Phaser.Scene {
     this.hand.setHired(hired, this.areaName);
   }
 
-  handChores(jobs: { unitId: string; kind: HandJobKind }[]): void {
+  handChores(jobs: { unitId: string; slot?: number; kind: HandJobKind }[]): void {
     if (!this.booted || this.areaName !== "homestead") return;
-    const spots = jobs.flatMap(({ unitId, kind }) => {
-      const node = this.unitNodes.get(unitId);
-      return node ? [{ at: { x: node.sprite.x, y: node.sprite.y }, kind }] : [];
-    });
-    this.hand.queue(spots);
+    this.hand.queue(jobs.flatMap(({ unitId, slot, kind }) => {
+      const order = slot ?? this.units.find(unit => unit.id === unitId)?.soilSlot;
+      return order == null ? [] : [{ slot: order, kind }];
+    }));
   }
 
   setStick(push: Point | null): void {

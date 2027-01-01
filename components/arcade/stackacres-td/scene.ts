@@ -252,7 +252,7 @@ import {
   withPiece,
 } from "@/lib/stackacres/restaurant-layout";
 import { RestaurantFloor } from "@/lib/stackacres-td/restaurant-floor";
-import { gridRouter } from "@/lib/stackacres-td/work-board";
+import { gridRouter, sameTile } from "@/lib/stackacres-td/work-board";
 import type { AreaExit, AreaSpecForRoutines } from "@/lib/stackacres-td/npc-routine";
 import { CityFrameBudget } from "./city-view";
 import { SceneryGrid } from "./scenery-grid";
@@ -460,6 +460,7 @@ export class TopdownScene extends Phaser.Scene {
   private choicesAt = 0;
   private gates!: GatePointers;
   private worksite: WorksiteCrew | null = null;
+  private checkoutChairs: { tile: NonNullable<PropSpec["checkout"]>; chair: Phaser.GameObjects.Image }[] = [];
   private pinnedClock: { hour: number; at: number } | null = null;
   private reducedMotion = false;
   private farmerSquash: Phaser.Tweens.Tween | null = null;
@@ -809,7 +810,12 @@ export class TopdownScene extends Phaser.Scene {
       this.reducedMotion,
     );
     this.seeThrough.update(this.pos, delta, this.reducedMotion);
-    this.worksite?.update(delta, this.reducedMotion);
+    if (this.worksite) {
+      const workers = this.worksite.update(delta, this.reducedMotion);
+      for (const { tile, chair } of this.checkoutChairs) {
+        chair.setVisible(!workers.some(w => w.atTill && sameTile(w.tile, tile)));
+      }
+    }
     this.updateRestaurant(time, delta);
     this.storeSpeaker(time);
     if (!cityView && !this.reducedMotion && this.millRunning) {
@@ -1330,6 +1336,7 @@ export class TopdownScene extends Phaser.Scene {
     this.animated = [];
     this.falls = [];
     this.propImages = [];
+    this.checkoutChairs = [];
     this.scenery.clear();
     for (const tween of this.growing.values()) tween.stop();
     this.growing.clear();
@@ -1605,15 +1612,17 @@ export class TopdownScene extends Phaser.Scene {
 
   private cutBuilding(spec: PropSpec, image: Phaser.GameObjects.Image): { extras: Phaser.GameObjects.Image[]; strips?: DepthStrip[] } | undefined {
     if (spec.checkout) {
-      // Each numbered lane is a single frame. The chair sits behind the
-      // clerk, while the register on the left and counter below hide the lap.
+      // The high striped back and seat share the till frame. Only draw
+      // them at vacant checkouts. The counter ends before the rear chair leg.
       const registerWidth = 16;
-      const counterTop = 26;
+      const counterWidth = 28;
+      const counterTop = 29;
       const copy = () => this.keep(this.add.image(image.x, image.y, image.texture.key, image.frame.name).setOrigin(0, 0).setScale(spec.scale));
       const chair = copy().setCrop(registerWidth, 0, image.width - registerWidth, counterTop).setDepth(spec.y - this.area.tile);
       const register = copy().setCrop(0, 0, registerWidth, counterTop).setDepth(spec.y);
-      image.setCrop(0, counterTop, image.width, image.height - counterTop);
-      return { extras: [chair, register] };
+      image.setCrop(0, counterTop, counterWidth, image.height - counterTop);
+      this.checkoutChairs.push({ tile: spec.checkout, chair });
+      return { extras: [register] };
     }
     if (this.area.indoor || spec.flat || spec.sway || spec.passable || spec.falls || spec.frames.length !== 1) return undefined;
     if (spec.blocks.length < 6 || spec.h < 32 || gatherKindOfTag(spec.tag) !== null) return undefined;
@@ -6871,6 +6880,7 @@ export class TopdownScene extends Phaser.Scene {
   stopWorksiteDemo(): void {
     this.worksite?.destroy();
     this.worksite = null;
+    for (const { chair } of this.checkoutChairs) chair.setVisible(true);
   }
 
   setClock(hour: number | null): void {

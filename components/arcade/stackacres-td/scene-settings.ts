@@ -280,7 +280,7 @@ export const EXIT_TAP_GRACE = 8;
 export const AREA_RAYS: Partial<Record<TopdownArea, number>> = { city: 0.55, thicket: 1.4 };
 
 export interface PropSpec {
-  checkout?: boolean;
+  checkout?: { tx: number; ty: number };
   frame: string;
   frames: string[];
   x: number;

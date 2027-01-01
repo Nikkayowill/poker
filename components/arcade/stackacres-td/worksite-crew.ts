@@ -66,7 +66,7 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
     });
   }
 
-  update(delta: number, reducedMotion: boolean): void {
+  update(delta: number, reducedMotion: boolean): readonly WalkerView[] {
     this.clock += delta;
     this.owed = Math.min(this.owed + delta, MAX_CATCH_UP_MS);
     const happened: WorksiteEvent[] = [];
@@ -83,6 +83,7 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
       this.remove(node);
       this.nodes.delete(id);
     }
+    return view.workers;
   }
 
   view(): ReturnType<Site["view"]> {
@@ -163,7 +164,7 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
     // The simulated feet stay on the walkable square below the seat.
     // Scan frames have straight legs, so their upper body starts 4px higher.
     const seated = walker.atTill && (reducedMotion || walker.doing === "idle");
-    const lift = walker.atTill ? (seated ? 12 : 8) : 0;
+    const lift = walker.atTill ? (seated ? 10 : 6) : 0;
     const originY = CHARACTER_ORIGIN_Y + lift / CHARACTER_CELL;
     if (node.sprite.originY !== originY) {
       node.sprite.setOrigin(0.5 + (walker.atTill ? 2 / CHARACTER_CELL : 0), originY);

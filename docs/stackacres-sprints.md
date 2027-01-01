@@ -16,7 +16,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - [Net cast preview on both bodies](../art/stackacres-td/lpc/north-net.gif). The farmer gathers and spreads the mesh with both hands, then releases it after 340 ms. The handline follows the grip as the net opens. The preview uses a simplified handline.
 - Restore the eight-frame stride, time footsteps to contact and keep the stride through turns. The hoe, axe and pick strike at 240 ms and settle after impact. Water starts at the spout.
 - Planting has a seed toss. Harvesting grips the crop at 160 ms, pulls it free at 340 ms and catches it at 510 ms. Berry picking uses the same reach. Hoeing throws clods and chopping and mining have a short recoil.
-- Market shoppers push the cart with level hands. At all six checkouts the chair sits behind the clerk and the register and counter stay in front. The clerk sits between scans and gets up to leave. [Field and Market preview](../art/stackacres-td/lpc/field-market.gif) shows the sprite poses together on simplified backgrounds.
+- Market shoppers push the cart with level hands. At all six checkouts the chair is visible only at an empty till. The register and counter stay in front of the clerk. The clerk sits between scans and gets up to leave. [Field and Market preview](../art/stackacres-td/lpc/field-market.gif) shows the sprite poses together on simplified backgrounds.
 - Checked the checkout and cart in Chromium, the wardrobe and animation tests, `pnpm test:acres` and focused Chromium checks for cast distance, the north cast, landing or losing a fish, switching gear and retrying with the net. Gameplay rules are unchanged.
 
 ## Kitchen garden weeds · `feature/acre-blooms`

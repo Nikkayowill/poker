@@ -1,7 +1,7 @@
 import type { AreaSpec } from "./scene-settings";
 import { includeBanks, shoreDepth } from "@/lib/stackacres-td/water-depth";
 import { WATER_FRAGMENT, WATER_STYLE } from "./water-shader";
-import { inView, type CityView } from "./city-view";
+import type { CityView } from "./city-view";
 import Phaser from "phaser4";
 import {
   mirrorAnchorY,
@@ -36,18 +36,56 @@ export function mirrorBox(around: { left: number; top: number; right: number; bo
   return { x, y, w: Math.max(2, right - x), h: Math.max(2, bottom - y) };
 }
 
+const CELL = 32;
+
 /** A water mask's wet pixels, one bit each. */
 export interface WetMap {
   width: number;
   height: number;
   bits: Uint8Array;
+  /** Occupied cells after restoring the painted banks, including narrow streams. */
+  cells: Uint8Array;
 }
 
 /** From a mask's pixels, four bytes each: wet is a red over half. */
 export function wetMap(pixels: ArrayLike<number>, width: number, height: number): WetMap {
   const bits = new Uint8Array(Math.ceil((width * height) / 8));
-  for (let i = 0, count = width * height; i < count; i++) if (pixels[i * 4] > 127) bits[i >> 3] |= 1 << (i & 7);
-  return { width, height, bits };
+  const columns = Math.ceil(width / CELL);
+  const cells = new Uint8Array(columns * Math.ceil(height / CELL));
+  for (let y = 0; y < height; y++) {
+    const row = Math.floor(y / CELL) * columns;
+    for (let x = 0, i = y * width; x < width; x++, i++) {
+      if (pixels[i * 4] <= 127) continue;
+      bits[i >> 3] |= 1 << (i & 7);
+      cells[row + Math.floor(x / CELL)] = 1;
+    }
+  }
+  return { width, height, bits, cells };
+}
+
+/** Crop in mask coordinates. The fishing view above the map sees the same mask upside down. */
+export function visibleWater(map: WetMap, water: WaterSpec, view: CityView, flipped: boolean): MirrorBox | null {
+  const columns = Math.ceil(map.width / CELL);
+  const rows = Math.ceil(map.height / CELL);
+  // Allow one texel of overlap for sampling and fractional camera edges.
+  const x0 = Math.max(0, Math.floor((view.x - water.x - 1) / CELL));
+  const x1 = Math.min(columns - 1, Math.floor((view.right - water.x + 1) / CELL));
+  const y0 = Math.max(0, Math.floor(((flipped ? -view.bottom : view.y) - water.y - 1) / CELL));
+  const y1 = Math.min(rows - 1, Math.floor(((flipped ? -view.y : view.bottom) - water.y + 1) / CELL));
+  let left = columns, top = rows, right = -1, bottom = -1;
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      if (!map.cells[y * columns + x]) continue;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = y;
+    }
+  }
+  if (right < 0) return null;
+  const x = Math.max(0, left * CELL - 1);
+  const y = Math.max(0, top * CELL - 1);
+  return { x, y, w: Math.min(map.width, (right + 1) * CELL + 1) - x, h: Math.min(map.height, (bottom + 1) * CELL + 1) - y };
 }
 
 export function isWet({ width, height, bits }: WetMap, x: number, y: number): boolean {
@@ -239,14 +277,26 @@ export class WaterFilm {
       .setOrigin(0, 0).setDepth(WATER_FILM_DEPTH));
   }
 
-  update(timeMs: number, reducedMotion: boolean, view?: CityView): void {
-    if (!this.shader) return;
-    if (view && this.water) {
-      const { x, y, w, h } = this.water;
-      this.shader.setVisible(inView(view, x, y, w, h));
-      this.reflection?.setVisible(inView(view, x, -y - h, w, h));
-      if (!this.shader.visible && !this.reflection?.visible) return;
-    }
+  private crop(shader: Phaser.GameObjects.Shader, water: WaterSpec, map: WetMap, view: CityView, flipped: boolean): void {
+    const box = visibleWater(map, water, view, flipped);
+    shader.setVisible(box !== null);
+    if (!box) return;
+    const x = water.x + box.x;
+    const y = (flipped ? -1 : 1) * (water.y + box.y);
+    if (shader.x === x && shader.y === y && shader.width === box.w && shader.height === box.h) return;
+    // Keep the original UVs so waves, shore depth and reflections stay anchored as cells come and go.
+    const u0 = box.x / water.w, u1 = (box.x + box.w) / water.w;
+    const v0 = 1 - box.y / water.h, v1 = 1 - (box.y + box.h) / water.h;
+    shader.setPosition(x, y).setSize(box.w, box.h);
+    shader.setTextureCoordinates(u0, v0, u1, v0, u0, v1, u1, v1);
+  }
+
+  update(timeMs: number, reducedMotion: boolean, view: CityView): void {
+    if (!this.shader || !this.water) return;
+    const map = this.wet.get(this.maskKey);
+    if (!map) return;
+    this.crop(this.shader, this.water, map, view, false);
+    if (this.reflection) this.crop(this.reflection, this.water, map, view, true);
     this.seconds = reducedMotion ? 0 : timeMs / 1000;
   }
 }

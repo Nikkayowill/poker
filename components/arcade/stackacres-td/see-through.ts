@@ -114,11 +114,10 @@ export class SeeThrough {
     const u = (x - image.x) / image.scaleX + image.displayOriginX;
     const v = (y - image.y) / image.scaleY + image.displayOriginY;
     if (u < 0 || v < 0 || u >= image.width || v >= image.height) return false;
-    const column = Math.floor(image.flipX ? image.width - 1 - u : u);
+    const column = image.flipX ? image.width - 1 - Math.floor(u) : Math.floor(u);
     // Phaser reads back a canvas on every getPixelAlpha call, so cache one byte per texel.
     const frame = image.frame;
-    if ((image.texture.key === "props:city" || image.texture.key === "anims:city" ||
-         image.texture.key === "props:roadside") && !frame.trimmed && !frame.rotated) {
+    if ((image.texture.key.startsWith("props:") || image.texture.key === "anims:city") && !frame.trimmed && !frame.rotated) {
       let mask = this.masks.get(frame);
       if (!mask) {
         const ctx = this.context ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true }) ?? undefined;

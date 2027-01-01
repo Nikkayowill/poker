@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 // water-film.ts imports Phaser for its shader, which wants a browser. Only the box arithmetic is under test.
 vi.mock("phaser4", () => ({ default: {} }));
 
-const { isWet, mirrorBox, wetMap } = await import("@/components/arcade/stackacres-td/water-film");
+const { isWet, mirrorBox, visibleWater, wetMap } = await import("@/components/arcade/stackacres-td/water-film");
 
 describe("the box the water's reflections are drawn into", () => {
   it("holds the reflections with room to spare", () => {
@@ -44,5 +44,31 @@ describe("a water mask kept as bits", () => {
     const map = wetMap(pixels, width, height);
     for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) expect(isWet(map, x, y), `${x},${y}`).toBe(pixels[(y * width + x) * 4] > 127);
     for (const [x, y] of [[-1, 0], [0, -1], [width, 0], [0, height]]) expect(isWet(map, x, y)).toBe(false);
+  });
+});
+
+describe("cropping the water shader to wet cells", () => {
+  const water = { x: 24, y: 8, w: 135, h: 103 };
+  const pixels = new Uint8ClampedArray(4 * water.w * water.h);
+  for (const [x, y] of [[32, 31], [63, 32], [134, 102]]) pixels[4 * (y * water.w + x)] = 255;
+  const map = wetMap(pixels, water.w, water.h);
+
+  it("skips a dry view even inside the mask", () => {
+    expect(visibleWater(map, water, { x: 95, y: 10, right: 146, bottom: 90 }, false)).toBeNull();
+  });
+
+  it("keeps both sides of a cell boundary and the same water above the dock", () => {
+    const view = { x: 55.5, y: 39.5, right: 87.5, bottom: 40.5 };
+    const crop = visibleWater(map, water, view, false);
+    expect(crop).toEqual({ x: 31, y: 0, w: 34, h: 65 });
+    const mirror = { ...view, y: -view.bottom, bottom: -view.y };
+    expect(visibleWater(map, water, mirror, true)).toEqual(crop);
+    expect(visibleWater(map, water, mirror, false)).toBeNull();
+  });
+
+  it("retains the last wet texel without extending past a partial cell", () => {
+    const box = visibleWater(map, water, { x: 158.5, y: 110.5, right: 200, bottom: 200 }, false)!;
+    expect(box.x + box.w).toBe(water.w);
+    expect(box.y + box.h).toBe(water.h);
   });
 });

@@ -4,6 +4,13 @@ import type { Point } from "./movement";
 
 const EXTRA_ZOOM_IN = 2;
 
+/** Snap the scroll in device pixels. With an odd canvas a centred sprite lands
+ * exactly between two pixels. Ignore floating point noise from the earlier
+ * world-coordinate snap so the tie always breaks the same way while walking. */
+export function cameraEdge(centre: number, pixels: number, zoom: number): number {
+  return Math.round(centre * zoom - pixels / 2 + 1e-8) / zoom;
+}
+
 export interface ZoomRange {
   min: number;
   max: number;

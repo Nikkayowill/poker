@@ -13,6 +13,7 @@ import { sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacr
 import { dogSquares, type GuardDog } from "@/lib/stackacres/guard-dog";
 import { mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
+  startTransition,
   useCallback,
   useEffect,
   useMemo,
@@ -460,10 +461,11 @@ function StackAcresFarmScreen({
   const syncClock = useCallback(() => {
     const { offsetMs, fresh } = clockRef.current;
     const clock = farmClockAt(serverNow(), offsetMs);
-    setFarmClock(fresh ? { ...clock, hour: WAKE_HOUR } : clock);
+    const next = fresh ? { ...clock, hour: WAKE_HOUR } : clock;
+    setFarmClock((prev) => prev.hour === next.hour && prev.day === next.day && prev.growDay === next.growDay ? prev : next);
   }, []);
   useEffect(() => {
-    const timer = window.setInterval(syncClock, 2000);
+    const timer = window.setInterval(() => startTransition(syncClock), 2000);
     return () => window.clearInterval(timer);
   }, [syncClock]);
   const rainy = rainyDays.includes(growDay);
@@ -1247,7 +1249,7 @@ function StackAcresFarmScreen({
     energy.level < ENERGY_REGEN_CAP;
   useEffect(() => {
     if (!anyWorking) return;
-    const timer = window.setInterval(() => setNowMs(serverNow()), 1000);
+    const timer = window.setInterval(() => startTransition(() => setNowMs(serverNow())), 1000);
     return () => window.clearInterval(timer);
   }, [anyWorking]);
   const { drainFarm, act, ask, tapBatched } = useFarmActions({ offline, mountedRef: mounted, setOfflineNudge, setError, inFlightRef: inFlight, tapAnchorRef: tapAnchor, buildPredictContext, worldRef: world, heldGuessesRef: heldGuesses, layFarm, setLastCollect, refresh, farmFetch, applyResponse, skillXpSeenRef: skillXpSeen, confirmedFarmRef: confirmedFarm, slotRef, dayTally, noteFirstDaysActionRef: noteFirstDaysAction, daySummaryOpenRef: daySummaryOpen, setDaySummary, lastHarvestsRef: lastHarvests, unitsRef, setCelebrate, setPickedCutter, setRayLine, landedFishRef: landedFish, beginHuntRef: beginHunt, settleHuntRef: settleHunt, setGiftDialogue, actionsSentRef: actionsSent, unansweredRef: unanswered, batchWindowsRef: batchWindows, flushSowRef, transitionInProgressRef: transitionInProgress, hasStarted, setPendingIntents });

@@ -80,12 +80,13 @@ export function keepsRoutine(name: string): boolean {
 }
 
 export class NpcWalkers {
-  private plans = new Map<string, { plan: DayPlan; ground: number }>();
+  private plans = new Map<string, { plan: DayPlan; revision: number }>();
   private baseMaps = new WeakMap<AreaSpecForRoutines, AreaMap>();
   private grids = new Map<string, Grid>();
-  private ground = 0;
+  private routes = new WeakMap<Grid, ReturnType<typeof preparePaths>>();
+  private revision = 0;
   private cityPaths?: ReturnType<typeof preparePaths>;
-  /** Ms spent this frame on plans: a change to the ground must not re-plan everyone in one go. */
+  /** Refresh known plans over several frames when paths, weather or schedules change. */
   private planned = 0;
   private minds = new Map<string, Mind>();
   private keys = new Map<string, string>();
@@ -97,7 +98,6 @@ export class NpcWalkers {
   private msPerHour = 3_600_000;
   private varied = true;
   private clockMsPerHour: number | null = null;
-  private stale = true;
   private lastTalked = new Map<string, number>();
   private lastTopic = new Map<string, Topic>();
   private conversations: Conversation[] = [];
@@ -198,10 +198,11 @@ export class NpcWalkers {
   setLiveGrid(area: string, grid: Grid): void {
     this.live = { area, grid };
     const before = this.grids.get(area);
+    if (before && before.width === grid.width && before.height === grid.height && before.tile === grid.tile
+      && sameBlocked(before.blocked, grid.blocked)) return;
     this.grids.set(area, grid);
-    if (before && sameBlocked(before.blocked, grid.blocked)) return;
     if (area === "city") this.cityPaths = preparePaths(offTheRoad(grid));
-    this.ground += 1;
+    this.revision += 1;
   }
 
   setGreenhouse(site: GreenhouseSite | null): void {
@@ -209,14 +210,14 @@ export class NpcWalkers {
     if (next === this.schedule) return;
     this.schedule = next;
     this.ownStations = null;
-    this.stale = true;
+    this.revision += 1;
   }
 
   setRainyDays(days: readonly number[]): void {
     const next = new Set(days);
     if (next.size === this.rainyDays.size && [...next].every((day) => this.rainyDays.has(day))) return;
     this.rainyDays = next;
-    this.stale = true;
+    this.revision += 1;
   }
 
   private rainyDays = new Set<number>();
@@ -224,7 +225,7 @@ export class NpcWalkers {
   setRevival(stages: RevivalStages): void {
     if (INSTITUTION_IDS.every((id) => stages[id] === this.revival[id])) return;
     this.revival = stages;
-    this.stale = true;
+    this.revision += 1;
   }
 
   private revival: RevivalStages = FRESH_REVIVAL;
@@ -232,7 +233,7 @@ export class NpcWalkers {
   setHourLength(ms: number): void {
     if (ms === this.msPerHour) return;
     this.msPerHour = ms;
-    this.stale = true;
+    this.revision += 1;
   }
 
   /** A pinned dev clock ticking at `realMsPerHour`, or null for the farm clock. While pinned, every day is the routine
@@ -241,7 +242,7 @@ export class NpcWalkers {
     this.clockMsPerHour = realMsPerHour;
     if (this.varied === (realMsPerHour === null)) return;
     this.varied = realMsPerHour === null;
-    this.stale = true;
+    this.revision += 1;
   }
 
   clear(): void {
@@ -267,33 +268,49 @@ export class NpcWalkers {
     return poseOn((day) => this.plan(name, day), gameHours, reducedMotion);
   }
 
-  private plan(name: string, day: number): DayPlan {
-    if (this.stale) {
-      this.stale = false;
-      this.plans.clear();
+  get planningBudgetSpent(): boolean {
+    return this.planned >= PLAN_MS_PER_FRAME;
+  }
+
+  /** Off-screen legs still cross town. Build links on the first walk per grid,
+   * then reuse them until the blocked tiles change. */
+  private routeFor(grid: Grid): ReturnType<typeof preparePaths> {
+    let route = this.routes.get(grid);
+    if (!route) {
+      let prepared: ReturnType<typeof preparePaths> | undefined;
+      route = (from, to) => (prepared ??= preparePaths(grid))(from, to);
+      this.routes.set(grid, route);
     }
+    return route;
+  }
+
+  private plan(name: string, day: number): DayPlan {
     const routine = this.schedule.routines[name];
     const chapters = routine.settled ? this.chaptersOf(name) : 0;
     const visiting = this.varied && routine.visit !== undefined && this.visitor(day) === name;
     const key = `${name}:${day}:${chapters}:${visiting ? 1 : 0}`;
     const kept = this.plans.get(key);
-    if (kept && (kept.ground === this.ground || this.planned >= PLAN_MS_PER_FRAME)) return kept.plan;
+    if (kept && (kept.revision === this.revision || this.planningBudgetSpent)) return kept.plan;
     const began = performance.now();
     const areas: Record<string, AreaMap> = {};
     for (const [area, spec] of this.specs) {
       let base = this.baseMaps.get(spec);
       if (!base) {
         base = areaMapOf(spec);
+        base.route = this.routeFor(base.grid);
         this.baseMaps.set(spec, base);
       }
       areas[area] = base;
     }
     this.ownStations ??= ownStations(this.schedule.routines, this.schedule.stations, areas, closedForGathering);
-    for (const [area, grid] of this.grids) if (areas[area]) areas[area] = { ...areas[area], grid };
-    if (this.live?.area === "city") areas.city = { ...areas.city, route: this.cityPaths };
+    for (const [area, grid] of this.grids) {
+      if (!areas[area]) continue;
+      const inTown = area === "city" && this.live?.area === "city";
+      areas[area] = { ...areas[area], grid, route: inTown ? this.cityPaths : this.routeFor(grid) };
+    }
     const plan = planDay(routine, this.ownStations.get(name)!, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined, this.varied && this.rainyDays.has(day), this.varied ? this.revival : undefined, this.varied ? chapters : 0, visiting);
     this.plans.delete(key);
-    this.plans.set(key, { plan, ground: this.ground });
+    this.plans.set(key, { plan, revision: this.revision });
     this.planned += performance.now() - began;
     while (this.plans.size > this.names().length * 3) this.plans.delete(this.plans.keys().next().value!);
     return plan;
@@ -494,9 +511,7 @@ export class NpcWalkers {
   private planAhead(day: number, hour: number): void {
     if (hour < PLAN_AHEAD_FROM_HOUR) return;
     for (const name of this.names()) {
-      if (this.planned >= PLAN_MS_PER_FRAME) return;
-      const have = this.plans.get(`${name}:${day + 1}`);
-      if (have && have.ground === this.ground) continue;
+      if (this.planningBudgetSpent) return;
       this.plan(name, day + 1);
     }
   }

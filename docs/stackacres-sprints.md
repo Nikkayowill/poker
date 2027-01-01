@@ -10,6 +10,13 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Smoother outdoor frames · `codex/acres-frame-spikes`
+
+- Reuse prepared walking routes for each map until the blocked tiles change. Refresh known schedules over several frames and resume checks for visitors on the next frame when the 3 ms planning allowance runs out.
+- Draw water only around visible wet cells. Skip more off-screen scenery and treetop lighting, cache prop opacity for taps and fades, and let player input take priority over periodic React clock updates.
+- Apply the intended desktop follow zoom on first entry and keep the farmer on one screen pixel during centred follow on odd-sized canvases. The initial desktop view can show more of the farm. Touch zoom and movement speed are unchanged.
+- Checked the camera, scenery, routes, water, town hours and StackAcres saves and access. The [performance probe](stackacres-performance-benchmarks.md) ran on desktop Chromium with hardware WebGL and a new save. Real phone frame pacing still needs a hands-on check.
+
 ## LPC farmer and Market motion · `codex/acres-lpc-motion`
 
 - The farmer uses LPC rod poses in all four directions. The float leaves the painted tip on the forward stroke. The fish and fingertips follow the same pose as the farmer straightens and holds the catch at chest height. [North cast preview on both bodies](../art/stackacres-td/lpc/north-cast.gif) uses the wardrobe sprites and a simplified float and line.

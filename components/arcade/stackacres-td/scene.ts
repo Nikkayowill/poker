@@ -32,6 +32,7 @@ import {
   ARRANGE_BAR_CSS,
   nudgeIntoView,
   HUD_TOP_CSS,
+  cameraEdge,
   clampCentre,
   clampZoom,
   ease,
@@ -752,7 +753,7 @@ export class TopdownScene extends Phaser.Scene {
     }
     this.sunlight.update(time, this.daylight.sunHour(), this.reducedMotion, this.cameras.main.worldView, this.daylight.rainLevel());
     if (!this.area.indoor) this.life.update(time, this.daylight.sunHour(), this.reducedMotion, this.cameras.main.worldView, this.areaName === "empire" ? this.grid : undefined, { rainy: this.rainy, sky: this.sky, season: this.season });
-    this.water.update(time, this.reducedMotion, cityView);
+    this.water.update(time, this.reducedMotion, this.cityView);
     // What he really covered since the last frame, in px a second: the animals go by this. A jump is not a dash.
     const covered = Math.hypot(this.pos.x - this.farmerWas.x, this.pos.y - this.farmerWas.y);
     this.farmerWas = { x: this.pos.x, y: this.pos.y };
@@ -1249,8 +1250,8 @@ export class TopdownScene extends Phaser.Scene {
     const at = { x: clamped.x, y: this.area.indoor ? this.roomCentre(wanted.y) : clamped.y - room };
     if (this.following) this.centre = at;
     const kick = this.shake.ms > 0 ? (Math.round(this.shake.ms / 40) % 2 === 0 ? this.shake.left : -this.shake.left) : 0;
-    const left = this.snap(at.x - viewW / 2 + kick);
-    const top = this.snap(at.y - viewH / 2);
+    const left = cameraEdge(at.x + kick, cam.width, this.zoom);
+    const top = cameraEdge(at.y, cam.height, this.zoom);
     // Phaser zooms about the camera's centre, so scroll is the left edge shifted by the zoomed-away margin. worldView
     // is still last frame's here.
     this.cityView.setTo(left, top, viewW, viewH);
@@ -1362,6 +1363,7 @@ export class TopdownScene extends Phaser.Scene {
     }
     this.waterTiles = new Set();
     this.npcSprites.clear();
+    this.arrivalsPending.length = 0;
     this.walkers.clear();
     this.walkRound.reset();
     this.speech.clear();
@@ -1600,11 +1602,12 @@ export class TopdownScene extends Phaser.Scene {
 
   /** Outdoors a map holds one to two thousand pictures and the screen shows a hundred or so of them. */
   private cullStillScenery(): void {
-    for (const { image, canopy, treeShade, extras } of this.propImages) {
-      this.scenery.add(image);
+    for (const { spec, image, canopy, treeShade, extras } of this.propImages) {
+      const turns = image.originX !== 0 || image.originY !== 0 || spec.frame === "windmillBlades" || spec.frames.length > 1;
+      this.scenery.add(image, turns);
       if (canopy) this.scenery.add(canopy);
       if (treeShade) this.scenery.add(treeShade);
-      for (const strip of extras ?? []) this.scenery.add(strip);
+      for (const strip of extras ?? []) this.scenery.add(strip, false);
     }
   }
 
@@ -2648,8 +2651,9 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private applyZoom(zoom: number): void {
+    // The first resetCamera runs after the player is created but before booted.
+    // The actual camera and the view used for culling must start at the same zoom.
     this.zoom = zoom;
-    if (!this.booted) return;
     this.cameras.main.setZoom(zoom);
     this.setPlayerAt(this.pos);
     this.placeCamera();
@@ -6389,15 +6393,23 @@ export class TopdownScene extends Phaser.Scene {
 
   private visitorSheetTriedAt = new Map<string, number>();
   private arrivalsCheckedAt = 0;
+  private arrivalsPending: string[] = [];
 
   /**
    * Draws anyone whose day has brought them here and whose sheet this place never loaded: a friend at the gate,
    * Jonah up to help with the animals, somebody on the road between town and farm.
    */
   private drawArrivals(time: number): void {
-    if (this.areaName === "city" || this.area.indoor || time - this.arrivalsCheckedAt < 1000) return;
-    this.arrivalsCheckedAt = time;
-    for (const name of this.walkers.names()) {
+    if (this.areaName === "city" || this.area.indoor) return;
+    if (!this.arrivalsPending.length) {
+      if (time - this.arrivalsCheckedAt < 1000) return;
+      this.arrivalsCheckedAt = time;
+      this.arrivalsPending = this.walkers.names().reverse();
+    }
+    // A first visit or a new day can require a route for every unseen resident.
+    // Resume next frame with the next name instead of planning the whole town at once.
+    while (this.arrivalsPending.length && !this.walkers.planningBudgetSpent) {
+      const name = this.arrivalsPending.pop()!;
       if (this.npcSprites.has(name)) continue;
       if (this.walkers.pose(name, this.routineDay(), this.routineHour(), this.reducedMotion)?.area === this.areaName) this.visitorDrawn(name);
     }

@@ -155,7 +155,7 @@ import { readStackAcresClockOffset, stackAcresClockFromBatchRow } from "../stack
 import { listEmpireBuildings, stackAcresEmpireBuildingFromBatchRow } from "../stackacres-empire-building-store";
 import { readGrocery, stackAcresGroceryFromBatchRow } from "../stackacres-grocery-store";
 import { listStackAcresAcres, stackAcresAcresFromBatchRows } from "../stackacres-acre-store";
-import { readStackAcresEquipment } from "../stackacres-equipment-store";
+import { readEquipmentAndLunch } from "../stackacres-equipment-store";
 import { readStackAcresHiredHand, type StoredHiredHand } from "../stackacres-hired-hand-store";
 import { addStackAcresSkillXp, readStackAcresSkillXp } from "../stackacres-skill-store";
 import { listStackAcresPaths } from "../stackacres-path-store";
@@ -250,6 +250,7 @@ export interface StackAcresView {
   ownsCat: boolean;
   made: ChapterGoal[];
   equipment: StackAcresEquipment[];
+  lunch: import("@/lib/stackacres/lunch").LunchItem[];
   hand: HiredHandView | null;
   skills: SkillXp;
   /** Every kind of fish landed, how many and the longest (lib/stackacres/fish-log.ts). */
@@ -503,7 +504,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
   // Field migration, 20260928232207, says why). The `fallback` slot below is the per-table reads used when there is
   // no batch (memory mode, or the RPC failed); with a batch it does nothing.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revivalRead, housing, storedHerd, fishLog, storedHouse, recentBuses, limits] = await Promise.all([
+  const [batch, fallback, { equipment, lunch }, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revivalRead, housing, storedHerd, fishLog, storedHouse, recentBuses, limits] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     supabase
       ? Promise.resolve(null)
@@ -538,7 +539,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
           readGrocery(profile.id),
           listStackAcresAcres(profile.id),
         ] as const),
-    readStackAcresEquipment(profile.id),
+    readEquipmentAndLunch(profile.id),
     readStackAcresHiredHand(profile.id),
     listStackAcresSprinklers(profile.id),
     readStackAcresSkillXp(profile.id),
@@ -752,6 +753,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     ownsCat: catQty > 0,
     made,
     equipment,
+    lunch,
     hand: storedHand ? handView(storedHand) : null,
     skills,
     fishLog,

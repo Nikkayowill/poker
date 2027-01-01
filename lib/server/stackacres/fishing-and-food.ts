@@ -5,6 +5,8 @@ import "server-only";
  */
 
 import { z } from "zod";
+import { LUNCH_ENERGY, type LunchAction } from "@/lib/stackacres/lunch";
+import { changeLunch } from "../stackacres-tables/energy";
 import { biteFor, type CastReport } from "../stackacres-fishing";
 import { claimStackAcresIntent, completeStackAcresIntent, releaseStackAcresIntent } from "../stackacres-intent-store";
 import { gameHourAt } from "@/lib/stackacres/clock";
@@ -233,4 +235,24 @@ export async function eatStackAcresFoodAction(
     }
   }
   throw await refusal(profile.id, now, "That moved on.");
+}
+
+export async function lunchAction(token: string, action: LunchAction, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  const pack = action.action === "pack" || (action.action === "grill" && action.pack);
+  const meal = action.action === "grill" ? "grilled_fish" : action.item;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const stored = pack ? null : await readStackAcresEnergy(profile.id);
+    if (!pack && energyAt(stored, now) >= ENERGY_MAX) {
+      throw await refusal(profile.id, now, "You're full of energy already.");
+    }
+    const next = pack ? null : applyEnergyDelta(stored, LUNCH_ENERGY[meal], now);
+    if (!pack && !next) break;
+    const result = await changeLunch(profile.id, action, stored?.version ?? 0, next);
+    if (result === "ok") return view(profile, now);
+    if (result === "no-bag") throw await refusal(profile.id, now, "Get a Lunch Bag at the General Store first.");
+    if (result === "full") throw await refusal(profile.id, now, "Your Lunch Bag is full.");
+    if (result === "missing") throw await refusal(profile.id, now, "You don't have that food.");
+  }
+  throw await refusal(profile.id, now, "Your energy changed. Try again.");
 }

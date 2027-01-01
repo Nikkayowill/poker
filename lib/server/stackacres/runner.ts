@@ -139,6 +139,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     ownsCat: true,
     made: true,
     equipment: true,
+    lunch: true,
     hand: true,
     skills: true,
     fishLog: true,

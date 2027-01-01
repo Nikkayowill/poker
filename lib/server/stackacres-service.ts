@@ -59,6 +59,7 @@ export {
   biteStackAcresFish,
   catchStackAcresFish,
   eatStackAcresFoodAction,
+  lunchAction,
 } from "./stackacres/fishing-and-food";
 export {
   buyStackAcresLoungeRefreshment,

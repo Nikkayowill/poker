@@ -41,7 +41,7 @@ export interface TownStockProps {
   huntAssist: boolean;
   chooseHuntAssist: (on: boolean) => void;
   onPractice: () => void;
-  equipment: ("steel_hoe" | "wide_hoe" | "copper_can" | "steel_can")[];
+  equipment: import("@/lib/stackacres/hoes").StackAcresEquipment[];
   needGold: (price: number) => string;
   visibleCutters: ("scythe" | "mower")[];
   cutters: ("scythe" | "mower")[];
@@ -261,9 +261,9 @@ export function TownStock({
 
       {storeTab === "equipment" && (
         <>
-          {(["can", "hoe"] as const).map((tool) => (
+          {(["bag", "can", "hoe"] as const).map((tool) => (
           <Fragment key={tool}>
-          <StoreShelf icon={tool === "hoe" ? "ico-hoe" : "ico-watering-can"}>{tool === "hoe" ? "Hoes" : "Watering cans"}</StoreShelf>
+          <StoreShelf icon={tool === "bag" ? "ico-dish-bread" : tool === "hoe" ? "ico-hoe" : "ico-watering-can"}>{tool === "bag" ? "Lunch" : tool === "hoe" ? "Hoes" : "Watering cans"}</StoreShelf>
           <div className="sa-stock-cards">
             {STACKACRES_EQUIPMENT.filter((kind) => STACKACRES_EQUIPMENT_DEFS[kind].tool === tool).map((kind) => {
               const def = STACKACRES_EQUIPMENT_DEFS[kind];
@@ -272,7 +272,7 @@ export function TownStock({
               const enoughGold = gold >= def.gold;
               return (
                 <div className="sa-stock-card" key={kind} data-testid={`sa-buy-${kind}`}>
-                  <StackAcresIcon name={tool === "hoe" ? "ico-hoe" : "ico-watering-can"} size={32} />
+                  <StackAcresIcon name={tool === "bag" ? "ico-dish-bread" : tool === "hoe" ? "ico-hoe" : "ico-watering-can"} size={32} />
                   <h3>{def.label}</h3>
                   <p className="sa-stock-terms">{def.blurb}</p>
                   {owned ? (

@@ -1,5 +1,7 @@
 "use client";
 
+import { Lunch, type LunchProps } from "./lunch";
+
 import clsx from "clsx";
 import { useEffect, useRef } from "react";
 import { PATH_STONE_COST } from "@/lib/stackacres/cobblestone";
@@ -11,6 +13,8 @@ import { StackAcresMuiIcon } from "./stackacres-mui-icon";
 import { useEscape } from "./use-escape";
 
 interface StackAcresBagProps {
+  lunch?: LunchProps;
+  indoors?: boolean;
   held: BeltTool;
   sprinklerKind: SprinklerKind;
   nearWater: boolean;
@@ -33,6 +37,8 @@ function cost(wood: number, stone: number): string {
 }
 
 export function StackAcresBag({
+  lunch,
+  indoors,
   held,
   sprinklerKind,
   nearWater,
@@ -67,6 +73,7 @@ export function StackAcresBag({
         ×
       </button>
       <div className="sa-bag-list">
+        {lunch && <div className="sa-bag-section"><Lunch {...lunch} indoors={indoors} /></div>}
         {nearWater && (
           <div className="sa-bag-section" role="group" aria-label="Fishing">
             <strong className="sa-bag-heading">Fishing</strong>

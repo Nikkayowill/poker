@@ -497,3 +497,30 @@
     left: 0;
   }
 }
+
+.sa-shell .sa-lunch {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+}
+.sa-shell .sa-lunch strong,
+.sa-shell .sa-lunch-buttons {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.sa-shell .sa-lunch :is(button, select) {
+  min-width: 0;
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 5px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  background: #fff6da;
+  color: #473422;
+  font: inherit;
+  cursor: pointer;
+}
+.sa-shell .sa-lunch button:disabled { opacity: .55; cursor: default; }

@@ -68,7 +68,7 @@ interface UseFieldWorkInput {
   guardDogs: readonly GuardDog[];
   pinned: BeltTool;
   nearWater: boolean;
-  equipment: ("steel_hoe" | "wide_hoe" | "copper_can" | "steel_can")[];
+  equipment: import("@/lib/stackacres/hoes").StackAcresEquipment[];
   worldRef: RefObject<StackAcresWorldApi | null>;
   setArmedLift: Dispatch<SetStateAction<{ tx: number; ty: number; } | null>>;
   tapAnchorRef: RefObject<TapPoint | null>;

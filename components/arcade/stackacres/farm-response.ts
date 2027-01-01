@@ -87,6 +87,7 @@ export interface StackAcresResponse {
   cutters?: StackAcresCutter[];
   boughtCutter?: StackAcresBuyableCutter;
   equipment?: StackAcresEquipment[];
+  lunch?: import("@/lib/stackacres/lunch").LunchItem[];
   boughtEquipment?: StackAcresBuyableEquipment;
   hand?: HiredHandView | null;
   skills?: SkillXp;

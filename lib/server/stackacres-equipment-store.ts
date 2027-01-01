@@ -1,4 +1,5 @@
 import "server-only";
+import type { LunchItem } from "@/lib/stackacres/lunch";
 import { heldMemory } from "./stackacres-memory";
 
 import {
@@ -8,18 +9,31 @@ import {
 } from "@/lib/stackacres/hoes";
 import { adminClient } from "./supabase-admin";
 
-const memoryEquipment = heldMemory("Equipment", () => new Map<string, Set<StackAcresEquipment>>());
+export const memoryLunch = heldMemory("Lunch", () => new Map<string, LunchItem[]>());
+export const memoryEquipment = heldMemory("Equipment", () => new Map<string, Set<StackAcresEquipment>>());
 
 export function __resetStackAcresEquipmentForTest(): void {
+  memoryLunch.clear();
   memoryEquipment.clear();
 }
 
 export async function readStackAcresEquipment(profileId: string): Promise<StackAcresEquipment[]> {
+  return (await readEquipmentAndLunch(profileId)).equipment;
+}
+
+export async function readEquipmentAndLunch(profileId: string) {
   const supabase = adminClient();
-  if (!supabase) return ownedStackAcresEquipment([...(memoryEquipment.get(profileId) ?? [])]);
-  const { data, error } = await supabase.from("homestead_equipment").select("kind").eq("profile_id", profileId);
+  if (!supabase) return {
+    equipment: ownedStackAcresEquipment([...(memoryEquipment.get(profileId) ?? [])]),
+    lunch: memoryLunch.get(profileId) ?? [],
+  };
+  const { data, error } = await supabase.from("homestead_equipment").select("kind,lunch").eq("profile_id", profileId);
   if (error) throw new Error(`Could not read your equipment: ${error.message}`);
-  return ownedStackAcresEquipment(((data ?? []) as { kind: unknown }[]).map((row) => row.kind));
+  const rows = (data ?? []) as { kind: unknown; lunch: LunchItem[] }[];
+  return {
+    equipment: ownedStackAcresEquipment(rows.map(row => row.kind)),
+    lunch: rows.find(row => row.kind === "lunch_bag")?.lunch ?? [],
+  };
 }
 
 /** The caller has already paid, and refunds on false (already owned). */

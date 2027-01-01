@@ -68,6 +68,8 @@ import {
   biteStackAcresFish,
   catchStackAcresFish,
   eatStackAcresFoodAction,
+  buyStackAcresEquipment,
+  lunchAction,
   buyStackAcresLounge,
   buyStackAcresLoungeRefreshment,
   collectStackAcresLoungeTill,
@@ -1974,6 +1976,7 @@ describe("the currency wall", () => {
       "dismiss-hand",
       "draw-water",
       "eat",
+      "eat-lunch",
       "enter-fair", // takes a fee; the prize is a ribbon
       "expand-capacity",
       "feed",
@@ -1981,6 +1984,7 @@ describe("the currency wall", () => {
       "fulfill-contract",
       "gather-forage",
       "give-gift",
+      "grill",
       "grocery-buy",
       "grocery-collect",
       "grocery-deposit",
@@ -2008,6 +2012,7 @@ describe("the currency wall", () => {
       "move-dog",
       // Moves no Gold either way: a name is only words.
       "name-animal",
+      "pack",
       // SPENDS Gold: two animals paired to have young, refunded if it can't be written.
       "pair-animals",
       // Moves no Gold either way: turning an order down and drawing another
@@ -3364,6 +3369,42 @@ describe("Chapter 1: the bread basket", () => {
     const before = await balance(token);
     await expect(placeStackAcresMachine(token, "oven", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     expect(await balance(token)).toBe(before);
+  });
+
+  it("grills one catch without a bag, even at zero energy", async () => {
+    const { token, id } = await funded();
+    await writeStackAcresEnergy(id, 0, { level: 0, updatedAt: T0.toISOString() });
+    await adjustStackAcresInventory(id, "perch", 1);
+    const grill = { action: "grill", item: "perch", pack: false } as const;
+    const view = await lunchAction(token, grill, T0);
+    expect(view.energy.level).toBe(10);
+    expect(view.inventory.perch).toBe(0);
+    await expect(lunchAction(token, grill, T0)).rejects.toThrow(/food/);
+  });
+
+  it("reserves three meals per purchased bag and eats exactly one at a time", async () => {
+    const { token, id } = await funded();
+    await adjustStackAcresInventory(id, "bread", 3);
+    await adjustStackAcresInventory(id, "trout", 1);
+    const pack = { action: "pack", item: "bread" } as const;
+    const eat = { action: "eat-lunch", item: "bread" } as const;
+    await expect(lunchAction(token, pack, T0)).rejects.toThrow(/General Store/);
+    const before = await balance(token);
+    await buyStackAcresEquipment(token, "lunch_bag", T0);
+    await expect(buyStackAcresEquipment(token, "lunch_bag", T0)).rejects.toThrow(/already/);
+    expect(await balance(token)).toBe(before - 60);
+    await lunchAction(token, pack, T0);
+    await lunchAction(token, pack, T0);
+    const view = await lunchAction(token, { action: "grill", item: "trout", pack: true }, T0);
+    expect(view.lunch).toEqual(["bread", "bread", "grilled_fish"]);
+    expect(view.inventory.trout).toBe(0);
+    await expect(lunchAction(token, pack, T0)).rejects.toThrow(/full/);
+    await expect(lunchAction(token, eat, T0)).rejects.toThrow(/energy/);
+    await writeStackAcresEnergy(id, 0, { level: 0, updatedAt: T0.toISOString() });
+    const ate = await lunchAction(token, eat, T0);
+    expect(ate.inventory.bread).toBe(1);
+    expect(ate.lunch).toEqual(["bread", "grilled_fish"]);
+    expect(ate.energy.level).toBe(20);
   });
 
   it("eats Bread for 20 energy, debiting one from the shelf", async () => {

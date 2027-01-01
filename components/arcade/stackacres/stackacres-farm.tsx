@@ -500,6 +500,7 @@ function StackAcresFarmScreen({
     fallback: null,
     parse: (raw) => (isStackAcresCutter(raw) ? raw : null),
   });
+  const [meals, setMeals] = useState<import("@/lib/stackacres/lunch").LunchItem[]>([]);
   const [equipment, setEquipment] = useState<StackAcresEquipment[]>([]);
   const canCapacity = useMemo(() => waterCapacity(equipment), [equipment]);
   const [hand, setHand] = useState<HiredHandView | null>(null);
@@ -975,7 +976,10 @@ function StackAcresFarmScreen({
     if (data.friendship) setFriendship(data.friendship);
     if (data.empire) setEmpire(data.empire);
     if (data.acres) setAcres(data.acres);
-    if (data.equipment) setEquipment(data.equipment);
+    if (data.equipment) {
+      setEquipment(data.equipment);
+      setMeals(data.lunch ?? []);
+    }
     if (data.hand !== undefined) setHand(data.hand);
     if (data.hunt) setHunt(data.hunt);
     if (data.skills) {
@@ -2590,6 +2594,13 @@ function StackAcresFarmScreen({
   }
 
   const hasAnimals = liveUnits.some((unit) => isLivestock(unit.stock));
+  const lunch = {
+    meals: equipment.includes("lunch_bag") ? meals : null,
+    busy: isPending("lunch"),
+    inventory: processing.inventory,
+    energy: energyAt(energy, new Date(nowMs)),
+    ask,
+  };
   const showFeedPill = feed > 0 || hasAnimals;
   const menuTools = (
     <>
@@ -2951,11 +2962,11 @@ function StackAcresFarmScreen({
 
           <StackAcresKitButton
             seedLabel={seed ? STACKACRES_CATALOGUE[seed].label : null}
-            seedsHeld={seed ? seedStock[seed] ?? 0 : starterClaimed ? 0 : null}
+            seedsHeld={!hasSquareAhead ? null : seed ? seedStock[seed] ?? 0 : starterClaimed ? 0 : null}
             seedIcon={seed ? STOCK_ICON[seed] : null}
-            canCycle={nextSeed(STACKACRES_CROPS, seedStock, seed) !== null}
-            open={kitOpen && hasSquareAhead && !arranging}
-            away={!hasSquareAhead || arranging}
+            canCycle={hasSquareAhead && nextSeed(STACKACRES_CROPS, seedStock, seed) !== null}
+            open={kitOpen && (hasSquareAhead || bagOpen) && !arranging}
+            away={(!hasSquareAhead && !building) || arranging}
             onCycle={() => {
               const next = nextSeed(STACKACRES_CROPS, seedStock, seed);
               if (!next) return;
@@ -2965,7 +2976,8 @@ function StackAcresFarmScreen({
             onToggle={() => {
               panelSound();
               setSeedWheelOpen(false);
-              if (kitOpen) setBagOpen(false);
+              if (!hasSquareAhead) setBagOpen(!kitOpen);
+              else if (kitOpen) setBagOpen(false);
               setKitOpen((open) => !open);
             }}
           />
@@ -3012,6 +3024,8 @@ function StackAcresFarmScreen({
 
             {bagOpen && kitOpen && (
               <StackAcresBag
+                lunch={lunch}
+                indoors={!!building}
                 held={pinned}
                 sprinklerKind={sprinklerKind}
                 nearWater={nearWater}
@@ -3033,7 +3047,7 @@ function StackAcresFarmScreen({
                 onPickPath={() => pickBeltTool("path")}
                 onPickGear={pickBeltTool}
                 onToggleBait={toggleBait}
-                onClose={() => setBagOpen(false)}
+                onClose={() => { setBagOpen(false); if (!hasSquareAhead) setKitOpen(false); }}
               />
             )}
 
@@ -3250,6 +3264,7 @@ function StackAcresFarmScreen({
       )}
       {showHouse && (
         <StackAcresHouse
+          lunch={lunch}
           orderFor={orderFor}
           flour={flour}
           angler={angler}

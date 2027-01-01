@@ -10,6 +10,15 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Five playtest fixes · `codex/acres-playtest`
+
+- Preview outfits in the mirror as you change them. Retry a failed wardrobe load without losing the saved look.
+- Open the Workshop on Machines. Goods and tools have their own tab. Choose one batch or the largest available load of Flour or Cattle Feed, then tap the handle around the wheel. The fourth tap spends the grain and gives the goods. The grinder no longer starts itself. Old batches still finish and pay once.
+- Grill a fish at the stove or an outdoor campfire for 10 energy. Pack up to three servings in a Lunch Bag for later.
+- Buy Bread at the Bakery for 40 Gold. Get a free selling license at the Post Office and build a booth for 5 Wood beside Cora at the Farmers’ Market. Sell farm goods there. The Grain Elevator and Sale Barn keep their trades.
+- Earl follows a walkable route to each reachable bed on the saved Homestead. He skips blocked beds, accounting for fences, sprinklers, buildings and cleared ground.
+- Checked the farm rules, server actions, saves and access. Focused Chromium runs covered the mirror, grinding and baking the first loaf, and licensing, building and selling at the booth. The new database functions were checked in disposable PGlite databases.
+
 ## Smoother outdoor frames · `codex/acres-frame-spikes`
 
 - Reuse prepared walking routes for each map until the blocked tiles change. Refresh known schedules over several frames and resume checks for visitors on the next frame when the 3 ms planning allowance runs out.

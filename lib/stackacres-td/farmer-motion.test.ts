@@ -3,7 +3,7 @@ import atlas from "@/public/stackacres-td/characters/farmer.json";
 import poses from "@/public/stackacres-td/wardrobe/lpc/frame-map.json";
 import { FISH_AT_CHEST, heldOffset, LIFT_END_MS } from "./fish-catch";
 import {
-  aimFrame, CAST_RELEASE_FRAME, CAST_SIDES, castAnims, netBundle, netHand, netSpread, rodOutFrame, ROD_TIP, tackleDepth,
+  aimFrame, CAST_RELEASE_FRAME, CAST_SIDES, castAnims, NET_RELEASE_FRAME, netPose, rodOutFrame, ROD_TIP, tackleDepth,
 } from "./fishing-cast";
 import { SWING_STRIKE_MS } from "./swing";
 
@@ -47,13 +47,27 @@ describe("LPC farmer motion", () => {
     expect(heldOffset(LIFT_END_MS).y).toBeLessThan(-31);
   });
 
-  it("keeps the folded north-facing net by the hand", () => {
+  it.each(CAST_SIDES)("releases the %s net on the fourth pose after 340 ms", side => {
+    const { from, to } = tag(`net_${side}`);
+    expect(to - from).toBe(NET_RELEASE_FRAME);
+    expect(new Set(poses.slice(from, to + 1)).size).toBe(4);
+    expect(frames.slice(from, to).reduce((ms, f) => ms + f.duration, 0)).toBe(340);
     const feet = { x: 100, y: 80 };
-    const hand = netHand(feet, "up");
-    expect(hand).toEqual({ x: 106, y: 73 });
-    const bundle = netBundle(feet, "up");
-    expect(bundle.y).toBe(hand.y);
-    expect(bundle.x - hand.x).toBe(Math.round(16 * netSpread(0).x));
+    const start = netPose(feet, side);
+    const { centre, hand, scale } = netPose(feet, side, NET_RELEASE_FRAME);
+    expect(scale.x).toBeGreaterThan(start.scale.x);
+    expect(Math.abs(hand.x - centre.x)).toBeLessThanOrEqual(Math.round(16 * scale.x));
+    if (side === "left" || side === "right") {
+      const sign = side === "left" ? -1 : 1;
+      expect((centre.x - feet.x) * sign).toBeGreaterThan(8);
+    } else {
+      expect(centre.x).toBe(feet.x);
+      expect(centre.y).toBeLessThan(start.centre.y);
+    }
+  });
+
+  it("layers the net behind the farmer only when facing north", () => {
+    const feet = { x: 100, y: 80 };
     expect(tackleDepth(feet.y, "up", 0.4)).toBeLessThan(feet.y);
     expect(tackleDepth(feet.y, "down", 0.4)).toBeGreaterThan(feet.y);
   });

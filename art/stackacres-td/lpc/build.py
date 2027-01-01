@@ -100,6 +100,9 @@ SWINGERS = {"farmer"}
 HOLD = dict(anim="spellcast", cols=[2, 4, 5, 5])
 HOLD_MS = [140, 90, 90, 600]
 HOLDERS = {"farmer"}
+# Gather the mesh, spread both arms and lift the rim. In profile finish
+# with the forward reach so the net leaves on the water side of the body.
+NET_MS = [120, 130, 90, 120]
 
 
 def place(frame, height, ground=GROUND):
@@ -341,6 +344,10 @@ def frames_for(name, height):
     if name in HOLDERS:
         src = dressed([]).frames(HOLD["anim"], "down")
         out.append(("hold", "down", [place(src[c], height) for c in HOLD["cols"]], HOLD_MS))
+        for d in DIRS:
+            arms = base.frames("spellcast", d)
+            release = base.frames("thrust", d)[5] if d in ("left", "right") else arms[5]
+            out.append(("net", d, [place(f, height) for f in [arms[2], arms[3], arms[4], release]], NET_MS))
     return out
 
 

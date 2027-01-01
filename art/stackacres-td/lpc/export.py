@@ -56,6 +56,18 @@ def farmer_motion(contract, native, tags):
         tag["to"] = start - 1
     assert start == stop
 
+    # Append the four net poses once, leaving all older action IDs in place.
+    for direction in build.DIRS:
+        name = f"net_{direction}"
+        tag = next((t for t in contract["meta"]["frameTags"] if t["name"] == name), None)
+        if tag is None:
+            first = len(contract["frames"])
+            tag = {"name": name, "from": first, "to": first + len(build.NET_MS) - 1, "direction": "forward"}
+            contract["meta"]["frameTags"].append(tag)
+        assert tag["to"] - tag["from"] + 1 == len(build.NET_MS)
+        for i, ms in enumerate(build.NET_MS):
+            contract["frames"][str(tag["from"] + i)] = dict(rotated=False, duration=ms)
+
 
 def export_sprite(name, native_dir):
     contract_path = SPRITES / f"{name}.json"

@@ -13,8 +13,9 @@ The one list of launch work. Claude and Codex both read it before starting and u
 ## LPC farmer motion · `codex/acres-lpc-motion`
 
 - The farmer uses LPC rod poses in all four directions. The float leaves the painted tip on the forward stroke. The catch lands at chest height and rises above the hat. [North cast preview on both bodies](../art/stackacres-td/lpc/north-cast.gif) uses the wardrobe sprites and a simplified float and line.
+- [Net cast preview on both bodies](../art/stackacres-td/lpc/north-net.gif). The farmer gathers and spreads the mesh with both hands, then releases it after 340 ms. The handline follows the grip as the net opens. The preview uses a simplified handline.
 - Restore the eight-frame stride, time footsteps to contact and keep the stride through turns. The hoe, axe and pick strike at 240 ms and settle after impact. Water starts at the spout.
-- Checked the wardrobe and animation tests, `pnpm test:acres` and three Chromium checks for cast distance, the north cast and landing or losing a fish. Gameplay rules are unchanged.
+- Checked the wardrobe and animation tests, `pnpm test:acres` and focused Chromium checks for cast distance, the north cast, landing or losing a fish, switching gear and retrying with the net. Gameplay rules are unchanged.
 
 ## Kitchen garden weeds · `feature/acre-blooms`
 

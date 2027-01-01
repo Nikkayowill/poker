@@ -18,6 +18,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - Show all 55 portraits in the appropriate dialogue, People, staffing and customer views. The mirror renders a four-way close-up of the selected look and accepts custom colours on tintable pieces. Keep old colour IDs and cosmetic unlocks.
 - Verified the five outdoor maps, Market and saving and reopening a customised look in a disposable Chromium preview. Checked portrait sheets, wardrobe, camera and StackAcres save and access tests.
 
+## Seasons soundtrack · `feature/acre-seasons`
+
+- Play Micah Fischer’s Seasons Music Pack from the title and save picker through the farm. Keep StackChips music in the lobby. Use the farm’s music preference throughout StackAcres.
+- Match the score to the calendar, weather, clock and shops. Re-score the arrival film with Early Morning and align the 16 steps to the existing animation. Keep farm action effects. Remove continuous noise and let Rainy Day + FX supply the rain outdoors.
+- Rebuild the mixes using [the audio notes](stackacres-audio-audit.md).
+
 ## Homestead grass and low plants · `feature/acre-grass`
 
 - Bake Mana Seed Gentle Forest 01 grass into the green areas of the Homestead. Match the existing weeds and small bushes to the grass while keeping their silhouettes, flowers and positions. The golden fields, water shader, farmer and movement grid stay the same.
@@ -264,7 +270,7 @@ The scene renders at 640 × 360 with one palette and ordered dithering. The peop
 
 ### Sound and picture checks
 
-The audio clock selects one of 1,418 frames at 24 fps. The contact frames in `lib/stackacres/arrival-timing.ts` correspond to the impacts in `arrival.mp3`. At 48 kHz the sample offset is the frame number multiplied by 2,000. If the walk cycles or the edit change, check the contact frames against the boot poses and retime the sound with them.
+The audio clock selects one of 1,418 frames at 24 fps. The contact frames in `lib/stackacres/arrival-timing.ts` correspond to the impacts in `arrival-seasons.mp3`. At 48 kHz the sample offset is the frame number multiplied by 2,000. If the walk cycles or the edit change, check the contact frames against the boot poses and retime the sound with them.
 
 - At 11.50 and 12.125 seconds the boots land on metal. At 12.75 and 13.375 seconds they land on gravel.
 - The next walk starts with a gravel contact at 21.75 seconds. Ray joins at 22.5. Both are still before Ray speaks again. The last footfall starts at 25.25 seconds.

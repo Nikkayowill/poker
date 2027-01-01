@@ -3,16 +3,13 @@ import {
   rollGapMs,
   roomCues,
   roomHearsLivestock,
-  roomMix,
-  roomRiverGain,
-  type AmbienceBed,
   type AmbienceCue,
   type AmbienceCueName,
   type AmbienceTimeOfDay,
   type SoundRoom,
   type Falling,
 } from "@/lib/stackacres/ambience-plan";
-import { RandomWalk, noiseSource, playVoice, type SynthVoice } from "./synth-voices";
+import { playVoice, type SynthVoice } from "./synth-voices";
 import { respectSilentSwitch } from "./audio-session";
 
 const SAMPLE_FILES = {
@@ -98,23 +95,9 @@ const TICK_MS = 250;
 const SAME_SOUND_GAP_S = 0.045;
 
 const UNLOCK_EVENTS = ["pointerdown", "touchend", "keydown"] as const;
-function rampTo(param: AudioParam, value: number, now: number, seconds: number): void {
-  param.cancelScheduledValues(now);
-  param.setValueAtTime(param.value, now);
-  param.linearRampToValueAtTime(value, now + seconds);
-}
-
-/** Seconds the outdoor sounds take to fade out at a door, and back in. */
-const ROOM_FADE_S = 1.2;
 const LOOKAHEAD_S = 0.6;
 
 const SAMPLE_PREFETCH_S = 5;
-
-interface Bed {
-  gain: GainNode;
-  walks: RandomWalk[];
-  sources: AudioBufferSourceNode[];
-}
 
 interface ScheduledCue {
   cue: AmbienceCue;
@@ -130,12 +113,9 @@ interface ScheduledAnimal {
 class Ambience {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private bedBus: GainNode | null = null;
   private cueBus: GainNode | null = null;
   private sfxBus: GainNode | null = null;
   private sfxMuted = false;
-  private beds = new Map<AmbienceBed, Bed>();
-  private riverBed: Bed | null = null;
   private buffers = new Map<SampleName, AudioBuffer>();
   /** Samples already fetched or in flight, so `ensureSample` is idempotent. */
   private requested = new Set<SampleName>();
@@ -146,7 +126,6 @@ class Ambience {
 
   private tod: AmbienceTimeOfDay = "day";
   private room: SoundRoom = "outdoors";
-  private riverUnlocked = false;
   private rainy: Falling = false;
   private season = 0;
   private lastPlayed = new Map<string, number>();
@@ -185,10 +164,6 @@ class Ambience {
     master.connect(ctx.destination);
     this.master = master;
 
-    this.bedBus = ctx.createGain();
-    this.bedBus.gain.value = 0.5;
-    this.bedBus.connect(master);
-
     this.cueBus = ctx.createGain();
     this.cueBus.gain.value = 0.85;
     this.cueBus.connect(master);
@@ -197,7 +172,6 @@ class Ambience {
     this.sfxBus.gain.value = this.sfxMuted ? 0 : 1;
     this.sfxBus.connect(ctx.destination);
 
-    this.buildBeds();
     this.applyPlan();
 
     this.timer = setInterval(() => this.tick(), TICK_MS);
@@ -214,10 +188,6 @@ class Ambience {
     if (this.timer) clearInterval(this.timer);
     for (const type of UNLOCK_EVENTS) window.removeEventListener(type, this.unlock, { capture: true });
     this.timer = null;
-    for (const bed of this.beds.values()) this.teardownBed(bed);
-    if (this.riverBed) this.teardownBed(this.riverBed);
-    this.beds.clear();
-    this.riverBed = null;
     this.cues = [];
     this.livestock = [];
     this.buffers.clear();
@@ -394,9 +364,7 @@ class Ambience {
   setRoom(room: SoundRoom): void {
     if (room === this.room) return;
     this.room = room;
-    this.applyPlan(ROOM_FADE_S);
-    const ctx = this.ctx;
-    if (ctx && this.riverBed) rampTo(this.riverBed.gain.gain, roomRiverGain(room, this.riverUnlocked), ctx.currentTime, ROOM_FADE_S);
+    this.applyPlan();
   }
 
   setRain(rainy: Falling, season = this.season): void {
@@ -404,14 +372,6 @@ class Ambience {
     this.rainy = rainy;
     this.season = season;
     this.applyPlan();
-  }
-
-  setRiverUnlocked(unlocked: boolean): void {
-    if (unlocked === this.riverUnlocked) return;
-    this.riverUnlocked = unlocked;
-    const ctx = this.ctx;
-    if (!ctx || !this.riverBed) return;
-    rampTo(this.riverBed.gain.gain, roomRiverGain(this.room, unlocked), ctx.currentTime, 8);
   }
 
   setHerd(herd: Partial<Record<SampleName, number>>): void {
@@ -422,116 +382,9 @@ class Ambience {
     this.applyLivestock();
   }
 
-  private buildBeds(): void {
-    const ctx = this.ctx;
-    const bus = this.bedBus;
-    if (!ctx || !bus) return;
-
-    this.beds.set("grass", this.bed(ctx, bus, (out) => {
-      const source = noiseSource(ctx);
-      const high = ctx.createBiquadFilter();
-      high.type = "highpass";
-      high.frequency.value = 1400;
-      const band = ctx.createBiquadFilter();
-      band.type = "bandpass";
-      band.Q.value = 0.9;
-      band.frequency.value = 3000;
-      const gust = ctx.createGain();
-      gust.gain.value = 0.3;
-      source.connect(high).connect(band).connect(gust).connect(out);
-      return { sources: [source], walks: [] };
-    }));
-
-    this.beds.set("water", this.bed(ctx, bus, (out) => {
-      const source = noiseSource(ctx);
-      const band = ctx.createBiquadFilter();
-      band.type = "bandpass";
-      band.Q.value = 1.8;
-      band.frequency.value = 750;
-      const level = ctx.createGain();
-      level.gain.value = 0.5;
-      source.connect(band).connect(level).connect(out);
-      return {
-        sources: [source],
-        walks: [
-          new RandomWalk(band.frequency, 520, 1150, 1700, ctx),
-          new RandomWalk(level.gain, 0.3, 0.8, 2100, ctx),
-        ],
-      };
-    }));
-
-    this.beds.set("insects", this.bed(ctx, bus, (out) => {
-      const source = noiseSource(ctx);
-      const band = ctx.createBiquadFilter();
-      band.type = "bandpass";
-      band.Q.value = 9;
-      band.frequency.value = 4300;
-      const level = ctx.createGain();
-      level.gain.value = 0.22;
-      source.connect(band).connect(level).connect(out);
-      return {
-        sources: [source],
-        walks: [
-          new RandomWalk(band.frequency, 3600, 5400, 3000, ctx),
-          new RandomWalk(level.gain, 0.08, 0.3, 2400, ctx),
-        ],
-      };
-    }));
-
-    this.riverBed = this.bed(ctx, bus, (out) => {
-      const source = noiseSource(ctx);
-      const band = ctx.createBiquadFilter();
-      band.type = "bandpass";
-      band.Q.value = 2.4;
-      band.frequency.value = 1050;
-      const level = ctx.createGain();
-      level.gain.value = 0.5;
-      source.connect(band).connect(level).connect(out);
-      return {
-        sources: [source],
-        walks: [
-          new RandomWalk(band.frequency, 780, 1500, 650, ctx),
-          new RandomWalk(level.gain, 0.28, 0.65, 900, ctx),
-        ],
-      };
-    });
-  }
-
-  private teardownBed(bed: Bed): void {
-    for (const walk of bed.walks) walk.stop();
-    for (const source of bed.sources) {
-      try {
-        source.stop();
-      } catch {
-        // Already stopped: tearing down twice is not an error worth raising.
-      }
-    }
-  }
-
-  private bed(
-    ctx: AudioContext,
-    bus: GainNode,
-    build: (out: GainNode) => { sources: AudioBufferSourceNode[]; walks: RandomWalk[] },
-  ): Bed {
-    const gain = ctx.createGain();
-    gain.gain.value = 0;
-    gain.connect(bus);
-    const { sources, walks } = build(gain);
-    for (const walk of walks) walk.start();
-    return { gain, sources, walks };
-  }
-
-  private applyPlan(fadeS = 4): void {
+  private applyPlan(): void {
     const ctx = this.ctx;
     if (!ctx) return;
-
-    const mix = roomMix(this.room, this.tod, this.rainy, this.season);
-    for (const [name, bed] of this.beds) {
-      // Four seconds by default: the day/night handover is gradual on purpose, never a
-      // cut between rooms. Going through a door is quicker.
-      rampTo(bed.gain.gain, mix[name], ctx.currentTime, fadeS);
-    }
-
     this.scheduleCues(ctx.currentTime);
     this.applyLivestock();
   }
@@ -639,8 +492,7 @@ class Ambience {
         if (this.ctx !== ctx) return;
         this.buffers.set(name, buffer);
       } catch {
-        // A cue with no buffer simply never sounds; the synthesised bed and
-        // the rest of the cues carry the farm without it.
+        // A missing sample should not interrupt the other cues.
       }
     })();
   }
@@ -659,10 +511,6 @@ export function stopAmbience(): void {
 
 export function setAmbiencePlace(tod: AmbienceTimeOfDay): void {
   ambience.setPlace(tod);
-}
-
-export function setAmbienceRiverUnlocked(unlocked: boolean): void {
-  ambience.setRiverUnlocked(unlocked);
 }
 
 export function setAmbienceHerd(herd: { hen?: number; pig?: number; cattle?: number }): void {

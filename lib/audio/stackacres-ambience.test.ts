@@ -4,8 +4,6 @@ import { playVoice } from "./synth-voices";
 
 // Exercise the real scheduler and its lookahead without playing samples or synthesising sound.
 vi.mock("./synth-voices", () => ({
-  noiseSource: () => new FakeNode(),
-  RandomWalk: class { start() {} stop() {} },
   playVoice: vi.fn<typeof playVoice>((_ctx, _bus, _voice, at) => at),
 }));
 
@@ -36,7 +34,7 @@ describe("ambience scheduling", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
     vi.spyOn(Math, "random").mockReturnValue(0.5);
     setAmbienceMuted(false);
-    setAmbienceRoom("house");
+    setAmbienceRoom("grocery");
     setAmbienceRain(true);
     startAmbience();
   });
@@ -49,26 +47,25 @@ describe("ambience scheduling", () => {
     vi.clearAllMocks();
   });
 
-  it("resumes quiet indoor rain without replaying missed drops", () => {
+  it("resumes room sounds without replaying missed cues", () => {
     setAmbienceMuted(true);
     vi.advanceTimersByTime(30_000);
     expect(playVoice).not.toHaveBeenCalled();
     setAmbienceMuted(false);
-    vi.advanceTimersByTime(2_000);
+    vi.advanceTimersByTime(23_000);
     expect(playVoice).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(playVoice).mock.calls[0][2]).toBe("water-drop");
+    expect(vi.mocked(playVoice).mock.calls[0][2]).toBe("fridge-hum");
   });
 
-  it("drops the old schedule when the farmer steps inside and when rain clears", () => {
+  it("never starts a continuous noise source or layers extra rainfall over the score", () => {
+    // FakeContext deliberately has no createBufferSource for background noise.
     setAmbienceRoom("outdoors");
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(12_000);
     expect(playVoice).toHaveBeenCalled();
+    expect(vi.mocked(playVoice).mock.calls.map((call) => call[2])).not.toContain("water-drop");
     setAmbienceRoom("house");
     vi.mocked(playVoice).mockClear();
-    vi.advanceTimersByTime(2_000);
-    expect(playVoice).toHaveBeenCalledTimes(1);
-    setAmbienceRain(false);
-    vi.advanceTimersByTime(5_000);
-    expect(playVoice).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(25_000);
+    expect(playVoice).not.toHaveBeenCalled();
   });
 });

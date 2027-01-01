@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { startAmbience, stopAmbience } from "@/lib/audio/stackacres-ambience";
-import { playStackAcresMusic, stopStackAcresMusic } from "@/lib/audio/stackacres-music";
 import { tapSound, toggleSound } from "@/lib/audio/ui-sounds";
 import { useAppShell } from "@/components/shell/app-shell";
 import { useFarmSite } from "@/components/shell/use-farm-site";
@@ -25,6 +24,8 @@ import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 
 interface StackAcresPlayScreenProps {
   notice: string | null;
+  musicEnabled: boolean;
+  toggleMenuMusic: () => void;
   /** `firstFarm` is a player with no other farm behind them. */
   onStart: (newSlot: boolean, firstFarm: boolean) => void;
   /** Loads the save just picked, and settles once it is on hand or failed. Nothing of a farm is read before this. */
@@ -39,7 +40,7 @@ type FarmSaveSlot = { generation: string; slot: number; exists: boolean; name: s
 
 const PLAY_TO_BLACK_MS = 520;
 
-export function StackAcresPlayScreen({ notice, onStart, onSaveChosen, willOpen, profile, onProfileSaved }: StackAcresPlayScreenProps) {
+export function StackAcresPlayScreen({ notice, musicEnabled, toggleMenuMusic, onStart, onSaveChosen, willOpen, profile, onProfileSaved }: StackAcresPlayScreenProps) {
   const [isActive, setIsActive] = useState(true);
   const [isStarting, setIsStarting] = useState(false);
   const [toBlack, setToBlack] = useState(false);
@@ -51,7 +52,7 @@ export function StackAcresPlayScreen({ notice, onStart, onSaveChosen, willOpen, 
   const [deletingSlot, setDeletingSlot] = useState<number | null>(null);
   const [savesNonce, setSavesNonce] = useState(0);
   const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { soundEnabled, toggleSound: toggleAppSound, musicEnabled, toggleMenuMusic } = useAppShell();
+  const { soundEnabled, toggleSound: toggleAppSound } = useAppShell();
   const leave = useFloorBack();
   const farmSite = useFarmSite();
 
@@ -61,13 +62,11 @@ export function StackAcresPlayScreen({ notice, onStart, onSaveChosen, willOpen, 
     };
   }, []);
 
-  const startFarm = async (music: Promise<void>, newSlot: boolean, firstFarm: boolean) => {
+  const startFarm = (newSlot: boolean, firstFarm: boolean) => {
     if (isStarting) return;
     setIsStarting(true);
-    await music;
     // The opening starts on black; fading to clear would show the app behind it for a moment.
     const opening = willOpen(newSlot);
-    if (opening) stopStackAcresMusic();
     setToBlack(opening);
     setIsActive(false);
     transitionTimerRef.current = setTimeout(() => {
@@ -116,7 +115,6 @@ export function StackAcresPlayScreen({ notice, onStart, onSaveChosen, willOpen, 
     tapSound();
     // Started inside the tap, before any await: iOS suspends a context built after the gesture.
     startAmbience();
-    const music = playStackAcresMusic();
     try {
       const response = await fetch("/api/stackacres/save-slots/select", {
         method: "POST",
@@ -128,10 +126,9 @@ export function StackAcresPlayScreen({ notice, onStart, onSaveChosen, willOpen, 
       if (response.status === 409) setSavesNonce((n) => n + 1);
       if (!response.ok) throw new Error(data?.error ?? "Could not open that farm save.");
       await onSaveChosen(`${slot}:${save.generation}`);
-      await startFarm(music, neverPlayed(save), saveSlots.every(neverPlayed));
+      startFarm(neverPlayed(save), saveSlots.every(neverPlayed));
     } catch (error) {
       stopAmbience();
-      stopStackAcresMusic();
       setSaveSlotsError(error instanceof Error ? error.message : "Could not open that farm save.");
     } finally {
       setSelectingSlot(null);
@@ -466,12 +463,11 @@ function StackAcresSettingsPanel({
             type="button"
             className="sa-settings-row"
             onClick={() => {
-              toggleSound();
               onToggleMenuMusic();
             }}
           >
             <StackAcresPixelIcon name={musicEnabled ? "sound" : "mute"} />
-            <span className="sa-settings-row-label">Menu music</span>
+            <span className="sa-settings-row-label">Farm music</span>
             <span className="sa-settings-row-value">{musicEnabled ? "On" : "Off"}</span>
           </button>
           <button type="button" className="sa-settings-row" disabled={!profileReady} onClick={onEditProfile}>
@@ -534,6 +530,8 @@ function StackAcresCreditsPanel({ onClose }: { onClose: () => void }) {
             Exteriors and Modern Interiors. The forest past the edge of the map is [LPC] Trees by bluecarrot16 and
             others, under CC-BY-SA 3.0.
           </p>
+          <h3>Music</h3>
+          <p>The Seasons Music Pack by Micah Fischer.</p>
           <h3>Lettering</h3>
           <p>Pixelify Sans by Stefie Justprince and Baloo 2 by Ek Type, both under the SIL Open Font License.</p>
           <p>

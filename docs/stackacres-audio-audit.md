@@ -1,12 +1,13 @@
 # StackAcres audio audit
 
-Read from the code and files on 30 December 2026. **Nothing was listened to**: this environment has no playback.
-Judgements about how a sound sounds still need ears.
+Updated 1 January 2027 for the Seasons soundtrack. Levels were measured from the files. Check the balance by ear on a phone.
 
 ## Inventory
 
-- **Music** (`public/audio/stackacres/`): `day.mp3` (06–18), `dusk.mp3` (18–21), `night.mp3`, with a 2 s crossfade.
-  Loudness is baked into the files because iOS ignores `audio.volume`. Music is ducked indoors.
+- **Music** comes from Micah Fischer’s Seasons Music Pack. Run `bash art/stackacres-td/audio/seasons.sh "/path/to/Seasons Music Pack/WAV"` from the repository root to rebuild the game mixes. Keep the source pack outside the repository.
+- The title, saves, creator and dusk play Waiting. Early Morning starts at 06:00, Sunny Day or Beach Day at 10:00, dusk at 18:00 and Late Night at 21:00. Winter days and snow use Wintry Forest. Its intro plays once. Shops, the restaurant and bakery use Cozy Store.
+- Rain and storms take precedence over the clock. Outdoors they play Rainy Day + FX. Other rooms use the clean mix unless playing Cozy Store. The game adds no separate rain drops or continuous noise.
+- Web Audio loads only the requested track from `public/audio/stackacres/seasons/` and crossfades over two seconds. The film uses its own timed mix of Early Morning, bells, door and steps.
 - **Recorded effects** (`sfx/`): tools (axe, hoe, pick), crops (berry pop, seed pat, leaf rustle), animals (cow,
   hen ×2, sheep), fishing (rod, line, reel ×2, splash, underwater), doors and travel (door, gate, whoosh, map,
   page), coins, crate, glass, refusal, windmill creak, and six footsteps each for grass, dirt, stone and wood.
@@ -20,9 +21,6 @@ Judgements about how a sound sounds still need ears.
 
 ## Changed in this pass
 
-- Rain is audible: two streams of separate drips replace birds, crickets, owls, crows and pigeons, with a slower
-  drip indoors (none in the grocery). No noise bed.
-- A storm drips at 0.6 of a shower's gaps, outdoors and in. Snow has no drip at all, and the birds stay in.
 - Winter has no crickets and no insect hum, and the songbirds sing half as often. Nothing was added, only taken
   away, so there is no new level to check by ear.
 - The same effect asked for twice within 45 ms plays once.
@@ -32,7 +30,6 @@ Judgements about how a sound sounds still need ears.
 ## Problems left
 
 - The `pig` sample key plays the sheep bleat (the stored animal id `pig` is a sheep). Correct, but a trap.
-- Rain has no body: drips say "wet", not "raining".
 - Cow and hen have one or two takes each, so repeats will show.
 - Footsteps do not change on wet ground, apart from the splash in a puddle.
 
@@ -42,8 +39,6 @@ All mono, 44.1 kHz MP3, no lead-in silence, peak about −6 dBFS, made or licens
 
 | Sound | Length | Brief |
 |---|---|---|
-| Rain, roof | 4 takes, 1–2 s | Scattered heavy drops on wood shingles. Separate hits, no hiss, so it does not read as wind |
-| Rain, leaves | 4 takes, 1–2 s | Drops tapping broad leaves |
 | Wet footsteps | 6 takes, 0.2 s | Soft boot in shallow water |
 | Thunder, far | 3 takes, 3 s | Low and soft, no crack |
 | Storm gusts | 3 takes, 2 s | Wind through trees in single gusts, to play only in a storm |

@@ -121,6 +121,22 @@ describe("with a playlist", () => {
     expect(built[0].src).not.toBe(last);
   });
 
+  it("hands off to StackAcres even during a pending play and resumes only after leaving", async () => {
+    const menu = await loadPlayer();
+    menu.startMenuMusic();
+    menu.setMenuMusicSuppressed(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(built[0].paused).toBe(true);
+    expect(built[0].volume).toBe(0);
+    fireEnded();
+    fireGesture();
+    menu.startMenuMusic();
+    expect(built[0].play).toHaveBeenCalledTimes(1);
+    menu.setMenuMusicSuppressed(false);
+    menu.startMenuMusic();
+    expect(built[0].play).toHaveBeenCalledTimes(2);
+  });
+
   it("stops advancing once it has been disabled", async () => {
     const { startMenuMusic, setMenuMusicEnabled } = await loadPlayer();
     startMenuMusic();

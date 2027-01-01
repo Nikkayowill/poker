@@ -23,7 +23,8 @@ import { Capacitor } from "@capacitor/core";
 import "@/components/pwa/install-event";
 import { useStoredPreference } from "@/components/use-stored-preference";
 import { playSound, setSoundEnabled } from "@/lib/audio/sound-effects";
-import { setMenuMusicEnabled, startMenuMusic, stopMenuMusic } from "@/lib/audio/menu-music";
+import { isStackAcresSiteHost } from "@/lib/stackacres/site";
+import { setMenuMusicSuppressed, setMenuMusicEnabled, startMenuMusic, stopMenuMusic } from "@/lib/audio/menu-music";
 import { MUSIC_STORAGE_KEY, SOUND_STORAGE_KEY } from "@/lib/audio/sound-preference";
 import { adoptSiblingSession } from "@/lib/auth/site-session";
 import { cameFromFarmSite } from "@/lib/stackacres-return";
@@ -81,6 +82,8 @@ export function useAppShell(): AppShellValue {
 export function AppShell({ children }: { children: ReactNode }) {
   useAndroidBackButton();
 
+  const pathname = usePathname();
+  const farmRoute = pathname === "/games/stackacres";
   const [immersive, setImmersive] = useState(false);
 
   const [soundEnabled, setSoundEnabledState] = useStoredPreference<boolean>({
@@ -110,6 +113,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [setMusicEnabledState]);
 
   useEffect(() => {
+    // The farm site rewrites / to the same game. Check the host even on the first hydration pass.
+    const farm = farmRoute || isStackAcresSiteHost(window.location.host);
+    setMenuMusicSuppressed(farm);
+    if (farm) return;
     setMenuMusicEnabled(musicEnabled);
 
     const sync = () => {
@@ -124,7 +131,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", sync);
       stopMenuMusic();
     };
-  }, [immersive, musicEnabled]);
+  }, [immersive, musicEnabled, farmRoute]);
 
   useEffect(() => {
     if (!("serviceWorker" in window.navigator)) return;
@@ -215,7 +222,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [refreshProfileInBackground]);
 
-  const pathname = usePathname();
   const previousPathnameRef = useRef(pathname);
   useEffect(() => {
     const previous = previousPathnameRef.current;

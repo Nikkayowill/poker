@@ -6,6 +6,7 @@ import {
 import { respectSilentSwitch } from "./audio-session";
 
 let enabled = true;
+let suppressed = false;
 let player: HTMLAudioElement | null = null;
 let fadeHandle: number | null = null;
 // Set only when autoplay policy blocked play(). The next gesture on the page retries it once.
@@ -110,7 +111,7 @@ function fadeTo(target: number, onDone?: () => void) {
 
 function playNextTrack() {
   const audio = player;
-  if (!audio || !enabled) return;
+  if (!audio || !enabled || suppressed) return;
   const src = nextTrack();
   if (src === null) return;
   clearFade();
@@ -118,11 +119,12 @@ function playNextTrack() {
   audio.volume = 0;
   audio.play()
     .then(() => {
+      if (suppressed || !enabled) return;
       publishMediaSession("playing");
       fadeTo(MENU_MUSIC_GAIN);
     })
     .catch(() => {
-      pendingStart = true;
+      pendingStart = enabled && !suppressed;
     });
 }
 
@@ -138,6 +140,19 @@ if (typeof window !== "undefined") {
   window.addEventListener("keydown", retryOnGesture);
 }
 
+/** A game with its own title score takes over immediately, including from OS playback controls. */
+export function setMenuMusicSuppressed(value: boolean) {
+  suppressed = value;
+  if (!value) return;
+  pendingStart = false;
+  clearFade();
+  if (player && !player.paused) {
+    player.pause();
+    player.volume = 0;
+    publishMediaSession("paused");
+  }
+}
+
 export function setMenuMusicEnabled(value: boolean) {
   enabled = value;
   if (!enabled) stopMenuMusic();
@@ -145,18 +160,19 @@ export function setMenuMusicEnabled(value: boolean) {
 
 /** Idempotent: safe to call on every render of the lobby, not just on entry. */
 export function startMenuMusic() {
-  if (!enabled) return;
+  if (!enabled || suppressed) return;
   const audio = ensurePlayer();
   if (!audio) return;
   if (!audio.paused) return;
   pendingStart = false;
   audio.play()
     .then(() => {
+      if (suppressed || !enabled) return;
       publishMediaSession("playing");
       fadeTo(MENU_MUSIC_GAIN);
     })
     .catch(() => {
-      pendingStart = true;
+      pendingStart = enabled && !suppressed;
     });
 }
 

@@ -108,10 +108,7 @@ self.addEventListener("fetch", (event) => {
   // asks. What it buys is the second visit, where 3.4MB of sprites is
   // currently re-fetched on every cold boot.
   //
-  // The prefix stops at /sfx/ to keep the three 3MB music loops out. They
-  // stream from an <audio> element one at a time, which is already right, and
-  // an <audio> element asks for byte ranges -- cache.put() rejects a 206 and
-  // the rejection here would be unhandled.
+  // The Seasons tracks load on demand. Only short farm effects belong in this cache.
   const cacheable = SHELL.includes(url.pathname)
     || url.pathname.startsWith("/_next/static/")
     || url.pathname.startsWith("/sounds/")

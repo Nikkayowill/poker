@@ -1,9 +1,9 @@
 /** Zero-based contact frames in the 24 fps cut. Each frame is 2,000 samples at 48 kHz.
- * Recut the matching impacts in arrival.mp3 whenever these cues change. */
+ * Recut the matching impacts in arrival-seasons.mp3 whenever these cues change. */
 import { smoothstep } from "./maths";
 
 export const ARRIVAL_FPS = 24;
-/** The theme's 169-frame phrase plays twice more under Ray's talk. Everything after it is timed from here. */
+/** Ray’s dialogue extends the original cut by 338 frames. */
 export const TALK_SECONDS = (2 * 169) / ARRIVAL_FPS;
 export const ARRIVAL_SECONDS = 45 + TALK_SECONDS;
 export const LANDINGS = {

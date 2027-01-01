@@ -1,5 +1,5 @@
 import { sold } from "../sold";
-import { has, landlord, type Persona } from "../types";
+import { advised, has, landlord, late, morning, rainy, type Persona } from "../types";
 
 export const TILLY: Persona = {
   asks: { general: "How's the mill?", needs: "Need grain?" },
@@ -10,6 +10,9 @@ export const TILLY: Persona = {
     away: ["Where were you?! The wheel missed you.", "Oh, hi! Long time, no flour."],
   },
   general: [
+    { say: "Gus thought my seven was a one. Six sacks short. We counted them twice.", when: (c) => c.talks >= 20 },
+    { say: "I wash my hair at night. If I wait till morning there's flour all over the pillow.", when: (c) => c.talks >= 40 },
+    { say: "When the mill stops I can hear somebody practising trumpet up the street.", when: (c) => c.talks >= 60 },
     { say: "I could smell your {sold} from the mill! Well, I couldn't. But I heard, and I imagined very hard!", when: sold("cooked") },
     { say: "You're my landlord! The house is always floury. That's not damage, that's character!", when: landlord },
     "I like the sound of the mill. It's like the town's heartbeat.",
@@ -18,6 +21,11 @@ export const TILLY: Persona = {
     "Olive and Mateo are my best customers. Sorry, my best friends.",
     "The river never stops. Neither does the wheel. I find that comforting.",
     "I sneeze once an hour. Flour. Always flour.",
+    { say: "I opened the mill early. There was a heron on the bank, right up close!", when: morning },
+    { say: "We're keeping the sacks well back from the door. Look at my sleeves!", when: rainy },
+    { say: "I can hear the wheel from bed if I leave the window open a crack.", when: late },
+    { say: "Otto wrapped his biscuit in a bit of blue paper. I've kept it!", when: advised(0), minTalks: 10 },
+    { say: "Otto got the whole crew waving today! Even Gus saw it!", when: advised(1), minTalks: 12 },
   ],
   needs: [
     { say: "Wheat! If you've a Workshop, the Feed Grinder makes it flour. Or sell it at the Grain Elevator.", when: has("wheat") },
@@ -30,6 +38,8 @@ export const TILLY: Persona = {
     "I wanted to be a baker. I ended up the miller. Close enough.",
     { say: "When it's quiet, I like to sit by the wheel and just listen.", minTalks: 3 },
     { say: "You grow it, I grind it, they bake it. I like being a link.", minTalks: 6 },
+    { say: "We used to race sticks down the river. Mine got caught in the reeds and I went in after it, shoes and all.", minTalks: 10 },
+    { say: "I still bake on my days off. I like getting the dough off my fingers in one big piece.", minTalks: 16 },
   ],
   matter: {
     before: [

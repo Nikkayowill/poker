@@ -43,8 +43,14 @@ export const JONAH_SCENES: readonly Scene[] = [
           { label: "What stopped you?", answer: "The smell. Hay and stock. Smelled like home, and home got took." },
         ],
       },
-      { say: "What if I ain't no good at it now? What if I get it back and lose it twice? A fella can't lose a thing twice.", replies: [{ label: "Ray would want you" }] },
-      { say: "Ya think? ...Huh. Lemme chew on that. I chew slow. But I get there." },
+      {
+        say: "What if I ain't no good at it now? What if I get it back and lose it twice? A fella can't lose a thing twice.",
+        replies: [
+          { label: "Want me to come along?", answer: "Maybe just to the bend. I'd wanna do the last bit myself." },
+          { label: "How were the calves?", answer: "Lickin' the latch. One little fella couldn't quite reach." },
+        ],
+      },
+      { say: "Reckon I could go back tomorrow. See if Ray's out there." },
     ],
   },
   {
@@ -58,8 +64,21 @@ export const JONAH_SCENES: readonly Scene[] = [
           { label: "How did it feel?", answer: "Like puttin' on my own boots after wearin' somebody else's." },
         ],
       },
-      { say: "Ray showed me his way of doin' the feed. Once. Just the once. And I had it.", replies: [{ label: "I'm not surprised" }] },
-      { say: "He said I got good hands. Ain't nobody said that since Daddy. Before. I'm goin' back, too. Ya made me brave enough to holler. I won't forget it." },
+      {
+        say: "Ray showed me his way of doin' the feed. Once. Just the once. And I had it.",
+        replies: [
+          { label: "What did Ray do?", answer: "Leaned on the bin. Watched me a while." },
+          { label: "What did you notice?", answer: "Little one hangs back till the big ones are done." },
+        ],
+      },
+      {
+        say: "I took a little feed round to the other side for the small one. Now he follows me.",
+        replies: [
+          { label: "Got a name for him?", answer: "Radish. Got a little red nose." },
+          { label: "Even with empty hands?", answer: "Yep. All the way to the gate." },
+        ],
+      },
+      { say: "Ray said I got good hands. Ain't nobody said that since Daddy. I'm goin' back. Glad I told ya about standin' at that gate." },
     ],
   },
 ];

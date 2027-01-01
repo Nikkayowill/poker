@@ -1,4 +1,4 @@
-import { below, collecting, has, heard, news, rainy, stage, type Persona } from "../types";
+import { below, collecting, has, heard, late, morning, news, rainy, stage, type Persona } from "../types";
 
 /** Umar (stored as `uma`): church caretaker. */
 export const UMA: Persona = {
@@ -11,6 +11,9 @@ export const UMA: Persona = {
     away: ["Ah, you've been away. I kept your bench warm.", "A few days! The beds noticed. And so did I."],
   },
   general: [
+    { say: "Luis keeps mint in a teapot. I thought he'd brought the tea out already.", when: (c) => c.talks >= 20 },
+    { say: "I leave my notebook open to dry when I get in. The pages go a bit wavy.", when: (c) => c.talks >= 40 },
+    { say: "Winnie knows the names on the stones by heart. I still need my little book.", when: (c) => c.talks >= 60 },
     { say: "'Somebody's dear one.' I have read a good many stones. That is the best of them.", when: news("winnie", 4, 0) },
     { say: "Winnie left that stone plain. I have talked for an hour on a Sunday and said less.", when: news("winnie", 4, 1) },
     { say: "I take the notebook to a bench in the afternoon. History walks past, and sometimes it sits down.", when: heard("uma", 4) },
@@ -24,6 +27,11 @@ export const UMA: Persona = {
     "Elsie and Dev sat with me all morning. Good company.",
     "Fresh bread and quiet. That is enough.",
     { say: "You can hear laughing from the chapel in the evenings now. Old walls like that.", when: stage("shelter", 2) },
+    { say: "A thrush was pulling at a worm while I swept. I went round her.", when: morning },
+    { say: "The soil is soft today. I got the whole root out of a thistle.", when: rainy },
+    { say: "I can smell the wet earth by the well even in the dark.", when: late },
+    { say: "Miriam liked peas straight from the pod. I ate a few that way today.", when: heard("uma", 2), minTalks: 10 },
+    { say: "Winnie and I sat by the beans. She found a ladybird on my collar.", minTalks: 12 },
   ],
   needs: [
     { say: "Spinach, lettuce, radish? Those would feed a whole church supper.", when: has("spinach", "lettuce", "radish") },
@@ -40,6 +48,8 @@ export const UMA: Persona = {
     { say: "Everyone has a story. Most just need asking.", minTalks: 3 },
     { say: "I keep a notebook of everyone's birthday. Yours is in there now.", minTalks: 5 },
     { say: "I opened the church basement for meals. A good kitchen makes a good church.", minTalks: 8 },
+    { say: "A boy once brought me a horseshoe he had dug up. We spent the whole lesson trying to date it.", minTalks: 10 },
+    { say: "One of my pupils wrote to ask for a map we used in class. I had it rolled up under my bed.", minTalks: 16 },
   ],
   gift: ["For me? How kind. Let me see.", "A gift. Thank you. I'll look."],
   friend: {

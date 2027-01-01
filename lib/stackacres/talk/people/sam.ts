@@ -1,4 +1,4 @@
-import { evening, has, landlord, late, rainy, stage, type Persona } from "../types";
+import { advised, evening, has, landlord, late, morning, rainy, stage, type Persona } from "../types";
 
 export const SAM: Persona = {
   asks: { general: "How's business?", needs: "What's on the menu?" },
@@ -9,6 +9,9 @@ export const SAM: Persona = {
     away: ["Been a while. Your stool's still there.", "There you are. Pablo said you'd vanished."],
   },
   general: [
+    { say: "A piano tuner stayed with us. Didn't get a wink of sleep till he fixed the squeak in his door.", when: (c) => c.talks >= 20 },
+    { say: "Priya's been round for chairs again. I should start charging her by the leg.", when: (c) => c.talks >= 40 },
+    { say: "You could wake me up at three and I'd know which room that floorboard was in.", when: (c) => c.talks >= 60 },
     { say: "A landlord who sits at my bar. I'll never be short of things to say to you now.", when: landlord },
     "Nobody ever orders the soup. Then they try it and come back.",
     "Pablo's loud. Jonah's louder. Bruno's quiet. That's a good mix.",
@@ -17,6 +20,11 @@ export const SAM: Persona = {
     "Tomas hasn't left his road in a month. I send soup up.",
     "I can tell the whole town's mood by who's at the corner table.",
     { say: "I send my spare soup to the shelter. They send the pot back clean. Good neighbours.", when: stage("shelter", 1) },
+    { say: "Had a full table down for breakfast before I'd even sliced the bread.", when: morning },
+    { say: "Coats on every chair back. I've had to mop under the pegs twice.", when: rainy },
+    { say: "Last few are talking low. I'm leaving the glasses till morning.", when: late },
+    { say: "There's a little dent in Dad's ladle. I remember tapping it on the pot as a kid.", when: advised(0), minTalks: 10 },
+    { say: "Dad wrote again. Wants to know how brown I let the onions get.", when: advised(1), minTalks: 12 },
   ],
   needs: [
     { say: "Potatoes? Carrots? A pot's only as good as what goes in it.", when: has("potato", "carrot", "cabbage", "corn") },
@@ -30,6 +38,8 @@ export const SAM: Persona = {
     "I keep a ledger of everyone's usual order. It's rarely wrong.",
     { say: "People tell an innkeeper things they wouldn't tell their families. I keep every one.", minTalks: 4 },
     { say: "You're welcome here any time. Not just for soup.", minTalks: 7 },
+    { say: "Dad let me stay up if I folded napkins. I got to hear all the late talk that way.", minTalks: 10 },
+    { say: "When I first opened, I'd go upstairs and come straight back down. It was too quiet up there.", minTalks: 16 },
   ],
   matter: {
     before: [

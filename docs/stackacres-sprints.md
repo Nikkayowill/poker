@@ -17,6 +17,13 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - The StackAcres map and its fishing scene use Phaser 4.3.0. The water follows the pond tiles and painted banks, with depth, two generated noise textures and lapping foam. Canvas keeps the painted ground. Fishing and movement rules are unchanged.
 - Checked the shore distance transform, the Homestead dock in Chromium and the StackAcres save and access tests.
 
+## Farm controls and longer conversations · `codex/acres-polish`
+
+- The farm groups Gold and energy and marks low energy. The Bag groups tools and focuses the equipped tool. Shops show the balance after a proposed purchase or the shortfall. Settings has shortcuts for the available controls. The dialogue dock frames existing portraits and gives long replies room to wrap and scroll.
+- The artwork comes from existing LimeZu Style 1 exports. The original pack stays outside the repository. See `art/stackacres-td/brand/mui.py`, `portraits/speech_box.py` and `portraits/portraits.py` under the same art root.
+- All 33 townspeople have more to say. New details become eligible after 20, 40 and 60 days of talking with that person. Twelve scenes across six people have more choices. Returning conversations rotate topics and avoid repeating standing requests. Memory still holds 40 keys per person.
+- The seeded 90-day check in `lib/stackacres/talk/talk.test.ts` follows visible replies to the everyday question. On days 11–90, the sum of distinct answers per person rose from 212 to 414 with this schedule. This measures variety in one simulation. Check pacing and the five UI changes on a small phone during beta.
+
 ## Paid order review wording · `claude/dec31-4`
 
 - The order review names the third goal as the guest's request, and calls the order's figure a wage still to collect. The average shows the Gold it added. Scores, stars and pay are unchanged.

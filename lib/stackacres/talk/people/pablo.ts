@@ -1,14 +1,23 @@
-import { collecting, has, heard, news, owns, rainy, stage, type Persona } from "../types";
+import { collecting, evening, has, heard, late, morning, news, owns, rainy, stage, type Persona } from "../types";
 
 export const PABLO: Persona = {
   asks: { general: "What's the word?", needs: "Any odds for me?" },
   hello: {
     first: ["Well, well. New farmer. Pablo. I know every rumor in this town. Sit, I'll tell you three.", "Pull up a stool. Figure of speech. Welcome."],
-    regular: ["Farmer. What's the word?", "Hey, look who showed up.", "There's my favourite face on this road.", { say: "Rain. Told you. Seventy percent.", when: rainy }],
-    again: ["Twice in a day. Odds on a third?", "Back so soon. I'll take that as a compliment."],
+    regular: [
+      "Farmer. What's the word?", "Hey, look who showed up.", "There's my favourite face on this road.", { say: "Rain. Told you. Seventy percent.", when: rainy },
+      { say: "Hey. Couldn't sleep. Used to work the night shift on dispatch.", when: late },
+    ],
+    again: [
+      "Twice in a day. Odds on a third?", "Back so soon. I'll take that as a compliment.",
+      { say: "Back for a chat? Good. Gets quiet after the last hand.", when: late },
+    ],
     away: ["Haven't seen you in days. I put money on you being busy. I won.", "There you are. Missed you. Statistically."],
   },
   general: [
+    { say: "Sam's got a guest with two suitcases full of sheet music. That's all I've got so far.", when: (c) => c.talks >= 20 },
+    { say: "That musician at the inn? Piano tuner. I owe Sam a dollar.", when: (c) => c.talks >= 40 },
+    { say: "I used to phone my sister for news. These days she rings me halfway through supper.", when: (c) => c.talks >= 60 },
     { say: "Sam's father left his ladle behind. Forgot it, Sam says. Long odds on that.", when: news("sam", 5, 0) },
     { say: "Sam's framed a letter that says 'Not bad.' Even money it's the best review in town.", when: news("sam", 5, 1) },
     { say: "Gemma's lad got the job. That's eight, she says. I've stopped giving odds against her.", when: heard("gemma", 4) },
@@ -21,6 +30,10 @@ export const PABLO: Persona = {
     "Meat pie and a good story. That's my evening.",
     { say: "Had good odds the station would never open. Happiest bet I ever lost.", when: stage("safety", 1) },
     { say: "Word is you own the Market. Word is correct. I started it.", when: owns("market") },
+    { say: "Gemma's got a bolt of cloth coming in. I said I'd give her a hand after breakfast.", when: morning },
+    { say: "Jonah says the rain's easing off. He's been saying it for an hour.", when: rainy },
+    { say: "Bruno's been telling that story about the big hand again. Ask him what he folded.", when: evening },
+    { say: "Gemma asked for a copy of my route. First time I've had to draw one for a handcart.", when: heard("pablo", 4) },
   ],
   needs: [
     { say: "Is that cloth? Gemma would trade a coat for that. Just saying.", when: has("cloth") },
@@ -55,7 +68,10 @@ export const PABLO: Persona = {
   },
   visit: {
     call: "Farmer! Pablo, at your gate. I had long odds on finding the place. I win.",
-    hello: ["So this is where the goods come from. I'd have bet on smaller. Good for you.", { say: "Corn off this ground? I'd put money on this farm. Small money. But money.", when: has("corn") }],
+    hello: [
+      "So this is where the goods come from. I'd have bet on smaller. Good for you.", { say: "Corn off this ground? I'd put money on this farm. Small money. But money.", when: has("corn") },
+      { say: "Used to eat lunch with a headset on. Out here I can hear myself chew.", when: (c) => c.hour >= 12 },
+    ],
   },
   gatherings: {
     planting: "I'll give you good odds on this year's harvest. I've seen who's planting.",

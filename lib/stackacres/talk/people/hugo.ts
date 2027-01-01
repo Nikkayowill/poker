@@ -10,6 +10,9 @@ export const HUGO: Persona = {
     away: ["Been a while. The green was quiet.", "Aye, there you are. I wondered."],
   },
   general: [
+    { say: "First time I sat on this bench the paint was wet.", when: (c) => c.talks >= 20 },
+    { say: "Felix reckons I used to run. I let him think so.", when: (c) => c.talks >= 40 },
+    { say: "There's a smooth spot on the arm of that bench. Just fits the heel of my hand now.", when: (c) => c.talks >= 60 },
     { say: "Ate your {sold}. Finished the lot. At my age that's applause.", when: sold("cooked") },
     { say: "Landlord, is it. I've outlived four. No offence meant. Some meant.", when: landlord },
     "Plenty to see if you sit still long enough.",
@@ -19,6 +22,9 @@ export const HUGO: Persona = {
     "The mill wheel never stops. Same as the river.",
     "Young Felix runs past every hour. I've timed him. He's slower on Mondays.",
     { say: "Heard the gym doors open again. Hadn't heard that sound in years.", when: stage("gym", 1) },
+    { say: "Painted the mill door blue one summer. Got a good bit on my boots.", minTalks: 2 },
+    { say: "Found a fleck of green under the blue on the mill door. Hm.", minTalks: 4 },
+    { say: "Told Mabel she was right about the mill door being green once. Had to say it twice. She enjoyed it.", minTalks: 7 },
   ],
   needs: [
     "I need nothing. The town needs hot food and warm beds. Think of them.",

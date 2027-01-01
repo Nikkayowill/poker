@@ -395,3 +395,105 @@
   .sa-shell .sa-kit-key,
   .sa-shell .sa-use-key { transition: none; }
 }
+
+/* Bag tools. Only the contents scroll, leaving the close key within reach. */
+.sa-shell .sa-bag.sa-bag-tools {
+  width: 334px;
+  padding: 2px 44px 2px 2px;
+  overflow: hidden;
+  flex-wrap: nowrap;
+  flex-direction: column;
+}
+.sa-shell .sa-bag-tools .sa-bag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.sa-shell .sa-bag-tools .sa-bag-section {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 3px;
+}
+.sa-shell .sa-bag-tools .sa-bag-heading {
+  padding-inline: 6px;
+  font: 700 12px/1.4 var(--sa-font-pixel);
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.sa-shell .sa-bag-tools .sa-bag-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  justify-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 1px 4px;
+  text-align: left;
+}
+.sa-shell .sa-bag-tools .sa-bag-text {
+  justify-self: stretch;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.sa-shell .sa-bag-tools .sa-bag-text strong { font-size: 14px; }
+.sa-shell .sa-bag-tools .sa-bag-text span { display: block; font-size: 12px; opacity: 1; }
+.sa-shell .sa-bag-tools .sa-bag-text b {
+  display: inline-block;
+  padding: 1px 5px;
+  background: var(--kit-ink);
+  color: #fff;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+.sa-shell .sa-bag-tools .sa-bag-row:disabled { opacity: .8; }
+.sa-shell .sa-bag-tools button:focus-visible { outline: 2px solid var(--kit-ink); outline-offset: -4px; }
+/* Match the belt's corners only on the tool in hand. Bait has its own on/off label. */
+.sa-shell .sa-bag-tools [aria-pressed="true"] .sa-mui { position: relative; }
+.sa-shell .sa-bag-tools [aria-pressed="true"] .sa-mui::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: 40px;
+  height: 40px;
+  background: url("/stackacres-td/ui/mui/bracket-slot.png") center / contain no-repeat;
+  pointer-events: none;
+}
+
+[data-sa-input="mouse"] .sa-shell .sa-bag.sa-bag-tools {
+  width: max-content;
+  max-width: min(100%, 920px);
+  max-height: calc(100dvh - var(--hud-below-top) - var(--hud-bottom) - 112px);
+}
+[data-sa-input="mouse"] .sa-shell .sa-bag-tools .sa-bag-list {
+  flex-flow: row wrap;
+  align-items: flex-start;
+}
+[data-sa-input="mouse"] .sa-shell .sa-bag-tools .sa-bag-section {
+  flex: 1 0 min(246px, 100%);
+  min-width: 0;
+}
+.sa-shell .sa-bag-tools .sa-bag-empty { max-width: 260px; }
+@media (max-width: 1150px) {
+  [data-sa-input="mouse"] .sa-shell .sa-bag.sa-bag-tools {
+    max-height: calc(100dvh - var(--hud-below-top) - var(--hud-bottom) - 178px);
+  }
+}
+/* On small phones the full belt can leave less than a tool name's worth of space beside it. */
+@media (max-width: 710px) {
+  [data-sa-input="touch"] .sa-shell .sa-bag.sa-bag-tools {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: min(400px, 100vw - var(--hud-left) - var(--hud-right));
+  }
+  [data-sa-input="touch"][data-sa-stick="right"] .sa-shell .sa-bag.sa-bag-tools {
+    right: auto;
+    left: 0;
+  }
+}

@@ -1,4 +1,4 @@
-import { below, has, hasDog, heard, landlord, late, news, stage, type Persona } from "../types";
+import { below, has, hasDog, heard, landlord, late, morning, news, rainy, stage, type Persona } from "../types";
 
 export const VINCE: Persona = {
   asks: { general: "How's the station?", needs: "Anything need fixing?" },
@@ -9,6 +9,9 @@ export const VINCE: Persona = {
     away: ["Been a few days. Hope nothing's on fire.", "There you are. I was about to come check on you."],
   },
   general: [
+    { say: "I carry spare batteries in an old tobacco tin. You can hear me coming.", when: (c) => c.talks >= 20 },
+    { say: "Sam made me check every room twice. Turned out the chirping was outside.", when: (c) => c.talks >= 40 },
+    { say: "I used to dread the school visits. Now I let the kids try my boots on first.", when: (c) => c.talks >= 60 },
     { say: "Mended Hugo's bench. Found some letters under the seat. I left them exactly where they were.", when: news("hugo", 5, 0) },
     { say: "Went to mend Hugo's bench. Took my tools home again. Some things aren't broken.", when: news("hugo", 4, 1) },
     { say: "I do my alarm round on foot now, before lunch. Forty doors. You'd be surprised how many have biscuits.", when: heard("vince", 4) },
@@ -24,6 +27,11 @@ export const VINCE: Persona = {
     "I'm on call. Always. Don't mind it.",
     { say: "Forty homes. Forty working alarms. Say that out loud, it's nice.", when: heard("vince", 4) },
     { say: "Slept till seven. Seven! Felt like somebody else.", when: heard("vince", 4) },
+    { say: "Early shift. Rhea's got the kettle on.", when: morning },
+    { say: "I've got my coat hanging over a bucket. Still dripping.", when: rainy },
+    { say: "Radio's quiet. Got my boots off for a bit.", when: late },
+    { say: "Woke up to the sound of the bin cart, kid. Slept clear through till then.", when: heard("vince", 4), minTalks: 10 },
+    { say: "Ray came by with a plug out of an old engine. We spent lunch cleaning it up.", minTalks: 12 },
   ],
   needs: [
     { say: "Is that wood? Good. A cord of dry wood can save a winter.", when: has("wood") },
@@ -39,6 +47,8 @@ export const VINCE: Persona = {
     { say: "I take the safety stuff seriously. Because I know how fast it goes.", minTalks: 3 },
     { say: "Beara spotted a cracked beam before I did. Sharp kid.", minTalks: 5 },
     { say: "You and Ray and Dev. You're the closest thing to family I've got now.", minTalks: 8 },
+    { say: "My first toolbox was a biscuit tin. You could hear me coming down the stairs.", minTalks: 10 },
+    { say: "Ray still hands me that same spanner when I go over. Even when we're just talking.", when: heard("vince", 3), minTalks: 16 },
   ],
   gift: ["For me? Kid, you didn't have to. Fine, show me.", "Hm. Let's see it."],
   friend: {

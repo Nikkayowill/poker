@@ -52,7 +52,7 @@ export class Conversation {
   readonly said: string[] = [];
   /** How far the matter in their life has got, counting what was told just now. */
   matter: MatterSoFar;
-  private readonly seen: readonly string[];
+  private readonly seen = new Map<string, number>();
   /** The next beat of the scene, or null once it is over or when there is none. */
   private beat: number | null = null;
 
@@ -63,7 +63,7 @@ export class Conversation {
     private readonly random: () => number,
     private readonly scene: Scene | null = null,
   ) {
-    this.seen = seen.map(lineKey);
+    seen.forEach((line, index) => this.seen.set(lineKey(line), index));
     this.matter = ctx.matter;
     if (scene) this.beat = 0;
   }
@@ -84,18 +84,24 @@ export class Conversation {
     const gathering = gatheringNow(this.ctx.day, this.ctx.hour, this.ctx.rainy);
     const there = gathering ? gatherings?.[gathering.id] : undefined;
     if (there && !this.heard(there)) return { line: this.say(there), replies: this.replies(), done: false };
-    if (this.ctx.visiting && visit) return { line: this.pick(visit.hello) ?? visit.call, replies: this.replies(), done: false };
+    if (this.ctx.visiting && visit) {
+      const line = this.ctx.lastDay === this.ctx.day
+        ? this.pick(visit.hello, true) ?? this.revisit()
+        : this.pick(visit.hello);
+      return { line: line ?? this.say(visit.call), replies: this.replies(), done: false };
+    }
     const thanks = this.repairThanks();
     if (thanks) return { line: this.say(thanks), replies: this.replies(), done: false };
     const recalled = this.recall();
     if (recalled) return { line: this.say(recalled), replies: this.replies(), done: false };
     const news = this.ownNews();
     if (news) return news;
-    let line = this.pick(this.greeting()) ?? "";
-    const pressing = this.persona.needs.filter((need) => typeof need !== "string" && need.when && this.fits(need));
+    let line = this.greeting() ?? "";
+    const pressing = this.persona.needs.filter((need) => typeof need !== "string" && need.when);
     // Somebody welcoming the farmer home doesn't ask for anything in the same breath.
     if (pressing.length > 0 && this.visits > 0 && this.away < LONG_AWAY_DAYS) {
-      const need = this.pick(pressing);
+      // Once heard, a standing request is still available through the needs question.
+      const need = this.pick(pressing, true);
       if (need) {
         line = `${line} ${need}`;
         this.asked.add("needs");
@@ -113,27 +119,34 @@ export class Conversation {
     return this.ctx.lastDay === null ? 0 : this.ctx.day - this.ctx.lastDay;
   }
 
-  private greeting(): readonly Line[] {
+  /** After the short return greetings, let them carry on with something of their own. */
+  private revisit(): string | null {
+    const { hello, general } = this.persona;
+    return this.pick(hello.again, true) ?? this.pick([...hello.again, ...general]);
+  }
+
+  private greeting(): string | null {
     const { hello, friend } = this.persona;
     const { lastDay, day, points } = this.ctx;
     const { away } = this;
-    if (this.visits === 0) return hello.first;
-    if (lastDay === day) return hello.again;
+    if (this.visits === 0) return this.pick(hello.first);
+    if (lastDay === day) return this.revisit();
     const known = friend && points >= FRIEND_FROM ? friend : null;
-    if (known && away >= LONG_AWAY_DAYS) return known.home;
+    if (known && away >= LONG_AWAY_DAYS) return this.pick(known.home);
     // Even an hour between visits is four farm days. A friend still knows the farmer.
     const familiar = known ? (points >= CLOSE_FROM ? [...known.hello, ...known.close] : known.hello) : null;
-    if (familiar && away >= AWAY_DAYS) return familiar;
+    if (familiar && away >= AWAY_DAYS) return this.pick(familiar);
     const regular = this.persona.known && this.ctx.talks >= KNOWN_FROM ? this.persona.known : null;
-    if (regular && away >= LONG_AWAY_DAYS) return [regular.home];
-    if (away >= AWAY_DAYS) return hello.away;
-    if (regular && this.random() < FRIENDLY) return regular.hello;
-    if (!familiar || this.random() >= FRIENDLY) return hello.regular;
-    return familiar;
+    if (regular && away >= LONG_AWAY_DAYS) return this.pick([regular.home]);
+    if (away >= AWAY_DAYS) return this.pick(hello.away);
+    const personal = regular?.hello ?? familiar;
+    if (!personal) return this.pick(hello.regular);
+    const preferred = this.random() < FRIENDLY ? personal : hello.regular;
+    return this.pick(preferred, true) ?? this.pick([...personal, ...hello.regular]);
   }
 
   private heard(line: string): boolean {
-    return this.seen.includes(lineKey(line));
+    return this.seen.has(lineKey(line));
   }
 
   /** Each round of repairs reads differently, so the second is thanked for as well as the first. */
@@ -244,23 +257,23 @@ export class Conversation {
 
   private replies(): Topic[] {
     // The book comes first only while it holds a page the farmer hasn't heard, so it never crowds out the rest.
-    const unread = this.persona.book === true && bookPages(this.ctx).some((page) => !this.heard(page) && !this.said.includes(page));
-    const rest: Exclude<Topic, "bye">[] = ["needs", "general", "story", "town"];
-    const order: Exclude<Topic, "bye">[] = unread ? ["book", ...rest] : [...rest, "book"];
-    const open = order.filter((topic) => !this.asked.has(topic) && this.hasFresh(topic));
+    const pages = this.persona.book ? bookPages(this.ctx).filter((page) => !this.said.includes(page)) : [];
+    // Bring less recently discussed topics into the two visible slots on the next visit.
+    const rest = (["needs", "general", "story", "town"] as const).flatMap((topic) => {
+      if (this.asked.has(topic)) return [];
+      const lines = this.available(this.bucket(topic));
+      if (!lines.length) return [];
+      return [{ topic, last: Math.max(...lines.map((line) => this.recency(line))) }];
+    });
+    const open: Topic[] = rest.sort((a, b) => a.last - b.last).map(({ topic }) => topic);
+    if (pages.some((page) => !this.heard(page))) open.unshift("book");
+    else if (pages.length) open.push("book");
     if (this.canGift()) return [...open.slice(0, MAX_TOPICS - 1), "gift", "bye"];
     return [...open.slice(0, MAX_TOPICS), "bye"];
   }
 
   private canGift(): boolean {
     return this.persona.gift !== undefined && !this.asked.has("gift") && !this.ctx.giftedToday && this.ctx.wanted > 0;
-  }
-
-  private hasFresh(topic: Exclude<Topic, "bye">): boolean {
-    return this.bucket(topic).some((line) => {
-      const words = this.fits(line) ? this.worded(line) : null;
-      return words !== null && !this.said.includes(words);
-    });
   }
 
   private fits(line: Line): boolean {
@@ -274,13 +287,28 @@ export class Conversation {
     return farmFills(text(line), this.ctx.farm, this.ctx.day, soldWord(this.ctx.sold, this.ctx.day));
   }
 
-  private pick(bucket: readonly Line[]): string | null {
-    const fitting = bucket.filter((line) => this.fits(line)).flatMap((line) => this.worded(line) ?? []).filter((line) => !this.said.includes(line));
-    if (fitting.length === 0) return null;
+  private available(bucket: readonly Line[]): string[] {
+    const lines = new Set<string>();
+    for (const line of bucket) {
+      if (!this.fits(line)) continue;
+      const words = this.worded(line);
+      if (words !== null && !this.said.includes(words)) lines.add(words);
+    }
+    return [...lines];
+  }
+
+  private recency(line: string): number {
+    return this.seen.get(lineKey(line)) ?? -1;
+  }
+
+  private pick(bucket: readonly Line[], freshOnly = false): string | null {
+    const fitting = this.available(bucket);
+    if (!fitting.length) return null;
     const fresh = fitting.filter((line) => !this.heard(line));
-    const pool = fresh.length > 0 ? fresh : [...fitting].sort((a, b) => this.seen.indexOf(lineKey(a)) - this.seen.indexOf(lineKey(b))).slice(0, 1);
-    const line = pool[Math.floor(this.random() * pool.length)];
-    this.said.push(line);
-    return line;
+    if (!fresh.length && freshOnly) return null;
+    // Always taking the oldest replays the first shuffle forever. Vary the oldest third
+    // while keeping the most recent lines out of the draw, even in small pools.
+    const pool = fresh.length ? fresh : fitting.sort((a, b) => this.recency(a) - this.recency(b)).slice(0, Math.ceil(fitting.length / 3));
+    return this.say(pool[Math.floor(this.random() * pool.length)]);
   }
 }

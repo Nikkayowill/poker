@@ -28,8 +28,14 @@ export const GEMMA_SCENES: readonly Scene[] = [
           { label: "That's clever", answer: "It's not clever. It's manners." },
         ],
       },
-      { say: "When you've nothing, people go through your things. Kindly, mostly. Still. Everyone should own one place nobody looks.", replies: [{ label: "Who taught you that?" }] },
-      { say: "A winter did. I don't sew them out of charity. I sew them because I needed one once, and there wasn't one." },
+      {
+        say: "When you've nothing, people go through your things. Kindly, mostly. Still. Everyone should own one place nobody looks.",
+        replies: [
+          { label: "How do they find it?", answer: "I show them at the fitting, once we're alone." },
+          { label: "I won't tell anyone", answer: "Good. Some of them share a room." },
+        ],
+      },
+      { say: "I needed one myself that winter. I used to sleep with my key in my sock." },
     ],
   },
   {
@@ -58,8 +64,21 @@ export const GEMMA_SCENES: readonly Scene[] = [
           { label: "You earned that", answer: "He earned it. I only held the shoulders." },
         ],
       },
-      { say: "It set me thinking. The factory made ten thousand of a thing for nobody. I make one of a thing for somebody. I'd not go back for double.", replies: [{ label: "And my arms?" }] },
-      { say: "Oh. I only wanted your measurements done properly. Friends get measured properly. Put them down, love, you look daft." },
+      {
+        say: "It set me thinking. The factory made ten thousand of a thing for nobody. I make one of a thing for somebody. I'd not go back for double.",
+        replies: [
+          { label: "My arms are getting sore", answer: "Oh, love. Put them down." },
+          { label: "You measured me before", answer: "You had a jumper on. Drop your arms." },
+        ],
+      },
+      {
+        say: "Your cuff rides up when you reach. Where do you want it to sit?",
+        replies: [
+          { label: "I get my hands wet", answer: "Right. I'll pin it above the wrist bone." },
+          { label: "My wrists get cold", answer: "Long, then. Here, put your thumb through this loop." },
+        ],
+      },
+      { say: "Now try reaching up. There. See how much better that is?" },
     ],
   },
 ];

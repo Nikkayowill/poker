@@ -9,6 +9,9 @@ export const ELSIE: Persona = {
     away: ["You weren't here for a few days. I noticed.", "Hi. It's been four days. Or more. I wasn't counting. I was a little."],
   },
   general: [
+    { say: "Have you ever tried to draw a sleeping dog? They move more than you'd think.", when: (c) => c.talks >= 20 },
+    { say: "I like it when you stop here. You give me time to finish what I was saying.", when: (c) => c.talks >= 40 },
+    { say: "Dev asked if he could keep one of my drawings. I said yes. I did a better one for him after.", when: (c) => c.talks >= 60 },
     { say: "Lena counts her folds out loud now. It's four. She gets it right.", when: news("lena", 4) },
     { say: "You have a cat now. Biscuit knows. I told her. She's thinking about it.", when: hasCat },
     { say: "Mateo fell asleep in the dough. I didn't laugh. I wanted to. It was a very good shape.", when: heard("maya", 3) },
@@ -22,6 +25,9 @@ export const ELSIE: Persona = {
     "I like games where you farm. You do it for real. That's interesting.",
     { say: "The Market put the flour at the right height. I can reach all of it now.", when: stage("grocery", 1) },
     { say: "The gym is loud. But I can hear people laughing, so it's a good loud.", when: stage("gym", 1) },
+    { say: "Biscuit likes the moon bakery show too. I think it's the little white dots.", minTalks: 2 },
+    { say: "I put the moon bakery on for Biscuit. She sat up when the music started.", minTalks: 4 },
+    { say: "You can come and watch the moon bakery with us. Biscuit gets the arm of the chair.", minTalks: 7 },
   ],
   needs: [
     { say: "Are those eggs? Eggs at room temperature mix better. People skip that.", when: has("eggs") },

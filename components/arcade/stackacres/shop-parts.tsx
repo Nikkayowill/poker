@@ -2,7 +2,7 @@
 
 /** Small pieces the town shops and Cora's seed stall share: a shelf label, a Gold price, and the buy-several control. */
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
@@ -34,6 +34,7 @@ export function StoreCost({ amount }: { amount: number }) {
     <span className="sa-store-cost">
       <StackAcresPixelIcon name="coin" />
       {amount.toLocaleString()}
+      <span className="sr-only"> Gold</span>
     </span>
   );
 }
@@ -62,7 +63,15 @@ export function PayKey({ price, tap, swipe, disabled = false, busy = false, quie
 /** Buys one thing the player can already pay for. */
 export function BuyOnce({ price, pending, what, onBuy }: { price: number; pending: boolean; what?: string; onBuy: () => void }) {
   const buy = what ? `buy ${what}` : "buy";
-  return <PayKey price={price} busy={pending} tap={what ? `Buy ${what}` : "Buy"} swipe={`Swipe to ${buy} for ${price.toLocaleString()}`} onPay={onBuy} />;
+  return (
+    <PayKey
+      price={price}
+      busy={pending}
+      tap={pending ? "Buying…" : what ? `Buy ${what}` : "Buy"}
+      swipe={`Swipe to ${buy} for ${price.toLocaleString()} Gold`}
+      onPay={onBuy}
+    />
+  );
 }
 
 export function BuyQuantityControls({
@@ -81,10 +90,15 @@ export function BuyQuantityControls({
   onBuy: (quantity: number) => void;
 }) {
   const [quantity, setQuantity] = useState(1);
+  const summaryId = useId();
   const clamped = Math.min(Math.max(1, quantity), maxQuantity);
   const cost = unitPrice * clamped;
+  const balance = gold - cost;
+  // Let shoppers price a larger order without silently reducing what they selected.
+  const affordable = unitPrice > 0 ? Math.min(maxQuantity, Math.floor(gold / unitPrice)) : maxQuantity;
+  const items = `${clamped} ${noun}${clamped === 1 ? "" : "s"}`;
   return (
-    <div className="sa-buy-qty-row">
+    <div className="sa-buy-qty-row sa-shop-order">
       <div className="sa-qty-stepper" role="group" aria-label="Quantity">
         <button
           type="button"
@@ -109,13 +123,22 @@ export function BuyQuantityControls({
       <button
         type="button"
         className="sa-cta"
-        disabled={pending || gold < cost}
+        disabled={pending || balance < 0}
         aria-label={`Buy ${clamped}, ${cost.toLocaleString()} Gold`}
+        aria-describedby={summaryId}
         onClick={() => onBuy(clamped)}
       >
-        <span>Buy {clamped} {noun}{clamped === 1 ? "" : "s"}</span>
+        <span>Buy {items}</span>
         <StoreCost amount={cost} />
       </button>
+      <div id={summaryId} className="sa-shop-balance" role="status" data-short={!pending && balance < 0}>
+        {pending ? "Buying…" : (
+          <>
+            <strong>{balance < 0 ? `Need ${(-balance).toLocaleString()} more Gold` : `${balance.toLocaleString()} Gold left`}</strong>
+            {affordable > 0 && <span>Max {affordable}</span>}
+          </>
+        )}
+      </div>
     </div>
   );
 }

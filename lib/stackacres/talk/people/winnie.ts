@@ -1,4 +1,4 @@
-import { heard, landlord, rainy, type Persona } from "../types";
+import { advised, heard, landlord, late, morning, rainy, type Persona } from "../types";
 
 export const WINNIE: Persona = {
   asks: { general: "How's the churchyard?", story: "Tell me about the stones" },
@@ -9,6 +9,9 @@ export const WINNIE: Persona = {
     away: ["You've been away, dear. The lavender's grown.", "There you are. I was thinking of you."],
   },
   general: [
+    { say: "I take a little brush round for the letters the moss gets into.", when: (c) => c.talks >= 20 },
+    { say: "Umar reads the dates to me while I work. Sometimes we get talking and miss a row.", when: (c) => c.talks >= 40 },
+    { say: "I sat down for a rest and found a violet growing right through the crack in the bench.", when: (c) => c.talks >= 60 },
     "I said a word for {lost}, up on the high meadow. I hope you don't mind. I do it for everyone.",
     { say: "You own my cottage now. They're kind hands to be in. I told the bees.", when: landlord },
     { say: "Umar talks to his Miriam while he weeds. I talk to mine. We don't interrupt each other.", when: heard("uma", 2) },
@@ -18,6 +21,11 @@ export const WINNIE: Persona = {
     "Umar and I share the beds. He grows beans, I grow flowers.",
     "Elsie sits here sometimes. She doesn't speak. It's lovely.",
     "I like how every stone has a name, and a name has a story.",
+    { say: "The bees are still tucked into the flowers. Come close, dear, you can see their little feet.", when: morning },
+    { say: "You can read a few more names when the stone is wet.", when: rainy },
+    { say: "The white flowers show up well at night. I can see them from the gate.", when: late },
+    { say: "Someone laid a daisy just under the word 'dear'. I left it there.", when: advised(0), minTalks: 10 },
+    { say: "I cut the lavender back a little. You can see the whole plain stone again.", when: advised(1), minTalks: 12 },
   ],
   needs: [
     "The churchyard beds could use compost. Anything from the farm is welcome.",
@@ -30,6 +38,8 @@ export const WINNIE: Persona = {
     "Every spring I clean the old names. Some are almost gone.",
     { say: "I talk to the stones. They don't mind my chatter.", minTalks: 3 },
     { say: "You have a kind way of listening. I don't meet it often.", minTalks: 6 },
+    { say: "On one stone the last letter is half the size of the others. Whoever cut it ran out of room.", minTalks: 10 },
+    { say: "My husband used to read the names aloud as we walked. I still pause where he'd take a breath.", minTalks: 16 },
   ],
   matter: {
     before: [

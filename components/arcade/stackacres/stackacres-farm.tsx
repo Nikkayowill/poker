@@ -142,6 +142,7 @@ import type { PlayerProfile } from "@/lib/profile/types";
 import { useOnboardingTour } from "@/lib/onboarding/use-onboarding-tour";
 import { STACKACRES_TOUR_LOOK, STACKACRES_TOUR_STEPS } from "@/lib/onboarding/tour-steps";
 import { StackAcresIcon } from "./stackacres-icon";
+import { FarmHudResources } from "./farm-hud-resources";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import { StackAcresGreenhousePanel } from "./stackacres-greenhouse-panel";
 import { TownContractsModal } from "./TownContractsModal";
@@ -212,7 +213,6 @@ import {
 import { createSquareAhead } from "./square-ahead";
 import { WATER_CAPACITY, waterCapacity } from "@/lib/stackacres/water-can";
 import {
-  ENERGY_MAX,
   ENERGY_REGEN_CAP,
   ENERGY_START,
   HUNTING_STALK_ENERGY,
@@ -2706,8 +2706,14 @@ function StackAcresFarmScreen({
           )}
         </div>
         <div className="sa-hud">
-          <button type="button" className="sa-clock" popoverTarget="sa-forecast" title={`${SKY_WORDS[todaySky]} today. Farm time and regional forecast`}>
-            <SkyIcon sky={todaySky} night={isNightHour(sunHour(clockHour, calendar(growDay).season))} />
+          <button
+            type="button"
+            className="sa-clock"
+            popoverTarget="sa-forecast"
+            aria-label={`${clockLabel(clockHour)}, ${SKY_WORDS[todaySky]}. Open forecast`}
+            title={`${SKY_WORDS[todaySky]} today. Farm time and regional forecast`}
+          >
+            <SkyIcon size={18} sky={todaySky} night={isNightHour(sunHour(clockHour, calendar(growDay).season))} />
             <strong>{clockLabel(clockHour)}</strong>
           </button>
           <section popover="auto" id="sa-forecast" className="sa-forecast" aria-label="Regional forecast">
@@ -2734,19 +2740,7 @@ function StackAcresFarmScreen({
             <p>Cool soil keeps potatoes, cabbage, celery and broccoli damp for an extra day. Greenhouses protect against extremes.</p>
             <p>One day lasts 15 minutes. Sleep from 6 PM to refill energy.</p>
           </section>
-          <span
-            className="sa-energy"
-            title="Energy. Fishing, chopping and clearing land use it. Eat at your house to fill it up."
-          >
-            <StackAcresPixelIcon name="energy" />
-            <span className="sa-sr">Energy</span>
-            <strong>{Math.round(100 * energyAt(energy, new Date(nowMs)) / ENERGY_MAX)}%</strong>
-          </span>
-          <span className="gold-balance floor-wallet" data-tour="sa-gold-balance" title="Gold">
-            <StackAcresPixelIcon name="coin" />
-            {/* A profile that never arrived is "not known yet", not zero. */}
-            <strong>{profile?.unlimitedGold ? "∞" : profile ? profile.goldBalance.toLocaleString() : "—"}</strong>
-          </span>
+          <FarmHudResources energy={energyAt(energy, new Date(nowMs))} profile={profile} />
           <StackAcresFullscreenKey />
           <button type="button" className="sa-music-toggle" aria-label="More" title={withKey("Farm menu", menuKey)}
             aria-haspopup="dialog" aria-expanded={showFarmMenu !== false} onClick={() => { journalSound(); setShowFarmMenu("today"); }}>

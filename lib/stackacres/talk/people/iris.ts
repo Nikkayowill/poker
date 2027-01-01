@@ -11,6 +11,9 @@ export const IRIS: Persona = {
     away: ["There you are! I kept looking up every time the bell rang.", "You've been away! Quick, tell me everything."],
   },
   general: [
+    { say: "A little girl paid in pennies. Took us both hands to get them in the till.", when: (c) => c.talks >= 20 },
+    { say: "I let the youngsters weigh their own sweets. They take it very seriously.", when: (c) => c.talks >= 40 },
+    { say: "I can usually tell what you're growing by which shelf you go to first.", when: (c) => c.talks >= 60 },
     { say: "Your {sold} went up on the shelf and came straight back down. I'd call that a good sign.", when: sold("garden", "larder", "cooked", "fish") },
     { say: "You bought my building! I tidied before you could look. I tidy anyway, but still.", when: landlord },
     "I can tell what someone's cooking from three things in their basket.",
@@ -19,6 +22,9 @@ export const IRIS: Persona = {
     "The bell over my door is older than I am. It sticks when it's cold.",
     { say: "Hugo buys one candle a week. I've never asked. I'd like to.", when: not(matterAt(1)) },
     { say: "I thought I'd mind the Market being smart again. Turns out busy streets are good for everyone.", when: stage("grocery", 1) },
+    { say: "Found a list under the counter with a little hen drawn beside the eggs. Look at her feet!", minTalks: 2 },
+    { say: "Priya draws her shopping lists! You should see how much detail she gets on a single pea.", minTalks: 4 },
+    { say: "Priya lets me keep her lists. I've got the one with the tiny hen tucked up by the till.", minTalks: 7 },
   ],
   needs: [
     { say: "Eggs! They never last till noon. Everybody wants them.", when: has("eggs") },

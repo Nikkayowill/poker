@@ -1,4 +1,4 @@
-import { below, evening, has, hasDog, heard, landlord, news, stage, type Persona } from "../types";
+import { below, evening, has, hasDog, heard, landlord, late, morning, news, rainy, stage, type Persona } from "../types";
 
 export const RHEA: Persona = {
   asks: { general: "How's your beat?", story: "Why this job?" },
@@ -9,6 +9,9 @@ export const RHEA: Persona = {
     away: ["Haven't seen you in a few days. Doing okay?", "There you are. Been wondering."],
   },
   general: [
+    { say: "Felix wants me to time him again. He's arguing about where the bridge starts.", when: (c) => c.talks >= 20 },
+    { say: "Somebody handed in a set of keys. Took me ten minutes to realise they were mine.", when: (c) => c.talks >= 40 },
+    { say: "I like walking this stretch with you. Usually I get as far as hello and somebody needs me.", when: (c) => c.talks >= 60 },
     { say: "I arrested a pig. It's in the book. She came quietly, in the end.", when: news("hank", 4, 0) },
     { say: "Another report of Hank's pig, lost. I've stopped writing it down. She knows the way home.", when: news("hank", 5, 1) },
     { say: "I stop by the Market at lunch. The lad's facing every label the same way. I didn't say a word. I just bought beans.", when: heard("rhea", 4) },
@@ -25,6 +28,11 @@ export const RHEA: Persona = {
     "I check the benches every round. Just in case.",
     "Rolls from the bakery at end of shift. The shelter gets them.",
     { say: "I walked my whole round last night and every bench was empty. Every one.", when: stage("shelter", 2) },
+    { say: "Walked the quay before breakfast. Gus was already there.", when: morning },
+    { say: "Everyone's tucked in under the awnings. I stop at each one for a chat.", when: rainy },
+    { say: "Quiet tonight. I can hear my keys knocking against my radio.", when: late },
+    { say: "Saw the lad on his way to work. He waved from across the street.", when: heard("rhea", 4), minTalks: 10 },
+    { say: "Walk as far as the bridge with me? I've barely spoken to anyone today.", minTalks: 12 },
   ],
   needs: [
     { say: "Is that stew? Hot stew after a cold round. Nothing better.", when: has("stew") },
@@ -40,6 +48,8 @@ export const RHEA: Persona = {
     "Tickets don't help anyone sleep. Beds do.",
     { say: "People expect a cop to push them out. I'd rather connect them to a bed.", minTalks: 3 },
     { say: "You make my job easier. When people have food and warmth, trouble drops.", when: stage("shelter", 1), minTalks: 6 },
+    { say: "When I was little I knew which doors I could knock on if I got scared. I wanted to be one of those people.", minTalks: 10 },
+    { say: "My uncle used to let me lace his boots. I think that's why I remember them so well.", when: heard("rhea", 1), minTalks: 16 },
   ],
   gift: ["For me? You didn't have to. Let me see.", "Thanks. Let's see what you've got."],
   friend: {

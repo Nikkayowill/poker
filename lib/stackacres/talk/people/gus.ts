@@ -11,6 +11,9 @@ export const GUS: Persona = {
     away: ["Hm. Thought the river had you.", "You've been gone. Didn't like it. Don't repeat that."],
   },
   general: [
+    { say: "See that dent in the scoop? Dropped it the day I started.", when: (c) => c.talks >= 20 },
+    { say: "Tilly writes her sevens with a bar through them now. Much easier on my end.", when: (c) => c.talks >= 40 },
+    { say: "Got my first pay slip tucked in the ledger. Took me a week to earn a pair of boots.", when: (c) => c.talks >= 60 },
     { say: "Tested your {sold}. Dry, clean, honest. I've put it with the good stuff.", when: sold("grain") },
     { say: "You own my place now. Rent's fair. That's all I ask of anybody.", when: landlord },
     "Damp grain's a liar. Heavy today, rotten tomorrow.",
@@ -19,6 +22,9 @@ export const GUS: Persona = {
     "River's loud today. River's loud every day. Still.",
     "I don't mind quiet. I mind chatter. You're all right.",
     { say: "Took a sack of flour to the shelter. They tried to thank me. I left.", when: stage("shelter", 1) },
+    { say: "Still take my tea in a tin mug. Had it on the barges.", minTalks: 2 },
+    { say: "Dent in the mug's from a lock gate. Nearly took my thumb with it.", minTalks: 4 },
+    { say: "Brother had a tin mug like mine. Knew his by the sugar in the bottom.", minTalks: 7 },
   ],
   needs: [
     { say: "That wheat? Dry. Good colour. You know what you're doing.", when: has("wheat") },

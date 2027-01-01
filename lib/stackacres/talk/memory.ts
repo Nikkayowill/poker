@@ -32,6 +32,13 @@ export function lineKey(line: string): string {
   return KEY.test(line) ? line : hashString(pageKey(line)).toString(36).padStart(7, "0");
 }
 
+/** Keep the last occurrence, including when an older device saved both words and keys. */
+function recentKeys(lines: readonly string[]): string[] {
+  const newest = new Set<string>();
+  for (let i = lines.length - 1; i >= 0 && newest.size < SEEN_MAX; i--) newest.add(lineKey(lines[i]));
+  return [...newest].reverse();
+}
+
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 
 /** Missing from memories older than it, which then begin at the beginning. */
@@ -47,7 +54,7 @@ function parseMemory(value: unknown): TalkMemory | null {
   if (!isCount(talks) || !(lastDay === null || isCount(lastDay)) || !Array.isArray(seen)) return null;
   if (!seen.every((line) => typeof line === "string")) return null;
   // Devices used to keep the words themselves, so an older memory is turned into keys as it is read.
-  return { talks, lastDay, seen: [...new Set(seen.map(lineKey))].slice(-SEEN_MAX), matter: parseMatter(matter) };
+  return { talks, lastDay, seen: recentKeys(seen), matter: parseMatter(matter) };
 }
 
 /** Null when it isn't a record at all. One person's memory that doesn't fit is left out, and the rest are kept. */
@@ -67,7 +74,7 @@ export function parseTalkRecord(value: unknown): TalkRecord | null {
  */
 function joinMemory(a: TalkMemory, b: TalkMemory): TalkMemory {
   const [older, newer] = (a.lastDay ?? -1) > (b.lastDay ?? -1) ? [b, a] : [a, b];
-  const seen = [...older.seen.filter((line) => !newer.seen.includes(line)), ...newer.seen].slice(-SEEN_MAX);
+  const seen = recentKeys([...older.seen, ...newer.seen]);
   const matter = older.matter.told > newer.matter.told ? older.matter : newer.matter;
   return { talks: Math.max(a.talks, b.talks), lastDay: newer.lastDay, seen, matter };
 }
@@ -112,8 +119,7 @@ export function recall(save: string, npc: string, day: number): TalkMemory {
 }
 
 export function afterTalk(memory: TalkMemory, said: readonly string[], day: number, matter = memory.matter): TalkMemory {
-  const heard = [...new Set(said.map(lineKey))];
-  const seen = [...memory.seen.filter((line) => !heard.includes(line)), ...heard].slice(-SEEN_MAX);
+  const seen = recentKeys([...memory.seen, ...said]);
   return { talks: memory.talks + (memory.lastDay === day ? 0 : 1), lastDay: day, seen, matter };
 }
 

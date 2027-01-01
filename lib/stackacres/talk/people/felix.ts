@@ -9,6 +9,9 @@ export const FELIX: Persona = {
     away: ["You're back! I missed three races!", "Where were you?! I need a rival!"],
   },
   general: [
+    { say: "I can get to the bridge in forty seconds. Thirty if you start counting late.", when: (c) => c.talks >= 20 },
+    { say: "Rhea timed me with her watch. Can we go back to counting out loud?", when: (c) => c.talks >= 40 },
+    { say: "I walked all the way home with Hugo. He knows where all the good skipping stones are.", when: (c) => c.talks >= 60 },
     { say: "You own my house! I'm never in it! Good luck finding me for the rent! Kidding, it's under the mat!", when: landlord },
     "I've walked this square four times already. Today.",
     "I never could sit still. My legs just go.",
@@ -17,6 +20,9 @@ export const FELIX: Persona = {
     "I run Ned's mending to people. And Olive's loaves. And anything, really.",
     "The bridge is exactly forty-two steps. I counted. Twice.",
     { say: "The gym has a treadmill! You run and you don't go anywhere! I love it! I hate it!", when: stage("gym", 2) },
+    { say: "Olive lets me take the bread if I keep it upright. Even round corners!", minTalks: 2 },
+    { say: "Olive saw me tuck a loaf under my chin to get the door open. She made me keep that one.", minTalks: 4 },
+    { say: "Olive holds the door for me now. I can get up a fair speed before I even hit the street!", minTalks: 7 },
   ],
   needs: [
     "I can carry things! Orders for the Supply Board? I'll run them over.",

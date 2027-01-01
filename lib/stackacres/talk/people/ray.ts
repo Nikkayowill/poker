@@ -1,4 +1,4 @@
-import { below, delivered, evening, has, heard, morning, stage, type Persona } from "../types";
+import { below, delivered, evening, has, heard, late, morning, rainy, stage, type Persona } from "../types";
 
 export const RAY: Persona = {
   asks: { general: "How's the farm, Ray?", story: "Tell me about Preston" },
@@ -9,6 +9,9 @@ export const RAY: Persona = {
     away: ["Been a few days. Farm noticed.", "Mm. Thought you'd got lost."],
   },
   general: [
+    { say: "Had a hen in Preston that'd come running at the sound of a zipper. Kept the feed in my coat.", when: (c) => c.talks >= 20 },
+    { say: "I used to ring home on Sundays just to hear what the weather was doing.", when: (c) => c.talks >= 40 },
+    { say: "I still look over your way first thing in the morning. Habit, I guess.", when: (c) => c.talks >= 60 },
     { say: "I bring them in of an evening with the call. Six o'clock, by the hens. You're welcome to join in. The hens aren't fussed about talent.", when: heard("ray", 4) },
     "{born} was born on this ground. First in a long while. My father would have stood at the fence an hour.",
     "You named one {yours}. My father never named stock. I always did, behind his back.",
@@ -24,6 +27,11 @@ export const RAY: Persona = {
     "Vince and I talk engines. It's mostly nodding.",
     "The old place looks better than it has in years. Don't tell it I said so.",
     { say: "Walked past the shelter. Lights on, soup on. That's how a town ought to look.", when: stage("shelter", 1) },
+    { say: "Been up since five. Had my tea out by the fence.", when: morning },
+    { say: "Mud's pulled my boot off twice today. Same boot.", when: rainy },
+    { say: "Quiet out there. You can hear them chewing.", when: late },
+    { say: "Mm. Heard that call of yours from the house. Carried well.", when: heard("ray", 4), minTalks: 10 },
+    { say: "I still look over to see how you're getting on. Less often now.", minTalks: 12 },
   ],
   needs: [
     { say: "Is that stew? Hold it there. I'll take it off your hands.", when: has("stew", "meat_pie", "venison_stew", "fish_chowder") },
@@ -38,6 +46,8 @@ export const RAY: Persona = {
     { say: "Raised steers and hens as a boy. My father taught me one rule. Feed them before you feed yourself.", minTalks: 3 },
     { say: "I'm older now. Rely on you more than I let on.", minTalks: 5 },
     { say: "Funny thing. Seeing the farm feed neighbours again. It's what I wanted.", when: delivered(1), minTalks: 8 },
+    { say: "Back in Preston my father let me drive the steers up the lane. He'd walk just the other side of the hedge.", minTalks: 10 },
+    { say: "Mother used to hum while she shelled peas. I can hear her start up every time I split a pod.", minTalks: 16 },
   ],
   gift: ["Hm. For me? Let's have a look.", "You didn't have to. Mm. Show me."],
   friend: {

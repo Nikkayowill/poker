@@ -13,8 +13,14 @@ export const ADA_SCENES: readonly Scene[] = [
           { label: "Smart", answer: "Yeah. Don't agree with me. It's weird." },
         ],
       },
-      { say: "I've had eleven addresses. I can pack in four minutes. I timed it.", replies: [{ label: "Eleven is a lot" }] },
-      { say: "It's a number. Don't do the face. I'll leave if you do the face." },
+      {
+        say: "I've had eleven addresses. I can pack in four minutes. I timed it.",
+        replies: [
+          { label: "I'll move over", answer: "Thanks. I like this end. I can see who's coming." },
+          { label: "Want the bench back?", answer: "No. You can stay." },
+        ],
+      },
+      { say: "Can we just sit a bit? Without talking?" },
     ],
   },
   {
@@ -58,8 +64,21 @@ export const ADA_SCENES: readonly Scene[] = [
           { label: "Sounds familiar", answer: "Shut up. Yes. I stood next to her and said nothing. Like you did." },
         ],
       },
-      { say: "By the end she'd put the bag down. She didn't let go of the strap. But it was on the ground.", replies: [{ label: "That's a start" }] },
-      { say: "I'm staying, by the way. In this town. I decided. Don't make it weird. ...Okay. You can make it a little weird." },
+      {
+        say: "By the end she'd put the bag down. She didn't let go of the strap. But it was on the ground.",
+        replies: [
+          { label: "Did she say anything?", answer: "She whispered her name. I had to bend down." },
+          { label: "Did you play?", answer: "A bit. We rolled a ball back and forth along the fence." },
+        ],
+      },
+      {
+        say: "I told her I'd be there tomorrow. So now I've got to get up early.",
+        replies: [
+          { label: "I'll save your bench", answer: "The end where I can see who's coming, okay?" },
+          { label: "You sound pleased", answer: "Yeah. I was hoping she'd ask me back." },
+        ],
+      },
+      { say: "I'm staying, by the way. In this town. I decided." },
     ],
   },
 ];

@@ -250,7 +250,7 @@ export const ACTIONS: Record<FarmerAction, { anim: string; repeat: number }> = {
   water: { anim: "water", repeat: 1 },
   harvest: { anim: "harvest", repeat: 0 },
   hoe: { anim: "hoe", repeat: 0 },
-  plant: { anim: "chop", repeat: 0 },
+  plant: { anim: "plant", repeat: 0 },
   fence: { anim: "chop", repeat: 0 },
 };
 
@@ -280,6 +280,7 @@ export const EXIT_TAP_GRACE = 8;
 export const AREA_RAYS: Partial<Record<TopdownArea, number>> = { city: 0.55, thicket: 1.4 };
 
 export interface PropSpec {
+  checkout?: boolean;
   frame: string;
   frames: string[];
   x: number;

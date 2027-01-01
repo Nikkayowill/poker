@@ -17,7 +17,11 @@ export const PULL_RISE_PX = 5;
 
 const PULL_HOP_PX = 9;
 
-export const PULL_HANDS_ABOVE_FEET = 12;
+/** The cupped pose shared by harvest and the start of sowing. */
+export function pullHands(feet: Point, side: "up" | "down" | "left" | "right"): Point {
+  const reach = side === "left" ? -4 : side === "right" ? 4 : 0;
+  return { x: feet.x + reach, y: feet.y - 11 };
+}
 
 export const PULL_HELD_SCALE = 0.7;
 

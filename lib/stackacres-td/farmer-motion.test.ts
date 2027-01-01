@@ -5,6 +5,7 @@ import { FISH_AT_CHEST, heldOffset, LIFT_END_MS } from "./fish-catch";
 import {
   aimFrame, CAST_RELEASE_FRAME, CAST_SIDES, castAnims, NET_RELEASE_FRAME, netPose, rodOutFrame, ROD_TIP, tackleDepth,
 } from "./fishing-cast";
+import { PULL_CATCH_MS, PULL_GRIP_MS, PULL_POP_MS, pullHands } from "./pull";
 import { SWING_STRIKE_MS } from "./swing";
 
 const frames = Object.values(atlas.frames);
@@ -40,11 +41,29 @@ describe("LPC farmer motion", () => {
     }
   });
 
-  it("lifts the catch from the chest to clear the hat with the raised arms", () => {
+  it.each(CAST_SIDES)("sows and gathers with the %s hand poses on the field cues", side => {
+    const { from, to } = tag(`harvest_${side}`);
+    const elapsed = (count: number) => frames.slice(from, from + count).reduce((ms, f) => ms + f.duration, 0);
+    expect([elapsed(3), elapsed(5), elapsed(7)]).toEqual([PULL_GRIP_MS, PULL_POP_MS, PULL_CATCH_MS]);
+    expect(poses[from + 7]).toBe(poses[tag(`net_${side}`).from]);
+    expect(poses[to]).toBe(poses[from + 7]);
+    const plant = tag(`plant_${side}`);
+    expect(frames[plant.from].duration + frames[plant.from + 1].duration).toBe(SWING_STRIKE_MS);
+    expect(poses[plant.from + 2]).not.toBe(poses[plant.from]);
+    expect(pullHands({ x: 20, y: 40 }, side)).toEqual({ x: { left: 16, right: 24, up: 20, down: 20 }[side], y: 29 });
+  });
+
+  it("keeps the fish against the palms as the farmer straightens", () => {
     const { from, to } = tag("hold_down");
-    expect(heldOffset(frames[from].duration)).toEqual(FISH_AT_CHEST);
+    expect(heldOffset(0)).toEqual(FISH_AT_CHEST);
+    let ms = 0;
+    for (const [i, frame] of frames.slice(from, to + 1).entries()) {
+      expect(heldOffset(ms)).toEqual({ x: 0, y: -9 - i });
+      expect(heldOffset(ms + frame.duration - 1)).toEqual(heldOffset(ms));
+      ms += frame.duration;
+    }
     expect(LIFT_END_MS).toBe(frames.slice(from, to).reduce((ms, f) => ms + f.duration, 0));
-    expect(heldOffset(LIFT_END_MS).y).toBeLessThan(-31);
+    expect(heldOffset(ms)).toEqual({ x: 0, y: -12 });
   });
 
   it.each(CAST_SIDES)("releases the %s net on the fourth pose after 340 ms", side => {

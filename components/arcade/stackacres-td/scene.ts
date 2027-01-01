@@ -154,7 +154,7 @@ import { CHUNKS_PER_BREAK, FELL_MS, chunkRests, fallAngle, fallSide, type FallSi
 import {
   PULL_CATCH_MS,
   PULL_GRIP_MS,
-  PULL_HANDS_ABOVE_FEET,
+  pullHands,
   PULL_HELD_SCALE,
   PULL_POP_MS,
   PULL_RISE_MS,
@@ -1603,7 +1603,18 @@ export class TopdownScene extends Phaser.Scene {
     );
   }
 
-  private cutBuilding(spec: PropSpec, image: Phaser.GameObjects.Image): { extras: Phaser.GameObjects.Image[]; strips: DepthStrip[] } | undefined {
+  private cutBuilding(spec: PropSpec, image: Phaser.GameObjects.Image): { extras: Phaser.GameObjects.Image[]; strips?: DepthStrip[] } | undefined {
+    if (spec.checkout) {
+      // Each numbered lane is a single frame. The chair sits behind the
+      // clerk, while the register on the left and counter below hide the lap.
+      const registerWidth = 16;
+      const counterTop = 26;
+      const copy = () => this.keep(this.add.image(image.x, image.y, image.texture.key, image.frame.name).setOrigin(0, 0).setScale(spec.scale));
+      const chair = copy().setCrop(registerWidth, 0, image.width - registerWidth, counterTop).setDepth(spec.y - this.area.tile);
+      const register = copy().setCrop(0, 0, registerWidth, counterTop).setDepth(spec.y);
+      image.setCrop(0, counterTop, image.width, image.height - counterTop);
+      return { extras: [chair, register] };
+    }
     if (this.area.indoor || spec.flat || spec.sway || spec.passable || spec.falls || spec.frames.length !== 1) return undefined;
     if (spec.blocks.length < 6 || spec.h < 32 || gatherKindOfTag(spec.tag) !== null) return undefined;
     const strips = depthStrips({
@@ -2123,7 +2134,7 @@ export class TopdownScene extends Phaser.Scene {
         ease: "Sine.easeIn",
         onUpdate: (tween) => {
           if (!image.active) return;
-          const at = pullHopPoint(tween.getValue() ?? 1, from, { x: this.player.x, y: this.player.y - PULL_HANDS_ABOVE_FEET });
+          const at = pullHopPoint(tween.getValue() ?? 1, from, pullHands(this.player, this.facing));
           image.setPosition(at.x, at.y);
         },
         onComplete: () => {
@@ -3377,7 +3388,7 @@ export class TopdownScene extends Phaser.Scene {
     const key = `${anim}_${this.facing}`;
     const at = impact ? this.cssToMap(impact.x, impact.y) : null;
     if (action === "hoe" && at) this.time.delayedCall(HOE_STRIKE_MS, () => this.hoeImpactAt(at));
-    if (action === "plant" && at) this.time.delayedCall(SWING_STRIKE_MS, () => this.dustAt(at, SEED_COLOURS));
+    if (action === "plant" && at && !this.reducedMotion) this.sowAt(at);
     if (action === "water") {
       // A held stroke asks again at every bed; restarting each time, the can would never tip.
       if (this.acting && this.player.anims.isPlaying && this.player.anims.currentAnim?.key === key) {
@@ -3523,6 +3534,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private strike(tag: string, tool: SwingTool): void {
+    if (!this.reducedMotion) this.squashFarmer(1.03, 0.96, 60);
     if (tool === "pick") pickSound();
     else axeSound();
     const parts = this.propImages.filter(({ spec, stump }) => spec.tag === tag && !stump);
@@ -3736,10 +3748,32 @@ export class TopdownScene extends Phaser.Scene {
     });
   }
 
+  private sowAt(at: Point): void {
+    const release = 100;
+    const from = pullHands(this.player, this.facing);
+    const depth = tackleDepth(this.player.depth, this.facing, 0.5);
+    const seeds = [-2, 0, 2].map(dx => this.keep(
+      this.add.rectangle(from.x + dx, from.y, 2, 1, 0xffdc86).setVisible(false).setDepth(depth),
+    ));
+    this.tweens.addCounter({
+      delay: release,
+      duration: SWING_STRIKE_MS - release,
+      from: 0, to: 1,
+      onUpdate: tween => {
+        const p = pullHopPoint(tween.getValue() ?? 1, from, at, 3);
+        seeds.forEach((seed, i) => seed.setVisible(true).setPosition(p.x + (i - 1) * 2, p.y + (i % 2)));
+      },
+      onComplete: () => {
+        for (const seed of seeds) seed.destroy();
+        this.dustAt(at, SEED_COLOURS);
+      },
+    });
+  }
+
   private hoeImpactAt(at: Point): void {
     if (this.reducedMotion) return;
     const ring = this.keep(this.add.ellipse(at.x, at.y, 7, 3, 0xc58a55, 0.45).setDepth(at.y + 0.2));
-    const clods = [-4, 0, 4].map((dx, index) =>
+    const clods = [-2, 0, 2].map((dx, index) =>
       this.keep(
         this.add
           .rectangle(at.x + dx, at.y - 1, 2, 2, index === 1 ? 0xe0ad6c : 0x9b653d, 0.9)
@@ -3747,16 +3781,26 @@ export class TopdownScene extends Phaser.Scene {
       ),
     );
     this.tweens.add({
-      targets: [ring, ...clods],
+      targets: ring,
       alpha: 0,
       scaleX: 1.8,
       scaleY: 1.8,
       duration: 220,
       ease: "Quad.easeOut",
-      onComplete: () => {
-        ring.destroy();
-        for (const clod of clods) clod.destroy();
+      onComplete: () => ring.destroy(),
+    });
+    this.tweens.addCounter({
+      from: 0, to: 1,
+      duration: 220,
+      onUpdate: tween => {
+        const t = tween.getValue() ?? 1;
+        clods.forEach((clod, i) => {
+          const end = { x: at.x + (i - 1) * 7, y: at.y + 1 };
+          const p = pullHopPoint(t, at, end, i === 1 ? 7 : 4);
+          clod.setPosition(p.x, p.y).setAlpha(1 - t * t);
+        });
       },
+      onComplete: () => clods.forEach(clod => clod.destroy()),
     });
   }
 
@@ -4954,6 +4998,7 @@ export class TopdownScene extends Phaser.Scene {
     const fish = this.keep(
       this.add
         .image(from.x, from.y, "fish", fishFrame(caught.species))
+        .setScale(0.75)
         .setFlipX(flight.heading < 0)
         .setDepth(tackleDepth(this.player.depth, run.side, 0.5)),
     );
@@ -4988,11 +5033,7 @@ export class TopdownScene extends Phaser.Scene {
     });
   }
 
-  /**
-   * It lands in his hands at his chest and he lifts it over his head, the
-   * sheet's `hold_down`, with the fish riding up on his hands. Then it drips
-   * while the player reads the catch card and chooses Done or Cast again.
-   */
+  /** Straighten with the fish resting across both palms until the catch card closes. */
   private holdUp(run: CastRun, caught: RevealedFish): void {
     const fish = run.fish;
     if (this.cast !== run || !fish) return;
@@ -5001,8 +5042,17 @@ export class TopdownScene extends Phaser.Scene {
     this.facing = "down";
     this.player.off(Phaser.Animations.Events.ANIMATION_COMPLETE);
     this.player.play({ key: "hold_down", startFrame: this.reducedMotion ? 3 : 0 });
+    // Put the fingertips back in front of the fish, using the equipped skin
+    // and sleeves. The first pose has its palms at rows 48–50 of the LPC cell.
+    const grip = this.player.anims.get("hold_down").frames[0].textureFrame;
+    const hands = [36, 41].map(x => this.keep(
+      this.add.image(0, 0, this.player.texture.key, grip).setOrigin(0.5, CHARACTER_ORIGIN_Y)
+        .setCrop(x, 48, 3, 3).setDepth(this.player.depth + 0.6),
+    ));
+    fish.once(Phaser.GameObjects.Events.DESTROY, () => hands.forEach(hand => hand.destroy()));
     const place = (t: number): void => {
       const off = heldOffset(t);
+      for (const hand of hands) hand.setPosition(this.player.x, this.player.y + off.y - FISH_AT_CHEST.y);
       fish.setPosition(this.player.x + off.x, this.player.y + off.y).setDepth(this.player.depth + 0.5);
     };
     const shown = (): void => {
@@ -5018,7 +5068,6 @@ export class TopdownScene extends Phaser.Scene {
       return;
     }
     piecesSound();
-    this.squashFarmer(1.04, 0.94, 70);
     place(0);
     this.tweens.addCounter({
       from: 0,
@@ -5782,10 +5831,7 @@ export class TopdownScene extends Phaser.Scene {
     crop.setScale(1).setOrigin(0.5, 0.5).setY(soil.y - crop.height / 2);
     const ground = { x: crop.x, y: crop.y };
     const inFront = (): number => this.player.depth + (this.facing === "up" ? -0.5 : 0.5);
-    const hands = (): Point => {
-      const reach = this.facing === "left" ? -5 : this.facing === "right" ? 5 : 0;
-      return { x: this.player.x + reach, y: this.player.y - PULL_HANDS_ABOVE_FEET };
-    };
+    const hands = (): Point => pullHands(this.player, this.facing);
     this.tweens.add({
       targets: crop,
       angle: { from: -8, to: 8 },

@@ -14,6 +14,7 @@ export interface Cell {
 type Rel = readonly [number, number];
 
 interface RoomProp {
+  checkout?: boolean;
   frame: string;
   frames: string[];
   x: number;
@@ -471,6 +472,7 @@ export function composeGroceryRoom<T extends GroceryRoomSpec>(base: T, layout: r
     seen.set(item.kind, look + 1);
     for (const piece of looks[look % looks.length]) {
       props.push({
+        ...(item.kind === "lane" ? { checkout: true } : {}),
         frame: piece.frame,
         frames: [piece.frame],
         x: item.tx * TILE + piece.x,

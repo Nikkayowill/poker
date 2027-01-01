@@ -2411,6 +2411,7 @@ function StackAcresFarmScreen({
         world.current?.floatAt(at, `Berries only help below ${ENERGY_REGEN_CAP}% energy`, "deny");
         return;
       }
+      world.current?.farmerAction("harvest");
       forageSound();
       void act({ action: "gather-forage", nodeId }).then((result) => {
         if (result.ok) world.current?.floatAt(at, `+${gain} energy`, "gain");

@@ -9,7 +9,7 @@ interface TopdownHandle {
     placeFarmer: (area: string, at: { x: number; y: number }) => void;
     setEmpireBuildings: (buildings: import("../../lib/stackacres/empire-buildings").PlacedEmpireBuilding[]) => void;
     isWalking: () => boolean;
-    farmerAction: (action: "water" | "harvest" | "plant") => void;
+    farmerAction: (action: "water" | "harvest" | "plant" | "hoe") => void;
     currentPlace: () => string;
     pos: { x: number; y: number };
     areaName: string;
@@ -121,7 +121,8 @@ test("a tap walks the farmer without shaking, and his actions play", async ({ br
     for (const [action, anim] of [
       ["water", "water"],
       ["harvest", "harvest"],
-      ["plant", "chop"],
+      ["plant", "plant"],
+      ["hoe", "hoe"],
     ] as const) {
       const playing = await page.evaluate((a) => {
         const { scene } = (window as unknown as Handle).__stackacres;

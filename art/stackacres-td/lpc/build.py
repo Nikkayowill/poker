@@ -94,15 +94,14 @@ SWINGS = {
 }
 # Only the player swings.
 SWINGERS = {"farmer"}
-# Showing off a catch, facing us, the way Stardew's farmer does: he takes the fish at his chest, then
-# lifts it over his head and holds it there (lib/stackacres-td/fish-catch.ts). Cut from LPC's
-# spellcast, whose hands meet at the chest and then rise. Only the player fishes.
-HOLD = dict(anim="spellcast", cols=[2, 4, 5, 5])
+# The fish settles into cupped hands as the farmer straightens.
+HOLD_DROP = [5, 3, 1, 0]
 HOLD_MS = [140, 90, 90, 600]
 HOLDERS = {"farmer"}
 # Gather the mesh, spread both arms and lift the rim. In profile finish
 # with the forward reach so the net leaves on the water side of the body.
 NET_MS = [120, 130, 90, 120]
+PLANT_MS = [100, 140, 120, 120]
 
 
 def place(frame, height, ground=GROUND):
@@ -241,16 +240,19 @@ def held_walk(who, d, thing):
     return out
 
 
-def basket_walk(who, d):
-    """A shopper's walk with a hand basket hanging at their side."""
-    basket = interior_piece("Objects/Small Items/Baskets A.png", 0, 0, 0.62)
-    x = {"down": 22, "up": 42, "left": 30, "right": 34}[d]
-    out = []
-    for frame in who.frames("walk", d):
-        f = frame.copy()
-        f.alpha_composite(basket, (x - basket.width // 2, 54 - basket.height))
-        out.append(f)
-    return out
+def push_walk(who, d, height):
+    """The cart is a separate sprite. Keep both hands level while the legs step."""
+    frontal = d in ("down", "up")
+    grip = who.frames("spellcast", d)[3] if frontal else who.frames("thrust", d)[5]
+    upper = grip.crop((0, 0, lpc.FRAME, 53))  # include the trailing wrist below the waist
+    stride = []
+    for step in who.frames("walk", d):
+        frame = step.copy()
+        frame.paste(upper, (0, 0))
+        stride.append(place(frame, height))
+    if frontal:
+        return stepped(stride, place(who.frames("idle", d)[0], height))
+    return stride
 
 
 def strided(frames64, stand64, d, height):
@@ -326,7 +328,7 @@ def frames_for(name, height):
             if thing is not None:
                 out.append(("carry", d, strided(held_walk(who, d, thing), stand, d, height), [STRIDE_MS] * 8))
             if name in cast.STORE_SHOPPERS:
-                out.append(("basket", d, strided(basket_walk(who, d), stand, d, height), [STRIDE_MS] * 8))
+                out.append(("basket", d, push_walk(who, d, height), [STRIDE_MS] * 8))
             for act, (anim, cols, holds) in STORE_ACTS.items():
                 if act == "scan" and name in cast.STORE_SHOPPERS:
                     continue                           # only a cashier rings things through
@@ -342,12 +344,20 @@ def frames_for(name, height):
             stand = who.frames("idle", d)[0]
             out.append(("carry", d, strided(held_walk(who, d, thing), stand, d, height), [STRIDE_MS] * 8))
     if name in HOLDERS:
-        src = dressed([]).frames(HOLD["anim"], "down")
-        out.append(("hold", "down", [place(src[c], height) for c in HOLD["cols"]], HOLD_MS))
+        grip = base.frames("spellcast", "down")[2]
+        out.append(("hold", "down", [place(bent(grip, drop, 0, "down"), height) for drop in HOLD_DROP], HOLD_MS))
         for d in DIRS:
             arms = base.frames("spellcast", d)
             release = base.frames("thrust", d)[5] if d in ("left", "right") else arms[5]
             out.append(("net", d, [place(f, height) for f in [arms[2], arms[3], arms[4], release]], NET_MS))
+        for d in DIRS:
+            # Start with seed cupped, lower the hand, sow and rise again.
+            reach = PICK[d][0]
+            sow = PICK[d][1]
+            cycle = [("spellcast", 2, 0, 0), reach, sow, reach]
+            frames = [place(bent(base.frames(anim, d)[col], drop, lean, d), height)
+                      for anim, col, drop, lean in cycle]
+            out.append(("plant", d, frames, PLANT_MS))
     return out
 
 

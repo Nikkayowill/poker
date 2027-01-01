@@ -1,6 +1,6 @@
 /**
- * A landed fish arcs into the farmer's hands, then rises above the hat
- * as both arms lift in LPC's hold_down. Coordinates are relative to the feet.
+ * A landed fish arcs into cupped hands. Each hold_down pose straightens
+ * the farmer by one pixel. Coordinates are relative to the feet.
  */
 import { FISH_SPECIES, type FishSpecies } from "@/lib/stackacres/fishing";
 
@@ -22,12 +22,9 @@ const FISH_APEX_PX = 28;
 
 export const FISH_TURN_MS = 500;
 
-export const FISH_AT_CHEST: Point = { x: 0, y: -11 };
-const FISH_HELD: Point = { x: 0, y: -36 };
+export const FISH_AT_CHEST: Point = { x: 0, y: -9 };
 
 const HOLD_FRAME_MS = [140, 90, 90, 600] as const;
-
-const LIFT_START_MS = HOLD_FRAME_MS[0];
 
 export const LIFT_END_MS = HOLD_FRAME_MS[0] + HOLD_FRAME_MS[1] + HOLD_FRAME_MS[2];
 
@@ -59,12 +56,6 @@ export function fishFlight(from: Point, to: Point, apex = FISH_APEX_PX, gravity 
 }
 
 export function heldOffset(t: number): Point {
-  if (t <= LIFT_START_MS) return FISH_AT_CHEST;
-  if (t >= LIFT_END_MS) return FISH_HELD;
-  const k = (t - LIFT_START_MS) / (LIFT_END_MS - LIFT_START_MS);
-  const eased = k * k * (3 - 2 * k);
-  return {
-    x: FISH_AT_CHEST.x + (FISH_HELD.x - FISH_AT_CHEST.x) * eased,
-    y: FISH_AT_CHEST.y + (FISH_HELD.y - FISH_AT_CHEST.y) * eased,
-  };
+  const lift = t >= LIFT_END_MS ? 3 : t >= HOLD_FRAME_MS[0] + HOLD_FRAME_MS[1] ? 2 : t >= HOLD_FRAME_MS[0] ? 1 : 0;
+  return { x: FISH_AT_CHEST.x, y: FISH_AT_CHEST.y - lift };
 }

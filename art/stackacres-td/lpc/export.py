@@ -56,17 +56,18 @@ def farmer_motion(contract, native, tags):
         tag["to"] = start - 1
     assert start == stop
 
-    # Append the four net poses once, leaving all older action IDs in place.
-    for direction in build.DIRS:
-        name = f"net_{direction}"
-        tag = next((t for t in contract["meta"]["frameTags"] if t["name"] == name), None)
-        if tag is None:
-            first = len(contract["frames"])
-            tag = {"name": name, "from": first, "to": first + len(build.NET_MS) - 1, "direction": "forward"}
-            contract["meta"]["frameTags"].append(tag)
-        assert tag["to"] - tag["from"] + 1 == len(build.NET_MS)
-        for i, ms in enumerate(build.NET_MS):
-            contract["frames"][str(tag["from"] + i)] = dict(rotated=False, duration=ms)
+    # Append new actions without shifting the IDs used by the scene.
+    for action, durations in (("net", build.NET_MS), ("plant", build.PLANT_MS)):
+        for direction in build.DIRS:
+            name = f"{action}_{direction}"
+            tag = next((t for t in contract["meta"]["frameTags"] if t["name"] == name), None)
+            if tag is None:
+                first = len(contract["frames"])
+                tag = {"name": name, "from": first, "to": first + len(durations) - 1, "direction": "forward"}
+                contract["meta"]["frameTags"].append(tag)
+            assert tag["to"] - tag["from"] + 1 == len(durations)
+            for i, ms in enumerate(durations):
+                contract["frames"][str(tag["from"] + i)] = dict(rotated=False, duration=ms)
 
 
 def export_sprite(name, native_dir):
@@ -92,9 +93,19 @@ def export_sprite(name, native_dir):
             assert len(columns) == end - start + 1 and high - low == 11
             mapping[start:end + 1] = [low + col - 1 for col in columns]
             continue
+        if name == "farmer" and action == "harvest":
+            # Grip at 160 ms, rise at 340 ms and receive the crop at 510 ms.
+            # The net's first pose is the empty two-hand hold in every direction.
+            hold = tags[f"net_{direction}"][0]
+            mapping[start:end + 1] = [low] * 3 + [low + 1] * 2 + [low + 2] * 2 + [hold] * 2
+            continue
         if name == "farmer" and action in build.SWINGS:
-            # 80 ms per cell. The fourth cell lands with the game's 240 ms impact.
-            columns = [0, 2, 4, 5, 5, 6] if action == "axe" else [0, 2, 4, 5, 5, 6, 6, 7, 7]
+            # Build anticipation, accelerate through the blur, hit at 240 ms,
+            # then settle. Keep the original total time for each tool.
+            durations = [120, 75, 45, 90, 70, 80] if action == "axe" else [120, 75, 45, 90, 70, 80, 80, 80, 80]
+            for i, ms in enumerate(durations):
+                contract["frames"][str(start + i)]["duration"] = ms
+            columns = [0, 2, 4, 5, 6, 7] if action == "axe" else [0, 2, 4, 5, 6, 6, 7, 7, 7]
             assert len(columns) == end - start + 1
             mapping[start:end + 1] = [low + col for col in columns]
             continue

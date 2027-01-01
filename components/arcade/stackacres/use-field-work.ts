@@ -20,6 +20,7 @@ import { overgrownSoilTile } from "@/lib/stackacres/crop-field-obstacles";
 import type { LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
 import type { PathKind } from "@/lib/stackacres/cobblestone";
 import { type PlacementPreview, type StackAcresWorldApi, type TapPoint, type UseSquare } from "./world-contract";
+import { SWING_STRIKE_MS } from "@/lib/stackacres-td/swing";
 import { HOE_STRIKE_MS } from "@/lib/stackacres-td/hoe";
 import { type Action, unitsBeingCollected } from "@/lib/stackacres/farm-actions";
 import { comboLabel, type ComboState, nextCombo } from "@/lib/stackacres/combo";
@@ -351,7 +352,7 @@ export function useFieldWork({
           window.setTimeout(hoeSound, HOE_STRIKE_MS);
           onPlaceSoilRow(run);
         } else if (seed) {
-          sowSound();
+          window.setTimeout(sowSound, SWING_STRIKE_MS);
           onSowRow(seed, run);
         }
         return;
@@ -440,7 +441,7 @@ export function useFieldWork({
           onRemoveSoilTile(action.tx, action.ty);
           return;
         case "plant":
-          if (voice) sowSound();
+          if (voice) window.setTimeout(sowSound, SWING_STRIKE_MS);
           if (square.stroke) {
             queueSow(action.stock, action.tx, action.ty);
             return;

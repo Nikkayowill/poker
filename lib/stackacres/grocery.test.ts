@@ -28,6 +28,7 @@ const added = (kind: GroceryPlacement["kind"], tx: number, ty: number) => withIt
 describe("the grocery's floor", () => {
   it("as it comes, blocks exactly the squares the room was built with, and passes its own rules", () => {
     const composed = composeGroceryRoom(GROCERY_SHELL, DEFAULT_GROCERY_LAYOUT);
+    expect(composed.props.filter(p => p.checkout).map(p => p.frame)).toEqual(room.checkoutFrames.slice(0, 4));
     const key = ([tx, ty]: [number, number]) => `${tx},${ty}`;
     expect(new Set(composed.blocked.map(key))).toEqual(new Set(ROOM.blocked.map(key)));
     expect(layoutProblem(DEFAULT_GROCERY_LAYOUT)).toBeNull();

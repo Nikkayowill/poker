@@ -17,6 +17,7 @@ import { useFarmSite } from "@/components/shell/use-farm-site";
 import { isStackAcresSiteHost, STACKACRES_SITE_ART } from "@/lib/stackacres/site";
 import { keptInstallPrompt, onInstallPrompt, spendInstallPrompt } from "./install-event";
 
+const INSTALL_AVAILABLE = process.env.NEXT_PUBLIC_STACKACRES_INSTALL_AVAILABLE === "1";
 const NUDGE_DONE_KEY = "stackacres.homeScreenNudge";
 const INSTALL_NOTICE_COOKIE = "stackacres_install_seen";
 const ICONS = { more: Ellipsis, dots: EllipsisVertical, menu: Menu, share: Share, add: PlusSquare, check: Check, open: ExternalLink };
@@ -30,6 +31,7 @@ function farmUrl(): string {
 function usePhone(): PhoneEnvironment | null {
   const [phone, setPhone] = useState<PhoneEnvironment | null>(null);
   useEffect(() => {
+    if (!INSTALL_AVAILABLE) return;
     const timer = window.setTimeout(() => {
       if (Capacitor.isNativePlatform() || openedAsApp()) return;
       setPhone(phoneEnvironment(window.navigator.userAgent, window.navigator.maxTouchPoints));
@@ -134,7 +136,7 @@ function HomeScreenGuide({ phone, onClose }: { phone: PhoneEnvironment; onClose:
         ) : (
           <>
             {!oneTap && <p className="sa-a2hs-upright">Hold your phone upright while you follow these.</p>}
-            <p>It opens full screen from its own icon, like any other app. Nothing to download.</p>
+            <p>Open StackAcres from its home screen icon for full-screen play.</p>
             {oneTap ? (
               <button type="button" className="sa-a2hs-button is-primary" onClick={() => void install()}>
                 <PlusSquare size={16} aria-hidden="true" /> Add StackAcres

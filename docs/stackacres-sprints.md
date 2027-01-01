@@ -19,9 +19,9 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Home screen install notice · `codex/acres-install-notice`
 
-- Show the install notice on the StackAcres title and rotate screens in phone browsers. The guide uses the phone's browser instructions or its install prompt when available.
+- Keep the install notice, button and guide hidden by default. Set `NEXT_PUBLIC_STACKACRES_INSTALL_AVAILABLE=1` and redeploy after verifying installation and reopening from the icon on the live site using a physical iPhone and Android phone.
 - A first-party cookie remembers when the player dismisses the notice or opens the guide. The install button stays available. Desktop and installed launches skip the notice.
-- Verify installation and reopening from the icon on a physical iPhone and Android phone during launch playtesting.
+- The notice appears on the title and rotate screens when enabled. The guide uses instructions for the current browser and offers a direct install only when the browser supplies it.
 
 ## LPC farmer and Market motion · `codex/acres-lpc-motion`
 

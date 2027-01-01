@@ -121,12 +121,13 @@ describe("Ray's first days on the farm", () => {
     expect(loaf({ seedStock: { carrot: 1 } }).now.line).toContain("Buy wheat seed from Cora");
   });
 
+  // Saved grinder batches still have their original 20-second wait.
   function batchAt(recipeId: "cattle_feed" | "cake", nowMs: number) {
     const recipe = RECIPE_CATALOGUE[recipeId];
     const start = FRESH.nowMs;
     const machine = {
       id: "m", kind: recipe.machine, status: "working" as const, recipeId, unitsProcessing: recipe.output.quantity,
-      startedAt: new Date(start).toISOString(), readyAt: new Date(start + recipe.processingMs).toISOString(), autoFeedsLeft: null,
+      startedAt: new Date(start).toISOString(), readyAt: new Date(start + (recipe.processingMs || 20_000)).toISOString(), autoFeedsLeft: null,
     };
     return { nowMs, machines: withMachineClock([machine], new Date(nowMs)) };
   }
@@ -136,7 +137,7 @@ describe("Ray's first days on the farm", () => {
     ["cake", { flour: 1 }, "House", "bake"],
   ] as const)("waits for %s to finish before sending the farmer to collect it", (recipeId, inventory, where, action) => {
     const recipe = RECIPE_CATALOGUE[recipeId];
-    const end = FRESH.nowMs + recipe.processingMs;
+    const end = FRESH.nowMs + (recipe.processingMs || 20_000);
     const busy = loaf({ inventory, ...batchAt(recipeId, end - 1) });
     expect(busy.milestoneBusy).toBe(true);
     expect(busy.milestoneStep).toBe(busy.now.line);

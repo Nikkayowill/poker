@@ -13,8 +13,6 @@ export function isMachineKind(value: string): value is MachineKind {
   return (MACHINE_KINDS as readonly string[]).includes(value);
 }
 
-export const AUTO_START_MACHINES = ["mill"] as const satisfies readonly MachineKind[];
-
 type MachineMaterialCost = MaterialCost;
 
 interface MachineDef {

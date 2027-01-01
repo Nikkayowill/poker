@@ -53,7 +53,7 @@ export const RECIPE_CATALOGUE: Readonly<Record<RecipeId, RecipeDef>> = {
     machine: "mill",
     inputs: [{ item: "wheat", quantity: 3 }],
     output: { item: "flour", quantity: 1 },
-    processingMs: 20 * 1000,
+    processingMs: 0,
   },
   cheese: {
     label: "Cheese",
@@ -114,7 +114,7 @@ export const RECIPE_CATALOGUE: Readonly<Record<RecipeId, RecipeDef>> = {
     machine: "mill",
     inputs: [{ item: "corn", quantity: 1 }],
     output: { item: "cattle_feed", quantity: 4 },
-    processingMs: 20 * 1000,
+    processingMs: 0,
   },
   biscuits: {
     label: "Biscuits",
@@ -252,6 +252,7 @@ export const MAX_RUN_BATCHES = 20;
 export const MAX_INSTANT_BATCHES = 50;
 
 export function maxBatchesFor(recipe: RecipeId): number {
+  if (RECIPE_CATALOGUE[recipe].machine === "mill") return MAX_RUN_BATCHES;
   return isInstantRecipe(recipe) ? MAX_INSTANT_BATCHES : MAX_RUN_BATCHES;
 }
 

@@ -358,43 +358,43 @@ describe("goods whose bed or machine is already used up", () => {
 
   it("tries again to shelve what a machine made", async () => {
     const { token, id } = await ready(nothing);
-    await farm.placeStackAcresMachine(token, "mill", NOON);
-    await adjustStackAcresInventory(id, "corn", 1);
-    await farm.processStackAcresRecipeAction(token, "cattle_feed", NOON);
+    await farm.placeStackAcresMachine(token, "oven", NOON);
+    await adjustStackAcresInventory(id, "flour", 1);
+    await farm.processStackAcresRecipeAction(token, "bread", NOON);
     Object.assign(broken, { write: "creditStackAcresHarvest", lands: false });
     await farm.workStackAcres(token, new Date(NOON.getTime() + HOUR));
     expect(broken.write).toBeNull();
-    expect((await readStackAcresInventory(id)).cattle_feed).toBe(4);
+    expect((await readStackAcresInventory(id)).bread).toBe(2);
   });
 
   it("shelves what a machine made once when the first try landed without an answer", async () => {
     const { token, id } = await ready(nothing);
-    await farm.placeStackAcresMachine(token, "mill", NOON);
-    await adjustStackAcresInventory(id, "corn", 1);
-    await farm.processStackAcresRecipeAction(token, "cattle_feed", NOON);
+    await farm.placeStackAcresMachine(token, "oven", NOON);
+    await adjustStackAcresInventory(id, "flour", 1);
+    await farm.processStackAcresRecipeAction(token, "bread", NOON);
     Object.assign(broken, { write: "creditStackAcresHarvest", lands: true });
     await farm.workStackAcres(token, new Date(NOON.getTime() + HOUR));
     expect(broken.write).toBeNull();
-    expect((await readStackAcresInventory(id)).cattle_feed).toBe(4);
+    expect((await readStackAcresInventory(id)).bread).toBe(2);
   });
 
   it("starts a machine once and keeps its ingredients when the answer is lost", async () => {
     const { token, id } = await ready(nothing);
-    await farm.placeStackAcresMachine(token, "mill", NOON);
-    await adjustStackAcresInventory(id, "corn", 1);
+    await farm.placeStackAcresMachine(token, "oven", NOON);
+    await adjustStackAcresInventory(id, "flour", 1);
     Object.assign(broken, { write: "startStackAcresMachine", lands: true });
-    await farm.processStackAcresRecipeAction(token, "cattle_feed", NOON);
-    expect((await readStackAcresInventory(id)).corn ?? 0).toBe(0);
+    await farm.processStackAcresRecipeAction(token, "bread", NOON);
+    expect((await readStackAcresInventory(id)).flour ?? 0).toBe(0);
     expect((await listStackAcresMachines(id))[0].status).toBe("working");
   });
 
   it("gives the ingredients back when the machine never started", async () => {
     const { token, id } = await ready(nothing);
-    await farm.placeStackAcresMachine(token, "mill", NOON);
-    await adjustStackAcresInventory(id, "corn", 1);
+    await farm.placeStackAcresMachine(token, "oven", NOON);
+    await adjustStackAcresInventory(id, "flour", 1);
     Object.assign(broken, { write: "startStackAcresMachine", lands: false });
-    await expect(farm.processStackAcresRecipeAction(token, "cattle_feed", NOON)).rejects.toThrow("no answer");
-    expect((await readStackAcresInventory(id)).corn).toBe(1);
+    await expect(farm.processStackAcresRecipeAction(token, "bread", NOON)).rejects.toThrow("no answer");
+    expect((await readStackAcresInventory(id)).flour).toBe(1);
   });
 
   describe("feeding a sheep", () => {

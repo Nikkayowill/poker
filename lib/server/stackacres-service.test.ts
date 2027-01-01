@@ -116,6 +116,7 @@ import {
   createStackAcresContract,
   writeStackAcresEnergy,
   listStackAcresMachines,
+  startStackAcresMachine,
   writeStackAcresSiloFeeds,
 } from "./stackacres-store";
 import { HUNTING_TAG_PRICE } from "@/lib/stackacres/hunting-tags";
@@ -2636,29 +2637,16 @@ describe("wheat and machines", () => {
     expect(await balance(token)).toBe(before);
   });
 
-  it("runs the whole loop: wheat in the barn, an idle mill starting, then finishing into flour", async () => {
+  it("leaves grain alone on repeated work polls", async () => {
     const { token, id } = await funded();
     await placeStackAcresMachine(token, "mill", T0);
-
-    const empty = await workStackAcres(token, new Date(T0.getTime() + 1));
-    expect(empty.work).toEqual({ machinesStarted: 0, machinesCollected: 0, siloServings: 0 });
-
-    const wheat = RECIPE_CATALOGUE.flour.inputs[0].quantity;
-    await adjustStackAcresInventory(id, "wheat", wheat);
-    const startedAt = new Date(T0.getTime() + 2);
-    const started = await workStackAcres(token, startedAt);
-    expect(started.work).toEqual({ machinesStarted: 1, machinesCollected: 0, siloServings: 0 });
-    expect(started.inventory.wheat ?? 0).toBe(0);
-    expect(started.machines[0].status).toBe("working");
-
-    const midRun = await workStackAcres(token, new Date(startedAt.getTime() + RECIPE_CATALOGUE.flour.processingMs - 1));
-    expect(midRun.work.machinesCollected).toBe(0);
-    expect(midRun.inventory.flour ?? 0).toBe(0);
-
-    const done = await workStackAcres(token, new Date(startedAt.getTime() + RECIPE_CATALOGUE.flour.processingMs));
-    expect(done.work).toEqual({ machinesStarted: 0, machinesCollected: 1, siloServings: 0 });
-    expect(done.inventory.flour).toBe(RECIPE_CATALOGUE.flour.output.quantity);
-    expect(done.machines[0].status).toBe("idle");
+    await adjustStackAcresInventory(id, "wheat", 9);
+    await adjustStackAcresInventory(id, "corn", 2);
+    for (const now of [T0, new Date(T0.getTime() + 600_000)]) {
+      const view = await workStackAcres(token, now);
+      expect(view.work.machinesStarted).toBe(0);
+      expect(view.inventory).toMatchObject({ wheat: 9, corn: 2 });
+    }
   });
 });
 
@@ -2894,52 +2882,17 @@ describe("recipes", () => {
       expect(view.inventory.milk).toBe(99);
     });
 
-    it("enqueues a queued recipe onto the machine, snapshotting what it will pay", async () => {
+    it("grinds a stack immediately without a second payout when polled", async () => {
       const { token, id } = await funded();
       await placeStackAcresMachine(token, "mill", T0);
-      await adjustStackAcresInventory(id, "wheat", 5);
-
-      const result = await processRecipe(id, "flour", T0);
-      expect(result.produced).toBeNull();
-      expect(result.readyAt).toBe(
-        new Date(T0.getTime() + RECIPE_CATALOGUE.flour.processingMs).toISOString(),
-      );
-
-      const running = await readStackAcres(token, T0);
-      expect(running.machines[0].status).toBe("working");
-      expect(running.machines[0].recipeId).toBe("flour");
-      expect(running.machines[0].unitsProcessing).toBe(RECIPE_CATALOGUE.flour.output.quantity);
-      expect(running.inventory.wheat).toBe(5 - RECIPE_CATALOGUE.flour.inputs[0].quantity);
-      expect(running.inventory.flour ?? 0).toBe(0);
-
-      const done = await workStackAcres(
-        token,
-        new Date(T0.getTime() + RECIPE_CATALOGUE.flour.processingMs),
-      );
-      expect(done.inventory.flour).toBe(RECIPE_CATALOGUE.flour.output.quantity);
-      expect(done.machines[0].status).toBe("idle");
-      expect(done.machines[0].recipeId).toBeNull();
-    });
-
-    it("runs a stack of batches from one tap: the whole input leaves once, the wait is N batches, and it pays N batches", async () => {
-      const { token, id } = await funded();
-      await placeStackAcresMachine(token, "mill", T0);
-      const perBatch = RECIPE_CATALOGUE.flour.inputs[0].quantity;
-      await adjustStackAcresInventory(id, "wheat", perBatch * 4 + 1);
+      await adjustStackAcresInventory(id, "wheat", 13);
       const gold = await balance(token);
-
-      const result = await processRecipe(id, "flour", T0, 4);
-      expect(result.readyAt).toBe(new Date(T0.getTime() + RECIPE_CATALOGUE.flour.processingMs * 4).toISOString());
-
-      const running = await readStackAcres(token, T0);
-      expect(running.machines[0].unitsProcessing).toBe(RECIPE_CATALOGUE.flour.output.quantity * 4);
-      expect(running.inventory.wheat).toBe(1);
+      const result = await processStackAcresRecipeAction(token, "flour", T0, 4);
+      expect(result.processed).toMatchObject({ readyAt: null, produced: { item: "flour", quantity: 4 } });
+      expect(result.machines[0].status).toBe("idle");
+      expect(result.inventory).toMatchObject({ wheat: 1, flour: 4 });
+      expect((await workStackAcres(token, T0)).inventory.flour).toBe(4);
       expect(await balance(token)).toBe(gold);
-
-      const early = await workStackAcres(token, new Date(T0.getTime() + RECIPE_CATALOGUE.flour.processingMs * 4 - 1));
-      expect(early.inventory.flour ?? 0).toBe(0);
-      const done = await workStackAcres(token, new Date(T0.getTime() + RECIPE_CATALOGUE.flour.processingMs * 4));
-      expect(done.inventory.flour).toBe(RECIPE_CATALOGUE.flour.output.quantity * 4);
     });
 
     it("refuses a stack the pantry cannot feed and keeps every input", async () => {
@@ -2996,15 +2949,18 @@ describe("recipes", () => {
       expect(view.inventory).toMatchObject({ cabbage: 0, carrot: 0, coleslaw: 3 });
     });
 
-    it("refuses a second batch while the machine is still running the first", async () => {
+    it("protects a saved grinder run until it pays out exactly once", async () => {
       const { token, id } = await funded();
       await placeStackAcresMachine(token, "mill", T0);
-      await adjustStackAcresInventory(id, "wheat", 99);
-      await processRecipe(id, "flour", T0);
-
-      await expect(processRecipe(id, "flour", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
-      const view = await readStackAcres(token, T0);
-      expect(view.inventory.wheat).toBe(99 - RECIPE_CATALOGUE.flour.inputs[0].quantity);
+      await adjustStackAcresInventory(id, "wheat", 9);
+      const ready = new Date(T0.getTime() + 60_000);
+      await startStackAcresMachine((await listStackAcresMachines(id))[0], T0, ready, "flour", 3);
+      await expect(processRecipe(id, "flour", T0)).rejects.toMatchObject({ status: 409 });
+      expect((await workStackAcres(token, T0)).work.machinesCollected).toBe(0);
+      expect((await workStackAcres(token, ready)).work.machinesCollected).toBe(1);
+      const again = await workStackAcres(token, ready);
+      expect(again.work.machinesCollected).toBe(0);
+      expect(again.inventory).toMatchObject({ wheat: 9, flour: 3 });
     });
 
     it("never auto-starts an instant recipe from the worker pass", async () => {
@@ -3732,17 +3688,14 @@ describe("Chapter 4a: feed crops and the first automation", () => {
     }
   };
 
-  it("mills 1 Corn into 4 Cattle Feed as a queued Mill run", async () => {
+  it("mills 1 Corn into 4 Cattle Feed on the last turn", async () => {
     const { token, id } = await funded();
     await placeStackAcresMachine(token, "mill", T0);
     await adjustStackAcresInventory(id, "corn", 1);
     const started = await processStackAcresRecipeAction(token, "cattle_feed", T0);
-    expect(started.processed.produced).toBeNull();
-    expect(started.inventory.corn ?? 0).toBe(0);
-
-    const done = await workStackAcres(token, new Date(T0.getTime() + 20_000));
-    expect(done.work.machinesCollected).toBe(1);
-    expect(done.inventory.cattle_feed).toBe(4);
+    expect(started.processed.produced).toEqual({ item: "cattle_feed", quantity: 4 });
+    expect(started.inventory).toMatchObject({ corn: 0, cattle_feed: 4 });
+    expect(started.machines[0].status).toBe("idle");
   });
 
   it("feeds cattle Cattle Feed before the Feed Sack", async () => {

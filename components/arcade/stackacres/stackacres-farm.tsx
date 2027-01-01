@@ -3357,7 +3357,7 @@ function StackAcresFarmScreen({
           mill={millMachine}
           inventory={processing.inventory}
           isPending={isPending}
-          onMill={(batches) => void onProcessRecipe("flour", batches)}
+          onMill={onProcessRecipe}
           onCollect={() => void onWork()}
           onOpenWorkshop={() => {
             panelSound();

@@ -26,7 +26,7 @@ async function farm() {
   const token = randomUUID();
   const { id } = await profiles.ensureProfile(token);
   await profiles.adjustGold(id, 500_000);
-  for (const item of ["wood", "stone", "wheat"] as const) await store.adjustStackAcresInventory(id, item, 500);
+  for (const item of ["wood", "stone", "flour"] as const) await store.adjustStackAcresInventory(id, item, 500);
   const holdings = async () => ({
     gold: (await profiles.ensureProfile(token)).goldBalance,
     items: await store.readStackAcresInventory(id),
@@ -52,10 +52,10 @@ it("gives the Gold and the timber back when a capacity write throws", async () =
 
 it("gives a recipe's inputs back when the machine can't be started", async () => {
   const { token, id, holdings } = await farm();
-  await placeStackAcresMachine(token, "mill", T0);
+  await placeStackAcresMachine(token, "oven", T0);
   const before = await holdings();
-  expect(RECIPE_CATALOGUE.flour.inputs[0].item).toBe("wheat");
+  expect(RECIPE_CATALOGUE.bread.inputs[0].item).toBe("flour");
   vi.mocked(store.startStackAcresMachine).mockRejectedValueOnce(down);
-  await expect(processRecipe(id, "flour", T0)).rejects.toThrow("db down");
+  await expect(processRecipe(id, "bread", T0)).rejects.toThrow("db down");
   expect(await holdings()).toEqual(before);
 });

@@ -10,6 +10,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Title notice and Play cards · `codex/acres-dismiss-cookies`
+
+- Got it clears the cookie notice on the title and rotation prompt. The browser remembers the dismissal for that site when local storage is available. The standalone site keeps Privacy, Terms, Help and Support accessible.
+- Use the Homestead title scene and pixel wordmark on the phone Play card and desktop lobby tile. Chromium loaded a 59 KB version of the scene for the cards.
+- Six focused Chromium tests passed. Also checked both beta access states and the standalone footer before and after dismissal at 568 × 320. TypeScript and lint passed. `pnpm test:acres` had 529 passes and 3 skips.
+
 ## Homestead farm title · `codex/acres-title-sunrise`
 
 - The title, loading screen and rotation prompt use a still frame from the running Homestead. The beta counter, Play button and lower controls share the horizontal centre of the original pixel wordmark. Fixed highlights give the controls a glass sheen. The phone crop keeps the farmhouse door visible beside the menu.
@@ -442,7 +448,7 @@ the address is added in Vercel: see [the switch-on steps](stackacres-own-site.md
 ## Browser cookie notice · `codex/acres-cookie-notice`
 
 - Explain the sign-in and session cookies and link the Privacy Policy on the StackAcres site and the StackAcres page inside StackChips.
-- Place the disclosure alongside the browser entry controls and legal links. Reading it does not require a response or save an acknowledgement.
+- Place the disclosure alongside the browser entry controls and legal links. The disclosure is optional to dismiss.
 
 ## Before an app store release
 

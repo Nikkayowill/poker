@@ -1460,16 +1460,23 @@ button:disabled { cursor: wait; opacity: .62; }
 .hub-tile-collection { --tile-art: url("/table2d5/seats/character16/0.webp"); background-size: auto, auto, 78px, auto; background-position: center, center, right 12px bottom -4px, center; }
 .hub-tile-leaderboard { --tile-art: url("/chips/chip-royal-spade.webp"); background-size: auto, auto, 78px, auto; background-position: center, center, right 16px bottom 12px, center; }
 
-/* Deliberately not repointed at a tile that does exist: a player who never opens the farm should
-   not fetch a byte of it, and this was the one place the lobby broke that. */
 .hub-tile-stackacres {
-  --tile-tint: rgba(255,255,255,.02);
-  image-rendering: pixelated;
+  align-items: flex-end;
+  background:
+    linear-gradient(transparent 38%, #190e30ed),
+    var(--acres-cover) center 36% / cover #533178;
 }
-.hub-tile-stackacres-logo { width: 200px; max-width: 100%; height: auto; margin-bottom: 1px; }
+.hub-tile-stackacres .hub-tile-body small { color: white; text-shadow: 0 1px 4px black; }
+.hub-tile-stackacres-logo {
+  width: 200px;
+  max-width: 100%;
+  height: auto;
+  margin-bottom: 1px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 3px #10071ccc);
+}
 .hub-tile-stackdead-logo { width: 150px; max-width: 100%; height: auto; margin-bottom: 1px; }
 .hub-tile-stackacres[data-locked="true"] { filter: grayscale(1); }
-.hub-tile-stackacres[data-locked="true"] .hub-tile-stackacres-logo { opacity: .65; }
 .hub-tile-locked { display: flex; align-items: center; gap: 6px; }
 
 /* The room-code tile is a form, so it stacks rather than bottom-aligning. */

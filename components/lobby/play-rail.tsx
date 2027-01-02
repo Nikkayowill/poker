@@ -63,7 +63,7 @@ export function PlayRail({
             )}
             <BetaSpots compact />
           </span>
-          <StackAcresLogo variant="title" className="mshell-play-wordmark" alt="StackAcres" />
+          <StackAcresLogo variant="wordmark" className="mshell-play-wordmark" alt="StackAcres" />
           <small>Raise crops and livestock</small>
         </Link>
 

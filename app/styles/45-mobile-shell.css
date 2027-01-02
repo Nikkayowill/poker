@@ -301,10 +301,10 @@
   .mshell-play-row .mshell-play-acres {
     background:
       linear-gradient(transparent 44%, #190e30ed),
-      url("/brand/stackacres/lakeside.webp") 42% center / cover #533178;
+      var(--acres-cover) 36% center / cover #533178;
   }
+  .mshell-play-acres .mshell-play-wordmark { image-rendering: pixelated; }
   .mshell-play-acres[data-locked="true"] {
-    background-image: linear-gradient(transparent 44%, #111e), url("/brand/stackacres/lakeside.webp");
     background-blend-mode: normal, luminosity;
     background-color: #333;
   }

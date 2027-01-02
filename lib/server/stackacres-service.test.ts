@@ -4819,6 +4819,23 @@ describe("hunting", () => {
     expect(await hasTags(id)).toBe(0);
   });
 
+  it("sells binoculars once without a weapon and refuses a short balance", async () => {
+    const { token } = await funded(500);
+    expect((await readStackAcres(token, T0)).equipment).not.toContain("binoculars");
+    const purchases = await Promise.allSettled([1, 2].map(() => buyStackAcresEquipment(token, "binoculars", T0)));
+    expect(purchases.filter((each) => each.status === "fulfilled")).toHaveLength(1);
+    await expect(buyStackAcresEquipment(token, "binoculars", T0)).rejects.toThrow("already own");
+    const saved = await readStackAcres(token, T0);
+    expect(saved.equipment).toContain("binoculars");
+    expect(saved.hunt.owned).toEqual({ bow: false, rifle: false });
+    expect(await balance(token)).toBe(350);
+
+    const poor = await funded(149);
+    await expect(buyStackAcresEquipment(poor.token, "binoculars", T0)).rejects.toThrow("150 Gold");
+    expect((await readStackAcres(poor.token, T0)).equipment).not.toContain("binoculars");
+    expect(await balance(poor.token)).toBe(149);
+  });
+
   it("sells each weapon once, and the rifle only from Hunting level 4", async () => {
     const { token, id } = await funded();
     const before = await balance(token);

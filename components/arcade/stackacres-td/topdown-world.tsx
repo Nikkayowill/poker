@@ -412,6 +412,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onHuntLeft: () => endHunt("left"),
           onWoodsLost: (charged) => endHunt(charged ? "charged" : "gone"),
           onWoodsReach: setWoodsReach,
+          ownsBinoculars: () => p().ownsBinoculars,
           woodsWeapon: () => p().woodsWeapon,
           onNearWater: (near) => p().onNearWater(near),
           onFront: (probe) => p().onFront(probe),
@@ -844,9 +845,10 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     sceneRef.current?.panBinoculars(dx, dy);
     lensDrag.current = { id: drag.id, x: event.clientX, y: event.clientY, moved: true };
   };
+  const canSpot = props.ownsBinoculars && inWoods && !castLocked && !aiming && !buildMode;
   const toggleBinoculars = useCallback(() => {
-    if (inWoods && !castLocked && !aiming && !buildMode) setLenses(!lensesUp.current);
-  }, [inWoods, castLocked, aiming, buildMode, setLenses]);
+    if (canSpot) setLenses(!lensesUp.current);
+  }, [canSpot, setLenses]);
   const binocularLabel = binoculars ? "Lower binoculars" : "Binoculars";
   const markCue = woodsMark?.state === "far" ? "Too far" : woodsMark?.state === "hidden" ? "Out of sight" : null;
   const heldWeapon = hunting ?? (inWoods && woodsReach ? props.woodsWeapon : undefined);
@@ -873,7 +875,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           }}
         />
       )}
-      {inWoods && !castLocked && !aiming && !buildMode && (
+      {canSpot && (
         <div className="sa-binocular-tools" role={binoculars ? "toolbar" : "group"} aria-label="Wildlife spotting">
           <button type="button" className="sa-hunt-leave" aria-label={binocularLabel} title={binocularLabel}
             aria-pressed={binoculars} onClick={(event) => {

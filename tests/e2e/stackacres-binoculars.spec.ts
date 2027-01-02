@@ -2,13 +2,14 @@ import type { WoodsPick } from "@/components/arcade/stackacres-td/deep-woods";
 import type { HuntAimOptions } from "@/components/arcade/stackacres-td/hunt-aim-scene";
 import type { Band, BandAnimal } from "@/lib/stackacres/hunt-band";
 import type { HuntingWeapon } from "@/lib/stackacres/hunting";
-import { admitGuest, exitOf, openSave, standAt } from "./farm";
+import { admitGuest, exitOf, openSave, standAt, tapShopkeeper } from "./farm";
 import { expect, test, type Page } from "./fixtures";
 
 type Point = { x: number; y: number };
 interface WoodsScene {
   pos: Point;
   woods: { bands: Map<string, { ground: { band: Band; hidden(from: Point, to: Point): boolean } }>; marked: { animalId: number } | null };
+  setBinoculars(up: boolean): boolean;
   isBlockedAt(at: Point): boolean;
   woodsPick(at: Point | null, weapon: HuntingWeapon): WoodsPick | null;
   clientPointFor(x: number, y: number): Point;
@@ -47,6 +48,8 @@ test("binoculars mark a distant animal and the bow raises on the same animal in 
   await admitGuest(context);
   const bow = await context.request.post("/api/stackacres/actions", { data: { action: "buy-hunting-weapon", weapon: "bow" } });
   expect(bow.ok(), await bow.text()).toBe(true);
+  const pair = await context.request.post("/api/stackacres/actions", { data: { action: "buy-equipment", kind: "binoculars" } });
+  expect(pair.ok(), await pair.text()).toBe(true);
   await openSave(page, { hour: 11 });
   await standAt(page, "thicket", exitOf("homestead", "thicket").spawn);
   const requests: unknown[] = [];
@@ -84,9 +87,22 @@ test("binoculars mark a distant animal and the bow raises on the same animal in 
 test.describe("binoculars on a short phone", () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true });
 
-  test("the spotting controls fit and work with touch without a weapon", async ({ page, context }) => {
+  test("the General Store unlocks spotting on touch without a weapon", async ({ page, context }) => {
     await admitGuest(context);
     await openSave(page, { hour: 11 });
+    await standAt(page, "thicket", exitOf("homestead", "thicket").spawn);
+    await expect(page.getByLabel("Wildlife spotting")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setBinoculars(true))).toBe(false);
+
+    await standAt(page, "generalstore", { x: 216, y: 136 });
+    await tapShopkeeper(page, "nell");
+    const store = page.getByRole("dialog", { name: "General Store" });
+    await store.getByRole("tab", { name: "Hunting" }).tap();
+    const pair = store.getByTestId("sa-buy-binoculars");
+    await expect(pair.locator(".sa-store-cost")).toHaveText("150 Gold");
+    await pair.getByRole("button", { name: "Buy" }).tap();
+    await expect(pair.getByRole("button", { name: "Owned" })).toBeDisabled();
+    await store.getByRole("button", { name: "Close" }).tap();
     await standAt(page, "thicket", exitOf("homestead", "thicket").spawn);
     await page.setViewportSize({ width: 568, height: 320 });
     const open = page.getByRole("button", { name: "Binoculars", exact: true });

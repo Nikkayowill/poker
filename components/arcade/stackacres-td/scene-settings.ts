@@ -334,6 +334,7 @@ export interface TopdownCallbacks extends StackAcresWorldCallbacks {
   onHuntLeft: () => void;
   onWoodsLost: (charged: boolean) => void;
   onWoodsReach: (inReach: boolean) => void;
+  ownsBinoculars: () => boolean;
   woodsWeapon: () => HuntingWeapon | undefined;
   onInputLocked: (locked: boolean) => void;
   onChoosingGear: (choosing: CastOut | null) => void;

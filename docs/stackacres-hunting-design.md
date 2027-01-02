@@ -71,7 +71,8 @@ once it is raised.
 
 ### Spotting with binoculars
 
-Any farmer can raise binoculars in Deep Woods. Press the left stick in to open them on a controller. Drag the view or
+Buy binoculars once for 150 Gold under **Hunting** at the General Store. That farm keeps them even without a weapon.
+In Deep Woods, tap the binoculars or press the left stick in on a controller. Drag the view or
 pan with the movement keys or stick. Tap a visible
 animal to mark it, or centre the dot and press **Mark animal** or Use. Lowering the binoculars brings back the
 ordinary view. One animal stays marked, and if it goes behind cover, the marker fades at its last visible position.

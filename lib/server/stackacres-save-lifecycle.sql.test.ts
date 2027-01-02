@@ -56,6 +56,17 @@ const remove = async (owner: string, slot: number) =>
   psql(`select ok, was_reset from delete_stackacres_save('${owner}', ${slot}::smallint, '${await generationOf(owner, slot)}', 0)`);
 
 describe.skipIf(!CONTAINER)("the three farm saves on real Postgres", () => {
+  it("keeps binoculars on just the farm that bought them", async () => {
+    const owner = await newPlayer();
+    const first = await open(owner, 1, null);
+    const second = await open(owner, 2, "Two");
+    const pairs = (farm: string) => psql(`select count(*) from homestead_equipment where profile_id = '${farm}' and kind = 'binoculars'`);
+    expect(await pairs(first)).toBe("0");
+    await psql(`insert into homestead_equipment (profile_id, kind) values ('${first}', 'binoculars')`);
+    expect(await pairs(await open(owner, 1, null))).toBe("1");
+    expect(await pairs(second)).toBe("0");
+  });
+
   it("deleting one farm leaves the others and the player's Gold alone, and its replacement starts empty", async () => {
     const owner = await newPlayer();
     // Farm 1 exists from the start, under the account's own id.

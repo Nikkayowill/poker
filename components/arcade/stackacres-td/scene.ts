@@ -6231,6 +6231,7 @@ export class TopdownScene extends Phaser.Scene {
   setBinoculars(up: boolean): boolean {
     if (!this.booted || this.areaName !== "thicket" || this.travelling || this.hunt || this.cast) return false;
     if (up) {
+      if (!this.callbacks.ownsBinoculars()) return false;
       this.setStick(null);
       this.path = [];
       this.pending = null;

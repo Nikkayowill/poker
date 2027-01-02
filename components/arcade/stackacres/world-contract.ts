@@ -438,6 +438,7 @@ export interface StackAcresWorldProps extends StackAcresWorldCallbacks {
   clockHour: () => number;
   clockDay: () => number;
   farmNow: () => number;
+  ownsBinoculars: boolean;
   woodsWeapon?: HuntingWeapon;
   onWoodsAim: (encounter: WoodsEncounter) => Promise<void>;
   soilTiles: readonly SoilTile[];

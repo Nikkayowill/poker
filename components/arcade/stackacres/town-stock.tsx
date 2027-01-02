@@ -1,7 +1,7 @@
 "use client";
 
 import { buySound, panelSound } from "@/lib/audio/stackacres-sfx";
-import { Lock, Sparkles } from "lucide-react";
+import { Binoculars, Lock, Sparkles } from "lucide-react";
 import { applyInfluenceDiscount, influenceTier, townFavorLine } from "@/lib/stackacres/influence-tiers";
 import { BuyOnce, BuyQuantityControls, StoreCost, StoreShelf, type StoreTab } from "./shop-parts";
 import { StackAcresIcon } from "./stackacres-icon";
@@ -21,6 +21,8 @@ import { type PainterName } from "./stackacres-art";
 import type { BuyOption } from "@/lib/stackacres/district-panel";
 import { type HuntView } from "@/lib/stackacres/hunt-types";
 import { type Action } from "@/lib/stackacres/farm-actions";
+
+const binoculars = STACKACRES_EQUIPMENT_DEFS.binoculars;
 
 export interface TownStockProps {
   influence: number;
@@ -166,7 +168,7 @@ export function TownStock({
 
       {storeTab === "hunting" && (
         <>
-          <StoreShelf icon="ico-bow">Weapons</StoreShelf>
+          <StoreShelf icon="ico-bow">Hunting gear</StoreShelf>
           <div className="sa-stock-cards">
             {HUNTING_WEAPONS.map((each) => {
               const owned = ownedWeapons[each];
@@ -203,6 +205,22 @@ export function TownStock({
                 </div>
               );
             })}
+            <div className="sa-stock-card" data-testid="sa-buy-binoculars">
+              <Binoculars size={40} aria-hidden="true" />
+              <h3>{binoculars.label}</h3>
+              <p className="sa-stock-terms">{binoculars.blurb}</p>
+              <p className="sa-stock-yield"><StoreCost amount={binoculars.gold} /></p>
+              {equipment.includes("binoculars") ? (
+                <button type="button" className="sa-cta" disabled>Owned</button>
+              ) : gold >= binoculars.gold ? (
+                <BuyOnce price={binoculars.gold} pending={isPending("buy-equipment:binoculars")} onBuy={() => {
+                  buySound();
+                  ask({ action: "buy-equipment", kind: "binoculars" });
+                }} />
+              ) : (
+                <button type="button" className="sa-cta" disabled>{needGold(binoculars.gold)}</button>
+              )}
+            </div>
           </div>
           <StoreShelf icon="ico-huntingtag">Hunting Tags</StoreShelf>
           <div className="sa-stock-cards">

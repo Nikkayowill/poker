@@ -2651,6 +2651,9 @@ function StackAcresFarmScreen({
                 <button className="sa-field-hunt" type="button" onClick={() => { setHuntGuide(false); huntGame.openJournal(); }}>Field journal</button>
               </div>
               <span>Follow the north-east trail from the Homestead into the Deep Woods. Look for prints along the paths. Freeze when a head comes up. Aim first, then tap Call<span className="sa-key-hint"> or press C</span><span className="sa-pad-hint" data-pad-button="map" /> to whistle once. It stops for a moment, then bolts. In practice, the gold ring shows where your shot will land.</span>
+              <span>{equipment.includes("binoculars")
+                ? "Raise your binoculars in the Deep Woods and tap an animal to mark it."
+                : "For a closer look, buy binoculars under Hunting at the General Store."}</span>
               <span>Big game needs a tag{(processing.inventory.hunting_tag ?? 0) === 0 ? " from the General Store" : ""}. You have {processing.inventory.hunting_tag ?? 0}, on hand.</span>
               {!ownedWeapons.bow && !ownedWeapons.rifle ? (
                 <span>You need a bow or a rifle. The General Store sells both, under Hunting.</span>
@@ -2897,6 +2900,7 @@ function StackAcresFarmScreen({
               onAwaySpotTap={onWorldAwaySpotTap}
               onDockTap={onWorldFishHooked}
               onCastOut={onWorldCastOut}
+              ownsBinoculars={equipment.includes("binoculars")}
               woodsWeapon={ownedWeapons[weapon] && !build.buildMode ? weapon : undefined}
               onWoodsAim={onWoodsAim}
               onTreeTap={onWorldTreeTap}

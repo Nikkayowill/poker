@@ -18,6 +18,7 @@ test("cook the first catch at zero energy at a free campfire and use the starter
   await grant(context, id, "bluegill", 2);
   await exhaust(context);
   await openSave(page);
+  await expect(page.getByRole("button", { name: "Open Lunch Bag" })).toHaveCount(0);
   await standAt(page, "homestead", { x: 52 * 16 + 8, y: 14 * 16 + 8 });
   await page.locator(".sa-kit-key").click({ delay: 600 });
   await page.getByRole("button", { name: "Bag", exact: true }).click();
@@ -59,12 +60,17 @@ test("pack a bakery loaf and freshly cooked snack, then eat both in town", async
   await expect(house).toContainText("2/3");
   await house.getByRole("button", { name: "Close", exact: true }).click();
   await standAt(page, "city", { x: 1568, y: 672 });
-  await page.locator(".sa-kit-key").click({ delay: 600 });
-  await page.getByRole("button", { name: "Bag", exact: true }).click();
+  const reminder = page.getByRole("button", { name: "Open Lunch Bag" });
+  await reminder.click();
   const bag = page.getByRole("group", { name: "Bag" });
   await expect(bag).toContainText("Energy 0/100");
-  await bag.getByRole("button", { name: /Eat 1 Bread/ }).click();
+  const bread = bag.getByRole("button", { name: /Eat 1 Bread/ });
+  await expect(bread).toBeFocused();
+  await bread.click();
   await expect(bag).toContainText("Energy 20/100");
+  await bag.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(reminder).toHaveCount(0);
+  await page.getByRole("button", { name: "Bag", exact: true }).click();
   await bag.getByRole("button", { name: /Eat 1 Seared Meat/ }).click();
   await expect(bag).toContainText("Energy 32/100");
 });

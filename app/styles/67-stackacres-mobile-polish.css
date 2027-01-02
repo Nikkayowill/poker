@@ -228,7 +228,28 @@
   touch-action: manipulation;
 }
 .sa-theme .sa-hud .sa-clock:active { border-image-source: var(--sa-9-chip-down); }
+.sa-theme .sa-hud .sa-lunch-reminder {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 4px 2px;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-chip) 5 fill / 10px stretch;
+  background: none;
+  color: var(--sa-ink);
+  font: 700 13px/1.2 var(--sa-font);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sa-theme .sa-hud .sa-lunch-reminder:active { border-image-source: var(--sa-9-chip-down); }
+.sa-theme .sa-hud .sa-lunch-reminder:focus-visible { outline: 3px solid var(--sa-corn); }
 .sa-theme .sa-hud .sa-hud-resources {
+  position: relative;
   display: flex;
   align-items: center;
   box-sizing: border-box;

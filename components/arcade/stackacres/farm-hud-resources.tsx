@@ -1,13 +1,15 @@
+import { Sandwich } from "lucide-react";
 import type { PlayerProfile } from "@/lib/profile/types";
 import { ENERGY_MAX } from "@/lib/stackacres/energy";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 
 type Props = {
   energy: number;
+  onOpenLunch?: () => void;
   profile: Pick<PlayerProfile, "goldBalance" | "unlimitedGold"> | null;
 };
 
-export function FarmHudResources({ energy, profile }: Props) {
+export function FarmHudResources({ energy, profile, onOpenLunch }: Props) {
   const percent = Math.round(100 * energy / ENERGY_MAX);
   const gold = profile?.unlimitedGold ? "∞" : profile ? profile.goldBalance.toLocaleString() : "—";
 
@@ -32,6 +34,11 @@ export function FarmHudResources({ energy, profile }: Props) {
           </span>
         </span>
       </span>
+      {percent < 15 && onOpenLunch && (
+        <button type="button" className="sa-lunch-reminder" onClick={onOpenLunch}>
+          <Sandwich size={16} aria-hidden="true" /> Open Lunch Bag
+        </button>
+      )}
       <span className="gold-balance floor-wallet" data-tour="sa-gold-balance" title="Gold">
         <StackAcresPixelIcon name="coin" />
         <span className="sa-sr">Gold </span>

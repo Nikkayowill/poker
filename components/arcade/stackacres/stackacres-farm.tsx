@@ -2767,7 +2767,18 @@ function StackAcresFarmScreen({
             <p>Cool soil keeps potatoes, cabbage, celery and broccoli damp for an extra day. Greenhouses protect against extremes.</p>
             <p>One day lasts 15 minutes. Sleep from 6 PM to refill energy.</p>
           </section>
-          <FarmHudResources energy={energyAt(energy, new Date(nowMs))} profile={profile} />
+          <FarmHudResources
+            energy={lunch.energy}
+            profile={profile}
+            onOpenLunch={lunch.meals?.length && farmFree && !bagOpen && !arranging && !fighting && !huntGame.active
+              ? () => {
+                  panelSound();
+                  setSeedWheelOpen(false);
+                  setKitOpen(true);
+                  setBagOpen(true);
+                }
+              : undefined}
+          />
           <StackAcresFullscreenKey />
           <button type="button" className="sa-music-toggle" aria-label="More" title={withKey("Farm menu", menuKey)}
             aria-haspopup="dialog" aria-expanded={showFarmMenu !== false} onClick={() => { journalSound(); setShowFarmMenu("today"); }}>

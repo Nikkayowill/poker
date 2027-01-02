@@ -12,6 +12,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Playtest review · `codex/acres-playtest`
 
+- Below 15% energy, Open Lunch Bag appears under the energy meter when food is packed. It opens the Bag with the first serving focused. In Chromium, a player at zero energy in town used the shortcut, ate Bread for 20 energy, then reopened the Bag normally and ate Seared Meat for another 12.
 - The goal for building or selling at the Farmers’ Market leads to Your Booth. The seed goal still leads to Cora. The energy meter and item guide explain campfire cooking, snacks, packed meals and Bakery prices.
 - Eight focused Chromium checks passed across the review runs. They covered a sale from Ray’s radishes, the next goal while Wheat grows, a Bakery purchase, grinding and baking, machine prices, campfire and stove cooking, eating in town, and Earl reaching a planted tile and watering the crop.
 - StackAcres rules and services had 3,760 passes and 115 skips. The separate `pnpm test:acres` run had 526 passes and 3 skips. TypeScript and lint passed for the review. Apply the booth, lunch, sandwich and Bread order migrations before release.

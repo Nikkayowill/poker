@@ -72,7 +72,7 @@ export function Lunch({ meals, energy, busy, inventory, ask, stove = false, fire
             </div>
           )}
           {[...new Set(meals)].map(item => (
-            <button key={item} type="button" disabled={busy || full} onClick={() => ask({ action: "eat-lunch", item })}>
+            <button key={item} type="button" data-packed-meal disabled={busy || full} onClick={() => ask({ action: "eat-lunch", item })}>
               Eat 1 {isFoodItem(item) ? MACHINE_ITEM_CATALOGUE[item].label : SNACK_LABEL[item]} · +{LUNCH_ENERGY[item]} ({meals.filter(m => m === item).length} packed)
             </button>
           ))}

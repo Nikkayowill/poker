@@ -60,7 +60,8 @@ export function StackAcresBag({
   useEffect(() => {
     const bag = bagRef.current;
     // Bait is a separate switch and can be on while a different tool is held.
-    const target = bag?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
+    const target = bag?.querySelector<HTMLButtonElement>("button[data-packed-meal]:enabled")
+      ?? bag?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
       ?? bag?.querySelector<HTMLButtonElement>(".sa-bag-row:enabled")
       ?? bag?.querySelector<HTMLButtonElement>(".sa-bag-close");
     target?.focus();

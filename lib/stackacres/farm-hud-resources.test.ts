@@ -11,6 +11,14 @@ it.each([0, 10, 11, 50, 100])("keeps the meter and visible percentage in sync at
   expect(html).toContain(`data-low="${energy <= 10}"`);
 });
 
+it("offers packed lunch only below 15% and when the bag can open", () => {
+  const hud = (energy: number, onOpenLunch?: () => void) =>
+    renderToStaticMarkup(createElement(FarmHudResources, { energy, profile: null, onOpenLunch }));
+  expect(hud(14, () => {})).toContain("Open Lunch Bag");
+  expect(hud(15, () => {})).not.toContain("Open Lunch Bag");
+  expect(hud(0)).not.toContain("Open Lunch Bag");
+});
+
 it.each([
   [null, "—"],
   [{ goldBalance: 0, unlimitedGold: false }, "0"],

@@ -21,7 +21,9 @@ describe("Bag tool selection", () => {
     expect(bag({ lunch })).toContain("Set up campfire");
     const away = bag({ lunch, onHomestead: false, canBuild: false });
     expect(away).not.toContain("Set up campfire");
-    expect(away).toMatch(/<button type="button">Eat 1 Bread/);
+    const meal = away.match(/<button[^>]*>Eat 1 Bread/)?.[0];
+    expect(meal).toContain("data-packed-meal");
+    expect(meal).not.toContain("disabled");
   });
 
   it("shows each sprinkler's reach and materials while keeping bait separate from the held tool", () => {

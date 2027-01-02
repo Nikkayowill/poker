@@ -59,7 +59,7 @@ test("the title screen offers Play, Settings and Back to StackChips", async ({ b
   }
 });
 
-test("landscape title centres the controls and keeps the valley visible through loading and retry", async ({ browser }) => {
+test("landscape title keeps the farmer clear and the lake visible through loading and retry", async ({ browser }) => {
   const admin = await browser.newContext();
   const farmer = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true });
   try {
@@ -77,7 +77,7 @@ test("landscape title centres the controls and keeps the valley visible through 
     });
     await page.goto("/games/stackacres");
     const logo = page.locator(".sa-play-logo");
-    await expect(logo).toHaveAttribute("src", "/brand/stackacres/harvest.webp");
+    await expect(logo).toHaveAttribute("src", "/brand/stackacres/wordmark.png");
     const menu = page.getByRole("navigation", { name: "StackAcres" });
     await expect(menu.getByRole("button")).toHaveCount(3);
     await page.evaluate(() => document.fonts.ready);
@@ -87,7 +87,7 @@ test("landscape title centres the controls and keeps the valley visible through 
       expect(Math.abs(mark!.x + mark!.width / 2 - width / 2)).toBeLessThan(1);
       const controls = await menu.boundingBox();
       const footer = await page.locator(".sa-site-legal").boundingBox();
-      expect(Math.abs(controls!.x + controls!.width / 2 - width / 2)).toBeLessThan(1);
+      expect(controls!.x).toBeGreaterThan(width * 0.37);
       expect(controls!.y + controls!.height).toBeLessThan(footer!.y);
       for (const button of await menu.getByRole("button").all()) {
         const box = await button.boundingBox();
@@ -103,7 +103,7 @@ test("landscape title centres the controls and keeps the valley visible through 
 
     await page.setViewportSize({ width: 844, height: 390 });
     const play = menu.getByRole("button", { name: "Play" });
-    const backdrop = /valley\.webp/;
+    const backdrop = /homestead-shore\.webp/;
     await expect(page.locator(".sa-play-screen")).toHaveCSS("background-image", backdrop);
     await expect(page.locator(".sa-play-screen canvas")).toHaveCount(0);
     expect(await play.evaluate(button => getComputedStyle(button, "::before").animationName)).toBe("none");
@@ -116,7 +116,7 @@ test("landscape title centres the controls and keeps the valley visible through 
     resume();
     const loading = page.locator(".sa-field .sa-loading");
     await expect(loading.getByRole("alert")).toBeVisible();
-    await expect(loading.locator(".sa-play-logo")).toHaveAttribute("src", "/brand/stackacres/harvest.webp");
+    await expect(loading.locator(".sa-play-logo")).toHaveAttribute("src", "/brand/stackacres/wordmark.png");
     await expect(loading).toHaveCSS("background-image", backdrop);
     failLoad = false;
     pending = new Promise<void>(resolve => { resume = resolve; });

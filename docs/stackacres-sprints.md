@@ -10,9 +10,10 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
-## Static farm title · `codex/acres-title-sunrise`
+## Homestead lake title · `codex/acres-title-sunrise`
 
-- The title, rotation prompt and loading screen share a still landscape adapted from the opening valley and the farm and livestock screenshots. The gold StackAcres logo sits above the barn. On short landscape screens, Settings and the account or arcade button sit beside Play.
+- The title, loading screen and rotation prompt use a still frame from the running Homestead with its WebGL water, Mana Seed grass, LimeZu scenery and east-facing LPC farmer. The original pixel wordmark sits over the water. Place the menu to the right of the farmer.
+- To recapture `public/brand/stackacres/homestead-shore.webp`, use the local game with a 1280 × 720 canvas at 5× zoom. Set fair spring weather and 9 am, place the farmer at (162, 109) facing right and centre the camera at (222, 82). Capture the Phaser renderer directly to omit the HUD and save as lossless WebP.
 - Checked both addresses locally in Chromium at six sizes. The standalone sign-in panel opened. Five focused browser tests passed for the menu, privacy notice, rotation, loading, retry and return to the arcade. `pnpm test:acres` had 528 passes and 3 skips. Lint passed on the changed components and tests.
 
 ## Public policies and player help · `docs/onsite-refresh-jan`

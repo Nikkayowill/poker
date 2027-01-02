@@ -13,7 +13,7 @@ export function StackAcresLoading({
 }) {
   return (
     <div className={clsx("sa-loading", { "sa-loading-full": fullscreen, "sa-loading-hiding": hiding })}>
-      <StackAcresLogo variant="harvest" fetchPriority="high" className="sa-play-logo" />
+      <StackAcresLogo variant="wordmark" fetchPriority="high" className="sa-play-logo" />
       {children ? (
         <div className="sa-loading-error" role="alert">{children}</div>
       ) : (

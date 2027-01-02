@@ -180,7 +180,7 @@ export function StackAcresPlayScreen({ notice, musicEnabled, toggleMenuMusic, on
     <div className={clsx("sa-play-screen", { "is-fading": !isActive && !toBlack, "is-fading-dark": !isActive && toBlack })}>
       <div className="sa-play-content" inert={menu !== "root"}>
         <h1 className="sr-only">StackAcres</h1>
-        <StackAcresLogo variant="harvest" fetchPriority="high" className="sa-play-logo" aria-hidden="true" alt="" />
+        <StackAcresLogo variant="wordmark" fetchPriority="high" className="sa-play-logo" aria-hidden="true" alt="" />
         <nav className="sa-play-menu" aria-label="StackAcres">
           <BetaSpots />
           <button
@@ -204,7 +204,6 @@ export function StackAcresPlayScreen({ notice, musicEnabled, toggleMenuMusic, on
             <svg aria-hidden="true" width="28" height="28" viewBox="0 0 14 14" fill="currentColor">
               <path fillRule="evenodd" d="M5 0h4v2h1V1h2v1h1v2h-1v1h2v4h-2v1h1v2h-1v1h-2v-1H9v2H5v-2H4v1H2v-1H1v-2h1V9H0V5h2V4H1V2h1V1h2v1h1zM5 4v1H4v4h1v1h4V9h1V5H9V4z" />
             </svg>
-            <span className="sa-play-settings-label">Settings</span>
           </button>
           {farmSite ? <StackAcresAccount className="sa-play-item" /> : (
             <button

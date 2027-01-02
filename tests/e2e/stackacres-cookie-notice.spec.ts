@@ -19,7 +19,7 @@ test.describe("small phone", () => {
   test("shows the disclosure upright and leaves Play reachable in landscape", async ({ context, page }) => {
     await admitGuest(context);
     await page.goto("/games/stackacres");
-    await expect(page.locator(".sa-rotate-logo")).toHaveAttribute("src", "/brand/stackacres/harvest.webp");
+    await expect(page.locator(".sa-rotate-logo")).toHaveAttribute("src", "/brand/stackacres/wordmark.png");
     const uprightNotice = page.locator(".sa-rotate-card .sa-cookie-notice");
     await expect(uprightNotice).toContainText(DISCLOSURE);
     await expect(uprightNotice).toBeInViewport({ ratio: 1 });

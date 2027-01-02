@@ -23,7 +23,6 @@ for (const file of [".env", ".env.local", ".env.development", ".env.development.
 for (const name of Object.keys(env)) if (/SUPABASE|STRIPE|UPSTASH/.test(name)) env[name] = "";
 Object.assign(env, {
   STACKACRES_PRACTICE: "1",
-  STACKACRES_DEV_BYPASS_ACCESS: "1",
   CHRONO_DELOREAN_MODE: "1",
   NEXT_PUBLIC_CHRONO_DELOREAN_ENABLED: "1",
   ADMIN_SECRET: randomBytes(24).toString("hex"),

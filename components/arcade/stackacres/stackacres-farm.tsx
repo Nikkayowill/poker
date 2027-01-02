@@ -697,6 +697,11 @@ function StackAcresFarmScreen({
     const headers = new Headers(init.headers);
     headers.set("X-StackAcres-Save", save);
     const response = await fetch(path, { ...init, headers });
+    if (response.status === 401 && mounted.current && slotRef.current === save) {
+      stopAmbience();
+      stopStackAcresMusic();
+      onBackToTitle();
+    }
     if (response.status === 409) {
       const body = (await response.clone().json().catch(() => null)) as { reason?: string; error?: string } | null;
       // A late answer from a farm already left must not silence the next one.
@@ -1151,10 +1156,7 @@ function StackAcresFarmScreen({
     try {
       const response = await farmFetch("/api/stackacres", { cache: "no-store" });
       if (response.status === 429) return;
-      if (response.status === 401) {
-        window.location.reload();
-        return;
-      }
+      if (response.status === 401) return;
       // Treat a 5xx on the first load like a dropped read and show the cached farm. Not a 4xx, which says something
       // about this player.
       if (response.status >= 500) {

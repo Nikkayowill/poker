@@ -2,15 +2,11 @@ import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { StackAcresFarmDynamic } from "@/components/arcade/stackacres/stackacres-farm-dynamic";
 import { stackAcresDisplay, stackAcresPixel } from "@/components/arcade/stackacres/stackacres-font";
-import { StackAcresLock } from "@/components/arcade/stackacres/stackacres-lock";
 import { StackAcresSiteEntry } from "@/components/arcade/stackacres/stackacres-site-entry";
 import { StackAcresSounds } from "@/components/arcade/stackacres/stackacres-sounds";
 import { ChronoDevPanel } from "@/components/dev/ChronoDevPanel";
-import { tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
 import { findProfileBySessionToken } from "@/lib/server/profile-store";
 import { readSessionTokenFromCookies } from "@/lib/server/session";
-import { stackAcresFree } from "@/lib/server/stackacres-launch";
-import { resolveStackAcresPrice } from "@/lib/server/stripe";
 import {
   isStackAcresSiteHost,
   STACKACRES_DESCRIPTION,
@@ -21,9 +17,6 @@ import {
 
 const CHRONO_DELOREAN_PANEL_ENABLED =
   process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_CHRONO_DELOREAN_ENABLED === "1";
-
-const STACKACRES_DEV_BYPASS_ACCESS =
-  process.env.NODE_ENV !== "production" && process.env.STACKACRES_DEV_BYPASS_ACCESS === "1";
 
 /** The page inside StackChips: found from the lobby, kept out of search. */
 const LOBBY_METADATA: Metadata = {
@@ -76,29 +69,21 @@ export async function generateMetadata(): Promise<Metadata> {
   return (await openedOnOwnSite()) ? SITE_METADATA : LOBBY_METADATA;
 }
 
-/** A courtesy, not the lock: the API behind this page refuses players without access on its own. */
+/** The title is public. Play checks the account before offering saves, and
+ * every game endpoint independently enforces verified beta membership. */
 export default async function StackAcresPage() {
+  const ownSite = await openedOnOwnSite();
   const store = await cookies();
   const token = readSessionTokenFromCookies((name) => store.get(name)?.value);
-  const allowed = STACKACRES_DEV_BYPASS_ACCESS || (token ? await tokenHasStackAcresAccess(token) : await stackAcresFree());
-
-  const ownSite = await openedOnOwnSite();
-  const profile = token && (ownSite || !allowed) ? await findProfileBySessionToken(token) : null;
-  // Only offered when the price is actually set up in Stripe; otherwise the
-  // door stays the old "ask for access" card.
-  const price = allowed ? null : await resolveStackAcresPrice("live").catch(() => null);
-  const offer = price ? { unitAmount: price.unitAmount, currency: price.currency } : null;
-
-  const farm = allowed
-    ? <StackAcresFarmDynamic />
-    : <StackAcresLock offer={offer} registered={profile?.isRegistered ?? false} farmSite={ownSite} />;
+  const player = token && (ownSite || CHRONO_DELOREAN_PANEL_ENABLED) ? await findProfileBySessionToken(token) : null;
+  const farm = <StackAcresFarmDynamic />;
 
   return (
     <div className={`sa-theme ${ownSite ? "sa-own-site " : ""}${stackAcresDisplay.variable} ${stackAcresPixel.variable}`}>
       <StackAcresSounds />
       {ownSite && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: STRUCTURED_DATA }} />}
-      {ownSite ? <StackAcresSiteEntry known={profile !== null}>{farm}</StackAcresSiteEntry> : farm}
-      {allowed && CHRONO_DELOREAN_PANEL_ENABLED && <ChronoDevPanel />}
+      {ownSite ? <StackAcresSiteEntry known={player !== null}>{farm}</StackAcresSiteEntry> : farm}
+      {player?.stackacresAccess && CHRONO_DELOREAN_PANEL_ENABLED && <ChronoDevPanel />}
     </div>
   );
 }

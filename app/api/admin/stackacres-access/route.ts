@@ -9,6 +9,7 @@ export const runtime = "nodejs";
 const bodySchema = z.object({
   profileId: z.string().uuid(),
   allowed: z.boolean(),
+  expected: z.enum(["pending", "approved", "declined"]).optional(),
 });
 
 export const POST = adminPost({
@@ -18,7 +19,9 @@ export const POST = adminPost({
   invalid: "Provide a valid profileId and allowed flag.",
   failure: "Could not update that profile's StackAcres access.",
 }, async (body, request) => {
-  await setStackAcresAccess(body.profileId, body.allowed);
-  await recordAdminAction(request, "stackacres.access", body.profileId, { allowed: body.allowed });
+  if (!(await setStackAcresAccess(body.profileId, body.allowed, body.expected))) {
+    return NextResponse.json({ error: "Access changed or the account is unavailable. Refresh the list." }, { status: 409 });
+  }
+  await recordAdminAction(request, "stackacres.access", body.profileId, { allowed: body.allowed, previous: body.expected });
   return NextResponse.json({ ok: true });
 });

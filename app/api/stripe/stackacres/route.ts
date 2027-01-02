@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ensureProfile, setStackAcresAccess } from "@/lib/server/profile-store";
+import { STACKACRES_ON_SALE } from "@/lib/server/stackacres-launch";
+import { ensureProfile, restorePaidStackAcresAccess } from "@/lib/server/profile-store";
 import { pendingAcceptances } from "@/lib/server/legal-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readSessionToken } from "@/lib/server/session";
@@ -18,6 +19,9 @@ export const runtime = "nodejs";
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "stripe:stackacres", 5, 60 * 1000);
   if (limited) return limited;
+  if (!STACKACRES_ON_SALE) {
+    return NextResponse.json({ error: "Purchases are closed during the private beta." }, { status: 403 });
+  }
 
   try {
     const token = readSessionToken(request);
@@ -38,7 +42,7 @@ export async function POST(request: NextRequest) {
     // Paid before but the access never landed (a lost return trip, or an admin
     // switch-off): open the farm again rather than take a second payment.
     if (await hasPaidStackAcresPurchase(profile.id)) {
-      await setStackAcresAccess(profile.id, true);
+      await restorePaidStackAcresAccess(profile.id);
       return NextResponse.json({ error: "You already bought StackAcres. Your farm is open again.", owned: true }, { status: 409 });
     }
 

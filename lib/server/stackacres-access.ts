@@ -2,11 +2,6 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { hasStackAcresAccess } from "./profile-store";
 
-/**
- * Access is the `profiles.homestead_access` flag, set in the admin dashboard and false by default. The check costs
- * a database read, so it runs after the rate limiter, and before any session is minted.
- */
-
 export async function tokenHasStackAcresAccess(token: string | null): Promise<boolean> {
   if (!token) return false;
   return hasStackAcresAccess(token);
@@ -18,7 +13,7 @@ export async function tokenHasStackAcresAccess(token: string | null): Promise<bo
  */
 export function stackacresLocked(): NextResponse {
   return NextResponse.json(
-    { error: "StackAcres is not open to you yet.", locked: true },
+    { error: "StackAcres requires a verified account and beta approval.", locked: true },
     { status: 401 },
   );
 }

@@ -1,25 +1,16 @@
 import { devices } from "@playwright/test";
-import { STACKACRES_FREE } from "@/lib/stackacres/free-access";
 import { expect, test } from "./fixtures";
-import { admitGuest, unlockAdmin } from "./farm";
+import { admitGuest } from "./farm";
 
 const DISCLOSURE = "Essential cookies keep you signed in.";
 
 test("explains browser cookies before farm access without recording consent", async ({ context, page }) => {
-  await unlockAdmin(context.request);
-  const launch = (free: boolean) => context.request.post("/api/admin/stackacres-launch", { data: { free } });
-  expect((await launch(false)).ok()).toBe(true);
-  try {
-    await page.goto("/games/stackacres");
-    await expect(page.getByText("StackAcres is not open yet.", { exact: false })).toBeVisible();
-    const notice = page.locator(".sa-gate-card .sa-cookie-notice");
-    await expect(notice).toContainText(DISCLOSURE);
-    await expect(notice.getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "/legal/privacy");
-    await expect(notice.getByRole("button")).toHaveCount(0);
-    expect((await context.cookies()).some(({ name }) => name === "stackacres_cookie_notice")).toBe(false);
-  } finally {
-    await launch(STACKACRES_FREE);
-  }
+  await page.goto("/games/stackacres");
+  const notice = page.locator(".sa-site-legal .sa-cookie-notice");
+  await expect(notice).toContainText(DISCLOSURE);
+  await expect(notice.getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "/legal/privacy");
+  await expect(notice.getByRole("button")).toHaveCount(0);
+  expect((await context.cookies()).some(({ name }) => name === "stackacres_cookie_notice")).toBe(false);
 });
 
 test.describe("small phone", () => {

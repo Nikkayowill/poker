@@ -8,7 +8,7 @@ do $$ begin
  if not exists (select 1 from pg_roles where rolname='supabase_auth_admin') then create role supabase_auth_admin nologin; end if;
 end $$;
 create schema if not exists extensions; create extension if not exists pgcrypto with schema extensions;
-create schema auth; create table auth.users(id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb, raw_app_meta_data jsonb, created_at timestamptz default now(), last_sign_in_at timestamptz, is_anonymous boolean);
+create schema auth; create table auth.users(id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb, raw_app_meta_data jsonb, created_at timestamptz default now(), last_sign_in_at timestamptz, is_anonymous boolean, email_confirmed_at timestamptz, deleted_at timestamptz, banned_until timestamptz);
 create function auth.uid() returns uuid language sql stable as 'select nullif(current_setting(''request.jwt.claim.sub'', true), '''')::uuid';
 create function auth.role() returns text language sql stable as 'select current_user::text';
 create function auth.jwt() returns jsonb language sql stable as 'select ''{}''::jsonb';

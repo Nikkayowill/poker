@@ -17,7 +17,7 @@ export async function farmWriteGate(
   const token = readSessionToken(request);
   if (!token) return { refusal: stackacresLocked() };
   const gate = await stackAcresActionGate(token);
-  if (!gate.access) return { refusal: stackacresLocked() };
   if (gate.banned) return { refusal: NextResponse.json({ error: "This account can't do that." }, { status: 403 }) };
+  if (!gate.access) return { refusal: stackacresLocked() };
   return { token };
 }

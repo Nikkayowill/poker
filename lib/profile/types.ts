@@ -39,7 +39,6 @@ export interface PlayerProfile {
   lastBackstopAt: string | null;
   isRegistered: boolean;
   stackacresAccess: boolean;
-  stackacresFree?: boolean;
   adminBadge: boolean;
   /**
    * When the onboarding tour finished or was skipped. Server-side because an installed iOS app has separate

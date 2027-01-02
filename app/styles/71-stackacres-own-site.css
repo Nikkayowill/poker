@@ -53,3 +53,11 @@ body:has(.sa-own-site) .app-loading-screen { display: none; }
 .sa-account-conflict p { font-size: 16px; line-height: 1.5; }
 .sa-account .entry-footer { margin: 0; padding: 0 20px 16px; background: #2b1a45; }
 .sa-account .entry-legal-links a { color: #cbbcd8; }
+
+.sa-account-conflict .sa-beta-id code {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: all;
+  color: #ffd76b;
+  font-size: 14px;
+}

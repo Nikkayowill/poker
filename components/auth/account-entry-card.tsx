@@ -197,7 +197,7 @@ export function AccountEntryCard({
       <header className="entry-head">
         {farm ? <StackAcresLogo variant="wordmark" className="sa-account-logo" /> : <ArcadeMarquee />}
         <h1 id="account-entry-title">
-          {!farm ? "Play free. Stack chips." : signedIn ? "Your farm is saved" : "Keep your farm safe"}
+          {!farm ? "Play free. Stack chips." : signedIn ? "Your StackAcres account" : "Sign up or sign in"}
         </h1>
 
         {!ready ? (
@@ -213,7 +213,7 @@ export function AccountEntryCard({
         ) : (
           <p>
             {farm
-              ? "Sign in to open your farm on any device. A StackChips account works here too."
+              ? "The private beta requires a verified account and approval. Use your StackChips account or create one to request access."
               : "Poker, duels and the daily puzzles — one wallet across all of Ante Up."}
           </p>
         )}
@@ -450,12 +450,12 @@ export function AccountEntryCard({
                 onContinueAsGuest();
               }}
             >
-              {farm ? "Keep playing as a guest" : "Play as guest"}
+              {farm ? "Back to title" : "Play as guest"}
             </button>
 
             {!accountsAvailable && (
               <p className="account-entry-error" role="status">
-                Account sign-in is unavailable right now — guest play still works.
+                {farm ? "Account sign-in is unavailable right now. Please try again later." : "Account sign-in is unavailable right now — guest play still works."}
               </p>
             )}
           </>

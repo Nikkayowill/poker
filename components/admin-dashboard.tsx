@@ -84,8 +84,6 @@ export function AdminDashboard() {
   const [profiles, setProfiles] = useState<AdminProfileSummary[] | null>(null);
   const [tableStats, setTableStats] = useState<TableStats | null>(null);
   const [waitingTables, setWaitingTables] = useState<WaitingPvpTable[] | null>(null);
-  const [freeLaunch, setFreeLaunch] = useState<boolean | null>(null);
-  const [savingLaunch, setSavingLaunch] = useState(false);
   /** The last digits of the phone a code went to, while we wait for it. */
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -129,7 +127,6 @@ export function AdminDashboard() {
       }
       const tablesData = await tablesResponse.json();
       setProfiles(profilesData.profiles);
-      setFreeLaunch(profilesData.stackacresFree ?? null);
       setSelectedIds((current) => {
         const available = new Set<string>(
           profilesData.profiles.map((profile: AdminProfileSummary) => profile.id),
@@ -261,43 +258,19 @@ export function AdminDashboard() {
     }
   };
 
-  const toggleLaunch = async () => {
-    if (freeLaunch === null || savingLaunch) return;
-    const free = !freeLaunch;
-    if (!window.confirm(free
-      ? "Open StackAcres to everyone for free?"
-      : "End free access for everyone without a purchase or grant? This affects active players too.")) return;
-    setSavingLaunch(true);
-    setError(null);
-    try {
-      const response = await fetch("/api/admin/stackacres-launch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ free }),
-      });
-      const data = await response.json();
-      if (!response.ok || data.free !== free) throw new Error();
-      setFreeLaunch(free);
-    } catch {
-      setError("Could not confirm the launch setting. Refresh to check the current mode.");
-    } finally {
-      setSavingLaunch(false);
-    }
-  };
-
-  const toggleStackAcres = async (profile: AdminProfileSummary) => {
+  const decideBeta = async (profile: AdminProfileSummary, allowed: boolean) => {
     setPendingId(profile.id);
     setError(null);
     try {
       const response = await fetch("/api/admin/stackacres-access", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profileId: profile.id, allowed: !profile.stackacresAccess }),
+        body: JSON.stringify({ profileId: profile.id, allowed, expected: profile.betaDecision }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Could not update that profile's StackAcres access.");
+      if (!response.ok) throw new Error(data.error ?? "Could not update beta access.");
       setProfiles((current) => current?.map((entry) => (
-        entry.id === profile.id ? { ...entry, stackacresAccess: !profile.stackacresAccess } : entry
+        entry.id === profile.id ? { ...entry, stackacresAccess: allowed, betaDecision: allowed ? "approved" : "declined" } : entry
       )) ?? null);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not update that profile's StackAcres access.");
@@ -409,6 +382,9 @@ export function AdminDashboard() {
       setPendingTableId(null);
     }
   };
+
+  const betaRequests = (profiles ?? []).filter((profile) => profile.betaDecision === "pending")
+    .sort((a, b) => (a.betaRequestedAt ?? "").localeCompare(b.betaRequestedAt ?? ""));
 
   const stats = useMemo(() => {
     if (!profiles) return null;
@@ -579,15 +555,23 @@ export function AdminDashboard() {
       <section className="admin-section" aria-labelledby="launch-heading">
         <div className="admin-section-heading">
           <div>
-            <h2 id="launch-heading">StackAcres access</h2>
-            <p>{freeLaunch === null ? "Setting unavailable" : freeLaunch ? "Free for everyone" : "Purchase or individual grant required"}</p>
-            <p>Switching modes keeps all purchases, grants and saved farms.</p>
+            <h2 id="launch-heading">StackAcres private beta · {betaRequests.length} pending</h2>
+            <p>Only verified, approved accounts can play. Match the Player ID before approving a request.</p>
           </div>
-          <button type="button" className="admin-refresh" disabled={loading || savingLaunch || freeLaunch === null}
-            onClick={() => void toggleLaunch()}>
-            {savingLaunch ? "Saving…" : freeLaunch ? "End free access" : "Make free for everyone"}
-          </button>
         </div>
+        {betaRequests.map((profile) => (
+          <div className="admin-beta-request" key={profile.id}>
+            <div>
+              <strong>{profile.displayName}</strong>
+              <code>{profile.id}</code>
+              {profile.betaRequestedAt && <small>Requested {formatDate(profile.betaRequestedAt)}</small>}
+            </div>
+            <button className="admin-refresh" type="button" disabled={loading || !!pendingId || bulkPending || profile.banned}
+              onClick={() => void decideBeta(profile, true)}>Approve</button>
+            <button className="admin-toggle" type="button" disabled={loading || !!pendingId || bulkPending}
+              onClick={() => void decideBeta(profile, false)}>Decline</button>
+          </div>
+        ))}
       </section>
       {stats && (
         <section className="admin-section" aria-labelledby="overview-heading">
@@ -826,7 +810,7 @@ export function AdminDashboard() {
                     />
                   </td>
                   <td>{profile.banned ? "Yes" : "No"}</td>
-                  <td>{profile.stackacresAccess ? "Yes" : "No"}</td>
+                  <td>{profile.isRegistered ? profile.betaDecision : "Guest"}</td>
                   <td>{formatPlayTime(profile.stackacresPlaySeconds ?? 0)}</td>
                   <td>{profile.adminBadge ? "Yes" : "No"}</td>
                   <td>
@@ -838,15 +822,13 @@ export function AdminDashboard() {
                     >
                       {profile.unlimitedGold ? "Revoke" : "Grant unlimited"}
                     </button>
-                    <button
-                      type="button"
-                      className="admin-toggle"
-                      disabled={bulkPending || pendingId === profile.id}
-                      onClick={() => void toggleStackAcres(profile)}
-                      title="Individual access persists after free launch ends."
-                    >
-                      {profile.stackacresAccess ? "Close StackAcres" : "Open StackAcres"}
-                    </button>
+                    {(profile.betaDecision === "approved" || profile.betaDecision === "declined") && (
+                      <button type="button" className="admin-toggle"
+                        disabled={loading || bulkPending || !!pendingId || (profile.banned && profile.betaDecision === "declined")}
+                        onClick={() => void decideBeta(profile, profile.betaDecision === "declined")}>
+                        {profile.betaDecision === "approved" ? "Revoke beta access" : "Approve beta access"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="admin-toggle"

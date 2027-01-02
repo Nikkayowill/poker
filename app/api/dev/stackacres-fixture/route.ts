@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthorized } from "@/lib/server/admin-auth";
 import { adminClient } from "@/lib/server/supabase-admin";
 import { readSessionToken } from "@/lib/server/session";
-import { ensureProfile } from "@/lib/server/profile-store";
+import { randomUUID } from "node:crypto";
+import { ensureProfile, linkProfileToUser } from "@/lib/server/profile-store";
 import { createStackAcresContract } from "@/lib/server/stackacres-store";
 import { drawStackAcresFarmBoard, readStackAcresFarmBoard, writeStackAcresFarmBoard } from "@/lib/server/stackacres-farm-board-store";
 import { farmBoardPeriods } from "@/lib/server/stackacres-farm-board-service";
@@ -20,6 +21,10 @@ export async function POST(request: NextRequest) {
   const token = readSessionToken(request);
   if (!token) return NextResponse.json({ error: "No session." }, { status: 400 });
   const input = await request.json().catch(() => null);
+  if (input?.fixture === "beta-account") {
+    await linkProfileToUser(token, randomUUID());
+    return NextResponse.json({ ok: true });
+  }
   if (input?.fixture !== "flour-contract" && input?.fixture !== "chop-board") {
     return NextResponse.json({ error: "Unknown fixture." }, { status: 400 });
   }

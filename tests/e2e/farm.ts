@@ -216,7 +216,7 @@ export async function dismissRay(page: Page) {
   }
 }
 
-export async function farmFixture(context: BrowserContext, fixture: "flour-contract" | "chop-board") {
+export async function farmFixture(context: BrowserContext, fixture: "flour-contract" | "chop-board" | "beta-account") {
   const adminCookies = (await context.cookies()).filter((cookie) => cookie.path === "/api/admin");
   await context.addCookies(adminCookies.map((cookie) => ({ ...cookie, path: "/api/dev" })));
   const response = await context.request.post("/api/dev/stackacres-fixture", { data: { fixture } });

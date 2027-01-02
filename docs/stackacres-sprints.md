@@ -23,6 +23,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - Eight focused Chromium checks passed across the review runs. They covered a sale from Ray’s radishes, the next goal while Wheat grows, a Bakery purchase, grinding and baking, machine prices, campfire and stove cooking, eating in town, and Earl reaching a planted tile and watering the crop.
 - StackAcres rules and services had 3,760 passes and 115 skips. The separate `pnpm test:acres` run had 526 passes and 3 skips. TypeScript and lint passed for the review. Apply the booth, lunch, sandwich and Bread order migrations before release.
 
+## Private beta by account · `feat/acres-account-approval`
+
+- Share https://farm.stackchips.app/ with prospective testers. Anyone can see the title. Play asks guests to sign up or sign in. A verified account can request access once. Match the Player ID privately with the tester and choose Approve or Decline in Admin. Search the player list to revoke or reconsider a decision.
+- Apply `20270102004650_stackacres_private_beta.sql` before deploying. Verified accounts with an existing grant and a matching latest positive admin audit record keep access. Everyone else needs approval. Neither the previous free setting nor a purchase grants entry. Checkout is closed during the beta.
+- Checked access, saves and payments with `pnpm test:acres`, a disposable database and focused Chromium tests. Browser tests simulate the account locally. Check email confirmation on the deployment with a real test account.
+
 ## Campfire and snacks · `codex/acres-playtest`
 
 - Set up a free campfire on the Homestead from the Bag and tap it to cook. Quick snacks also work at the starter stove without buying an Oven. Both work at zero energy.

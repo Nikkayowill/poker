@@ -1,6 +1,5 @@
 import { expect, test, type Browser, type BrowserContext } from "./fixtures";
 import { farmFixture, grantAccess, setGold, unlockAdmin } from "./farm";
-import { STACKACRES_FREE } from "../../lib/stackacres/free-access";
 
 interface Farm {
   profile: { goldBalance: number };
@@ -49,26 +48,17 @@ async function read(context: BrowserContext): Promise<Farm> {
 
 test("a profile without access is turned away, and so is one whose access is taken back", async ({ browser }) => {
   const { context, id } = await newFarmer(browser, { admitted: false });
-  const launch = (free: boolean) => context.request.post("/api/admin/stackacres-launch", { data: { free } });
   try {
-    expect((await launch(true)).ok()).toBe(true);
-    expect((await context.request.get("/api/stackacres")).ok()).toBe(true);
-    expect((await launch(false)).ok()).toBe(true);
+    expect((await context.request.post("/api/admin/stackacres-launch", { data: { free: true } })).status()).toBe(410);
     expect((await context.request.get("/api/stackacres")).status()).toBe(401);
     expect((await act(context, { action: "buy-stock", stock: "pig" })).status()).toBe(401);
-
     await grantAccess(context.request, id);
-    expect((await launch(true)).ok()).toBe(true);
-    expect((await launch(false)).ok()).toBe(true);
     await must(context, { action: "buy-stock", stock: "pig" });
-
-    // A refund or a lost dispute takes the farm away again.
-    const revoked = await context.request.post("/api/admin/stackacres-access", { data: { profileId: id, allowed: false } });
+    const revoked = await context.request.post("/api/admin/stackacres-access", { data: { profileId: id, allowed: false, expected: "approved" } });
     expect(revoked.ok()).toBe(true);
     expect((await context.request.get("/api/stackacres")).status()).toBe(401);
     expect((await act(context, { action: "buy-stock", stock: "pig" })).status()).toBe(401);
   } finally {
-    await launch(STACKACRES_FREE);
     await context.close();
   }
 });
@@ -144,30 +134,77 @@ test("a Farm Board line pays only when it is done, and only once", async ({ brow
   }
 });
 
-test("admin can switch launch access for another player's mobile lobby", async ({ page, browser }) => {
-  const url = "/api/admin/stackacres-launch";
-  expect((await page.request.post(url, { data: { free: false } })).status()).toBe(404);
+test("the title is public, Play requires sign-in, and the lobby tile is locked", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Play as guest" }).click();
+  const tile = page.locator(".hub-tile-stackacres:visible, .mshell-play-acres:visible");
+  await expect(tile).toHaveAttribute("data-locked", "true");
+  await expect(tile).toContainText("Beta testers only");
+  await page.goto("/games/stackacres");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Sign up or sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose a farm" })).toHaveCount(0);
+  expect((await page.request.get("/api/stackacres/save-slots")).status()).toBe(401);
+  expect((await page.request.post("/api/stripe/stackacres")).status()).toBe(403);
+});
+
+test("a request needs admin approval and can be declined, approved and revoked", async ({ page, browser }) => {
+  const { profile } = await (await page.request.post("/api/profile")).json();
+  await unlockAdmin(page.request);
+  await farmFixture(page.context(), "beta-account");
+  await page.request.delete("/api/admin/session");
+  await page.goto("/games/stackacres");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Request access" }).click();
+  await expect(page.getByText(/waiting for approval/)).toBeVisible();
+  expect((await page.request.get("/api/stackacres/save-slots")).status()).toBe(401);
+  expect((await page.request.post("/api/admin/stackacres-access", {
+    data: { profileId: profile.id, allowed: true, expected: "pending" },
+  })).status()).toBe(404);
+
   const admin = await browser.newContext();
   try {
     await unlockAdmin(admin.request);
     const dashboard = await admin.newPage();
-    dashboard.on("dialog", (dialog) => dialog.accept());
     await dashboard.goto("/admin");
-    await dashboard.getByRole("button", { name: "End free access" }).click();
-    const reopen = dashboard.getByRole("button", { name: "Make free for everyone" });
-    await expect(reopen).toBeEnabled();
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/");
-    await page.getByRole("button", { name: "Play as guest" }).click();
-    const card = page.locator(".mshell-play-acres");
-    await expect(card).toContainText("Purchase required");
-    await expect(card).toHaveCSS("background-blend-mode", "normal, luminosity");
-    await expect(page.locator(".mshell-play-dead")).toContainText("Free");
-    await reopen.click();
-    await expect(dashboard.getByRole("button", { name: "End free access" })).toBeEnabled();
-    expect((await page.request.get("/api/stackacres")).ok()).toBe(true);
+    const row = dashboard.locator(".admin-beta-request").filter({ hasText: profile.id });
+    await row.getByRole("button", { name: "Decline" }).click();
+    await expect(row).toHaveCount(0);
+    await page.getByRole("button", { name: "Check again" }).click();
+    await expect(page.getByText(/hasn’t been approved/)).toBeVisible();
+    await dashboard.getByRole("searchbox").fill(profile.id);
+    await dashboard.getByRole("button", { name: "Approve beta access" }).click();
+    await expect(dashboard.getByRole("button", { name: "Revoke beta access" })).toBeVisible();
+    await page.reload();
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Choose a farm" })).toBeVisible();
+    await dashboard.getByRole("button", { name: "Revoke beta access" }).click();
+    await expect(dashboard.getByRole("button", { name: "Approve beta access" })).toBeVisible();
+    expect((await page.request.get("/api/stackacres/save-slots")).status()).toBe(401);
   } finally {
-    await admin.request.post(url, { data: { free: STACKACRES_FREE } });
+    await admin.close();
+  }
+});
+
+test("an approved tester waiting at the title gets saves automatically", async ({ page, browser }) => {
+  const { profile } = await (await page.request.post("/api/profile")).json();
+  await unlockAdmin(page.request);
+  await farmFixture(page.context(), "beta-account");
+  await page.request.delete("/api/admin/session");
+  await page.goto("/games/stackacres?beta=1");
+  await page.getByRole("button", { name: "Request access" }).click();
+  await expect(page.getByText(/waiting for approval/)).toBeVisible();
+  const admin = await browser.newContext();
+  try {
+    await unlockAdmin(admin.request);
+    const dashboard = await admin.newPage();
+    await dashboard.goto("/admin");
+    const row = dashboard.locator(".admin-beta-request").filter({ hasText: profile.id });
+    await row.getByRole("button", { name: "Approve" }).click();
+    await expect(row).toHaveCount(0);
+    await page.bringToFront();
+    await expect(page.getByRole("heading", { name: "Choose a farm" })).toBeVisible({ timeout: 25_000 });
+  } finally {
     await admin.close();
   }
 });

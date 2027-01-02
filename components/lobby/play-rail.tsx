@@ -54,10 +54,10 @@ export function PlayRail({
           prefetch={false}
         >
           <span className="mshell-premium-badge">
-            {profile.stackacresFree ? "Free at launch" : profile.stackacresAccess ? "Owned" : (
+            {profile.stackacresAccess ? "Beta tester" : (
               <>
                 <LockKeyhole size={16} strokeWidth={2.75} color="#ff505b" aria-hidden="true" />
-                Purchase required
+                Beta testers only
               </>
             )}
           </span>

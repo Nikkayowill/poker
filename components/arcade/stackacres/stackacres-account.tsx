@@ -65,7 +65,7 @@ export function StackAcresAccount({ className }: { className?: string }) {
   );
 }
 
-function AccountPanel({ notice, conflicted, onClose }: { notice: string | null; conflicted: boolean; onClose: () => void }) {
+export function AccountPanel({ notice, conflicted, onClose }: { notice: string | null; conflicted: boolean; onClose: () => void }) {
   const { profile, profileLoading } = useAppShell();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState(notice);
@@ -92,9 +92,9 @@ function AccountPanel({ notice, conflicted, onClose }: { notice: string | null; 
   };
 
   // A new player means a new farm, so the page starts over with it.
-  const finish = () => {
+  const finish = (play = true) => {
     clearSessionContinuity(browserSessionStorage());
-    window.location.replace("/");
+    window.location.replace(window.location.pathname + (play ? "?beta=1" : ""));
   };
 
   const link = async () => {
@@ -145,7 +145,7 @@ function AccountPanel({ notice, conflicted, onClose }: { notice: string | null; 
     await authClient()?.auth.signOut().catch(() => {});
     await post("/api/auth/signout");
     await signOutSibling();
-    finish();
+    finish(false);
   }, "Could not sign out. Please try again.");
 
   const stayGuest = () => {

@@ -1,11 +1,8 @@
 import { readFileSync, readdirSync, statSync } from "fs";
 import { join } from "path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { tokenHasStackAcresAccess } from "./stackacres-access";
-import { ensureProfile, setStackAcresAccess } from "./profile-store";
-
-// These cover the locked gate, which is what runs once STACKACRES_FREE is switched off.
-vi.mock("@/lib/stackacres/free-access", () => ({ STACKACRES_FREE: false }));
+import { ensureProfile, linkProfileToUser, setStackAcresAccess } from "./profile-store";
 
 const API_DIR = join(process.cwd(), "app/api/stackacres");
 const PAGE = join(process.cwd(), "app/(lobby)/games/stackacres/page.tsx");
@@ -56,9 +53,10 @@ describe("the StackAcres's access gate", () => {
     },
   );
 
-  it("gates the page too", () => {
+  it("keeps the title public without exposing a checkout or a guest shortcut", () => {
     const source = readFileSync(PAGE, "utf8");
-    expect(source).toContain("tokenHasStackAcresAccess");
+    expect(source).toContain("<StackAcresFarmDynamic");
+    expect(source).not.toMatch(/resolveStackAcresPrice|DEV_BYPASS|stackAcresFree/);
   });
 
   it("rate limits before the gate, on every route", () => {
@@ -109,6 +107,7 @@ describe("who the gate lets in", () => {
     const token = `stackacres-gate-granted-${Math.random()}`;
     const profile = await ensureProfile(token);
 
+    await linkProfileToUser(token, token);
     await setStackAcresAccess(profile.id, true);
     expect(await tokenHasStackAcresAccess(token)).toBe(true);
 
@@ -122,6 +121,7 @@ describe("who the gate lets in", () => {
     const grantedProfile = await ensureProfile(granted);
     await ensureProfile(other);
 
+    await linkProfileToUser(granted, granted);
     await setStackAcresAccess(grantedProfile.id, true);
     expect(await tokenHasStackAcresAccess(granted)).toBe(true);
     expect(await tokenHasStackAcresAccess(other)).toBe(false);

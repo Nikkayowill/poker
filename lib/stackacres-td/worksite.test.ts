@@ -244,12 +244,12 @@ describe("shifts", () => {
   });
 
   it("keeps a cashier on after closing until the last shoppers have been served", () => {
-    const site = market({ shifts: true, seed: 5, hourAt: (now) => 19.7 + now / 60_000 });
+    const site = market({ shifts: true, seed: 5, hourAt: (now) => 20.7 + now / 60_000 });
     let checked = 0;
     run(site, 3 * 60_000, () => {
       const view = site.view();
-      const hour = 19.7 + (site as unknown as { now: number }).now / 60_000;
-      if (hour >= 21 && view.customers.length > 0) {
+      const hour = 20.7 + (site as unknown as { now: number }).now / 60_000;
+      if (hour >= 22 && view.customers.length > 0) {
         checked++;
         expect(view.workers.some((w) => w.job === "cashier")).toBe(true);
       }

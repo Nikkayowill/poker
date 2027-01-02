@@ -123,7 +123,8 @@ export interface Shift {
   /** Prepared pickups in this till. Older tills with unattributed sales stay unsplit until collection. */
   caseSales?: { count: number; takings: number };
   regulars?: BakeryVisit[];
-  employee?: { day: number; orders: number };
+  /** A public kitchen save. An offer alone reserves no order. Older saves have no job flag. */
+  employee?: { day: number; orders: number; job?: "visitor" | "offered" | "hired" };
   at: number;
   presentUntil: number;
   waiting: WaitingGuest[];

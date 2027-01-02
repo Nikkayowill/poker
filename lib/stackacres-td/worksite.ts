@@ -5,7 +5,7 @@ import { tileKey, type Grid } from "./movement";
 import type { Dir } from "./npc-routine";
 import { Board, Crowd, faceToward, gridRouter, keyOf, sameTile, walkAmong, type Job, type Router, type Task, type Tile, type WalkerView } from "./work-board";
 import { DEFAULT_PROFILE, Worker, type Plan, type WorkerProfile } from "./work-crew";
-import { onDuty } from "./shifts";
+import { MARKET_HOURS, onDuty } from "./shifts";
 import {
   GroceryMarket,
   type CustomerView,
@@ -55,8 +55,7 @@ export const WORKSITE_TUNING: WorksiteTuning = {
   shelfWaitMs: 5000,
   patience: [30_000, 50_000],
   customerMsPerTile: 380,
-  opens: 7,
-  closes: 21,
+  ...MARKET_HOURS,
   rushLift: 8,
 };
 

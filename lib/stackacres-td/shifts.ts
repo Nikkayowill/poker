@@ -1,6 +1,13 @@
 /** Who is on the grocery floor at a given hour. */
 
+import { WAKE_HOUR } from "@/lib/stackacres/clock";
 import type { Job } from "./work-board";
+
+export const MARKET_HOURS = { opens: WAKE_HOUR, closes: 22 };
+
+export function marketOpen(hour: number): boolean {
+  return hour >= MARKET_HOURS.opens && hour < MARKET_HOURS.closes;
+}
 
 interface Rostered {
   name: string;
@@ -29,7 +36,7 @@ function wanted(job: Job, crew: number, busy: number): number {
   return least + Math.round((crew - least) * busy);
 }
 
-export function onDuty(crew: readonly Rostered[], hour: number, { opens, closes }: Hours = { opens: 7, closes: 21 }): Set<string> {
+export function onDuty(crew: readonly Rostered[], hour: number, { opens, closes }: Hours = MARKET_HOURS): Set<string> {
   const h = ((hour % 24) + 24) % 24;
   const out = new Set<string>();
   const team = (job: Job) => crew.filter((member) => member.job === job);

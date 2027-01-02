@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { enterFarm, grantAccess, standAt, tapSettledWorld, unlockAdmin } from "./farm";
+import { enterFarm, grantAccess, standAt, takeKitchenJob, tapSettledWorld, unlockAdmin } from "./farm";
 
 test.use({ hasTouch: true });
 
@@ -22,8 +22,7 @@ test("an expired bakery station says what was lost, what is kept and where to st
   await page.setViewportSize({ width: 568, height: 320 });
   await standAt(page, "city", { x: 1728, y: 680 });
   await tapSettledWorld(page, { x: 1728, y: 624 });
-  await page.getByRole("dialog", { name: "The bakery is for sale" }).getByRole("button", { name: "Work a shift" }).click();
-  await page.getByRole("dialog", { name: "Restaurant manager" }).getByRole("button", { name: "I'll get to work" }).click();
+  await takeKitchenJob(page);
   await standAt(page, "restaurant", { x: 200, y: 72 });
   const ticket = async () => {
     const farm = (await (await context.request.get("/api/stackacres")).json()) as { bakery: { state: { shift: { tickets: Ticket[] } } } };

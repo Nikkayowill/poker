@@ -40,7 +40,7 @@ describe("bakery owner's desk", () => {
     expect(stock).toContain("Honey Bread ×2 · Off menu");
     expect(stock).toContain("0 Flour");
     const greeting = renderToStaticMarkup(createElement(RestaurantManagerDialogue, {
-      bakeryOwner: true, approved: false, employee: false, line: "Welcome in.", fixLabel: "Stock the fridge",
+      approved: false, busy: false, workLabel: null, deskLabel: "Check the till", line: "Welcome in.", fixLabel: "Stock the fridge",
       onFix: noop, onDesk: noop, onShift: noop, onClose: noop,
     }));
     expect(greeting).toContain("Stock the fridge");

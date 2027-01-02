@@ -87,6 +87,10 @@ interface Purchase {
 
 const hopeful = (id: string) => applicantsFor(id, NOON.toISOString().slice(0, 10), [])[0].name;
 const fee = (id: string) => hiringFee(storePerson(hopeful(id))!);
+async function buyRestaurant(token: string) {
+  await farm.workStackAcresKitchen(token, NOON, "restaurant", "shop");
+  return farm.buyStackAcresRestaurant(token, NOON);
+}
 const market = (token: string) => farm.buyStackAcresMarket(token, { payment: "cash" }, NOON);
 const PURCHASES: Record<string, Purchase> = {
   "a pen place": {
@@ -157,26 +161,27 @@ const PURCHASES: Record<string, Purchase> = {
     price: fee,
   },
   "the restaurant": {
-    write: "createRestaurant",
+    write: "writeRestaurant",
+    setUp: (token) => farm.workStackAcresKitchen(token, NOON, "restaurant", "shop"),
     buy: (token) => farm.buyStackAcresRestaurant(token, NOON),
-    held: async (id) => ((await readRestaurant(id)) ? 1 : 0),
+    held: async (id) => ((await readRestaurant(id))!.shift.employee ? 0 : 1),
   },
   "a restaurant worker": {
     write: "writeRestaurant",
-    setUp: (token) => farm.buyStackAcresRestaurant(token, NOON),
+    setUp: buyRestaurant,
     buy: (token, id) => farm.hireStackAcresRestaurantWorker(token, { name: hopeful(id), role: "cook" }, NOON),
     held: async (id) => (await readRestaurant(id))!.staff.length,
     price: fee,
   },
   "a restaurant delivery": {
     write: "writeRestaurant",
-    setUp: (token) => farm.buyStackAcresRestaurant(token, NOON),
+    setUp: buyRestaurant,
     buy: (token) => farm.stockStackAcresRestaurant(token, { item: "potato", quantity: 4, from: "market" }, NOON),
     held: async (id) => (await readRestaurant(id))!.fridge.potato ?? 0,
   },
   "a plant for the restaurant": {
     write: "writeRestaurant",
-    setUp: (token) => farm.buyStackAcresRestaurant(token, NOON),
+    setUp: buyRestaurant,
     buy: (token) => farm.buyStackAcresRestaurantItem(token, { kind: "palm", tx: 9, ty: 9 }, NOON),
     held: async (id) => (await readRestaurant(id))!.layout.length,
   },
@@ -284,7 +289,7 @@ const HANDED_OVER: Record<string, Omit<Purchase, "held"> & { after?: number; lef
   },
   "flour to the restaurant": {
     write: "writeRestaurant",
-    setUp: (token) => farm.buyStackAcresRestaurant(token, NOON),
+    setUp: buyRestaurant,
     buy: (token) => farm.stockStackAcresRestaurant(token, { item: "flour", quantity: 4, from: "pack" }, NOON),
     left: (id) => pack(id, "flour"),
     done: async (id) => (await readRestaurant(id))!.fridge.flour === 4,
@@ -498,7 +503,7 @@ it("waters the rest of a row when one bed fails, and puts that water back", asyn
 });
 
 it("tries a Gold refund again when the first try fails", async () => {
-  const { token } = await ready({ write: "", setUp: (owner) => farm.buyStackAcresRestaurant(owner, NOON), buy: async () => undefined, held: async () => 0 });
+  const { token } = await ready({ write: "", setUp: buyRestaurant, buy: async () => undefined, held: async () => 0 });
   const purse = await gold(token);
   Object.assign(broken, { write: "creditGoldByProfileLedgered", lands: false });
   const tooMuch = MENU_RULES.fridgeHolds + 1;

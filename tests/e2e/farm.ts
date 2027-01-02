@@ -98,6 +98,26 @@ export async function tapSettledWorld(page: Page, at: Point) {
   await page.mouse.click(point.x, point.y);
 }
 
+export async function tapShopkeeper(page: Page, name: "marlowe" | "nell") {
+  const point = () => page.evaluate((who) => {
+    const scene = (window as unknown as Handle).__stackacres.scene;
+    const sprite = scene.npcSprites.get(who)?.sprite;
+    return !scene.travelling && sprite?.visible ? { x: sprite.x, y: sprite.y - 16 } : null;
+  }, name);
+  await expect.poll(point).not.toBeNull();
+  await tapSettledWorld(page, (await point())!);
+}
+
+export async function takeKitchenJob(page: Page) {
+  await tapShopkeeper(page, "marlowe");
+  const manager = page.getByRole("dialog", { name: "Restaurant manager" });
+  await expect(manager).toContainText("Marlowe, manager");
+  await manager.getByRole("button", { name: "Are you hiring?" }).click();
+  await manager.getByRole("button", { name: "Accept the job" }).click();
+  await expect(manager).toHaveCount(0);
+  await expect(page.getByText("Paid shift", { exact: true })).toBeVisible();
+}
+
 function areaFile(area: string): AreaFile {
   const file = path.join(process.cwd(), "public/stackacres-td/areas", area, "area.json");
   return JSON.parse(readFileSync(file, "utf8")) as AreaFile;

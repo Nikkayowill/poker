@@ -3,9 +3,9 @@
 import { BAKERY_BREAD_PRICE } from "@/lib/stackacres/town-trade";
 import { useState } from "react";
 import { X } from "lucide-react";
-import { nextPaidOrder, type RestaurantState } from "@/lib/stackacres/restaurant";
+import type { RestaurantState } from "@/lib/stackacres/restaurant";
 import type { Venue } from "@/lib/stackacres/restaurant-menu";
-import { EMPLOYEE_PATIENCE, MAX_PAID_ORDERS, ORDER_WAGE, QUALITY_TIP } from "@/lib/stackacres/restaurant-shift";
+import { MAX_PAID_ORDERS, ORDER_WAGE, QUALITY_TIP } from "@/lib/stackacres/restaurant-shift";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
@@ -17,7 +17,6 @@ import type { FarmActionResult } from "./farm-action-result";
 export function RestaurantSaleSheet({
   venue,
   state,
-  onEnter,
   price,
   gold,
   unlimitedGold,
@@ -26,8 +25,6 @@ export function RestaurantSaleSheet({
 }: {
   venue: Venue;
   state: RestaurantState | null;
-  /** Steps inside, to work or as the new owner. */
-  onEnter: () => void;
   price: number;
   gold: number;
   unlimitedGold: boolean;
@@ -42,9 +39,7 @@ export function RestaurantSaleSheet({
   const [loaves, setLoaves] = useState(0);
   const bakery = venue === "bakery";
   const wages = state?.till.takings ?? 0;
-  const order = state?.shift.tickets.find(t => bakery || t.step !== "eat");
-  const done = state?.shift.employee && !order && !nextPaidOrder(state, state.shift.at);
-  const choose = async (action: "buy-bakery-bread" | "restaurant-work" | "restaurant-buy" | "restaurant-collect") => {
+  const choose = async (action: "buy-bakery-bread" | "restaurant-buy" | "restaurant-collect") => {
     if (busy) return;
     setBusy(true);
     setRefused(null);
@@ -52,7 +47,7 @@ export function RestaurantSaleSheet({
     setBusy(false);
     if (!result.ok) setRefused(result.message);
     else if (action === "buy-bakery-bread") setLoaves(n => n + 1);
-    else if (action !== "restaurant-collect") onEnter();
+    else if (action === "restaurant-buy") onClose();
   };
 
   return (
@@ -65,28 +60,21 @@ export function RestaurantSaleSheet({
           </button>
         </header>
         <div className="sa-store-panel sa-sale-ways">
-          <div>
+          {(bakery || wages > 0) && <div>
             {bakery && <>
               <button type="button" className="sa-cta" disabled={busy || (!unlimitedGold && gold < BAKERY_BREAD_PRICE)} onClick={() => void choose("buy-bakery-bread")}>
                 Buy Bread · {BAKERY_BREAD_PRICE} Gold
               </button>
               {loaves > 0 && <p role="status">Added {loaves} Bread to your Items.</p>}
             </>}
-            <p className="sa-grocery-intro">
-              Cook and serve up to {MAX_PAID_ORDERS} orders a farm day, which is 15 real minutes, with ingredients supplied. Each has {EMPLOYEE_PATIENCE / 60_000} minutes.
-              Earn {ORDER_WAGE} Gold per delivery and up to {QUALITY_TIP} more for quality.
-            </p>
             <div className="sa-restaurant-picks">
-              <button type="button" className="sa-cta" disabled={busy || done || order?.step === "eat"} onClick={() => void choose("restaurant-work")}>
-                {done ? "More orders next farm day" : order?.step === "eat" ? "Finishing order…" : order ? "Resume order" : "Work a shift"}
-              </button>
               {wages > 0 && (
                 <button type="button" className="sa-cta" disabled={busy} onClick={() => void choose("restaurant-collect")}>
                   Collect {wages} Gold
                 </button>
               )}
             </div>
-          </div>
+          </div>}
           <div>
             <h3 className="sa-sale-own">
               Own it for <StackAcresPixelIcon name="coin" /> {price.toLocaleString()}

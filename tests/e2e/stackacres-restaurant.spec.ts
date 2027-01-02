@@ -2,7 +2,7 @@ import type { Bake, Recipe } from "@/lib/stackacres/bakery";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, gameHourAt } from "@/lib/stackacres/clock";
 import { RESTAURANT_ROOM, restaurantPlan, type RestaurantPlacement } from "@/lib/stackacres/restaurant-layout";
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
-import { doorOf, enterFarm, grantAccess, standAt as place, tapSettledWorld as tap, unlockAdmin } from "./farm";
+import { doorOf, enterFarm, takeKitchenJob, tapShopkeeper, grantAccess, standAt as place, tapSettledWorld as tap, unlockAdmin } from "./farm";
 
 test.use({ hasTouch: true, viewport: { width: 932, height: 430 } });
 
@@ -55,6 +55,32 @@ async function prepareFarm(context: BrowserContext, page: Page) {
   await act(context, { action: "begin-day" });
 }
 
+test("a visitor can decline work, then buy through Marlowe without starting an order", async ({ context, page }) => {
+  await prepareFarm(context, page);
+  await openFarm(page);
+  await place(page, "city", { x: RESTAURANT_DOOR.x, y: RESTAURANT_DOOR.y + 64 });
+  await tap(page, RESTAURANT_DOOR);
+  await expect.poll(() => areaName(page)).toBe("restaurant");
+  const manager = page.getByRole("dialog", { name: "Restaurant manager" });
+  const sale = page.getByRole("dialog", { name: "The restaurant is for sale" });
+  await tap(page, { x: 328, y: 313 });
+  await expect(manager).toHaveCount(0);
+  await expect(sale).toHaveCount(0);
+  expect((await read(context)).restaurant.state).toBeNull();
+  await tapShopkeeper(page, "marlowe");
+  await manager.getByRole("button", { name: "Are you hiring?" }).click();
+  await expect(manager.getByRole("button", { name: "Accept the job" })).toBeVisible();
+  await manager.getByRole("button", { name: "I'll look around" }).click();
+  expect(await tickets(context)).toEqual([]);
+  await expect(page.getByText("Paid shift", { exact: true })).toHaveCount(0);
+  await tapShopkeeper(page, "marlowe");
+  await manager.getByRole("button", { name: "Ask about buying" }).click();
+  await sale.getByRole("button", { name: /^Swipe to buy for/ }).press("Enter");
+  await expect(sale).toHaveCount(0);
+  expect((await read(context)).restaurant.owned).toBe(true);
+  expect(await tickets(context)).toEqual([]);
+});
+
 test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", async ({ context, page }) => {
   test.setTimeout(180_000);
   await prepareFarm(context, page);
@@ -66,11 +92,15 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
   await page.waitForTimeout(800);
   await tap(page, { x: 1272, y: 560 });
   const sale = page.getByRole("dialog", { name: "The restaurant is for sale" });
+  await expect.poll(() => areaName(page)).toBe("restaurant");
+  await expect(sale).toHaveCount(0);
+  await tapShopkeeper(page, "marlowe");
+  await page.getByRole("button", { name: "Ask about buying" }).click();
   await expect(sale).toContainText("60,000");
   await sale.getByRole("button", { name: /^Swipe to buy for/ }).press("Enter");
   await expect(sale).toHaveCount(0);
   expect((await read(context)).restaurant.owned).toBe(true);
-  // Buying it walks you in, to a manager who says what the room still needs.
+  await tapShopkeeper(page, "marlowe");
   await expect.poll(() => areaName(page), { timeout: 15_000 }).toBe("restaurant");
   await expect(page.getByRole("dialog", { name: "Restaurant manager" }).getByRole("button", { name: "Stock the fridge" })).toBeVisible();
 
@@ -90,11 +120,14 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
   const deltaMs = Math.round(ahead <= 0 ? ahead + STACKACRES_DAY_MS : ahead);
   expect((await context.request.post("/api/dev/chrono-delorean", { data: { op: "advance", deltaMs } })).ok()).toBe(true);
   await openFarm(page);
-  await place(page, "restaurant", KITCHEN);
+  await place(page, "restaurant", { x: 300, y: 286 });
+  await tapShopkeeper(page, "marlowe");
   const manager = page.getByRole("dialog", { name: "Restaurant manager" });
   await expect(manager).toContainText("Marlowe, manager");
-  await manager.getByRole("button", { name: "Work a shift" }).click();
+  await manager.getByRole("button", { name: "I’ll cover the kitchen" }).click();
   await expect(manager).toContainText("You are on the floor");
+  await manager.getByRole("button", { name: "I'll get to work" }).click();
+  await place(page, "restaurant", KITCHEN);
   await expect.poll(async () => (await tickets(context)).length, { timeout: 45_000 }).toBeGreaterThan(0);
   const [{ id }] = await tickets(context);
   const mine = async () => (await tickets(context)).find((ticket) => ticket.id === id);
@@ -160,15 +193,14 @@ test(`work the bakery before buying it and keep its till separate (${viewport.wi
   await place(page, "city", { x: 1728, y: 680 });
   await tap(page, { x: 1728, y: 624 });
   const board = page.getByRole("dialog", { name: "The bakery is for sale" });
-  await board.getByRole("button", { name: "Work a shift" }).click();
+  await expect.poll(() => areaName(page)).toBe("restaurant");
+  await expect(board).toHaveCount(0);
+  expect((await read(context)).bakery.state).toBeNull();
+  await takeKitchenJob(page);
   await expect(page.getByText("Paid shift", { exact: true })).toBeVisible();
   await expect(page.getByText(/Use the prep board/)).toBeVisible();
   await expect.poll(() => areaName(page)).toBe("restaurant");
   await expect(page.getByRole("button", { name: "Arrange", exact: true })).toHaveCount(0);
-  const manager = page.getByRole("dialog", { name: "Restaurant manager" });
-  await expect(manager).toContainText("Marlowe, manager");
-  await expect(page.locator(".sa-build-open")).toHaveCount(0);
-  await manager.getByRole("button", { name: "I'll get to work" }).click();
   await place(page, "restaurant", { x: 200, y: 72 });
   const round = page.getByRole("dialog", { name: /^(Mix|Bake|Decorate): / });
   await tap(page, { x: 192, y: 42 });
@@ -270,7 +302,8 @@ test(`work the bakery before buying it and keep its till separate (${viewport.wi
   await expect(receipt.getByRole("button", { name: "Take order 2/6" })).toBeInViewport({ ratio: .98 });
   await expect(receipt.getByRole("button", { name: /Collect .*Gold/ })).toBeInViewport({ ratio: .98 });
   await receipt.getByRole("button", { name: "Back to bakery" }).tap();
-  await page.getByRole("button", { name: /Collect .*Gold/ }).click();
+  await tapShopkeeper(page, "marlowe");
+  await page.getByRole("button", { name: "Wages and sale" }).click();
   await expect(board).toContainText("Recipe book · 1/15");
   await board.getByRole("button", { name: /Collect .*Gold/ }).click();
   await board.getByRole("button", { name: /^Swipe to buy for/ }).press("Enter");
@@ -287,9 +320,10 @@ test("paid restaurant service chains stations, finishes a plate and earns a gues
   await openFarm(page);
   await place(page, "city", { x: RESTAURANT_DOOR.x, y: RESTAURANT_DOOR.y + 64 });
   await tap(page, RESTAURANT_DOOR);
-  await page.getByRole("button", { name: "Work a shift" }).click();
   await expect.poll(() => areaName(page), { timeout: 15_000 }).toBe("restaurant");
-  await page.getByRole("button", { name: "I'll get to work" }).click();
+  await expect(page.getByRole("dialog", { name: /Restaurant manager|for sale/ })).toHaveCount(0);
+  expect((await read(context)).restaurant.state).toBeNull();
+  await takeKitchenJob(page);
   await place(page, "restaurant", KITCHEN);
   await tap(page, PREP);
   const chop = page.getByRole("button", { name: "Chop", exact: true });

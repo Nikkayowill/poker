@@ -22,6 +22,7 @@ import {
 } from "@/lib/stackacres/restaurant-menu";
 import {
   inService,
+  kitchenJobToday,
   newRestaurant,
   nextPaidOrder,
   priceFor,
@@ -121,29 +122,47 @@ async function changeRestaurant(
   }
 }
 
-/** Starts one paid ticket, or resumes the unfinished one without refreshing its deadline. */
-export async function workStackAcresKitchen(token: string, now = new Date(), venue: Venue = "restaurant"): Promise<StackAcresView> {
+/** Marlowe offers work for this venue and farm day. Only accepting starts the first ticket. */
+export async function workStackAcresKitchen(
+  token: string, now = new Date(), venue: Venue = "restaurant", intent: "shop" | "job" | "accept" | "next" = "next",
+): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
   const at = now.getTime() + await readStackAcresClockOffset(profile.id);
   const old = await readRestaurant(profile.id, venue);
   if (old && !old.shift.employee) throw await refusal(profile.id, now, "You own this kitchen. Open your menu at the desk.");
   const state = old ? settleRestaurant(old, at) : newRestaurant(profile.id, at, venue);
+  const employee = state.shift.employee;
+  const today = Math.floor(at / STACKACRES_DAY_MS);
+  const job = kitchenJobToday(state.shift, at);
+  if (intent === "shop" || intent === "job") {
+    if (job && (intent === "shop" || job !== "visitor")) return view(profile, now);
+    state.shift.employee = {
+      day: today, orders: employee?.day === today ? employee.orders : 0,
+      job: intent === "job" ? "offered" : "visitor",
+    };
+    const saved = old ? await writeRestaurant(profile.id, old.version, state) : await createRestaurant(profile.id, state);
+    if (!saved) throw await refusal(profile.id, now, "The kitchen changed. Ask Marlowe again.");
+    return view(profile, now);
+  }
   if (state.shift.tickets.some(t => venue === "bakery" || t.step !== "eat")) return view(profile, now);
-  // A paid shift is worked in the house's own room, which a worker never arranges.
-  state.layout = newRestaurant(profile.id, at, venue).layout;
   const next = nextPaidOrder(state, at);
   if (!next) throw await refusal(profile.id, now, "All paid orders are done. More come next farm day.");
   const { day, index: orders, id, guest, dish } = next;
+  if (intent === "accept" ? job !== "offered" : job !== "hired") {
+    throw await refusal(profile.id, now, "Talk to Marlowe about work here today first.");
+  }
+  // A paid shift is worked in the house's own room, which a worker never arranges.
+  state.layout = newRestaurant(profile.id, at, venue).layout;
   const plan = shiftInput(state).plan;
   const occupied = new Set(state.shift.tickets.map(t => t.seat));
   const seat = venue === "bakery" ? guestSpot(plan, orders, occupied)
     : plan.seats.map((_, i) => plan.seats[(orders + i) % plan.seats.length]).find(s => !occupied.has(s.id));
   if (!seat) throw await refusal(profile.id, now, "Wait for a table to open up.");
-  state.shift.employee = { day, orders: orders + 1 };
+  state.shift.employee = { day, orders: orders + 1, job: "hired" };
   state.shift.tickets = [{
     id, seat: seat.id, guest, dish, step: "prep", by: null, from: at, orderedAt: at, until: null, scores: {},
   }, ...state.shift.tickets];
-  const saved = old ? await writeRestaurant(profile.id, old.version, state) : await createRestaurant(profile.id, state);
+  const saved = old && await writeRestaurant(profile.id, old.version, state);
   if (!saved) throw await refusal(profile.id, now, "Another shift just started. Try again.");
   return view(profile, now);
 }
@@ -155,18 +174,21 @@ export async function buyStackAcresRestaurant(token: string, now = new Date(), v
   if (old?.till.takings) throw await refusal(profile.id, now, "Collect your wages before buying.");
   const price = priceFor(venue);
   const offset = await readStackAcresClockOffset(profile.id);
+  if (!old || !kitchenJobToday(old.shift, now.getTime() + offset)) {
+    throw await refusal(profile.id, now, "Talk to Marlowe inside before buying.");
+  }
   await payForChange(profile.id, now, {
     gold: price,
     reason: "stackacres_restaurant_buy",
     short: `The ${venue} costs ${price.toLocaleString()} Gold.`,
     change: async () => {
       const next = newRestaurant(profile.id, now.getTime() + offset, venue);
-      if (venue === "restaurant" && old?.shift.chef) next.shift.chef = old.shift.chef;
-      if (venue === "bakery" && old) {
+      if (venue === "restaurant" && old.shift.chef) next.shift.chef = old.shift.chef;
+      if (venue === "bakery") {
         if (old.shift.recipes) next.shift.recipes = old.shift.recipes;
         if (old.shift.regulars) next.shift.regulars = old.shift.regulars;
       }
-      const created = old ? await writeRestaurant(profile.id, old.version, next) : await createRestaurant(profile.id, next);
+      const created = await writeRestaurant(profile.id, old.version, next);
       if (!created) throw new StackAcresRequestError("The business changed. Try again.", 409);
     },
     landed: async () => {

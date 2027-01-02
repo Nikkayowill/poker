@@ -289,7 +289,7 @@ export interface HouseGhost {
   ok: boolean;
 }
 
-export type RestaurantTap = "bakery" | "sign" | "desk" | "fridge" | CookStep | { seat: string };
+export type RestaurantTap = "bakery" | "desk" | "fridge" | CookStep | { seat: string };
 
 export interface TownTalk {
   name: string;

@@ -2,7 +2,7 @@ import { nameOfTag } from "@/lib/stackacres-td/landmark-names";
 import type { Point } from "@/lib/stackacres-td/movement";
 
 const services: Record<string, string> = {
-  "market-booth": "Booth", mall: "Shop", bakery: "Shop", chapel: "Shelter", policestation: "Safety", firestation: "Safety",
+  "market-booth": "Booth", mall: "Shop", chapel: "Shelter", policestation: "Safety", firestation: "Safety",
 };
 
 interface Front extends Point { tag?: string; h: number }
@@ -32,13 +32,13 @@ export class CitySigns<T extends Front> {
     // The large food icons sit immediately above their awnings.
     const lift = tag === "icecream" || tag === "bakery" ? 88 : 42;
     this.signs.push({
-      front, tag, element, action, shown, door: Boolean(door) || tag === "inn",
+      front, tag, element, action, shown, door: Boolean(door) || tag === "inn" || tag === "bakery",
       at: { x: door ? door.x + door.w / 2 : front.x, y: front.y - lift },
       x: 0, y: 0,
     });
   }
 
-  update(toCss: (p: Point) => Point, width: number, height: number, gym: boolean, restaurant: boolean,
+  update(toCss: (p: Point) => Point, width: number, height: number, gym: boolean, market: boolean,
     owned: ReadonlySet<string>, unlocked: boolean, boothBuilt = false) {
     for (const s of this.signs) {
       const { x, y } = toCss(s.at);
@@ -53,7 +53,7 @@ export class CitySigns<T extends Front> {
       let label = s.door ? "Enter" : services[s.tag] ?? "Closed";
       if (s.tag === "market-booth") label = boothBuilt ? "Sell" : "Build";
       if (s.tag === "gym" && !gym) label = "Repair";
-      if (s.tag === "restaurant" && !restaurant) label = "For sale";
+      if (s.tag === "grocery" && !market) label = "Closed";
       if (s.tag.startsWith("home:")) {
         label = owned.has(s.tag.slice(5)) ? "Owned" : unlocked ? "For sale" : "Locked";
       }

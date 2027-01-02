@@ -8,8 +8,9 @@ import { useEscape } from "./use-escape";
 interface RestaurantManagerDialogueProps {
   line: string;
   approved: boolean;
-  employee: boolean;
-  bakeryOwner: boolean;
+  busy: boolean;
+  workLabel: string | null;
+  deskLabel: string;
   /** Set while the owner has something to sort out before the room can open. */
   fixLabel: string | null;
   onFix: () => void;
@@ -18,10 +19,10 @@ interface RestaurantManagerDialogueProps {
   onClose: () => void;
 }
 
-export function RestaurantManagerDialogue({ line, approved, employee, bakeryOwner, fixLabel, onFix, onShift, onDesk, onClose }: RestaurantManagerDialogueProps) {
+export function RestaurantManagerDialogue({ line, approved, busy, workLabel, deskLabel, fixLabel, onFix, onShift, onDesk, onClose }: RestaurantManagerDialogueProps) {
   const first = useRef<HTMLButtonElement | null>(null);
-  const desk = <button type="button" className="sa-story-dialogue-no" onClick={onDesk}>
-    {employee ? "Shift board" : bakeryOwner ? "Check the till" : "Open the desk"}
+  const desk = <button type="button" className="sa-story-dialogue-no" disabled={busy} onClick={onDesk}>
+    {deskLabel}
   </button>;
 
   useEffect(() => {
@@ -33,27 +34,18 @@ export function RestaurantManagerDialogue({ line, approved, employee, bakeryOwne
 
   return (
     <section className="sa-story-dialogue-card sa-restaurant-manager-dialogue" role="dialog" aria-label="Restaurant manager">
-      <button type="button" className="sa-story-dialogue-close" aria-label="Close" onClick={onClose}>×</button>
+      <button type="button" className="sa-story-dialogue-close" aria-label="Close" disabled={busy} onClick={onClose}>×</button>
       <StackAcresSpeech bare who={RESTAURANT_MANAGER} name={RESTAURANT_MANAGER_NAME} line={line} />
       <div className="sa-story-dialogue-actions">
         {fixLabel ? (
-          <>
-            <button type="button" className="sa-story-dialogue-yes" ref={first} onClick={onFix}>{fixLabel}</button>
-            {bakeryOwner && desk}
-            <button type="button" className="sa-story-dialogue-no" onClick={onClose}>I&apos;ll look around</button>
-          </>
-        ) : !approved ? (
-          <>
-            <button type="button" className="sa-story-dialogue-yes" ref={first} onClick={onShift}>Work a shift</button>
-            {desk}
-            <button type="button" className="sa-story-dialogue-no" onClick={onClose}>I&apos;ll look around</button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="sa-story-dialogue-yes" ref={first} onClick={onClose}>I&apos;ll get to work</button>
-            {desk}
-          </>
-        )}
+          <button type="button" className="sa-story-dialogue-yes" ref={first} onClick={onFix}>{fixLabel}</button>
+        ) : !approved && workLabel ? (
+          <button type="button" className="sa-story-dialogue-yes" disabled={busy} ref={first} onClick={onShift}>{workLabel}</button>
+        ) : null}
+        {desk}
+        <button type="button" className="sa-story-dialogue-no" disabled={busy} onClick={onClose}>
+          {approved ? "I'll get to work" : "I'll look around"}
+        </button>
       </div>
     </section>
   );

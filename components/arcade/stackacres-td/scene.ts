@@ -243,6 +243,8 @@ import {
   itemVariants,
   layoutFingerprint as groceryFingerprint,
 } from "@/lib/stackacres/grocery-layout";
+import { marketOpen } from "@/lib/stackacres-td/shifts";
+import { RESTAURANT_MANAGER } from "@/lib/stackacres/restaurant-manager";
 import { carriedPlate } from "@/lib/stackacres/restaurant-shift";
 import { platePicture } from "@/lib/stackacres/restaurant-menu";
 import { settleRestaurant, type RestaurantState } from "@/lib/stackacres/restaurant";
@@ -298,6 +300,7 @@ function personTarget(name: string, at: Point): Standing {
 
 /** How near the gate a visitor must be before they call, and how long before a sheet that failed to load is asked for again. */
 const GATE_REACH = 44;
+const GENERAL_STORE_CLERK = "nell";
 
 /** Ray's father's call: the yard he gives it from, how near he and the farmer must be, and how many animals answer. */
 const RAY_CALL = "Hooo-up... hooo-UP?";
@@ -520,7 +523,6 @@ export class TopdownScene extends Phaser.Scene {
   private restaurantDeliveryMarker: Phaser.GameObjects.Ellipse | null = null;
   private readonly restaurantLaid = new Map<string, Phaser.GameObjects.Image[]>();
   private restaurantSyncAt = 0;
-  private atSaleDoor = false;
   private farmNow: () => number = () => Date.now();
   private nextRegrowCheck = 0;
   private hand!: HandRig;
@@ -800,7 +802,7 @@ export class TopdownScene extends Phaser.Scene {
     this.landmarks.update(time);
     if (cityView) this.citySigns.update(
       p => this.mapToCss(p), this.hostSize?.width ?? this.host.clientWidth,
-      this.hostSize?.height ?? this.host.clientHeight, this.canEnter("gym"), this.canEnter("restaurant"),
+      this.hostSize?.height ?? this.host.clientHeight, this.canEnter("gym"), this.canEnter("grocery"),
       this.ownedHomes, this.revival.shelter >= 1, this.boothBuilt,
     );
     this.updateTownChoices(time);
@@ -1079,7 +1081,17 @@ export class TopdownScene extends Phaser.Scene {
     if (this.travelling || this.buildGhost) return false;
     const mapW = this.area.width * this.area.tile;
     const through = (door: AreaExit) => inDoorway(door, at, mapW) && inDoorway(door, goal, mapW);
-    this.checkSaleDoor(through);
+    // The bakery shares the restaurant map. Its city step is 24px below the animated door.
+    const bakery = this.areaName === "city" && this.area.arrivals?.bakery;
+    if (bakery) {
+      const door = { x: bakery.x - 16, y: bakery.y - 24, w: 32, h: 12 };
+      if (inDoorway(door, at, mapW) && inDoorway(door, goal, mapW)) {
+        this.path = [];
+        this.pending = null;
+        this.callbacks.onRestaurantTap("bakery");
+        return true;
+      }
+    }
     const exit = this.area.exits.find((e) => through(e) && this.canEnter(e.to));
     if (!exit) return false;
     this.path = [];
@@ -1203,21 +1215,9 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private canEnter(area: TopdownArea): boolean {
+    if (area === "grocery") return marketOpen(this.routineHour());
     if (area === "gym") return this.revival.gym >= GYM_STATIONS.bag.stage;
-    if (area === "restaurant") return this.restaurant !== null;
     return area !== "empire" || EMPIRE_ENABLED;
-  }
-
-  private checkSaleDoor(through: (door: AreaExit) => boolean): void {
-    if (this.areaName !== "city" || this.restaurant !== null) return;
-    const door = this.area.exits.find((e) => e.to === "restaurant");
-    const here = door !== undefined && through(door);
-    if (here && !this.atSaleDoor) {
-      this.path = [];
-      this.pending = null;
-      this.callbacks.onRestaurantTap("sign");
-    }
-    this.atSaleDoor = here;
   }
 
   private headingFor(dx: number, dy: number): Dir {
@@ -1521,6 +1521,11 @@ export class TopdownScene extends Phaser.Scene {
       if (pose) spawnNpc(name, pose.x, pose.y, true);
     }
 
+    if (name === "restaurant") {
+      const desk = this.area.props.find(p => p.tag === "restaurant-desk");
+      if (desk) spawnNpc(RESTAURANT_MANAGER, desk.x, desk.y - 24, false);
+    }
+    if (name === "generalstore") spawnNpc(GENERAL_STORE_CLERK, 216, 88, false);
     if (name === "grocery") {
       for (const who of MARKET_OWNER_NAMES) {
         if (this.textures.exists(who)) spawnNpc(who, MARKET_OWNER_SPOTS[who].x, MARKET_OWNER_SPOTS[who].y, false);
@@ -2773,6 +2778,10 @@ export class TopdownScene extends Phaser.Scene {
     const target: Target = sign
       ? { kind: "tag", tag: sign.tag, ...this.propApproach(sign.front) }
       : this.targetAt(map);
+    if (target.kind === "tag" && target.tag === "grocery" && !this.canEnter("grocery")) {
+      this.floatAt(this.mapToCss(map), "Market closed · Open 6 AM to 10 PM", "deny");
+      return;
+    }
     if (target.kind === "tag" && target.tag === "mall" && this.areaName === "city") {
       this.callbacks.onTownBuyerTap("general-store");
       return;
@@ -2800,9 +2809,8 @@ export class TopdownScene extends Phaser.Scene {
       this.useWhileSteering(target, map);
       return;
     }
-    const forSale = target.kind === "tag" && target.tag === "restaurant" && this.restaurant === null;
     const door =
-      target.kind === "tag" && !forSale ? this.area.exits.find((e) => e.to === target.tag) ?? this.exitUnderTap(map, target.tag)
+      target.kind === "tag" ? this.area.exits.find((e) => e.to === target.tag) ?? this.exitUnderTap(map, target.tag)
       : target.kind === "nothing" && !(this.areaName in MAP_AREA_NAMES) ? doorBehindMat(this.area.exits, map) : undefined;
     if (door?.to === "gym" && (!this.canEnter("gym") || (map.y < door.y - 40 && !sign))) {
       this.path = [];
@@ -3855,6 +3863,8 @@ export class TopdownScene extends Phaser.Scene {
       const node = this.npcSprites.get(target.name);
       const at = this.mapToCss(node ? { x: node.sprite.x, y: node.sprite.y - 20 } : target.anchor);
       if (target.name === POSTMAN) return;
+      if (this.areaName === "restaurant" && target.name === RESTAURANT_MANAGER) return cb.onStaffTap(target.name, at);
+      if (this.areaName === "generalstore" && target.name === GENERAL_STORE_CLERK) return cb.onTownBuyerTap("general-store");
       if (target.name === "ray") cb.onRayTap(at);
       else if (MARKET_OWNER_NAMES.includes(target.name)) cb.onMarketOwnerTap();
       else this.openTownChoices(target.name);
@@ -3926,6 +3936,10 @@ export class TopdownScene extends Phaser.Scene {
       case "stall":
         return this.stallTap(detail, at);
       case "seeds":
+        if (this.areaName === "grocery" && !this.canEnter("grocery")) {
+          this.floatAt(at, "Market closed · Open 6 AM to 10 PM", "deny");
+          return;
+        }
         return cb.onSeedSellerTap();
       case "greenhouse":
         return cb.onGreenhouseTap();
@@ -3941,7 +3955,7 @@ export class TopdownScene extends Phaser.Scene {
       case "bakery":
         return cb.onRestaurantTap("bakery");
       case "restaurant":
-        return this.restaurant === null ? cb.onRestaurantTap("sign") : undefined;
+        return this.travelTo("restaurant", this.specs.get("restaurant")!.spawn);
       case "restaurant-desk":
         return cb.onRestaurantTap("desk");
       case "restaurant-fridge":

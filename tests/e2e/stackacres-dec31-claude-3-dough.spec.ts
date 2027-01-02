@@ -1,6 +1,6 @@
 import { doughScore } from "@/lib/stackacres/bakery-hands";
 import { expect, test } from "./fixtures";
-import { enterFarm, grantAccess, standAt, tapSettledWorld, unlockAdmin } from "./farm";
+import { enterFarm, grantAccess, standAt, takeKitchenJob, tapSettledWorld, unlockAdmin } from "./farm";
 
 test.use({ hasTouch: true });
 
@@ -22,8 +22,7 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 568, height: 320 }
     await page.setViewportSize(viewport);
     await standAt(page, "city", { x: 1728, y: 680 });
     await tapSettledWorld(page, { x: 1728, y: 624 });
-    await page.getByRole("dialog", { name: "The bakery is for sale" }).getByRole("button", { name: "Work a shift" }).click();
-    await page.getByRole("dialog", { name: "Restaurant manager" }).getByRole("button", { name: "I'll get to work" }).click();
+    await takeKitchenJob(page);
     await standAt(page, "restaurant", { x: 200, y: 72 });
     await tapSettledWorld(page, { x: 192, y: 42 });
 

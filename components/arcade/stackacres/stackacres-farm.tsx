@@ -247,6 +247,7 @@ import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
 import type { TownBuyerId } from "@/lib/stackacres/town-buyers";
 import { MarketSetup } from "./market-setup";
 import type { MarketProgress } from "@/lib/stackacres/town-trade";
+import { marketOpen } from "@/lib/stackacres-td/shifts";
 import { newRestaurant } from "@/lib/stackacres/restaurant";
 import { TownBuyerSheet } from "./town-buyer-sheet";
 import { SupplyBusSheet } from "./supply-bus-sheet";
@@ -1596,11 +1597,12 @@ function StackAcresFarmScreen({
   const onJobBoardTap = useCallback(() => setDesk({ tab: "hiring", focus: null }), []);
   const onStoreDeskTap = useCallback((tab: "till" | "stock") => setDesk({ tab, focus: null }), []);
   const selectedKitchen = venue === "bakery" ? bakeryView : restaurantView;
-  // The public room is scenery only. A visitor has no saved shift until accepting work.
+  // Both rooms have a public floor before the first conversation creates a saved view.
   const [publicBakery] = useState(() => ({ ...newRestaurant("visitor", nowMs, "bakery"), version: 0 }));
-  const kitchenRoom = selectedKitchen?.state ?? (venue === "bakery" ? publicBakery : null);
+  const [publicRestaurant] = useState(() => ({ ...newRestaurant("visitor", nowMs), version: 0 }));
+  const kitchenRoom = selectedKitchen?.state ?? (venue === "bakery" ? publicBakery : publicRestaurant);
   useEffect(() => {
-    if (!enteringKitchen || !kitchenRoom) return;
+    if (!enteringKitchen) return;
     const timer = window.setTimeout(() => {
       world.current?.enterKitchen(kitchenRoom);
     }, 0);
@@ -1620,8 +1622,6 @@ function StackAcresFarmScreen({
     view: selectedKitchen,
     businesses: { restaurant: restaurantView, bakery: bakeryView, grocery, lounge },
     venue,
-    onEnter: () => setEnteringKitchen(true),
-    onDismissSale: () => setVenue("restaurant"),
     here: onRestaurantMap,
     gold: profile?.goldBalance ?? 0,
     unlimitedGold: profile?.unlimitedGold ?? false,
@@ -2844,7 +2844,7 @@ function StackAcresFarmScreen({
               onJobBoardTap={onJobBoardTap}
               onStoreDeskTap={onStoreDeskTap}
               onStaffTap={onStaffTap}
-              restaurant={onRestaurantMap || enteringKitchen ? restaurant.scene ?? kitchenRoom : restaurantView?.owned ? restaurantView.state : null}
+              restaurant={restaurant.scene ?? kitchenRoom}
               restaurantGhost={restaurant.ghost}
               house={houseArrange.layout}
               houseGhost={houseArrange.ghost}
@@ -2852,9 +2852,7 @@ function StackAcresFarmScreen({
                 if (what === "bakery") {
                   setVenue("bakery");
                   setEnteringKitchen(true);
-                  if (!bakeryView?.owned) restaurant.onTap("bakery");
-                } else if (venue === "bakery" && !bakeryView?.state) restaurant.onTap("bakery");
-                else restaurant.onTap(what);
+                } else restaurant.onTap(what);
               }}
               farmNow={farmNow}
               onLoungeDoorTap={onLoungeDoorTap}
@@ -3339,8 +3337,8 @@ function StackAcresFarmScreen({
 
       {showMap && (
         <StackAcresMapSheet
+          marketOpen={marketOpen(clockHour)}
           gymOpen={revival.gym >= GYM_STATIONS.bag.stage}
-          restaurantOpen={Boolean(restaurantView?.owned)}
           owned={cityHomes}
           readPin={readMapPin}
           goalPlace={goal?.place?.name}

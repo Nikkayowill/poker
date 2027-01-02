@@ -166,7 +166,7 @@ describe("watering", () => {
 describe.each([
   ["the Lounge", "bread", (token: string) => farm.buyStackAcresLounge(token, NOON), (token: string) => farm.stockStackAcresLounge(token, { item: "bread", quantity: 4 }, NOON), async (id: string) => (await readLounge(id))!.stock.bread ?? 0],
   ["the Market", "flour", (token: string) => farm.buyStackAcresMarket(token, { payment: "cash" }, NOON), (token: string) => farm.depositStackAcresGroceryStock(token, { item: "flour", quantity: 4 }, NOON), async (id: string) => (await readGrocery(id))!.stock.flour ?? 0],
-  ["the restaurant", "flour", (token: string) => farm.buyStackAcresRestaurant(token, NOON), (token: string) => farm.stockStackAcresRestaurant(token, { item: "flour", quantity: 4, from: "pack" }, NOON), async (id: string) => (await readRestaurant(id))!.fridge.flour ?? 0],
+  ["the restaurant", "flour", async (token: string) => { await farm.workStackAcresKitchen(token, NOON, "restaurant", "shop"); return farm.buyStackAcresRestaurant(token, NOON); }, (token: string) => farm.stockStackAcresRestaurant(token, { item: "flour", quantity: 4, from: "pack" }, NOON), async (id: string) => (await readRestaurant(id))!.fridge.flour ?? 0],
 ] as const)("stocking %s", (_name, item, buy, stock, shelf) => {
   async function owner(had: number) {
     const who = await player();

@@ -70,7 +70,7 @@ describe("Marlowe's report of a staffed shift", () => {
       employeeShift: false, owner: true, visits: 1, tillPay: pay, business: { served, lost, pay },
     });
     return renderToStaticMarkup(createElement(RestaurantManagerDialogue, {
-      line, approved: false, employee: false, bakeryOwner: false, fixLabel: null,
+      line, approved: false, busy: false, workLabel: null, deskLabel: "Open the desk", fixLabel: null,
       onFix: () => {}, onShift: () => {}, onDesk: () => {}, onClose: () => {},
     }));
   }

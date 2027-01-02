@@ -12,7 +12,7 @@ import { bakeryReaction, mixFeedback, mixPrompt, scoopProblem } from "@/lib/stac
 import { dishInputs } from "@/lib/stackacres/restaurant-menu";
 import { displayName } from "@/lib/stackacres/display-names";
 import type { CookStep } from "@/lib/stackacres/restaurant-cooking";
-import { nextPaidOrder, type RestaurantState } from "@/lib/stackacres/restaurant";
+import { kitchenJobToday, nextPaidOrder, type RestaurantState } from "@/lib/stackacres/restaurant";
 import { BAKED_DISHES, dishLabel } from "@/lib/stackacres/restaurant-menu";
 import { MAX_PAID_ORDERS, ORDER_WAGE, orderWage, type Ticket } from "@/lib/stackacres/restaurant-shift";
 import { machineItemIcon, machineItemNoun } from "@/lib/stackacres/machine-items";
@@ -397,7 +397,8 @@ export function BakeryReceipt({ state, now, ticket, onAction, onClose }: {
   const order = bakeryOrder(seed, ticket, recipes.length);
   const visits = regulars.find(r => r.guest === ticket.guest)?.visits;
   const tip = orderWage(ticket) - ORDER_WAGE;
-  const offer = employee && nextPaidOrder(state, now);
+  const hired = kitchenJobToday(shift, now) === "hired";
+  const offer = hired && nextPaidOrder(state, now);
   const next = offer && bakeryOrder(seed, offer);
   const seated = shift.tickets.find(t => t.step === "eat");
   const waiting = seated?.until ? Math.max(0, Math.ceil((seated.until - now) / 1000)) : 0;
@@ -423,7 +424,7 @@ export function BakeryReceipt({ state, now, ticket, onAction, onClose }: {
         </> : <>
           <Check aria-hidden/>
           <strong>Shift complete</strong>
-          <span>More orders next farm day</span>
+          <span>{hired ? "More orders next farm day" : "Talk to Marlowe for more work"}</span>
         </>}
       </div>}
     </div>

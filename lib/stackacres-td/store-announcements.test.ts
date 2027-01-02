@@ -8,22 +8,22 @@ const announcer = (seed = 1) => new StoreAnnouncer(mulberry32(seed));
 describe("the grocery's speaker", () => {
   it("opens the day once, and closes it with a warning and a last call, once each", () => {
     const a = announcer();
-    expect(a.next(state({ hour: 7.1 }))).toMatch(/open|welcome/i);
-    expect(a.next(state({ hour: 7.2 }))).not.toMatch(/We are open|Welcome in|We are now open/);
-    expect(a.next(state({ hour: 20.6 }))).toMatch(/half an hour/i);
-    expect(a.next(state({ hour: 20.7 }))).not.toMatch(/half an hour/i);
-    expect(a.next(state({ hour: 20.95 }))).toMatch(/closing|last call/i);
-    expect(a.next(state({ hour: 21.1, open: false }))).not.toMatch(/closing now|last call/i);
+    expect(a.next(state({ hour: 6.1 }))).toMatch(/open|welcome/i);
+    expect(a.next(state({ hour: 6.2 }))).not.toMatch(/We are open|Welcome in|We are now open/);
+    expect(a.next(state({ hour: 21.6 }))).toMatch(/half an hour/i);
+    expect(a.next(state({ hour: 21.7 }))).not.toMatch(/half an hour/i);
+    expect(a.next(state({ hour: 21.95 }))).toMatch(/closing|last call/i);
+    expect(a.next(state({ hour: 22.1, open: false }))).not.toMatch(/closing now|last call/i);
   });
 
   it("says a notice again if it was never confirmed as heard, and not again once it was", () => {
     const a = announcer();
-    const first = a.due(state({ hour: 7.1 }));
+    const first = a.due(state({ hour: 6.1 }));
     expect(first?.text).toMatch(/open|welcome/i);
     // The listener left before it was spoken: nothing was confirmed, so it is due again.
-    expect(a.due(state({ hour: 7.2 }))).not.toBeNull();
-    a.due(state({ hour: 7.2 }))?.confirm();
-    expect(a.due(state({ hour: 7.3 }))).toBeNull();
+    expect(a.due(state({ hour: 6.2 }))).not.toBeNull();
+    a.due(state({ hour: 6.2 }))?.confirm();
+    expect(a.due(state({ hour: 6.3 }))).toBeNull();
   });
 
   it("welcomes the owner with what the tills have really taken", () => {

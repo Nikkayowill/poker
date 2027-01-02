@@ -45,6 +45,7 @@ async function owner(gold = 1_000_000) {
   const token = randomUUID();
   const { id } = await ensureProfile(token);
   await creditGoldByProfile(id, gold);
+  await workStackAcresKitchen(token, at(8), "restaurant", "shop");
   await buyStackAcresRestaurant(token, at(8));
   return { token, id };
 }
@@ -78,6 +79,7 @@ describe("owning the restaurant", () => {
     await creditGoldByProfile(id, 200_000);
     const before = await balance(token);
     expect((await readStackAcres(token, at(8))).restaurant).toMatchObject({ owned: false, state: null, price: RESTAURANT_PRICE });
+    await workStackAcresKitchen(token, at(8), "restaurant", "shop");
     expect((await buyStackAcresRestaurant(token, at(8))).restaurant.owned).toBe(true);
     await expect(buyStackAcresRestaurant(token, at(8))).rejects.toMatchObject({ status: 409 });
     expect(await balance(token)).toBe(before - RESTAURANT_PRICE);
@@ -287,6 +289,7 @@ describe("working a shift", () => {
       const generation = randomUUID();
       heldMemory("SaveSlots", () => new Map<string, unknown>()).set(`${id}:1`, { generation, farmProfileId: id, name: null, lastPlayedAt: null });
       return withStackAcresSaveSlot({ slot: 1, generation }, async () => {
+        await workStackAcresKitchen(token, at(8), "restaurant", "shop");
         await buyStackAcresRestaurant(token, at(8));
         const [cook] = (await readStackAcres(token, at(8))).restaurant.applicants;
         await hireStackAcresRestaurantWorker(token, { name: cook, role: "cook" }, at(8));
@@ -371,7 +374,36 @@ describe("bakery case receipts", () => {
   });
 });
 
+async function acceptJob(token: string, now: Date, venue: "bakery" | "restaurant" = "restaurant") {
+  await workStackAcresKitchen(token, now, venue, "job");
+  return workStackAcresKitchen(token, now, venue, "accept");
+}
+
 describe("working before purchase", () => {
+  it.each(["restaurant", "bakery"] as const)("requires a conversation at the %s before buying or taking paid orders", async venue => {
+    const token = randomUUID();
+    const { id } = await ensureProfile(token);
+    await creditGoldByProfile(id, 100_000);
+    const before = await balance(token);
+    await expect(workStackAcresKitchen(token, at(8), venue)).rejects.toThrow(/Marlowe/);
+    await expect(workStackAcresKitchen(token, at(8), venue, "accept")).rejects.toThrow(/Marlowe/);
+    await expect(buyStackAcresRestaurant(token, at(8), venue)).rejects.toThrow(/Marlowe/);
+    expect(await readRestaurant(id, venue)).toBeNull();
+    expect(await balance(token)).toBe(before);
+    await workStackAcresKitchen(token, at(8), venue, "shop");
+    await expect(workStackAcresKitchen(token, at(8), venue, "accept")).rejects.toThrow(/Marlowe/);
+    const visit = await workStackAcresKitchen(token, at(8), venue, "job");
+    expect(visit[venue]).toMatchObject({ owned: false, state: { shift: { employee: { orders: 0 }, tickets: [] } } });
+    await expect(workStackAcresKitchen(token, at(8), venue)).rejects.toThrow(/Marlowe/);
+    const other = venue === "bakery" ? "restaurant" : "bakery";
+    await expect(workStackAcresKitchen(token, at(8), other, "accept")).rejects.toThrow(/Marlowe/);
+    await expect(buyStackAcresRestaurant(token, at(8), other)).rejects.toThrow(/Marlowe/);
+    const hired = await workStackAcresKitchen(token, at(8), venue, "accept");
+    expect(hired[venue].state?.shift.tickets).toHaveLength(1);
+    await expect(workStackAcresKitchen(token, at(8, 1), venue)).rejects.toThrow(/Marlowe/);
+    await expect(buyStackAcresRestaurant(token, at(8, 1), venue)).rejects.toThrow(/Marlowe/);
+  });
+
   it("pays once per seat across two full menus, concurrent deliveries and daily resets", async () => {
     const token = randomUUID();
     const dishes = new Set<string>();
@@ -380,7 +412,7 @@ describe("working before purchase", () => {
       const start = at(8, day).getTime();
       for (let index = 0; index < MAX_PAID_ORDERS; index++) {
         const later = (ms: number) => new Date(start + index * 16_000 + ms);
-        const opened = (await workStackAcresKitchen(token, later(0))).restaurant.state!;
+        const opened = (await (index ? workStackAcresKitchen : acceptJob)(token, later(0))).restaurant.state!;
         const [active, previous] = opened.shift.tickets;
         expect(opened.shift.employee?.orders).toBe(index + 1);
         if (index) {
@@ -420,7 +452,7 @@ describe("working before purchase", () => {
     const now = at(8);
     const later = (ms: number) => new Date(now.getTime() + ms);
     const before = await balance(token);
-    const shift = (await workStackAcresKitchen(token, now, venue))[venue].state!.shift;
+    const shift = (await acceptJob(token, now, venue))[venue].state!.shift;
     const [{ id: ticket, seat }] = shift.tickets;
     expect((await workStackAcresKitchen(token, later(100), venue))[venue].state!.shift.tickets).toEqual(shift.tickets);
     await expect(stockStackAcresRestaurant(token, { item: "flour", quantity: 1, from: "market" }, now, venue)).rejects.toMatchObject({ status: 404 });
@@ -494,7 +526,7 @@ describe("working before purchase", () => {
     for (const day of [0, 1]) {
       const start = at(8, day);
       const later = (ms: number) => new Date(start.getTime() + ms);
-      const state = (await workStackAcresKitchen(token, start, "bakery")).bakery.state!;
+      const state = (await acceptJob(token, start, "bakery")).bakery.state!;
       const [first] = state.shift.tickets;
       if (day === 0) guest = first.guest;
       else {
@@ -523,7 +555,7 @@ describe("working before purchase", () => {
   it("previews the next guest without reserving a ticket or starting a second timer", async () => {
     const token = randomUUID();
     const { id } = await ensureProfile(token);
-    const initial = (await workStackAcresKitchen(token, at(7), "bakery")).bakery.state!;
+    const initial = (await acceptJob(token, at(7), "bakery")).bakery.state!;
     const offer = nextPaidOrder(initial, at(7).getTime())!;
     expect(offer).toMatchObject({ index: 1, dish: "biscuits" });
     expect(initial.shift.employee?.orders).toBe(1);
@@ -542,14 +574,14 @@ describe("working before purchase", () => {
     const { id } = await ensureProfile(token);
     const before = await balance(token);
     const now = at(7);
-    await workStackAcresKitchen(token, now, "bakery");
+    await acceptJob(token, now, "bakery");
     const old = (await readRestaurant(id, "bakery"))!;
     const next = { ...old, shift: { ...old.shift, employee: { ...old.shift.employee!, orders: 6 } } };
     expect(await writeRestaurant(id, old.version, next)).toBe(true);
     expect(nextPaidOrder(next, at(13).getTime())).toBeNull();
     expect(nextPaidOrder(next, at(7, 1).getTime())).toMatchObject({ index: 0, dish: "bread" });
     await expect(workStackAcresKitchen(token, at(13), "bakery")).rejects.toThrow(/next farm day/);
-    const fresh = await workStackAcresKitchen(token, at(7, 1), "bakery");
+    const fresh = await acceptJob(token, at(7, 1), "bakery");
     expect(fresh.bakery.state?.shift.employee?.orders).toBe(1);
     expect(fresh.bakery.state?.till.takings).toBe(0);
     expect(await balance(token)).toBe(before);
@@ -558,6 +590,7 @@ describe("working before purchase", () => {
   it("keeps stock separate and refunds a competing hire at the other venue", async () => {
     const { token, id } = await owner();
     const now = at(5, 1);
+    await workStackAcresKitchen(token, now, "bakery", "shop");
     const view = await buyStackAcresRestaurant(token, now, "bakery");
     const [name] = view.bakery.applicants;
     const before = await balance(token);
@@ -577,7 +610,7 @@ describe("a paid shift", () => {
   it("is always worked in the house's current room", async () => {
     const token = randomUUID();
     const { id } = await ensureProfile(token);
-    await workStackAcresKitchen(token, at(12));
+    await acceptJob(token, at(12));
     const { version, ...saved } = (await readRestaurant(id))!;
     const moved = saved.layout.map((piece) => (piece.kind === "stove" ? { ...piece, tx: 17 } : piece));
     await writeRestaurant(id, version, { ...saved, layout: moved, shift: { ...saved.shift, tickets: [] } });

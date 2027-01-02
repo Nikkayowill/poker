@@ -43,7 +43,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   reporter: "list",
   use: {
-    baseURL: `http://127.0.0.1:${port}`,
+    baseURL: `http://${process.env.E2E_PASSKEY === "1" ? "localhost" : "127.0.0.1"}:${port}`,
     launchOptions: { args: gpuArgs },
     screenshot: "only-on-failure",
     // Avoid continuous canvas capture during farm checks.
@@ -71,6 +71,9 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "",
       SUPABASE_SERVICE_ROLE_KEY: "",
       ADMIN_SECRET: "playwright-admin-secret",
+      ADMIN_LOCAL_PASSWORD_ONLY: "1",
+      ADMIN_ENROLLMENT_KEY: process.env.E2E_PASSKEY === "1" ? "test-only-enrollment-key-for-playwright" : "",
+      ADMIN_STAFF: "",
       // Six seats driven over HTTP cannot beat a 15s clock that starts when
       // the hand is dealt, and the margin shrinks every time the suite grows.
       // Timeout behaviour is unit-tested with injected time; see engine.ts.

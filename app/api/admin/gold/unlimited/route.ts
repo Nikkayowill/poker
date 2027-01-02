@@ -13,6 +13,7 @@ const bodySchema = z.object({
 
 export const POST = adminPost({
   bucket: "admin:gold:unlimited",
+  confirm: true,
   perMinute: 20,
   schema: bodySchema,
   invalid: "Provide a valid profileId and unlimited flag.",

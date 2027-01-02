@@ -11,6 +11,7 @@ const bodySchema = z.object({ profileId: z.string().uuid() });
 
 export const POST = adminPost({
   bucket: "admin:notifications:test-push",
+  access: "admin",
   perMinute: 20,
   schema: bodySchema,
   invalid: "Provide a valid profileId.",

@@ -1,123 +1,131 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { confirmationPaths } from "@/lib/admin-access";
 import {
-  ADMIN_SESSION_COOKIE,
-  ADMIN_SESSION_TTL_SECONDS,
-  createAdminSessionToken,
-  isAdminAuthorized,
-  isAdminSecretValid,
+  ADMIN_SESSION_COOKIE, ADMIN_SESSION_TTL_SECONDS, adminIdentity, createAdminSessionToken,
+  isAdminAuthorized, revokeAdminSession,
 } from "@/lib/server/admin-auth";
-import { recordAdminAction } from "@/lib/server/admin-audit";
 import {
-  ADMIN_CHALLENGE_COOKIE,
-  ADMIN_CHALLENGE_TTL_SECONDS,
-  adminPhoneEnding,
-  checkAdminCode,
-  createAdminChallenge,
-  secondStepRequired,
-  sendAdminCode,
-  verifyAdminChallenge,
+  accountName, adminAccount, adminOrigin, enrollmentReady, matches, passkeyRequired,
+} from "@/lib/server/admin-accounts";
+import { setAdminCookie, clearedAdminSession } from "@/lib/server/admin-cookies";
+import { recordAdminAction } from "@/lib/server/admin-audit";
+import { adminAlert } from "@/lib/server/admin-alert";
+import {
+  ADMIN_CHALLENGE_COOKIE, ADMIN_CHALLENGE_TTL_SECONDS, actionBinding, beginPasskey, finishPasskey,
 } from "@/lib/server/admin-second-step";
-import { checkRateLimit, enforceRateLimit, rateLimited } from "@/lib/server/rate-limit";
+import { enforceRateLimit } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
 
 const bodySchema = z.union([
-  z.strictObject({ secret: z.string().min(1).max(4096) }),
-  z.strictObject({ code: z.string().trim().regex(/^\d{4,10}$/) }),
+  z.strictObject({
+    name: accountName.default("owner"), secret: z.string().min(1).max(4096),
+    enrollmentKey: z.string().max(4096).optional(),
+  }),
+  z.strictObject({ response: z.record(z.string(), z.unknown()) }),
+  z.strictObject({ confirm: z.enum(confirmationPaths), body: z.string().max(64000) }),
 ]);
 
-const FIFTEEN_MINUTES = 15 * 60 * 1000;
-
-function setCookie(response: NextResponse, name: string, value: string, maxAge: number) {
-  response.cookies.set({
-    name,
-    value,
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/api/admin",
-    maxAge,
-  });
+function failure(status: number, error: string) {
+  return NextResponse.json({ authenticated: false, error }, { status });
 }
 
-async function openSession(request: NextRequest): Promise<NextResponse> {
-  await recordAdminAction(request, "admin.login");
-  const response = NextResponse.json({ authenticated: true });
-  setCookie(response, ADMIN_SESSION_COOKIE, createAdminSessionToken(), ADMIN_SESSION_TTL_SECONDS);
-  setCookie(response, ADMIN_CHALLENGE_COOKIE, "", 0);
+function unavailable() {
+  console.error("admin.authentication_unavailable");
+  return failure(503, "Admin sign-in is unavailable. Check the server settings.");
+}
+
+async function failed(request: NextRequest) {
+  await recordAdminAction(request, "admin.login_failed");
+  adminAlert("failed");
+  return failure(401, "Could not verify your credentials. Try again.");
+}
+
+async function openSession(request: NextRequest, verified?: { name: string; generation: string }) {
+  const account = adminAccount(verified?.name)!;
+  await revokeAdminSession(request);
+  const token = await createAdminSessionToken(verified);
+  await recordAdminAction(request, "admin.login", account.name);
+  adminAlert("login");
+  const response = NextResponse.json({ authenticated: true, name: account.name, role: account.role });
+  setAdminCookie(response, ADMIN_SESSION_COOKIE, token, ADMIN_SESSION_TTL_SECONDS);
+  setAdminCookie(response, ADMIN_CHALLENGE_COOKIE, "", 0);
   return response;
 }
 
-/** The key was right. Text the code, and remember only that this browser got this far. */
-async function startSecondStep(request: NextRequest): Promise<NextResponse> {
-  // One count for everyone, not per address: there is one phone, and each text costs money.
-  const sends = await checkRateLimit("admin:code:send", 5, FIFTEEN_MINUTES);
-  if (!sends.ok) return rateLimited(sends.retryAfterSeconds);
-  try {
-    await sendAdminCode();
-  } catch (error) {
-    console.error("admin.code_send_failed", { message: error instanceof Error ? error.message : "unknown" });
-    await recordAdminAction(request, "admin.code_send_failed");
-    return NextResponse.json({ error: "The code could not be sent. Check the Twilio settings, then try again." }, { status: 503 });
-  }
-  await recordAdminAction(request, "admin.code_sent");
-  const response = NextResponse.json({ authenticated: false, codeSent: true, phoneEnding: adminPhoneEnding() });
-  setCookie(response, ADMIN_CHALLENGE_COOKIE, createAdminChallenge(), ADMIN_CHALLENGE_TTL_SECONDS);
+function challengeResponse(challenge: Awaited<ReturnType<typeof beginPasskey>>) {
+  if (!challenge) return failure(409, "Could not start verification. Sign in again.");
+  const response = NextResponse.json({ purpose: challenge.purpose, options: challenge.options });
+  setAdminCookie(response, ADMIN_CHALLENGE_COOKIE, challenge.token, ADMIN_CHALLENGE_TTL_SECONDS);
   return response;
-}
-
-async function finishSecondStep(request: NextRequest, code: string): Promise<NextResponse> {
-  if (!secondStepRequired() || !verifyAdminChallenge(request.cookies.get(ADMIN_CHALLENGE_COOKIE)?.value ?? "")) {
-    return NextResponse.json({ error: "That took too long. Enter the admin key again.", restart: true }, { status: 401 });
-  }
-  const tries = await checkRateLimit("admin:code:check", 10, FIFTEEN_MINUTES);
-  if (!tries.ok) return rateLimited(tries.retryAfterSeconds);
-  let approved: boolean;
-  try {
-    approved = await checkAdminCode(code);
-  } catch (error) {
-    console.error("admin.code_check_failed", { message: error instanceof Error ? error.message : "unknown" });
-    return NextResponse.json({ error: "The code could not be checked. Try again in a moment." }, { status: 503 });
-  }
-  if (!approved) {
-    await recordAdminAction(request, "admin.code_failed");
-    return NextResponse.json({ error: "That code is wrong or has expired." }, { status: 401 });
-  }
-  return openSession(request);
 }
 
 export async function GET(request: NextRequest) {
   const limited = await enforceRateLimit(request, "admin:session:read", 60, 60 * 1000);
   if (limited) return limited;
-
-  if (!isAdminAuthorized(request)) {
-    return NextResponse.json({ authenticated: false }, { status: 401 });
+  try {
+    if (!await isAdminAuthorized(request)) return failure(401, "Sign in again.");
+    const { name, role } = adminIdentity(request)!;
+    return NextResponse.json({ authenticated: true, name, role });
+  } catch {
+    return unavailable();
   }
-  return NextResponse.json({ authenticated: true });
 }
 
 export async function POST(request: NextRequest) {
+  const origin = adminOrigin(request);
+  if (!origin) return failure(403, "Open the admin console on www.stackchips.app.");
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
-  const given = parsed.success ? parsed.data : null;
-  const code = given && "code" in given ? given.code : null;
-  // Codes have their own count, so mistyping one does not use up tries at the key.
-  const limited = await enforceRateLimit(request, code === null ? "admin:session:create" : "admin:session:code", 8, FIFTEEN_MINUTES);
+  const body = parsed.success ? parsed.data : null;
+  const login = !body || "secret" in body;
+  const limited = await enforceRateLimit(request, login ? "admin:session:create" : "admin:session:verify",
+    login ? 8 : 60, login ? 15 * 60 * 1000 : 60 * 1000);
   if (limited) return limited;
-  if (code !== null) return finishSecondStep(request, code);
-  if (!given || !("secret" in given) || !isAdminSecretValid(given.secret)) {
-    await recordAdminAction(request, "admin.login_failed");
-    return NextResponse.json({ error: "Invalid admin key." }, { status: 401 });
+  try {
+    if (!body) return await failed(request);
+    if ("confirm" in body) {
+      if (!await isAdminAuthorized(request)) return failure(401, "Sign in again.");
+      const identity = adminIdentity(request)!;
+      if (identity.role !== "owner") return failure(403, "Owner access required.");
+      if (!passkeyRequired()) return NextResponse.json({ local: true });
+      const binding = actionBinding(identity.sessionId, body.confirm, body.body);
+      return challengeResponse(await beginPasskey(adminAccount(identity.name)!, origin, "confirm", binding));
+    }
+    if ("response" in body) {
+      const result = await finishPasskey(request, origin, body.response);
+      if (!result) return await failed(request);
+      if (result.kind === "login") return await openSession(request, result);
+      if (result.kind === "registered") {
+        await recordAdminAction(request, "admin.registered", result.name);
+        adminAlert("registered");
+      }
+      const response = NextResponse.json(result);
+      setAdminCookie(response, ADMIN_CHALLENGE_COOKIE, "", 0);
+      return response;
+    }
+    const account = adminAccount(body.name);
+    if (!account || !matches(body.secret, account.secret)) return await failed(request);
+    if (!passkeyRequired()) return await openSession(request);
+    if (!enrollmentReady(account)) return unavailable();
+    const challenge = await beginPasskey(account, origin, "login");
+    if (challenge) return challengeResponse(challenge);
+    if (!body.enrollmentKey) return NextResponse.json({ needsEnrollment: true });
+    if (!matches(body.enrollmentKey, account.enrollmentKey)) return await failed(request);
+    return challengeResponse(await beginPasskey(account, origin, "register"));
+  } catch {
+    return unavailable();
   }
-  return secondStepRequired() ? startSecondStep(request) : openSession(request);
 }
 
 export async function DELETE(request: NextRequest) {
   const limited = await enforceRateLimit(request, "admin:session:clear", 30, 60 * 1000);
   if (limited) return limited;
-
-  const response = NextResponse.json({ authenticated: false });
-  setCookie(response, ADMIN_SESSION_COOKIE, "", 0);
-  setCookie(response, ADMIN_CHALLENGE_COOKIE, "", 0);
-  return response;
+  if (!adminOrigin(request)) return failure(403, "Invalid origin.");
+  try {
+    await revokeAdminSession(request);
+    return clearedAdminSession();
+  } catch {
+    return unavailable();
+  }
 }

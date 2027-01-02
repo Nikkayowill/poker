@@ -15,6 +15,7 @@ const bodySchema = z.object({
 
 export const POST = adminPost({
   bucket: "admin:delete-profile",
+  confirm: true,
   perMinute: 30,
   schema: bodySchema,
   invalid: "Provide between 1 and 1,000 valid profile IDs.",

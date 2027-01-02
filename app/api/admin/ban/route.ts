@@ -13,6 +13,7 @@ const bodySchema = z.object({
 
 export const POST = adminPost({
   bucket: "admin:ban",
+  access: "moderator",
   perMinute: 20,
   schema: bodySchema,
   invalid: "Provide a valid profileId and banned flag.",

@@ -7,7 +7,7 @@ const ADMIN_SECRET = "route-test-admin-secret";
 interface LoadedRoute {
   GET: (request: NextRequest) => Promise<Response>;
   POST: (request: NextRequest) => Promise<Response>;
-  createAdminSessionToken: (now?: number) => string;
+  createAdminSessionToken: () => Promise<string>;
   ensureProfile: (token: string) => Promise<{ id: string }>;
 }
 
@@ -42,6 +42,7 @@ function request(
     method,
     headers: {
       "content-type": "application/json",
+      origin: "https://stackchips.test",
       ...(cookieHeader ? { cookie: cookieHeader } : {}),
     },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
@@ -63,7 +64,7 @@ describe("gate 1: CHRONO_DELOREAN_ENABLED", () => {
 
   it("404s even carrying a valid admin cookie when NODE_ENV=production", async () => {
     const enabled = await loadRoute({ nodeEnv: "development", mode: "1", adminSecret: ADMIN_SECRET });
-    const adminToken = enabled.createAdminSessionToken();
+    const adminToken = await enabled.createAdminSessionToken();
 
     const prod = await loadRoute({ nodeEnv: "production", mode: "1", adminSecret: ADMIN_SECRET });
     const response = await prod.GET(
@@ -102,7 +103,7 @@ describe("gate 3: a real player session", () => {
       mode: "1",
       adminSecret: ADMIN_SECRET,
     });
-    const adminToken = createAdminSessionToken();
+    const adminToken = await createAdminSessionToken();
     const response = await GET(request("GET", { river_room_admin_session: adminToken }));
     expect(response.status).toBe(400);
   });
@@ -111,7 +112,7 @@ describe("gate 3: a real player session", () => {
 describe("with every gate satisfied", () => {
   async function setUp() {
     const loaded = await loadRoute({ nodeEnv: "development", mode: "1", adminSecret: ADMIN_SECRET });
-    const adminToken = loaded.createAdminSessionToken();
+    const adminToken = await loaded.createAdminSessionToken();
     const playerToken = randomUUID();
     await loaded.ensureProfile(playerToken);
     const cookies = { river_room_admin_session: adminToken, river_session: playerToken };
@@ -143,7 +144,7 @@ describe("with every gate satisfied", () => {
 
   it("scopes the offset to the caller's own session -- two different tokens never see each other's shift", async () => {
     const loaded = await loadRoute({ nodeEnv: "development", mode: "1", adminSecret: ADMIN_SECRET });
-    const adminToken = loaded.createAdminSessionToken();
+    const adminToken = await loaded.createAdminSessionToken();
     const tokenA = randomUUID();
     const tokenB = randomUUID();
     await loaded.ensureProfile(tokenA);

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "./fixtures";
 import { admitGuest, openSave, standAt } from "./farm";
+import { read } from "./stackacres-api";
 
 interface TopdownHandle {
   scene: {
@@ -141,6 +142,13 @@ test.describe("city wayfinding", () => {
     await tapMap(page, 1760, 640);
     const board = page.getByRole("dialog", { name: "The bakery is for sale" });
     await expect(board).toBeVisible();
+    await arrived(page, "restaurant");
+    const before = await read(context);
+    await board.getByRole("button", { name: "Buy Bread · 40 Gold" }).click();
+    await expect(board).toContainText("Added 1 Bread");
+    const after = await read(context);
+    expect(after.inventory.bread).toBe((before.inventory.bread ?? 0) + 1);
+    expect(after.profile.goldBalance).toBe(before.profile.goldBalance - 40);
     await board.getByRole("button", { name: "Work a shift" }).click();
     await arrived(page, "restaurant");
     const pin = await page.evaluate(() => {

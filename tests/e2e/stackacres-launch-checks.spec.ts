@@ -1,3 +1,4 @@
+import { MACHINE_CATALOGUE } from "@/lib/stackacres/machines";
 import { expect, test, type BrowserContext } from "./fixtures";
 import { farmFixture, grantAccess, setGold, unlockAdmin } from "./farm";
 import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "../../lib/stackacres/hoeable";
@@ -48,7 +49,7 @@ test("the Mill takes 15 Wood once, survives a refresh, and a double tap builds o
   const built = await read(context);
   expect(built.inventory.wood ?? 0, "15 Wood left once").toBe(0);
   expect(built.machines.filter((machine) => machine.kind === "mill")).toHaveLength(1);
-  expect(goldBefore - built.profile.goldBalance, "the Mill's Gold left once").toBe(200);
+  expect(goldBefore - built.profile.goldBalance, "the Mill's Gold left once").toBe(MACHINE_CATALOGUE.mill.placeCost);
 
   const refreshed = await read(context);
   expect(refreshed.machines.filter((machine) => machine.kind === "mill")).toHaveLength(1);
@@ -91,7 +92,7 @@ test("a double-tapped sale pays once and never goes negative", async ({ context 
   expect((await read(context)).profile.goldBalance - doubled.profile.goldBalance).toBe(paid);
 });
 
-test("crops ripen and the Mill finishes while the player is away, and a contract pays once", async ({ context }) => {
+test("crops ripen while away, grinding is immediate and a contract pays once", async ({ context }) => {
   const id = await admit(context);
   await enableClock(context);
 

@@ -3045,6 +3045,7 @@ export class TopdownScene extends Phaser.Scene {
   private stallFront(tag: string): Extract<Target, { kind: "tag" }> | null {
     const front = this.propImages.find(({ spec }) => spec.tag === tag);
     if (!front) return null;
+    if (tag === "market-booth") return { kind: "tag", tag, ...this.propApproach(front.spec) };
     const keeper = this.npcSprites.get(SEED_SELLER)?.sprite;
     if (!keeper?.visible) return { kind: "tag", tag, ...this.propApproach(front.spec) };
     const at = { x: keeper.x, y: keeper.y };

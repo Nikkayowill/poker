@@ -1,5 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 import { admitGuest, doorOf, exitOf, grassRun, openSave, setGold, standAt, tapCounter, tapSettledWorld, unlockAdmin } from "./farm";
+import { advance, enableClock } from "./stackacres-api";
+import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import { FIRST_DAYS_ITEMS, firstDaysStorageKey } from "@/lib/stackacres/first-days";
 import { buildingTiles, doorTile, placementProblemForArea } from "@/lib/stackacres/empire-buildings";
 import { isWildMapTile, mapToSoilTile } from "@/lib/stackacres/hoeable";
@@ -84,6 +86,7 @@ test("a sign clear of the note leads to the first weed, and ticks the job", asyn
 
 test("the tag and signs lead to the first sale, and a double tap sells only what was tapped", async ({ context, page }) => {
   const id = await farmAt(context, page, PLANTED);
+  await enableClock(context);
   await act(context, { action: "begin-day" });
   for (const square of grassRun(3)) {
     const bed = mapToSoilTile(square.tx, square.ty);
@@ -91,8 +94,11 @@ test("the tag and signs lead to the first sale, and a double tap sells only what
     await act(context, { action: "stock", stock: "radish", ...bed });
   }
   for (const unit of (await farm(context)).units) await act(context, { action: "water", unitId: unit.id });
-  // A prior harvest is ready for sale while the next beds grow.
-  await give(context, id, "carrot", 3);
+  expect((await advance(context, 2 * STACKACRES_DAY_MS)).ok()).toBe(true);
+  await act(context, { action: "collect" });
+  const harvest = await farm(context);
+  const quantity = harvest.inventory.radish;
+  expect(quantity).toBeGreaterThanOrEqual(3);
   await give(context, id, "wood", 10);
 
   await openSave(page, { hour: 9 });
@@ -113,15 +119,17 @@ test("the tag and signs lead to the first sale, and a double tap sells only what
   await tapSettledWorld(page, { x: door.x + door.w / 2, y: door.y - 10 });
   await expect.poll(() => page.evaluate(() => (window as unknown as { __stackacres: { scene: { areaName: string } } }).__stackacres.scene.areaName)).toBe("city");
   await standAt(page, "city", { x: 824, y: 728 });
-  await tapSettledWorld(page, { x: 824, y: 698 });
+  await expect(sign(page, "market-booth")).toHaveText("Your Booth");
+  await sign(page, "market-booth").click();
   const store = page.getByRole("dialog", { name: "Market Booth" });
   await store.getByRole("button", { name: /Build booth/ }).click();
-  await store.getByRole("button", { name: /^Sell all 3/ }).dblclick();
-  await expect(store.locator(".sa-stock-card", { hasText: "Carrot" })).toHaveCount(0);
+  await store.getByRole("button", { name: new RegExp(`^Sell all ${quantity}\\b`) }).dblclick();
+  await expect(store.locator(".sa-stock-card", { hasText: "Radish" })).toHaveCount(0);
   await expect(goal(page)).toHaveAttribute("data-goal", "seed");
-  await expect(store.getByTestId("first-sale")).toContainText("+15");
+  await expect(store.getByTestId("first-sale")).toContainText(`+${quantity * 2}`);
   const after = await farm(context);
-  expect(after.inventory.carrot ?? 0).toBe(0);
+  expect(after.inventory.radish ?? 0).toBe(0);
+  expect(after.profile.goldBalance - harvest.profile.goldBalance).toBe(quantity * 2);
   expect(after.inventory.wood).toBe(5);
   await store.getByRole("button", { name: "Close" }).click();
 
@@ -186,12 +194,11 @@ test("while the wheat grows, the tag offers a paid job and counts the mornings",
   }
   for (const { id: unitId, stock } of (await farm(context)).units) if (stock === "radish") await act(context, { action: "water", unitId });
 
-  // The farm has already sold a harvest.
-  await give(context, id, "carrot", 3);
-  await give(context, id, "wood", 5);
+  // The farm has already made its first sale.
+  await give(context, id, "wood", 6);
   await act(context, { action: "selling-license" });
   await act(context, { action: "build-market-booth" });
-  await act(context, { action: "sell", buyer: "market-booth", item: "carrot", quantity: 3, key: crypto.randomUUID() });
+  await act(context, { action: "sell", buyer: "market-booth", item: "wood", quantity: 1, key: crypto.randomUUID() });
   await openSave(page, { hour: 9 });
   await expect(goal(page)).toContainText(/Your wheat is ripe in \d mornings/);
   // Which jobs came up depends on the farm, and one it cannot do today is left out.

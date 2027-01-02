@@ -6,7 +6,7 @@ import { Flame, Sandwich, X } from "lucide-react";
 import { ENERGY_MAX, FOOD_ITEMS, isFoodItem } from "@/lib/stackacres/energy";
 import { FISH_SPECIES, isFishSpecies } from "@/lib/stackacres/fishing";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
-import { SNACKS, SNACK_LABEL, GRILL_CHOICES, LUNCH_CAPACITY, LUNCH_ENERGY, type LunchAction, type LunchItem } from "@/lib/stackacres/lunch";
+import { SNACKS, SNACK_INGREDIENTS, SNACK_LABEL, GRILL_CHOICES, LUNCH_CAPACITY, LUNCH_ENERGY, type LunchAction, type LunchItem } from "@/lib/stackacres/lunch";
 import { MACHINE_ITEM_CATALOGUE } from "@/lib/stackacres/machine-items";
 
 export interface LunchProps {
@@ -29,7 +29,6 @@ export function Lunch({ meals, energy, busy, inventory, ask, stove = false, fire
     return bread > 0 && meat > 0;
   };
   const selected = GRILL_CHOICES.find(item => item === choice && available(item));
-  const ingredients = { bread_bites: "1 Bread", seared_meat: "1 Meat", meat_sandwich: "1 Meat + 1 Bread" };
   const dish = isFoodItem(food) && inventory[food] ? food : null;
   const full = energy >= ENERGY_MAX;
   const space = meals && meals.length < LUNCH_CAPACITY;
@@ -45,7 +44,7 @@ export function Lunch({ meals, energy, busy, inventory, ask, stove = false, fire
               <option key={item} value={item}>{MACHINE_ITEM_CATALOGUE[item].label} ×{inventory[item]}</option>
             ))}
             {SNACKS.map(item => (
-              <option key={item} disabled={!available(item)} value={item}>{SNACK_LABEL[item]} (+{LUNCH_ENERGY[item]}) · {ingredients[item]}</option>
+              <option key={item} disabled={!available(item)} value={item}>{SNACK_LABEL[item]} (+{LUNCH_ENERGY[item]}) · {SNACK_INGREDIENTS[item]}</option>
             ))}
           </select>
           <div className="sa-lunch-buttons">

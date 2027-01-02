@@ -22,7 +22,7 @@ export function FarmHudResources({ energy, profile }: Props) {
         aria-valuenow={percent}
         aria-valuetext={`${percent}%`}
         data-low={percent <= 10}
-        title="Energy. Eat at home or sleep to refill it."
+        title="Eat from your Lunch Bag, cook at a campfire or stove, or sleep to refill energy."
       >
         <StackAcresPixelIcon name="energy" />
         <span className="sa-hud-level">

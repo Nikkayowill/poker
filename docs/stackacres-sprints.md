@@ -10,6 +10,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Playtest review · `codex/acres-playtest`
+
+- The goal for building or selling at the Farmers’ Market leads to Your Booth. The seed goal still leads to Cora. The energy meter and item guide explain campfire cooking, snacks, packed meals and Bakery prices.
+- Eight focused Chromium checks passed across the review runs. They covered a sale from Ray’s radishes, the next goal while Wheat grows, a Bakery purchase, grinding and baking, machine prices, campfire and stove cooking, eating in town, and Earl reaching a planted tile and watering the crop.
+- StackAcres rules and services had 3,760 passes and 115 skips. The separate `pnpm test:acres` run had 526 passes and 3 skips. TypeScript and lint passed for the review. Apply the booth, lunch, sandwich and Bread order migrations before release.
+
 ## Campfire and snacks · `codex/acres-playtest`
 
 - Set up a free campfire on the Homestead from the Bag and tap it to cook. Quick snacks also work at the starter stove without buying an Oven. Both work at zero energy.

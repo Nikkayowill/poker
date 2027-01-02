@@ -89,8 +89,13 @@ const LOAF_PLACES: Readonly<Record<string, FarmGoal["place"]>> = { Workshop: WOR
 /** Later than this and it is bed first, seed tomorrow. */
 const SOW_BY_HOUR = 22;
 const SEED_PLACE = { name: "Farmers’ Market", tag: "stall:2" };
-/** The town's doors, by who buys behind them. The Sale Barn only takes animals, which this never sends anyone to sell. */
-const BUYER_DOORS: Readonly<Record<TownBuyerId, string>> = { "grain-elevator": "elevator", "general-store": "generalstore", "market-booth": "stall:2", "sale-barn": "salebarn" };
+// Cora sells seeds at the same market. The booth has its own sign.
+const BOOTH_PLACE = { name: SEED_PLACE.name, tag: "market-booth" };
+function buyerPlace(buyer: TownBuyerId) {
+  if (buyer === "market-booth") return BOOTH_PLACE;
+  const doors = { "grain-elevator": "elevator", "general-store": "generalstore", "sale-barn": "salebarn" };
+  return { name: TOWN_BUYERS[buyer].title, tag: doors[buyer] };
+}
 
 /** Jobs any farm can finish the same day. Beds are tended before jobs come up, and food and animals come later. */
 const SAME_DAY_JOBS: ReadonlySet<string> = new Set(["chop", "mine", "fish", "reach-place"]);
@@ -236,7 +241,7 @@ function sellInTown(produce: StackAcresCrop): FarmGoal {
     id: "sell",
     label: `Sell your ${machineItemNoun(produce, 2)} in town`,
     hint: id === "market-booth" ? marketDirections("built") : `Take the west road. The ${buyer.title} is marked on your Map. Tap the counter inside.`,
-    place: { name: buyer.title, tag: BUYER_DOORS[id] },
+    place: buyerPlace(id),
   };
 }
 
@@ -258,7 +263,7 @@ function sellFish(input: FarmGoalInput, forSeed = false): FarmGoal | null {
     id: "sell-fish",
     label: "Sell your fish in town",
     hint: `They're worth ${worth.toLocaleString("en-US")} Gold at the ${title}. ${marketDirections("built")}`,
-    place: { name: title, tag: BUYER_DOORS["market-booth"] },
+    place: BOOTH_PLACE,
   };
 }
 
@@ -312,7 +317,7 @@ function sellLoad(input: FarmGoalInput, keepForStew: boolean): FarmGoal | null {
     id: `sell:${best.buyer}`,
     label: `Sell your ${best.fish > best.gold / 2 ? "fish" : machineItemNoun(best.item, 2)} in town`,
     hint: `Your load is worth ${best.gold.toLocaleString("en-US")} Gold at the ${title}.${keep || (best.buyer === "market-booth" ? " " + marketDirections("built") : " Take the west road and tap the counter inside.")}`,
-    place: { name: title, tag: BUYER_DOORS[best.buyer] },
+    place: buyerPlace(best.buyer),
   };
 }
 
@@ -373,7 +378,7 @@ function stewGoal(input: FarmGoalInput, crops: FarmGoalInput["units"], noSeed: b
 
 export function farmGoal(input: FarmGoalInput): FarmGoal | null {
   const goal = nextGoal(input);
-  if (goal?.place?.name !== TOWN_BUYERS["market-booth"].title || input.marketProgress === "built") return goal;
+  if (goal?.place?.tag !== BOOTH_PLACE.tag || input.marketProgress === "built") return goal;
   return boothSetup(input);
 }
 
@@ -383,7 +388,7 @@ function boothSetup(input: FarmGoalInput): FarmGoal {
     id: licensed ? "build-booth" : "selling-license",
     label: licensed ? "Build your market booth" : "Get a selling license",
     hint: marketDirections(input.marketProgress),
-    place: licensed ? SEED_PLACE : { name: "Post Office", tag: "postoffice" },
+    place: licensed ? BOOTH_PLACE : { name: "Post Office", tag: "postoffice" },
   };
 }
 

@@ -1,3 +1,4 @@
+import { MACHINE_CATALOGUE } from "@/lib/stackacres/machines";
 import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 import { expect, test, type Page } from "./fixtures";
 import { admitGuest, enterFarm, grassRun, openSave, standAt, tapCounter, tapSettledWorld } from "./farm";
@@ -52,7 +53,7 @@ test("harvest Wheat, grind Flour and bake the first Bread across visits to the s
   await expect(grinder).toContainText(`Made ${batches} Flour.`);
   const grinding = await read(context);
   expect(grinding.inventory.wood ?? 0).toBe(0);
-  expect(grinding.profile.goldBalance).toBe(harvested.profile.goldBalance - 200);
+  expect(grinding.profile.goldBalance).toBe(harvested.profile.goldBalance - MACHINE_CATALOGUE.mill.placeCost);
   expect(grinding.inventory.wheat ?? 0).toBe(wheat - 3 * batches);
   expect(grinding.inventory.flour).toBe(batches);
   expect(grinding.machines).toMatchObject([{ kind: "mill", status: "idle" }]);
@@ -65,7 +66,7 @@ test("harvest Wheat, grind Flour and bake the first Bread across visits to the s
   await house.getByRole("button", { name: "Bake Bread", exact: true }).click();
   await expect(house).toContainText("Bread is in the Oven");
   const baking = await read(context);
-  expect(baking.profile.goldBalance).toBe(grinding.profile.goldBalance - 500);
+  expect(baking.profile.goldBalance).toBe(grinding.profile.goldBalance - MACHINE_CATALOGUE.oven.placeCost);
   expect(baking.inventory.flour ?? 0).toBe(batches - 1);
   expect(baking.inventory.bread ?? 0).toBe(0);
   expect(baking.machines).toMatchObject([

@@ -45,6 +45,28 @@ it("locates both machines and gives the recipe amounts even before the first bag
   expect(description).toContain(`${RECIPE_CATALOGUE.bread.inputs[0].quantity} Flour to the Oven in the House`);
 });
 
+it("shows how to cook every catch before buying an oven", () => {
+  for (const fish of FISH_SPECIES) {
+    expect(itemPurposeLine(fish), fish).toContain("Grill it");
+    const grill = resourceUses(fish).find((use) => use.kind === "eat");
+    expect(grill?.label).toContain("10 energy");
+    expect(grill?.detail).toMatch(/stove.*free campfire.*Bag.*Homestead/);
+  }
+});
+
+it("shows both bread sources, packed meals and snack ingredients", () => {
+  const { uses, sources } = resourceGuideEntry("bread");
+  expect(sources.some((source) => source.recipe === "bread")).toBe(true);
+  expect(sources.some((source) => source.open && source.label.includes("Bakery for 40 Gold"))).toBe(true);
+  expect(uses.some((use) => use.detail?.includes("Lunch Bag"))).toBe(true);
+  expect(uses.some((use) => use.label.includes("Bread Bites"))).toBe(true);
+  expect(resourceUses("meat").some((use) => use.label.includes("Seared Meat"))).toBe(true);
+  for (const item of ["bread", "meat"] as const) {
+    const sandwich = resourceUses(item).find((use) => use.label.includes("Meat Sandwich"));
+    expect(sandwich?.detail).toContain("1 Meat + 1 Bread");
+  }
+});
+
 it("sends every fish to the player booth after licensing", () => {
   const city = JSON.parse(readFileSync(join(AREAS_DIR, "city/area.json"), "utf8"));
   const door = (name: string) => city.exits.find((exit: { to: string }) => exit.to === name);

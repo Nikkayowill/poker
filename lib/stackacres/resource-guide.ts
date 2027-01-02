@@ -9,6 +9,8 @@ import { SHELF_FEED_ORDERS } from "./feeding";
 import { FISH, FISHING_BAIT_ITEM, isFishSpecies, FISH_SPECIES, type FishSpecies } from "./fishing";
 import { GIFTABLE_ITEMS, NPC_GIFT_CATALOGUE, FRIENDSHIP_NPCS } from "./friendship";
 import { STACKACRES_YIELDS, STACKACRES_ITEMS } from "./items";
+import { LUNCH_ENERGY, SNACK_INGREDIENTS, SNACK_LABEL } from "./lunch";
+import { BAKERY_BREAD_PRICE, MARKET_BOOTH_WOOD } from "./town-trade";
 import { MACHINE_CATALOGUE, MACHINE_KINDS, type MachineKind } from "./machines";
 import {
   ALL_MACHINE_ITEM_IDS,
@@ -198,6 +200,7 @@ export function resourceSources(item: GuideItemId): ResourceSource[] {
     });
   }
 
+  if (item === "bread") sources.push({ label: `Buy at the Bakery for ${BAKERY_BREAD_PRICE} Gold per loaf`, open: true });
   if (isFishSpecies(item)) sources.push(FISH[item].water === "lake" ? GATHER_SOURCES.fishing : GATHER_SOURCES.harbour);
   if (item === "meat" || item === "prime_venison" || item === "pelt") sources.push(GATHER_SOURCES.hunting);
   if (item === "hunting_tag") sources.push({ label: "Buy at the General Store, up to three a game week", open: true });
@@ -240,6 +243,7 @@ export function itemPurposeLine(item: GuideItemId): string {
   const has = (kind: ResourceUseKind) => uses.some((use) => use.kind === kind);
   const parts: string[] = [];
   if (made.length > 0) parts.push(`Goes into ${made.slice(0, 3).join(", ")}${made.length > 3 ? ` and ${made.length - 3} more` : ""}.`);
+  if (isFishSpecies(item)) parts.push(`Grill it at a campfire or stove for ${LUNCH_ENERGY.grilled_fish} energy.`);
   if (isFoodItem(item)) parts.push(`Eat it for ${FOOD_ENERGY[item]} energy.`);
   if (has("feed")) parts.push("Feeds your animals.");
   if (has("contract")) parts.push("Town orders ask for it.");
@@ -249,6 +253,10 @@ export function itemPurposeLine(item: GuideItemId): string {
 
 export function resourceUses(item: GuideItemId): ResourceUse[] {
   const uses: ResourceUse[] = [];
+
+  if (item === "wood") {
+    uses.push({ kind: "build", label: "Build your booth at the Farmers’ Market", detail: `Get a free license at the Post Office, then bring ${MARKET_BOOTH_WOOD} Wood.` });
+  }
 
   if (item === "straw") {
     uses.push(
@@ -322,7 +330,22 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
   }
 
   if (isFoodItem(item)) {
-    uses.push({ kind: "eat", label: `Eat it for ${FOOD_ENERGY[item]} energy` });
+    uses.push({ kind: "eat", label: `Eat it for ${FOOD_ENERGY[item]} energy`, detail: "Eat at home or pack it in your Lunch Bag to eat anywhere." });
+  }
+
+  const cooking = "Use the house stove or set up a free campfire from your Bag on the Homestead.";
+  if (isFishSpecies(item)) {
+    uses.push({ kind: "eat", label: `Grill one fish for ${LUNCH_ENERGY.grilled_fish} energy`, detail: cooking });
+  }
+  if (item === "meat" || item === "bread") {
+    const snack = item === "meat" ? "seared_meat" : "bread_bites";
+    for (const dish of [snack, "meat_sandwich"] as const) {
+      uses.push({
+        kind: "eat",
+        label: `${SNACK_LABEL[dish]} · ${LUNCH_ENERGY[dish]} energy`,
+        detail: `Takes ${SNACK_INGREDIENTS[dish]}. ${cooking}`,
+      });
+    }
   }
 
   if ((GIFTABLE_ITEMS as readonly string[]).includes(item)) {

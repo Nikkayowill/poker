@@ -127,7 +127,7 @@ describe("while the wheat grows", () => {
   it("sells the catch once the fishing is over, never between casts", () => {
     const stew = { ...buildCost("stew_pot", 300, {}), built: false, opens: seedsOpenedLine("stew_pot") };
     const caught = { ...waiting, inventory: { trout: 4, bluegill: 3 }, kitchen: [stew], hour: 14 };
-    expect(at(caught)).toMatchObject({ id: "sell-fish", hint: expect.stringMatching(/^They're worth 45 Gold at the Market Booth\./), place: { tag: "stall:2" } });
+    expect(at(caught)).toMatchObject({ id: "sell-fish", hint: expect.stringMatching(/^They're worth 45 Gold at the Market Booth\./), place: { tag: "market-booth" } });
     expect(at({ ...caught, canFish: true })?.id, "still fishing").toBe("kitchen:stew_pot");
     expect(at({ ...caught, canFish: true, hour: 8 })?.id, "yesterday's catch").toBe("sell-fish");
     expect(at({ ...caught, hour: 17 })?.id, "too late for town").toBe("kitchen:stew_pot");
@@ -192,7 +192,7 @@ describe("from the first loaf to the first stew", () => {
 
   it("takes the better load to town, and says what it is worth", () => {
     expect(at({ ...saving, inventory: { flour: 5, carrot: 3 } })).toMatchObject({ id: "sell:grain-elevator", label: "Sell your Flour in town", hint: expect.stringMatching(/^Your load is worth 120 Gold at the Grain Elevator\./), place: { tag: "elevator" } });
-    expect(at({ ...saving, inventory: { flour: 1, carrot: 6 } })).toMatchObject({ label: "Sell your Carrots in town", place: { tag: "stall:2" } });
+    expect(at({ ...saving, inventory: { flour: 1, carrot: 6 } })).toMatchObject({ label: "Sell your Carrots in town", place: { tag: "market-booth" } });
     expect(at({ ...saving, inventory: { bread: 9, radish: 9, lettuce: 2 } })?.id, "bread is for eating, radishes are bait").toBe("kitchen:stew_pot");
     const caught = { flour: 1, carrot: 3, trout: 6 };
     expect(at({ ...saving, inventory: caught, canFish: true }), "yesterday's catch goes too").toMatchObject({ label: "Sell your fish in town", hint: expect.stringContaining("worth 69 Gold at the Market Booth") });
@@ -231,7 +231,7 @@ describe("the next step", () => {
 
   it("fills the first wait: other seeds, then produce already in the bag, then bed", () => {
     expect(at({ state: watered, units: growing, seedStock: { radish: 2 }, inventory: { carrot: 3 } })?.id).toBe("rest");
-    expect(at({ state: watered, units: growing, seedStock: {}, inventory: { carrot: 3 } })).toMatchObject({ id: "sell", place: { name: "Market Booth", tag: "stall:2" } });
+    expect(at({ state: watered, units: growing, seedStock: {}, inventory: { carrot: 3 } })).toMatchObject({ id: "sell", place: { name: "Farmers’ Market", tag: "market-booth" } });
     expect(at({ state: watered, units: growing, seedStock: {}, inventory: { carrot: 3 }, hour: 19 })?.id).toBe("sleep");
   });
 
@@ -298,6 +298,6 @@ it("can prepare a booth with no free produce and earn seed money from one fish",
 it("routes a new seller to the counter, the plot, then the booth", () => {
   const sale = { state: watered, units: growing, seedStock: {}, inventory: { carrot: 3 } };
   expect(at({ ...sale, marketProgress: "unlicensed" })).toMatchObject({ id: "selling-license", place: { tag: "postoffice" } });
-  expect(at({ ...sale, marketProgress: "licensed" })).toMatchObject({ id: "build-booth", hint: expect.stringContaining("5 Wood") });
-  expect(at({ ...sale, marketProgress: "built" })).toMatchObject({ id: "sell", place: { name: "Market Booth" } });
+  expect(at({ ...sale, marketProgress: "licensed" })).toMatchObject({ id: "build-booth", place: { tag: "market-booth" }, hint: expect.stringContaining("5 Wood") });
+  expect(at({ ...sale, marketProgress: "built" })).toMatchObject({ id: "sell", place: { name: "Farmers’ Market", tag: "market-booth" } });
 });

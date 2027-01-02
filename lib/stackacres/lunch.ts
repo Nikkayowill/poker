@@ -3,6 +3,7 @@ import { FISH_SPECIES, isFishSpecies } from "./fishing";
 
 export const LUNCH_CAPACITY = 3;
 export const SNACKS = ["bread_bites", "seared_meat", "meat_sandwich"] as const;
+export const SNACK_INGREDIENTS = { bread_bites: "1 Bread", seared_meat: "1 Meat", meat_sandwich: "1 Meat + 1 Bread" } as const;
 export const GRILL_CHOICES = [...FISH_SPECIES, ...SNACKS] as const;
 export const LUNCH_ITEMS = [...FOOD_ITEMS, "grilled_fish", ...SNACKS] as const;
 export type LunchItem = typeof LUNCH_ITEMS[number];

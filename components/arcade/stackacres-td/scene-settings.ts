@@ -1,5 +1,6 @@
 /** The map scene's settings and small types: reaches, timings, art keys and helper shapes. Kept apart so scene.ts is the scene itself. */
 
+import type { HuntingWeapon } from "@/lib/stackacres/hunting";
 import type { Timber } from "@/lib/stackacres-td/land-obstacles";
 import { HOMESTEAD_DOCK, HOMESTEAD_DOCK_END, type TopdownArea } from "@/lib/stackacres-td/field";
 import { WORKSITE_TUNING } from "@/lib/stackacres-td/worksite";
@@ -331,6 +332,9 @@ export interface TopdownCallbacks extends StackAcresWorldCallbacks {
   onCityScale: (maxZoom: number | null) => number;
   /** He walked off the map with a hunt still going. */
   onHuntLeft: () => void;
+  onWoodsLost: (charged: boolean) => void;
+  onWoodsReach: (inReach: boolean) => void;
+  woodsWeapon: () => HuntingWeapon | undefined;
   onInputLocked: (locked: boolean) => void;
   onChoosingGear: (choosing: CastOut | null) => void;
 }

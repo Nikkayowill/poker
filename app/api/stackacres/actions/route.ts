@@ -1,3 +1,4 @@
+import { WOODS_HABITAT_IDS } from "@/lib/stackacres/deep-woods";
 import { GREENHOUSE_SLOT_CAP } from "@/lib/stackacres/greenhouse";
 import { NextRequest, NextResponse } from "next/server";
 import { DIRECTIONS } from "@/lib/stackacres/hunt-wind";
@@ -259,7 +260,12 @@ const bodySchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("buy-hunting-tag") }),
   z.object({ action: z.literal("buy-hunting-weapon"), weapon: weapon }),
-  z.object({ action: z.literal("start-hunt"), assist: z.boolean(), weapon: weapon }),
+  z.object({
+    action: z.literal("start-hunt"),
+    assist: z.boolean(),
+    weapon,
+    encounter: z.object({ habitat: z.enum(WOODS_HABITAT_IDS), period: z.number().int() }).optional(),
+  }),
   z.object({
     action: z.literal("take-shot"),
     attemptId: uuid,
@@ -574,7 +580,7 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "buy-hunting-tag":
       return buyStackAcresHuntingTag(token, now);
     case "start-hunt":
-      return startStackAcresHunt(token, { assist: action.assist, weapon: action.weapon }, now);
+      return startStackAcresHunt(token, action, now);
     case "buy-hunting-weapon":
       return buyStackAcresHuntingWeapon(token, { weapon: action.weapon }, now);
     case "take-shot":

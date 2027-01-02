@@ -1,3 +1,4 @@
+import { woodsPeriod, woodsQuarry } from "@/lib/stackacres/deep-woods";
 import { isRainyDay } from "@/lib/stackacres/weather";
 import { RIFLE_HUNTING_LEVEL, WEAPON_PRICES, isBigGame } from "@/lib/stackacres/hunting";
 import { biteFor } from "./stackacres-fishing";
@@ -4867,6 +4868,19 @@ describe("hunting", () => {
     await abandonStackAcresHunt(token, started.huntStarted!.attemptId, T0);
     woodsRoll("rabbit");
     await expect(startStackAcresHunt(token, { assist: false, weapon: "bow" }, new Date(T0.getTime() + 61_000))).rejects.toThrow(TOO_TIRED_TO_HUNT);
+  });
+
+  it("opens the band seen in Deep Woods and holds energy on refused approaches", async () => {
+    const { token, id } = await hunter();
+    const period = woodsPeriod(T0.getTime() + await readStackAcresClockOffset(id));
+    const warren = { habitat: "warren", period } as const;
+    await expect(startStackAcresHunt(token, {
+      assist: false, weapon: "bow", encounter: { ...warren, period: period - 4 },
+    }, T0)).rejects.toThrow("Those tracks have gone cold.");
+    expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX);
+    const started = await startStackAcresHunt(token, { assist: false, weapon: "bow", encounter: warren }, T0);
+    expect(started.huntStarted).toMatchObject({ ...woodsQuarry(warren), encounter: warren });
+    expect(started.energy.level).toBe(ENERGY_MAX - HUNTING_STALK_ENERGY);
   });
 
   it("trails only small game with no tag in the pack", async () => {

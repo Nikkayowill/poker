@@ -5,11 +5,10 @@ area files under ``public/stackacres-td/areas/thicket/``. Run:
 
     python3 -I art/stackacres-td/limezu/thicket.py <packs dir> <repo root>
 
-40 x 30 tiles of 16px of old forest behind the Homestead's north-east trail. The trail comes in at the bottom
-edge and forks to three clearings, each a tappable hunting thicket: a deer meadow ringed by birches in the
-north-west, a boar wallow of dark mud by dead trees in the north-east, and a rabbit warren in the south-west.
-Every clearing has worn ground in the middle and a line of prints crossing it, built from the packs' own
-dirt marks, so a player can tell where the animals are. Nothing is tagged for work."""
+48 x 36 tiles of old forest behind the Homestead's north-east trail. A ridge loop and a creekside approach
+connect a birch meadow, alder wallow and bramble warren. The habitat waypoints live beside the hunting rules
+and the game draws live tracks from them.
+"""
 import glob, hashlib, json, math, os, random, sys
 import numpy as np
 from PIL import Image
@@ -18,7 +17,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from autotile import Block, paint, paint_padded
 
 BASE, REPO = sys.argv[1], sys.argv[2]
-W, H, T = 40, 30, 16
+W, H, T = 48, 36, 16
 MF = f"{BASE}/mfarm/16x16"; SF = f"{MF}/Single_Files_16x16"
 ME = f"{BASE}/mext/Modern_Exteriors_16x16/ME_Theme_Sorter_16x16"
 AUTO = f"{MF}/Autotiles_16x16/Autotiles_Godot_16x16.png"
@@ -34,19 +33,18 @@ def prop(n): return img(f"{SF}/Props_and_Buildings_16x16/{n}_16x16.png")
 def tree(n): return img(f"{SF}/Trees_16x16/{n}_16x16.png")
 def camp(n): return img(f"{ME}/11_Camping_Singles_16x16/ME_Singles_Camping_16x16_{n}.png")
 TERR = f"{ME}/1_Terrains_and_Fences_Singles_16x16/ME_Singles_Terrains_and_Fences_16x16_"
-def dirt(n): return img(f"{TERR}Props_Dirt_{n}.png")
 def trim(im):
     bb = im.getbbox(); return im.crop(bb) if bb else im
 
 # ------------------------------------------------------------ the plan
 # The way back to the Homestead, along the bottom edge, and where the farmer lands coming in (both fixed by the
 # Homestead's north trail).
-GATE = {"x": 288, "y": 462, "w": 64, "h": 18}
-SPAWN = {"x": 320, "y": 430}
+GATE = {"x": 288, "y": 558, "w": 64, "h": 18}
+SPAWN = {"x": 320, "y": 526}
 HOME_LANDING = {"x": 988, "y": 64}
 # The clearings, in map pixels: the deer meadow, the boar wallow, the rabbit warren.
 CLEARINGS = [(64, 80, 144, 80), (432, 96, 144, 80), (64, 304, 128, 64)]
-ANIMAL = ["deer", "boar", "rabbit"]
+HABITATS = json.load(open(f"{REPO}/lib/stackacres/deep-woods-habitats.json"))
 
 
 def smooth_noise(scale, seed):
@@ -100,12 +98,22 @@ glade |= clear_rect
 
 # the trail: in at the gate, a fork in the middle, a branch to each clearing
 GX = GATE["x"] / T + GATE["w"] / T / 2
-trail = stroke_mask([(GX, 31), (GX, 27), (GX - .6, 23), (GX - .4, 19.5), (GX + .4, 16)], 1.15)
+trail = stroke_mask([(GX, 37), (GX + 1, 31.5), (GX, 27), (GX - .6, 23), (GX - .4, 19.5), (GX + .4, 16)], 1.15)
 FORK = (GX + .4, 16)
 trail |= stroke_mask([FORK, (17, 13.5), (13.4, 9.2), (9, 7.6)], .95)                    # west, to the deer meadow
 trail |= stroke_mask([FORK, (24, 13.6), (28, 10.6), (31, 8.6)], .95)                      # east, to the boar wallow
 trail |= stroke_mask([(GX - .5, 24.5), (15, 23.2), (10.5, 21.6), (8, 21)], .9)          # south-west, to the warren
+# The footpaths reconnect at the ridge and go around the pool to the south.
+trail |= stroke_mask([(9, 7.6), (13, 4.5), (18, 3.8), (25, 4.2), (31, 8.6)], .9)
+trail |= stroke_mask([(8, 21), (7, 16.5), (9, 12), (9, 7.6)], .78)
+trail |= stroke_mask([(31, 8.6), (34, 13), (34.5, 17.8), (34, 23), (31, 28), (26, 31), (21, 31.5)], 1.05)
+trail |= stroke_mask([(34.5, 17.8), (39, 16.8), (43.5, 18.2), (45, 22)], .95)
+for site in HABITATS.values():
+    waypoints = [(site[key]["x"] / T, site[key]["y"] / T) for key in ("sign", "feed", "refuge")]
+    trail |= stroke_mask(waypoints, .95)
 trail = tidy(trail, 1) & ~clear_rect
+water = tidy(ellipse(40.5, 27, 4.5, 6.6, .85) | ellipse(43.5, 23.5, 2.8, 3.2, .55), 1) & ~grow(trail)
+bank = grow(water, 1) & ~water & ~trail
 
 # ------------------------------------------------------------ ground
 canvas = Image.new("RGBA", (W * T, H * T), (0, 0, 0, 255))
@@ -119,8 +127,9 @@ for y in range(H):
 # tall wild grass over the forest floor, kept off the trail and out of the middle of each clearing
 tall = tidy(((N2 > .45) | (N3 > .62)) & ~grow(trail, 1) & ~clear_rect, 2)
 tall |= tidy(glade & ~clear_rect & ~grow(trail, 1) & (N2 > .3), 1)
-paint_padded(tidy(tall, 1), Block(EAUTO, 12, by_alpha=True), canvas)
-paint_padded(trail, Block(AUTO, 0), canvas)
+paint_padded(tidy(tall & ~water & ~bank, 1), Block(EAUTO, 12, by_alpha=True), canvas)
+paint_padded(trail | bank, Block(AUTO, 0), canvas)
+paint_padded(water, Block(AUTO, 2), canvas)
 
 PDIRT = [i for i in (img(f) for f in sorted(glob.glob(TERR + "Props_Dirt_*.png"))) if (np.asarray(i)[..., 3] > 0).mean() < .3]
 PGRASS = [i for i in (img(f) for f in sorted(glob.glob(TERR + "Props_Grass_[0-9]*.png"))) if (np.asarray(i)[..., 3] > 0).mean() < .6]
@@ -128,14 +137,14 @@ for _ in range(1400):
     x, y = rng.randrange(0, W), rng.randrange(0, H)
     if trail[y, x] and rng.random() < .35:
         canvas.alpha_composite(rng.choice(PDIRT), (x * 16 + rng.randint(-3, 3), y * 16 + rng.randint(-3, 3)))
-    elif not trail[y, x] and rng.random() < .4:
+    elif not trail[y, x] and not water[y, x] and rng.random() < .4:
         canvas.alpha_composite(rng.choice(PGRASS), (x * 16 + rng.randint(-4, 4), y * 16 + rng.randint(-4, 4)))
 
 # ------------------------------------------------------------ props
 objs = []
 def emit(base, im, lx, ty, kind="decor", flat=False, name=None):
     objs.append({"base": base, "im": im, "lx": int(lx), "ty": int(ty), "kind": kind, "flat": flat, "name": name})
-occ = trail | clear_rect
+occ = trail | clear_rect | water | bank
 def put(sprite, cx, bottom, block=True, flip=False, kind=None):
     im = trim(sprite)
     if flip: im = im.transpose(Image.FLIP_LEFT_RIGHT)
@@ -156,30 +165,10 @@ def worn_patch(block, cols, rows, seed):
         for x in range(cols):
             m[y, x] = ((x - cx) / (cols / 2 + .3)) ** 2 + ((y - cy) / (rows / 2 + .3)) ** 2 < .9 - r.random() * .2
     return trim(paint(m, block, None))
-def pair(piece, gap):
-    """two halves of a cloven hoof: a dirt crescent and its mirror"""
-    a = trim(piece); b = a.transpose(Image.FLIP_LEFT_RIGHT)
-    out = Image.new("RGBA", (a.width * 2 + gap, a.height), (0, 0, 0, 0))
-    out.alpha_composite(a, (0, 0)); out.alpha_composite(b, (a.width + gap, 0)); return out
-def rabbit_print():
-    """two long hind feet side by side, two small fore feet behind: the packs' smallest dirt specks"""
-    hind, fore = trim(dirt(13)).rotate(90, expand=True), trim(dirt(7))
-    out = Image.new("RGBA", (hind.width * 2 + 2, hind.height + fore.height + 3), (0, 0, 0, 0))
-    out.alpha_composite(hind, (0, 0)); out.alpha_composite(hind, (hind.width + 2, 0))
-    out.alpha_composite(fore, ((out.width - fore.width) // 2, hind.height + 1))
-    return out
-PRINTS = {"deer": ("th0_0", pair(dirt(13), 1)), "boar": ("tb0_0", pair(dirt(28), 2)), "rabbit": ("tp0_0", rabbit_print())}
-for i, ((cx, cy, cw, ch), animal) in enumerate(zip(CLEARINGS, ANIMAL)):
+for i, ((cx, cy, cw, ch), animal) in enumerate(zip(CLEARINGS, ("deer", "boar", "rabbit"))):
     patch = worn_patch(MUD if animal == "boar" else EARTH, 8 if animal == "boar" else 7, 5, 300 + i)
     mx, my = cx + cw // 2, cy + ch // 2
     emit(my, patch, mx - patch.width // 2, my - patch.height // 2, flat=True, name=f"tw{i}_0")
-    name, pic = PRINTS[animal]
-    # in from the south edge, across the patch, and on out of the north side, stepping left and right
-    steps = 7
-    for k in range(steps):
-        y = cy + ch + 6 - k * ((ch + 12) / (steps - 1))
-        x = mx + (-4 if k % 2 else 4) + rng.randint(-2, 2)
-        emit(int(y), pic, int(x - pic.width // 2), int(y - pic.height // 2), flat=True, name=name)
 
 # ---- what stands in each clearing
 FLOWERS = [img(f"{SF}/Props_and_Buildings_16x16/Grass_Tufts_Flowers_{i}.png") for i in range(1, 12)]
@@ -211,6 +200,11 @@ for (x, y) in edge_spots(2, 9, -.5):
 put(camp("Sign_5"), FORK[0] + 1.6, FORK[1] + 1.2, block=True, kind="prop")
 
 # ---- the forest
+# Rocks and deadwood make the low bank distinguishable from the high trail.
+for x, y in [(37.8, 23), (37, 27), (39.4, 33.5), (44.8, 29.3), (46.2, 24.2)]:
+    put(rng.choice(ROCKS[4:]), x, y, block=False)
+put(LOGS[0], 36, 21.1, block=False)
+put(STUMPS[2], 18.8, 6.2, block=False)
 exclude = occ.copy() | glade | grow(trail, 1)
 exclude[H - 3:, int(GATE["x"] / T) - 2:int((GATE["x"] + GATE["w"]) / T) + 2] = True      # the way in stays open
 for cx, cy, cw, ch in CLEARINGS:      # a tree's crown stands about four tiles above its trunk: none over a clearing
@@ -320,13 +314,23 @@ for rec in flat + standing:
 ring = (XS == 0) | (YS <= 1) | (XS == W - 1) | (YS == H - 1)
 gate_tiles = np.zeros((H, W), bool)
 gate_tiles[H - 3:, GATE["x"] // T:(GATE["x"] + GATE["w"]) // T] = True
-blocked_mask = ((crown >= 2) | ring) & ~gate_tiles & ~walk
+blocked_mask = water | (((crown >= 2) | ring) & ~gate_tiles & ~walk)
 blocked = [[int(x), int(y)] for y, x in zip(*np.where(blocked_mask))]
 meadow = [[int(x), int(y)] for y, x in zip(*np.where(glade & ~blocked_mask))]
+pond = [[int(x), int(y)] for y, x in zip(*np.where(water))]
+ys, xs = np.where(water)
+x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+pad = np.pad(water, 1)
+film = water & pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:]
+mask = np.zeros(((y1 - y0) * 2 * T, (x1 - x0) * 2 * T, 4), np.uint8)
+mask[..., 0] = np.kron(film[y0:y1, x0:x1], np.ones((2 * T, 2 * T), bool)) * 255
+mask[..., 3] = 255
+Image.fromarray(mask, "RGBA").save(f"{OUT}/water.png", optimize=True)
+water_box = {"x": int(x0 * T), "y": int(y0 * T), "w": int((x1 - x0) * T), "h": int((y1 - y0) * T)}
 area = {"name": "thicket", "width": W, "height": H, "tile": T, "frames": 1, "spawn": SPAWN, "props": props, "npcs": [],
         "blocked": blocked, "indoor": False,
-        "zones": [{"tag": "thicket", "x": cx, "y": cy, "w": cw, "h": ch} for cx, cy, cw, ch in CLEARINGS],
+        "zones": [],
         "exits": [{"to": "homestead", **GATE, "spawn": HOME_LANDING}], "lights": [], "emitters": [],
-        "ambient": {"meadow": meadow, "pond": [], "canopies": []}, "water": None}
+        "ambient": {"meadow": meadow, "pond": pond, "canopies": []}, "water": water_box}
 json.dump(area, open(f"{OUT}/area.json", "w"), separators=(",", ":"))
-print("thicket:", len(props), "props,", len(uniq), "frames, atlas", SHEET_W, "x", SHEET_H, "|", len(area["zones"]), "clearings")
+print("thicket:", len(props), "props,", len(uniq), "frames, atlas", SHEET_W, "x", SHEET_H, "|", len(HABITATS), "habitats")

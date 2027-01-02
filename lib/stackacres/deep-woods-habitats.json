@@ -1,0 +1,47 @@
+{
+  "warren": {
+    "name": "Bramble Warren",
+    "sign": {
+      "x": 298,
+      "y": 391
+    },
+    "feed": {
+      "x": 125,
+      "y": 337
+    },
+    "refuge": {
+      "x": 76,
+      "y": 315
+    }
+  },
+  "meadow": {
+    "name": "Birch Meadow",
+    "sign": {
+      "x": 304,
+      "y": 252
+    },
+    "feed": {
+      "x": 145,
+      "y": 123
+    },
+    "refuge": {
+      "x": 90,
+      "y": 106
+    }
+  },
+  "wallow": {
+    "name": "Alder Wallow",
+    "sign": {
+      "x": 352,
+      "y": 241
+    },
+    "feed": {
+      "x": 500,
+      "y": 135
+    },
+    "refuge": {
+      "x": 552,
+      "y": 117
+    }
+  }
+}

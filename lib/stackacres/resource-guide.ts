@@ -110,7 +110,7 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
   wheat: `Grind ${RECIPE_CATALOGUE.flour.inputs[0].quantity} Wheat into Flour at the Feed Grinder, then bake Bread in the Oven.`,
   straw: "Harvest Wheat for coop construction and animal bedding.",
   ...FISH_NOTES,
-  meat: "Game meat from a clean harvest in the Deep Woods or the Far Field.",
+  meat: "Game meat from a clean harvest in the Deep Woods.",
   prime_venison: "The best cut, from a heart shot on big game with Easy aim off.",
   pelt: "A clean pelt from big game, a fox or a coyote.",
   hunting_tag: "A licence for one head of big game. The General Store sells it.",
@@ -149,7 +149,7 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
 export const GATHER_SOURCES: Readonly<Record<"fishing" | "harbour" | "hunting" | "wood" | "stone", ResourceSource>> = {
   fishing: { label: "Fish from shore at the Homestead lake or creek, or in the Far Field", open: true },
   harbour: { label: "Fish from shore along the City river or harbour", open: true },
-  hunting: { label: "Hunt in the Deep Woods or choose Hunt in the Far Field", open: true },
+  hunting: { label: "Follow animal tracks in the Deep Woods", open: true },
   wood: { label: "Chop the trees on the Homestead or in the Far Field", open: true },
   stone: { label: "Break the boulders in the yard, which come back, or in the wild land round it", open: true },
 };

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
+import { pickWoodsAnimal } from "./hunting";
 import { admitGuest, exitOf, openSave, standAt, tapSettledWorld } from "./farm";
 
 const EAST_GATE = exitOf("homestead", "empire");
@@ -59,6 +60,32 @@ test("the Homestead's east gate leads to the Far Field, and its west edge leads 
   await expect.poll(() => farFieldLoaded(page)).toBe(false);
 });
 
+test("Deep Woods has wildlife before any weapon is raised and the gate stays open", async ({ context, page }) => {
+  const attempts: string[] = [];
+  page.on("request", (request) => {
+    const body = request.postData();
+    if (body?.includes('"start-hunt"')) attempts.push(body);
+  });
+  await admitGuest(context);
+  await openSave(page, { hour: 11 });
+  const entrance = exitOf("homestead", "thicket");
+  const returnGate = exitOf("thicket", "homestead");
+  const x = entrance.x + entrance.w / 2;
+  await standAt(page, "homestead", { x, y: entrance.y + 40 });
+  await tapSettledWorld(page, { x, y: entrance.y + entrance.h / 2 });
+  await arrived(page, "thicket");
+
+  const animal = await pickWoodsAnimal(page);
+  await page.mouse.click(animal.x, animal.y);
+  expect(attempts).toHaveLength(0);
+  await expect(page.getByRole("button", { name: /Track game|Raise the|End aim/ })).toHaveCount(0);
+
+  await standAt(page, "thicket", entrance.spawn);
+  await tapSettledWorld(page, { x: returnGate.x + returnGate.w / 2, y: returnGate.y + returnGate.h / 2 });
+  await arrived(page, "homestead");
+  expect(attempts).toHaveLength(0);
+});
+
 test("the bridge is walkable and woodcutting and exploring never start a hunt", async ({ context, page }) => {
   const hunts: string[] = [];
   page.on("request", (request) => {
@@ -71,7 +98,7 @@ test("the bridge is walkable and woodcutting and exploring never start a hunt", 
   await standAt(page, "empire", { x: 536, y: 296 });
   await tapMap(page, 696, 296);
   await expect.poll(() => page.evaluate(() => (window as unknown as Handle).__stackacres.scene.pos.x)).toBeGreaterThan(665);
-  await page.getByRole("button", { name: "Hunt", exact: true }).click();
+  await page.getByRole("button", { name: "Field guide", exact: true }).click();
   await page.getByRole("checkbox", { name: /Easy aim/ }).check();
   await page.getByRole("button", { name: "Keep exploring" }).click();
   await standAt(page, "empire", { x: 168, y: 216 });
@@ -87,10 +114,12 @@ test("the bridge is walkable and woodcutting and exploring never start a hunt", 
   await expect.poll(() => page.evaluate(() => (window as unknown as Handle).__stackacres.scene.nodeDrawn("tree:far-10-11"))).toBe("spent");
   await expect(page.locator(".sa-empire-stat")).toHaveText(/[1-9]\d* wood/);
   expect(hunts).toHaveLength(0);
-  await page.getByRole("button", { name: "Hunt", exact: true }).click();
-  await page.getByRole("button", { name: /Track game/ }).click();
+  await standAt(page, "thicket", exitOf("homestead", "thicket").spawn);
+  const target = await pickWoodsAnimal(page);
+  expect(hunts).toHaveLength(0);
+  await page.mouse.click(target.x, target.y);
   await expect.poll(() => hunts.length).toBe(1);
-  expect(JSON.parse(hunts[0])).toMatchObject({ action: "start-hunt", assist: true });
+  expect(JSON.parse(hunts[0])).toMatchObject({ action: "start-hunt", assist: true, encounter: { habitat: "warren" } });
 });
 
 test("a hunt the woods refuse says why", async ({ context, page }) => {
@@ -98,14 +127,14 @@ test("a hunt the woods refuse says why", async ({ context, page }) => {
   const bow = await context.request.post("/api/stackacres/actions", { data: { action: "buy-hunting-weapon", weapon: "bow" } });
   expect(bow.ok(), await bow.text()).toBe(true);
   await openSave(page, { hour: 11 });
-  await standAt(page, "empire", { x: 536, y: 296 });
+  await standAt(page, "thicket", exitOf("homestead", "thicket").spawn);
   const { units, revision } = await (await page.request.get("/api/stackacres")).json();
   await page.route("**/api/stackacres/actions", (route) =>
     route.request().postData()?.includes("start-hunt")
       ? route.fulfill({ status: 409, json: { error: "The woods are still. Give it a moment.", round: { units, revision } } })
       : route.continue(),
   );
-  await page.getByRole("button", { name: "Hunt", exact: true }).click();
-  await page.getByRole("button", { name: /Track game/ }).click();
+  const target = await pickWoodsAnimal(page);
+  await page.mouse.click(target.x, target.y);
   await expect(page.getByText("The woods are still. Give it a moment.")).toBeVisible();
 });

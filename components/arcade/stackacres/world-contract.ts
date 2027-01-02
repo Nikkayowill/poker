@@ -34,6 +34,7 @@ import type { TownBuyerId } from "@/lib/stackacres/town-buyers";
 import type { ZoneId } from "@/lib/stackacres/zones";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
 import type { FishSpecies, FishingDepth, FishingWater } from "@/lib/stackacres/fishing";
+import type { WoodsEncounter } from "@/lib/stackacres/deep-woods";
 import type { HuntingWeapon, QuarrySpecies } from "@/lib/stackacres/hunting";
 import type { WorldPoint } from "@/lib/stackacres/world";
 import type { SoilTile } from "@/lib/stackacres/soil";
@@ -155,6 +156,7 @@ export type HuntCue = AimCue;
  */
 export interface HuntRequest {
   readonly species: QuarrySpecies;
+  readonly encounter?: WoodsEncounter;
   readonly weapon: HuntingWeapon;
   readonly level: number;
   readonly assist: boolean;
@@ -354,7 +356,6 @@ export interface StackAcresWorldCallbacks {
   onDockTap: (at: TapPoint, cast: CastOut) => void;
   /** The float has landed and nothing has bitten yet: the cue to ask the server what is down there. */
   onCastOut: (cast: CastOut) => void;
-  onThicketTap: (at: TapPoint) => void;
   /** A finger landed on one of the Homestead's own choppable trees (see
    *  lib/stackacres/tree-nodes.ts's `WOOD_NODE_IDS` and area.json's own
    *  `tag: "tree:<id>"` props). `nodeId` is that id, unvalidated here --
@@ -437,6 +438,8 @@ export interface StackAcresWorldProps extends StackAcresWorldCallbacks {
   clockHour: () => number;
   clockDay: () => number;
   farmNow: () => number;
+  woodsWeapon?: HuntingWeapon;
+  onWoodsAim: (encounter: WoodsEncounter) => Promise<void>;
   soilTiles: readonly SoilTile[];
   api: Ref<StackAcresWorldApi | null>;
 }

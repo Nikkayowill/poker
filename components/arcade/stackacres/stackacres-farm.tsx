@@ -125,6 +125,7 @@ import {
   mergeSkillXp,
   type SkillXp,
 } from "@/lib/stackacres/skills";
+import type { WoodsEncounter } from "@/lib/stackacres/deep-woods";
 import type { HuntStarted, HuntView, ShotOutcome } from "@/lib/stackacres/hunt-types";
 import {
   HUNTING_WEAPONS,
@@ -520,10 +521,6 @@ function StackAcresFarmScreen({
   });
   const ownedWeapons = hunt?.owned ?? NO_WEAPONS;
   const weapon: HuntingWeapon = ownedWeapons[weaponPick] ? weaponPick : ownedWeapons.rifle ? "rifle" : "bow";
-  const weaponRef = useRef(weapon);
-  useEffect(() => {
-    weaponRef.current = weapon;
-  }, [weapon]);
   /** Hands an answer to the hunt (hunt-game.tsx), which is set up after `act` is. */
   const beginHunt = useRef<((started: HuntStarted) => void) | null>(null);
   const settleHunt = useRef<((attemptId: string, shot: ShotOutcome) => void) | null>(null);
@@ -2508,23 +2505,20 @@ function StackAcresFarmScreen({
 
   // Between resends nothing is on its way, but the shot is still owed an answer.
   const savingShot = pendingByPrefix("take-shot") || huntGame.settling;
-  const onWorldThicketTap = useCallback(
-    (at: TapPoint) => {
-      tapAnchor.current = at;
-      // Starting another trail replaces the attempt the server needs to settle this shot.
-      if (savingShot) {
-        world.current?.floatAt(at, "Still saving the last shot.", "deny");
-        return;
-      }
-      if (!hasEnergyFor(energy, HUNTING_STALK_ENERGY, skills.fitness, serverNow())) {
-        refusedSound();
-        world.current?.floatAt(at, TOO_TIRED_TO_HUNT, "deny");
-        return;
-      }
-      ask({ action: "start-hunt", assist: huntAssistRef.current, weapon: weaponRef.current });
-    },
-    [ask, energy, savingShot, skills.fitness],
-  );
+  const onWoodsAim = useCallback(async (encounter: WoodsEncounter) => {
+    if (huntGame.active || build.buildMode) return;
+    if (savingShot) {
+      setLastCollect({ text: "Still saving the last shot.", nonce: Date.now() });
+      return;
+    }
+    if (!hasEnergyFor(energy, HUNTING_STALK_ENERGY, skills.fitness, serverNow())) {
+      refusedSound();
+      setLastCollect({ text: TOO_TIRED_TO_HUNT, nonce: Date.now() });
+      return;
+    }
+    tapAnchor.current = null;
+    await act({ action: "start-hunt", assist: huntAssistRef.current, weapon, encounter });
+  }, [act, build.buildMode, energy, huntGame.active, savingShot, skills.fitness, weapon]);
 
   // Today's land upkeep comes out of Gold once the farm is on screen (past Play
   // and the loading board, so the line saying so is seen), instead of standing
@@ -2648,7 +2642,7 @@ function StackAcresFarmScreen({
             <strong>{(processing.inventory.wood ?? 0).toLocaleString()} wood</strong>
           </span>
           <button type="button" className="sa-field-hunt" aria-expanded={huntGuide} onClick={() => setHuntGuide(!huntGuide)}>
-            <StackAcresIcon name={`ico-${weapon}`} size={20} /> Hunt
+            <StackAcresIcon name={`ico-${weapon}`} size={20} /> Field guide
           </button>
           {huntGuide && (
             <section className="sa-field-guide" aria-label="Hunting guide">
@@ -2656,8 +2650,8 @@ function StackAcresFarmScreen({
                 <strong>On the trail</strong>
                 <button className="sa-field-hunt" type="button" onClick={() => { setHuntGuide(false); huntGame.openJournal(); }}>Field journal</button>
               </div>
-              <span>Follow the tracks against the wind. Freeze when a head comes up. Aim first, then tap Call<span className="sa-key-hint"> or press C</span><span className="sa-pad-hint" data-pad-button="map" /> to whistle once. It stops for a moment, then bolts. In practice, the gold ring shows where your shot will land.</span>
-              <span>Big game needs a tag{(processing.inventory.hunting_tag ?? 0) === 0 ? " from the General Store" : ""}. You have {processing.inventory.hunting_tag ?? 0}, so {(processing.inventory.hunting_tag ?? 0) === 0 ? "you'll be after small game" : weapon === "rifle" ? "you could find anything" : "you could find deer"}.</span>
+              <span>Follow the north-east trail from the Homestead into the Deep Woods. Look for prints along the paths. Freeze when a head comes up. Aim first, then tap Call<span className="sa-key-hint"> or press C</span><span className="sa-pad-hint" data-pad-button="map" /> to whistle once. It stops for a moment, then bolts. In practice, the gold ring shows where your shot will land.</span>
+              <span>Big game needs a tag{(processing.inventory.hunting_tag ?? 0) === 0 ? " from the General Store" : ""}. You have {processing.inventory.hunting_tag ?? 0}, on hand.</span>
               {!ownedWeapons.bow && !ownedWeapons.rifle ? (
                 <span>You need a bow or a rifle. The General Store sells both, under Hunting.</span>
               ) : weapon === "bow" ? (
@@ -2679,15 +2673,6 @@ function StackAcresFarmScreen({
                 <input type="checkbox" checked={huntAssist} onChange={(event) => chooseHuntAssist(event.target.checked)} />
                 Easy aim · bigger mark, no prime cut
               </label>
-              <button type="button" className="sa-cta" disabled={isPending("start-hunt") || savingShot || !(ownedWeapons.bow || ownedWeapons.rifle)}
-                onClick={() => {
-                  setHuntGuide(false);
-                  herdPlace.cancel();
-                  const field = fieldRef.current?.getBoundingClientRect();
-                  onWorldThicketTap({ x: (field?.width ?? window.innerWidth) / 2, y: (field?.height ?? window.innerHeight) / 2 });
-                }}>
-                {savingShot ? "Saving the last shot…" : `Track game · ${HUNTING_STALK_ENERGY} energy`}
-              </button>
               <button type="button" className="sa-field-hunt" onClick={() => { setHuntGuide(false); huntGame.practice(); }}>Practice the shot, free</button>
               <button type="button" className="sa-field-hunt" onClick={() => setHuntGuide(false)}>Keep exploring</button>
             </section>
@@ -2912,7 +2897,8 @@ function StackAcresFarmScreen({
               onAwaySpotTap={onWorldAwaySpotTap}
               onDockTap={onWorldFishHooked}
               onCastOut={onWorldCastOut}
-              onThicketTap={onWorldThicketTap}
+              woodsWeapon={ownedWeapons[weapon] && !build.buildMode ? weapon : undefined}
+              onWoodsAim={onWoodsAim}
               onTreeTap={onWorldTreeTap}
               maySwing={onWorldMaySwing}
               onStoneTap={onWorldStoneTap}

@@ -73,6 +73,10 @@ def render(area):
             {"text": "Allotments", "x": 53, "y": 70},
             {"text": "Orchard Lane", "x": 23, "y": 82},
         ])
+    if area == "thicket":
+        habitats = json.load(open(f"{REPO}/lib/stackacres/deep-woods-habitats.json"))
+        labels.extend({"text": site["name"], "x": site["feed"]["x"] / T, "y": site["feed"]["y"] / T} for site in habitats.values())
+        labels.append({"text": "Alder Pool", "x": 40.5, "y": 27})
     for z in spec["zones"]:
         name = NAMES.get(z.get("tag", ""))
         if name:

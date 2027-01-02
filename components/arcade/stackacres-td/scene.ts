@@ -180,6 +180,8 @@ import { farFieldObstaclePlacements } from "@/lib/stackacres/far-field-obstacles
 import { FAR_FIELD_TIMBER } from "@/lib/stackacres/far-field-timber";
 import type { HuntPick } from "@/lib/stackacres/hunt-shot";
 import { approachOf, huntingPace } from "@/lib/stackacres/hunt-band";
+import type { HuntingWeapon } from "@/lib/stackacres/hunting";
+import { DeepWoods, type WoodsPick } from "./deep-woods";
 import { HuntGround, type HuntGroundOptions } from "./hunt-ground";
 import { preloadQuarry } from "./quarry-frames";
 import { farFieldBedKeys } from "@/lib/stackacres/hoeable";
@@ -446,6 +448,7 @@ export class TopdownScene extends Phaser.Scene {
   private breath!: ColdBreath;
   /** A stalk going on across this map, or null. */
   private hunt: HuntGround | null = null;
+  private readonly woods: DeepWoods;
   /** Today is a rainy one: rain falls outdoors. */
   private rainy = false;
   private castWater = fishingWater("", 16, []);
@@ -549,6 +552,8 @@ export class TopdownScene extends Phaser.Scene {
     this.host = host;
     this.saveKey = options.saveKey;
     this.touch = options.touch === true;
+    this.woods = new DeepWoods(this, (object) => this.keep(object), callbacks.onWoodsLost, callbacks.onWoodsReach,
+      (by) => this.floatAt(this.mapToCss({ x: this.pos.x, y: this.pos.y - 40 }), FLED_WORDS[by], "deny"));
   }
 
   preload(): void {
@@ -771,6 +776,9 @@ export class TopdownScene extends Phaser.Scene {
     const speed = delta > 0 && covered < 40 ? (covered * 1000) / delta : 0;
     this.updateLivestock(time, delta, speed);
     this.hunt?.update(time, delta, this.pos, speed, this.daylight.hour(), this.reducedMotion);
+    if (this.areaName === "thicket" && !this.hunt && !this.travelling) {
+      this.woods.update(this.grid, this.pos, time, delta, speed, this.farmNow(), this.daylight.hour(), this.rainy, this.reducedMotion, this.callbacks.woodsWeapon());
+    }
     // Only one thing lies at a time. Yesterday's snow outlasts everything; otherwise a frosty morning shows its frost,
     // and failing that whatever yesterday's rain left.
     const left = this.puddlesLeft();
@@ -1404,11 +1412,12 @@ export class TopdownScene extends Phaser.Scene {
     this.livestock.clear();
     this.awaySpots.clear();
     // Walking out of the woods is the end of the hunt. Its drawings went with the area's.
-    if (this.hunt) {
+    if (this.hunt || this.woods.active) {
       this.hunt = null;
       this.life.setWildlifeShown(true);
       this.callbacks.onHuntLeft();
     }
+    this.woods.leave();
     this.waterTiles = new Set();
     this.npcSprites.clear();
     this.arrivalsPending.length = 0;
@@ -1639,7 +1648,7 @@ export class TopdownScene extends Phaser.Scene {
     this.drawUnits();
     const pond = this.area.ambient?.pond ?? [];
     this.waterTiles = new Set(pond.map(([tx, ty]) => tileKey(tx, ty)));
-    this.castWater = fishingWater(name, this.area.tile, pond);
+    this.castWater = fishingWater(name, this.area.tile, name === "thicket" ? [] : pond);
     this.signLanes.clear();
     if (name === "homestead") this.drawPets();
     else if (!this.area.indoor) this.livestock.spawnArea(this.area.animals ?? [], this.animalOpenAt);
@@ -3961,8 +3970,6 @@ export class TopdownScene extends Phaser.Scene {
         // The world plays the whole cast out before the shell hears anything:
         // `onDockTap` fires on the bite, not on the tap (see `beginCast`).
         return this.beginCast();
-      case "thicket":
-        return cb.onThicketTap(at);
       case "tree":
         if (!this.swingAt(target.tag, at)) return;
         return cb.onTreeTap(detail ?? "", at);
@@ -6179,6 +6186,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   endHunt(): void {
+    this.woods.endAttempt();
     if (!this.hunt) return;
     this.hunt.end();
     this.hunt = null;
@@ -6194,9 +6202,25 @@ export class TopdownScene extends Phaser.Scene {
     return animal ? { antlers: animal.antlers, young: animal.young, stalk: hunt.score(animal, this.pos), approach: approachOf(animal, this.pos) } : null;
   }
 
+  woodsPick(client: Point | null, weapon: HuntingWeapon): WoodsPick | null {
+    if (this.areaName !== "thicket" || this.travelling || this.hunt) return null;
+    return this.woods.pick(this.pos, client && this.clientToMap(client), weapon, this.farmNow());
+  }
+
+  beginWoodsAim({ encounter }: WoodsPick): boolean {
+    if (this.areaName !== "thicket" || this.travelling || !this.woods.has(encounter)) return false;
+    this.woods.active = encounter;
+    this.path = [];
+    this.pending = null;
+    this.awaiting = null;
+    return true;
+  }
+
   /** His share of a full walk: a creep near game, 1 with no hunt on. */
   private huntPace(): number {
-    return this.hunt ? huntingPace(this.hunt.nearest(this.pos)) : 1;
+    if (this.hunt) return huntingPace(this.hunt.nearest(this.pos));
+    const nearest = this.woods.nearest(this.pos);
+    return Phaser.Math.Linear(0.38, 1, Phaser.Math.Clamp((nearest - 85) / 55, 0, 1));
   }
 
   private clientToMap(client: { x: number; y: number }): Point {

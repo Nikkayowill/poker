@@ -1,5 +1,6 @@
 /** What the hunting actions answer with, shared by the server and the browser. */
 
+import type { WoodsEncounter } from "./deep-woods";
 import type { ShotFoul } from "./hunt-words";
 import type { HarvestYield, HuntingWeapon, OwnedWeapons, QuarrySpecies, ShotQuality } from "./hunting";
 
@@ -15,6 +16,7 @@ export interface HuntView {
 
 export interface HuntStarted {
   attemptId: string;
+  encounter?: WoodsEncounter;
   species: QuarrySpecies;
   weapon: HuntingWeapon;
   level: number;

@@ -105,6 +105,13 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - Nell serves customers at the General Store counter. The Market admits players and shoppers from 6 AM until 10 PM. Players already inside can finish up and leave. The staffing schedule and announcements follow the same hours. The owner’s real-time till rates stay the same.
 - Checked both venues, declining an offer, collecting bakery wages, purchases, bread, the clerk and opening and closing in focused Chromium runs. Unit tests cover missed conversations, changing venues, new days and payment retries. Ran `pnpm test:acres` against the local memory store.
 
+## Deep Woods encounters · `codex/deep-woods-encounters`
+
+- Rebuild the Deep Woods around Bramble Warren, Birch Meadow and Alder Wallow. Add the ridge loop, creekside return and named Map landmarks.
+- Let wildlife and trails appear on the farm clock. The player can explore, spot animals and leave through the gate. Energy is spent when the player raises a weapon on a band and the farm accepts the attempt.
+- Move the Far Field's Hunt menu to a Field guide with gear, journal and practice. See the [research and playtest plan](stackacres-hunting-design.md#deep-woods--january-map-pass).
+- Checked unarmed exploration and gate travel, bow harvest and save, delayed shot settlement, and phone rotation in Chromium. A physical-phone playtest is pending.
+
 ## LPC farmer and Market motion · `codex/acres-lpc-motion`
 
 - The farmer uses LPC rod poses in all four directions. The float leaves the painted tip on the forward stroke. The fish and fingertips follow the same pose as the farmer straightens and holds the catch at chest height. [North cast preview on both bodies](../art/stackacres-td/lpc/north-cast.gif) uses the wardrobe sprites and a simplified float and line.

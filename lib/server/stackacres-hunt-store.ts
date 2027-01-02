@@ -18,6 +18,8 @@ interface HuntAttempt {
   readonly seed: number;
   readonly assist: boolean;
   readonly startedAtMs: number;
+  /** Natural encounters open the attempt at aim, after the map approach. */
+  readonly stalkedOnMap?: boolean;
 }
 
 export interface StoredHunt {
@@ -50,7 +52,10 @@ function parseAttempt(value: unknown): HuntAttempt | null {
   ) {
     return null;
   }
-  return { id: row.id, species: species as QuarrySpecies, weapon: row.weapon as HuntingWeapon, seed: row.seed, assist: row.assist, startedAtMs: row.startedAtMs };
+  return {
+    id: row.id, species: species as QuarrySpecies, weapon: row.weapon as HuntingWeapon, seed: row.seed,
+    assist: row.assist, startedAtMs: row.startedAtMs, stalkedOnMap: row.stalkedOnMap === true,
+  };
 }
 
 export async function readStackAcresHunt(profileId: string): Promise<StoredHunt> {

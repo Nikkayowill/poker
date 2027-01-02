@@ -210,7 +210,7 @@ export function TownStock({
               <StackAcresIcon name="ico-huntingtag" size={40} />
               <h3>Hunting Tag</h3>
               <p className="sa-stock-terms">
-                Lets you trail big game (deer, boar, elk, bear) in the Deep Woods or Far Field. Boar, elk and bear need the rifle. Small game needs no tag. A miss keeps the tag.
+                Lets you trail big game (deer, boar, elk, bear) in the Deep Woods. Boar, elk and bear need the rifle. Small game needs no tag. A miss keeps the tag.
                 A clean shot uses it, and so does a bad one.
               </p>
               {tagWorthLines(hunt?.tagPrice ?? HUNTING_TAG_PRICE).map((line) => <p key={line} className="sa-stock-terms">{line}</p>)}

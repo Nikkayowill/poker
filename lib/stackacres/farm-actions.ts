@@ -1,5 +1,6 @@
 /** The player intents sent to `/api/stackacres/actions`, and the identity helpers keyed off them. */
 
+import type { WoodsEncounter } from "./deep-woods";
 import { isHerdStock } from "./herd";
 import type { HerdMove } from "./herd-settle";
 import type { GymStationId } from "./fitness";
@@ -101,7 +102,7 @@ export type Action =
   ))
   | { action: "buy-hunting-tag" }
   | { action: "buy-hunting-weapon"; weapon: HuntingWeapon }
-  | { action: "start-hunt"; assist: boolean; weapon: HuntingWeapon }
+  | { action: "start-hunt"; assist: boolean; weapon: HuntingWeapon; encounter?: WoodsEncounter }
   | { action: "take-shot"; attemptId: string; stalk: number; young?: boolean; antlers?: boolean; approach?: HuntPick["approach"]; arrows: Arrow[] }
   | { action: "abandon-hunt"; attemptId: string }
   | { action: "bag-quarry" }

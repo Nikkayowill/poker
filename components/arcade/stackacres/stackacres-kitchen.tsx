@@ -178,9 +178,9 @@ export function StackAcresKitchen({
       {tab === "cook" && (flour.oven && (flour.order || (flour.bakery && flour.held > 0))
         ? <FlourSummary choices={flour} />
         : <p className="sa-sheet-note">Cook here, then eat when your energy runs low.</p>)}
+      {tab === "cook" && lunch && <Lunch {...lunch} stove />}
       {tab === "cook" && (
         <div className="sa-kitchen-grid">
-          {lunch && <div className="sa-stock-card sa-kitchen-card"><Lunch {...lunch} stove /></div>}
           {stations.map((kind) => {
             const machine = machines.find((candidate) => candidate.kind === kind);
             if (!machine) return buildCard(kind, KITCHEN_PITCH[kind]);
@@ -231,6 +231,7 @@ export function StackAcresKitchen({
               <span style={{ width: `${Math.round((energy / ENERGY_MAX) * 100)}%` }} />
             </span>
           </div>
+          {lunch?.meals?.length ? <Lunch {...lunch} packedOnly /> : null}
           <ul className="sa-kitchen-grid sa-kitchen-food">
             {foods.map((item) => {
               const held = inventory[item] ?? 0;

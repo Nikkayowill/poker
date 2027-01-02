@@ -282,15 +282,22 @@
 .sa-journal-modal .sa-journal { display: contents; }
 .sa-journal-modal .sa-journal-tabs {
   grid-area: 1 / 1 / 3 / 2;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-auto-rows: minmax(36px, 1fr);
   overflow-y: auto;
   gap: 2px;
 }
-.sa-journal-modal .sa-journal-tab:last-child { margin-top: auto; }
+.sa-journal-modal .sa-journal-tab .sa-section-art {
+  width: clamp(19px, 2.5vw, 24px);
+  height: auto;
+  stroke-width: 2;
+}
+.sa-journal-modal .sa-journal-tab:focus-visible { outline: 2px solid var(--sa-ink); outline-offset: -4px; }
+@media (max-height: 360px) {
+  .sa-journal-modal .sa-journal-tabs { gap: 0; grid-auto-rows: minmax(34px, 1fr); }
+}
 .sa-journal-modal .sa-journal-tab {
-  flex: 0 1 64px;
-  min-height: 44px;
+  min-height: 0;
   display: flex;
   align-items: center;
   gap: clamp(5px, 1vw, 12px);
@@ -401,8 +408,45 @@
 }
 .sa-journal-panel .sa-guide { min-height: 0; }
 .sa-journal-panel .sa-guide h3 { margin: 8px 0; }
-.sa-items-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.sa-items-heading button { flex-shrink: 0; }
+.sa-items-heading, .sa-items-actions, .sa-inventory-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.sa-items-heading { justify-content: space-between; }
+.sa-items-actions { margin-top: 8px; }
+.sa-inventory-log { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.sa-journal-panel .sa-inventory-filters button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 40px;
+  padding-inline: 10px;
+  border: 1px solid #b98b59;
+  border-radius: 8px;
+  background: #fff9e7;
+  color: var(--sa-ink);
+  font: 700 14px system-ui;
+  cursor: pointer;
+}
+.sa-journal-panel .sa-inventory-filters [aria-pressed="true"] {
+  border-color: #305938;
+  background: #305938;
+  color: #fffbea;
+}
+.sa-guide-detail .sa-pack-list { margin-bottom: 10px; }
+.sa-items-actions .sa-guide-back {
+  flex-shrink: 0;
+  margin: 0;
+  min-height: 40px;
+  padding-inline: 10px;
+  border-image: var(--sa-9-chip) 5 fill / 10px stretch;
+  color: var(--sa-ink);
+}
+.sa-items-actions .sa-guide-back:hover { filter: brightness(1.06); }
 .sa-journal-panel .sa-guide-list { margin: 10px 0; grid-template-columns: repeat(auto-fill, minmax(174px, 1fr)); }
 .sa-journal-panel .sa-guide-item { background: #fff9e7; border: 1px solid #dab887; }
 @media (max-width: 760px) {
@@ -472,9 +516,9 @@
 .sa-journal-modal .sa-first-days-head p { font-size: 15px; opacity: 1; }
 .sa-journal-panel > h3 { margin: 0; }
 .sa-journal-panel > .sa-sheet-note { margin: 0; }
-/* A phone has no keys to rebind. A tablet with a trackpad or mouse still gets the list. */
-@media (any-pointer: coarse) and (not (any-pointer: fine)) {
-  .sa-keyboard-settings { display: none; }
+/* Use the primary input, not the viewport width. Covers both title and farm settings. */
+@media (pointer: coarse) {
+  .sa-desktop-control, .sa-farm-settings nav .sa-desktop-control { display: none; }
 }
 
 /* Cora's stall: the crop, what it does for you, then the buy keys. The market's numbers sit behind a tap. */
@@ -917,4 +961,32 @@
 }
 .sa-store-card .sa-buy-swipe .sa-swipe-thumb {
   top: calc(50% - var(--sa-swipe-thumb) / 2);
+}
+
+/* Each shop category holds its place when the selected tab changes. */
+.sa-theme .sa-store-card > .sa-store-tabs.sa-shop-sections {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+.sa-theme .sa-store-card > .sa-store-tabs.sa-shop-sections .sa-store-tab {
+  min-width: 0;
+  height: 44px;
+  padding: 0 2px;
+}
+.sa-theme .sa-store-card .sa-hunting-gear .sa-stock-card .sa-stock-yield { margin-top: auto; padding-top: 6px; }
+.sa-theme .sa-store-card .sa-hunting-gear .sa-cta { margin-top: 0; min-height: 48px; line-height: 1.15; }
+@media (max-height: 500px) {
+  .sa-theme .sa-store-panel .sa-hunting-gear .sa-stock-card {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto auto;
+    column-gap: 6px;
+    padding-inline: 8px;
+  }
+  .sa-hunting-gear .sa-stock-card .sa-ico { width: 32px; height: 32px; }
+  .sa-hunting-gear .sa-stock-card h3 { align-self: center; }
+  .sa-hunting-gear .sa-stock-card > :is(p, button) { grid-column: 1 / -1; }
+  .sa-theme .sa-store-card .sa-hunting-gear .sa-stock-card .sa-stock-yield { padding: 0; margin-block: 0; }
+  .sa-theme .sa-store-card .sa-hunting-gear .sa-cta { min-height: 44px; padding: 2px 6px; }
 }

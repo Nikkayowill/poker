@@ -2,7 +2,7 @@
 
 import { INSTITUTION_IDS, INSTITUTION_LABELS, type CommunitySupply } from "@/lib/stackacres/institutions";
 import { REVIVAL_MAX_STAGE, type RevivalStages } from "@/lib/stackacres/revival";
-import { BookOpen, Check, MapPin, X } from "lucide-react";
+import { Backpack, BookOpen, ChartNoAxesColumnIncreasing, Check, ClipboardList, MapPin, Settings, Sprout, Users, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
@@ -15,8 +15,8 @@ import { BUS_LEAVES_HOUR, TRUCK_WHERE } from "@/lib/stackacres/supply-bus";
 import { rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { firstDaysNext, type FirstDaysState } from "@/lib/stackacres/first-days";
 import type { Angler } from "@/lib/stackacres/fishing-trips";
-import { StackAcresFishLog } from "./stackacres-fish-log";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
+import type { LunchProps } from "./lunch";
 import { FarmItems } from "./resource-guide-sheet";
 import { FirstDaysCard } from "./stackacres-first-days";
 import { deliveryLabel } from "./supply-receipt";
@@ -273,13 +273,12 @@ function StepLines({ step }: { step: JournalStep }) {
 const MILESTONE_ART = ["crop-wheat", "crop-carrot", "crop-lettuce", "animal-cow"];
 
 const TABS = [
-  { id: "today", label: "Farm", icon: "items/animal-hen" },
-  { id: "board", label: "Board", icon: "icons/coin" },
-  { id: "items", label: "Items", icon: "mui/tool-bag" },
-  { id: "fish", label: "Fish", icon: "../icons/fish-trout-32" },
-  { id: "people", label: "People", icon: "mui/glyph-talk" },
-  { id: "progress", label: "Progress", icon: "mui/glyph-read" },
-  { id: "settings", label: "Settings", icon: null },
+  { id: "today", label: "Farm", icon: Sprout },
+  { id: "board", label: "Board", icon: ClipboardList },
+  { id: "items", label: "Items", icon: Backpack },
+  { id: "friends", label: "Friends", icon: Users },
+  { id: "progress", label: "Progress", icon: ChartNoAxesColumnIncreasing },
+  { id: "settings", label: "Settings", icon: Settings },
 ] as const;
 
 type JournalTab = (typeof TABS)[number]["id"];
@@ -290,6 +289,7 @@ export function StackAcresJournalSheet({
   people,
   readNeighbours,
   tools,
+  lunch,
   inventory,
   settings,
   onClaimBoard,
@@ -303,6 +303,7 @@ export function StackAcresJournalSheet({
   people: readonly PersonRow[];
   readNeighbours: () => Neighbours;
   tools: ReactNode;
+  lunch: LunchProps;
   inventory: StackAcresInventory;
   settings: ReactNode;
   onClaimBoard: (code: string) => void;
@@ -316,7 +317,7 @@ export function StackAcresJournalSheet({
   const ready: Partial<Record<JournalTab, boolean>> = {
     today: view.waiting.some((row) => row.ready),
     board: view.board.some((line) => line.claimable),
-    people: people.some((row) => row.story?.waiting),
+    friends: people.some((row) => row.story?.waiting),
   };
   return (
     <div className="profile-overlay sa-menu-overlay" role="presentation" onMouseDown={onBackdropMouseDown}>
@@ -342,7 +343,7 @@ export function StackAcresJournalSheet({
               setSection(TABS[next].id);
               event.currentTarget.querySelectorAll("button")[next]?.focus();
             }}>
-            {TABS.map(({ id, label, icon }) => (
+            {TABS.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
@@ -355,13 +356,7 @@ export function StackAcresJournalSheet({
                 ref={id === "items" ? itemsTab : undefined}
                 onClick={() => setSection(id)}
               >
-                {icon ? (
-                  <span className="sa-section-art" aria-hidden="true" style={{ backgroundImage: `url(/stackacres-td/ui/${icon}.png)` }} />
-                ) : (
-                  <svg className="sa-section-art" aria-hidden="true" viewBox="0 0 14 14" fill="currentColor">
-                    <path fillRule="evenodd" d="M5 0h4v2h1V1h2v1h1v2h-1v1h2v4h-2v1h1v2h-1v1h-2v-1H9v2H5v-2H4v1H2v-1H1v-2h1V9H0V5h2V4H1V2h1V1h2v1h1zM5 4v1H4v4h1v1h4V9h1V5H9V4z" />
-                  </svg>
-                )}
+                <Icon className="sa-section-art" aria-hidden="true" />
                 {label}
                 {ready[id] && tab !== id && <span className="sa-journal-tab-dot" aria-label="something is ready" />}
               </button>
@@ -436,18 +431,12 @@ export function StackAcresJournalSheet({
 
           {tab === "items" && (
             <div role="tabpanel" id="sa-journal-panel-items" aria-labelledby="sa-journal-tab-items" className="sa-journal-panel">
-              <FarmItems inventory={inventory} initialItem={section === "flour" ? "flour" : null} />
+              <FarmItems inventory={inventory} lunch={lunch} angler={angler} initialItem={section === "flour" ? "flour" : null} />
             </div>
           )}
 
-          {tab === "fish" && (
-            <div role="tabpanel" id="sa-journal-panel-fish" aria-labelledby="sa-journal-tab-fish" className="sa-journal-panel">
-              <StackAcresFishLog angler={angler} inventory={inventory} />
-            </div>
-          )}
-
-          {tab === "people" && (
-            <div role="tabpanel" id="sa-journal-panel-people" aria-labelledby="sa-journal-tab-people" className="sa-journal-panel">
+          {tab === "friends" && (
+            <div role="tabpanel" id="sa-journal-panel-friends" aria-labelledby="sa-journal-tab-friends" className="sa-journal-panel">
               <StackAcresPeople rows={people} readNeighbours={readNeighbours} />
             </div>
           )}

@@ -105,6 +105,23 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - Nell serves customers at the General Store counter. The Market admits players and shoppers from 6 AM until 10 PM. Players already inside can finish up and leave. The staffing schedule and announcements follow the same hours. The owner’s real-time till rates stay the same.
 - Checked both venues, declining an offer, collecting bakery wages, purchases, bread, the clerk and opening and closing in focused Chromium runs. Unit tests cover missed conversations, changing venues, new days and payment retries. Ran `pnpm test:acres` against the local memory store.
 
+## Farm menu and Lunch Bag · `codex/deep-woods-encounters`
+
+- Give Farm menu sections equally spaced icons and labels. Keep six sidebar entries. Items opens one inventory. Select any item directly, or filter the list by Lunch or Fish. Pack food from its details and open the Fish Log from the Fish filter or a catch. Friends shows town relationships and story updates. Keep the Bag and low-energy shortcut available. Use the same three meal slots, energy readout and Pack buttons in the Bag, Farm menu and kitchen.
+- Keep desktop keyboard and controller settings and their shortcuts out of both mobile settings menus. Keep touch controls and gesture help available.
+- Show which meals can be packed, the energy each serving restores and where to get a Lunch Bag. Keep cooking available without a bag and show packed food on the house’s Eat tab.
+- Align tool icons, shop and house tabs, and the hunting prices and buttons. Give binoculars and the Lunch Bag their own artwork.
+- Checked the stove, free campfire, packing and eating in town, full bag, short-phone menu, touch scrolling, desktop controls and General Store in Chromium. Phone checks use touch emulation.
+
+## Deep Woods encounters · `codex/deep-woods-encounters`
+
+- Rebuild the Deep Woods around Bramble Warren, Birch Meadow and Alder Wallow. Add the ridge loop, creekside return and named Map landmarks.
+- Let wildlife and trails appear on the farm clock. The player can explore, spot animals and leave through the gate. Energy is spent when the player raises a weapon on a band and the farm accepts the attempt.
+- Move the Far Field's Hunt menu to a Field guide with gear, journal and practice. See the [research and playtest plan](stackacres-hunting-design.md#deep-woods--january-map-pass).
+- Checked unarmed exploration and gate travel, bow harvest and save, delayed shot settlement, and phone rotation in Chromium. A physical-phone playtest is pending.
+- Sell binoculars once per save for 150 Gold under Hunting at the General Store. Apply `20270102155739_stackacres_binoculars.sql` before release. Wildlife and direct aiming remain available without them. Checked the store purchase on touch, duplicate charges and insufficient Gold in the service, and ownership across saves in disposable PostgreSQL.
+- Add binoculars for a closer look in Deep Woods, one animal mark and a handoff to the equipped weapon when the same animal is visible and in range. Checked the aim handoff in Chromium and the buttons at 568 × 320 with emulated touch.
+
 ## LPC farmer and Market motion · `codex/acres-lpc-motion`
 
 - The farmer uses LPC rod poses in all four directions. The float leaves the painted tip on the forward stroke. The fish and fingertips follow the same pose as the farmer straightens and holds the catch at chest height. [North cast preview on both bodies](../art/stackacres-td/lpc/north-cast.gif) uses the wardrobe sprites and a simplified float and line.

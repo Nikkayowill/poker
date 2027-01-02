@@ -336,9 +336,6 @@
   border-image: url("/stackacres-td/ui/mui/plate-slot-down.png") 10 fill;
   translate: 0 2px;
 }
-@media (any-pointer: coarse) and (not (any-pointer: fine)) {
-  .sa-farm-settings .sa-farm-keys-link { display: none; }
-}
 .sa-farm-settings section {
   margin-top: 12px;
   background: #fff9e7;

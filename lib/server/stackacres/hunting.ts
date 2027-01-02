@@ -1,7 +1,8 @@
+import { woodsEncounterIsCurrent, woodsQuarry, type WoodsEncounter } from "@/lib/stackacres/deep-woods";
 import "server-only";
 
 /**
- * Hunting on the Far Field: tags, the bow and rifle, starting a hunt, the shot and leaving.
+ * Deep Woods hunting, tags, equipment and shot settlement.
  */
 
 import { ensureProfile } from "../profile-store";
@@ -10,6 +11,7 @@ import { readStackAcresHunt, writeStackAcresHunt } from "../stackacres-hunt-stor
 import { adjustStackAcresInventory, readStackAcresInventory, settleStackAcresHuntAtOnce } from "../stackacres-store";
 import {
   harvestYield,
+  QUARRY_CATALOGUE,
   type HuntingWeapon,
   huntingXp,
   isBigGame,
@@ -130,7 +132,7 @@ export async function buyStackAcresHuntingWeapon(
 /** The animal is rolled here. A refused sighting quiets the woods for a moment so it cannot be rerolled for free. */
 export async function startStackAcresHunt(
   token: string,
-  input: { assist: boolean; weapon: HuntingWeapon },
+  input: { assist: boolean; weapon: HuntingWeapon; encounter?: WoodsEncounter },
   now = new Date(),
 ): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
@@ -155,7 +157,18 @@ export async function startStackAcresHunt(
     readStackAcresClockOffset(profile.id),
   ]);
   const level = levelForXp(skills.hunting);
-  const species = rollTrail({ weapon, tag: (inventory.hunting_tag ?? 0) >= 1, hour: gameHourAt(now.getTime(), clockOffset) });
+  const tag = (inventory.hunting_tag ?? 0) >= 1;
+  const encounter = input.encounter;
+  if (encounter && !woodsEncounterIsCurrent(encounter, now.getTime() + clockOffset)) {
+    throw await refusal(profile.id, now, "Those tracks have gone cold.");
+  }
+  const quarry = encounter ? woodsQuarry(encounter) : null;
+  if (quarry) {
+    const { label, bigGame, heavy } = QUARRY_CATALOGUE[quarry.species];
+    if (bigGame && !tag) throw await refusal(profile.id, now, `${label} needs a Hunting Tag.`);
+    if (heavy && weapon !== "rifle") throw await refusal(profile.id, now, `${label} needs a rifle.`);
+  }
+  const species = quarry?.species ?? rollTrail({ weapon, tag, hour: gameHourAt(now.getTime(), clockOffset) });
 
   const stalkEnergy = drainedEnergy(HUNTING_STALK_ENERGY, levelForXp(skills.fitness));
   const spent = await moveStackAcresEnergy(profile.id, -stalkEnergy, now);
@@ -166,9 +179,10 @@ export async function startStackAcresHunt(
     id: randomUUID(),
     species,
     weapon,
-    seed: randomInt(1, 2 ** 31 - 1),
+    seed: quarry?.seed ?? randomInt(1, 2 ** 31 - 1),
     assist: input.assist,
     startedAtMs: now.getTime(),
+    stalkedOnMap: encounter !== undefined,
   };
   let landed = false;
   try {
@@ -181,7 +195,7 @@ export async function startStackAcresHunt(
   }
   return {
     ...(await view(profile, now)),
-    huntStarted: { attemptId: attempt.id, species, weapon, level, seed: attempt.seed, assist: attempt.assist },
+    huntStarted: { attemptId: attempt.id, species, weapon, level, seed: attempt.seed, assist: attempt.assist, encounter },
   };
 }
 
@@ -224,7 +238,8 @@ export async function takeStackAcresShot(
   };
   const problem = arrowsProblem(params, input.arrows);
   if (problem) throw await refusal(profile.id, now, problem, 400);
-  if (elapsed < input.arrows[input.arrows.length - 1].releaseMs + HUNT_MIN_STALK_MS) {
+  const preAimMs = attempt.stalkedOnMap ? 0 : HUNT_MIN_STALK_MS;
+  if (elapsed < input.arrows[input.arrows.length - 1].releaseMs + preAimMs) {
     throw await refusal(profile.id, now, "That shot came too fast.", 400);
   }
   const landed = resolveArrows(params, input.arrows);

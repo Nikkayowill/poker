@@ -112,7 +112,7 @@ export function StackAcresToolbelt({
         aria-label={bagHeld ? `Bag, holding ${heldName}` : "Bag"}
         aria-haspopup="true"
         aria-expanded={bagOpen}
-        title="Fence, sprinklers, paths and the rest."
+        title="Lunch, fishing gear and building tools"
         onClick={onToggleBag}
       >
         <StackAcresMuiIcon name={BAG_ICON[held] ?? "bag"} />

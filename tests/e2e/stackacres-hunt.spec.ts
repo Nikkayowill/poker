@@ -1,7 +1,6 @@
 import type { HuntAimOptions } from "@/components/arcade/stackacres-td/hunt-aim-scene";
 import {
   arrowsProblem,
-  HUNT_MIN_STALK_MS,
   dropAt,
   driftFor,
   flightMsFor,
@@ -13,7 +12,7 @@ import {
   type Arrow,
   type ShotParams,
 } from "@/lib/stackacres/hunt-shot";
-import type { Band, BandAnimal } from "@/lib/stackacres/hunt-band";
+import { pickWoodsAnimal } from "./hunting";
 import type { ShotOutcome } from "@/lib/stackacres/hunt-types";
 import { admitGuest, openSave, standAt } from "./farm";
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
@@ -35,7 +34,6 @@ interface AimScene {
 
 interface FarmScene {
   pos: Point;
-  hunt: { band: Band; inSight(from: Point): BandAnimal | null; hidden(from: Point, to: Point): boolean } | null;
   game: { scene: { getScene(key: string): AimScene | null } };
   isBlockedAt(at: Point): boolean;
   clientPointFor(x: number, y: number): Point;
@@ -45,7 +43,7 @@ type Handle = { __stackacres: { scene: FarmScene } };
 
 const AIM_KEY = "stackacres-hunt-aim";
 const HELD_MS = 1_600;
-const WOODS = { x: 536, y: 296 };
+const WOODS = { x: 320, y: 526 };
 
 async function act<T>(context: BrowserContext, data: Record<string, unknown>): Promise<T> {
   const response = await context.request.post("/api/stackacres/actions", { data });
@@ -59,48 +57,14 @@ const inventory = async (context: BrowserContext) =>
 async function goHunting(context: BrowserContext, page: Page) {
   await admitGuest(context);
   await act(context, { action: "buy-hunting-weapon", weapon: "bow" });
+  await page.addInitScript(() => window.localStorage.setItem("sa-hunt-assist", "true"));
   await openSave(page, { hour: 11 });
-  await standAt(page, "empire", WOODS);
-  await page.getByRole("button", { name: "Hunt", exact: true }).click();
-  await page.getByRole("checkbox", { name: /Easy aim/ }).check();
-  await page.getByRole("button", { name: /Track game/ }).click();
-  await expect(page.getByRole("button", { name: "Leave", exact: true })).toBeVisible();
+  await standAt(page, "thicket", WOODS);
 }
 
 /** Skips the walk along the prints: he is stood within bowshot of a grown animal, then picks it out by hand. */
 async function drawOnAnAnimal(page: Page) {
-  // Teleporting skips the stalk. Let the same minimum time pass as on a real walk.
-  await page.waitForTimeout(HUNT_MIN_STALK_MS);
-  await page.waitForFunction(() => {
-    const world = window as unknown as Handle & { __movedAt?: number };
-    const { scene } = world.__stackacres;
-    const { hunt } = scene;
-    if (!hunt || hunt.band.phase !== "feeding") return false;
-    if (hunt.inSight(scene.pos)) return true;
-    // It comes out of the trees over half a second, so give it that before trying another spot.
-    if (performance.now() - (world.__movedAt ?? 0) < 1_200) return false;
-    const { wind } = hunt.band;
-    const spot = hunt.band.animals
-      .filter((animal) => !animal.young)
-      .flatMap((animal) => Array.from({ length: 24 }, (_, i) => (i * Math.PI) / 12).map((turn) => ({
-        animal,
-        at: { x: animal.x + Math.cos(turn) * 78, y: animal.y + Math.sin(turn) * 78 },
-        // Downwind of it, where it cannot catch his scent.
-        downwind: Math.cos(turn) * wind.x + Math.sin(turn) * wind.y,
-      })))
-      .filter(({ animal, at }) => !scene.isBlockedAt(at) && !hunt.hidden(animal, at))
-      .sort((one, other) => other.downwind - one.downwind)[0];
-    if (spot) {
-      scene.pos = spot.at;
-      world.__movedAt = performance.now();
-    }
-    return false;
-  }, null, { timeout: 20_000, polling: 100 });
-  const at = await page.evaluate(() => {
-    const { scene } = (window as unknown as Handle).__stackacres;
-    const animal = scene.hunt!.inSight(scene.pos)!;
-    return scene.clientPointFor(animal.x, animal.y - 12);
-  });
+  const at = await pickWoodsAnimal(page);
   await page.mouse.click(at.x, at.y);
   await page.waitForFunction((key) => {
     const aim = (window as unknown as Handle).__stackacres.scene.game.scene.getScene(key);
@@ -191,8 +155,7 @@ test("a hunt played through brings home what the shot showed, and keeps it", asy
   expect(await larder()).toEqual({ meat: quantity, pelts });
 
   // Back on his feet, with the woods his again.
-  await expect(page.getByRole("button", { name: "Leave", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Hunt", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "End aim", exact: true })).toHaveCount(0);
 
   await page.reload();
   await openSave(page, { hour: 11 });
@@ -227,12 +190,11 @@ test("turning the phone upright mid-shot and back does not strand the hunter", a
     await page.waitForTimeout(600);
     await page.setViewportSize({ width: 844, height: 390 });
 
-    await page.getByRole("button", { name: "Leave", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Hunt", exact: true })).toBeVisible();
-    await standAt(page, "empire", WOODS);
-    const to = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.clientPointFor(616, 296));
+    await page.getByRole("button", { name: "End aim", exact: true }).click();
+      await standAt(page, "thicket", WOODS);
+    const to = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.clientPointFor(320, 477));
     await page.mouse.click(to.x, to.y);
-    await expect.poll(() => page.evaluate(() => (window as unknown as Handle).__stackacres.scene.pos.x), { message: "he walks again" }).toBeGreaterThan(590);
+    await expect.poll(() => page.evaluate(() => (window as unknown as Handle).__stackacres.scene.pos.y), { message: "he walks again" }).toBeLessThan(492);
     expect(Object.keys(await inventory(context)).filter((item) => /meat|venison|pelt/.test(item))).toEqual([]);
   } finally {
     await context.close();

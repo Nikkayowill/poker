@@ -1,5 +1,4 @@
-import { HUNT_MIN_STALK_MS } from "@/lib/stackacres/hunt-shot";
-import type { Band, BandAnimal } from "@/lib/stackacres/hunt-band";
+import { pickWoodsAnimal } from "./hunting";
 import { admitGuest, openSave, standAt } from "./farm";
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 
@@ -17,7 +16,6 @@ interface AimScene {
 
 interface FarmScene {
   pos: Point;
-  hunt: { band: Band; inSight(from: Point): BandAnimal | null; hidden(from: Point, to: Point): boolean } | null;
   game: { scene: { getScene(key: string): AimScene | null } };
   isBlockedAt(at: Point): boolean;
   clientPointFor(x: number, y: number): Point;
@@ -26,7 +24,7 @@ interface FarmScene {
 type Handle = { __stackacres: { scene: FarmScene } };
 
 const AIM_KEY = "stackacres-hunt-aim";
-const WOODS = { x: 536, y: 296 };
+const WOODS = { x: 320, y: 526 };
 
 async function act<T>(context: BrowserContext, data: Record<string, unknown>): Promise<T> {
   const response = await context.request.post("/api/stackacres/actions", { data });
@@ -40,18 +38,14 @@ async function goHunting(context: BrowserContext, page: Page) {
   // The title screen is opened wide: at 568 the farm's Play button is not there yet when the helper looks for one.
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: 844, height: 390 });
+  await page.addInitScript(() => window.localStorage.setItem("sa-hunt-assist", "true"));
   await openSave(page, { hour: 11 });
   await page.setViewportSize(size);
-  await standAt(page, "empire", WOODS);
-  await page.getByRole("button", { name: "Hunt", exact: true }).click();
-  await page.getByRole("checkbox", { name: /Easy aim/ }).check();
-  await page.getByRole("button", { name: /Track game/ }).click();
-  await expect(page.getByRole("button", { name: "Leave", exact: true })).toBeVisible();
+  await standAt(page, "thicket", WOODS);
 }
 
 /** Skips the walk along the prints: he is stood within bowshot of a grown animal, then picks it out by hand. */
 async function drawOnAnAnimal(page: Page) {
-  await page.waitForTimeout(HUNT_MIN_STALK_MS);
   // The animal can step away between looking and clicking, so a click that hits only grass is tried again.
   for (let tries = 1; ; tries += 1) {
     await pickOutAnAnimal(page);
@@ -67,46 +61,7 @@ async function drawOnAnAnimal(page: Page) {
 }
 
 async function pickOutAnAnimal(page: Page) {
-  await page.waitForFunction(() => {
-    const world = window as unknown as Handle & { __movedAt?: number };
-    const { scene } = world.__stackacres;
-    const { hunt } = scene;
-    if (!hunt || hunt.band.phase !== "feeding") return false;
-    if (hunt.inSight(scene.pos)) return true;
-    // It comes out of the trees over half a second, so give it that before trying another spot.
-    if (performance.now() - (world.__movedAt ?? 0) < 1_200) return false;
-    const { wind } = hunt.band;
-    const spot = hunt.band.animals
-      .filter((animal) => !animal.young)
-      .flatMap((animal) => Array.from({ length: 24 }, (_, i) => (i * Math.PI) / 12).map((turn) => ({
-        animal,
-        at: { x: animal.x + Math.cos(turn) * 78, y: animal.y + Math.sin(turn) * 78 },
-        // Downwind of it, where it cannot catch his scent.
-        downwind: Math.cos(turn) * wind.x + Math.sin(turn) * wind.y,
-      })))
-      .filter(({ animal, at }) => !scene.isBlockedAt(at) && !hunt.hidden(animal, at))
-      .sort((one, other) => other.downwind - one.downwind)[0];
-    if (spot) {
-      scene.pos = spot.at;
-      world.__movedAt = performance.now();
-    }
-    return false;
-  }, null, { timeout: 20_000, polling: 100 });
-  const find = () => page.evaluate(() => {
-    const { scene } = (window as unknown as Handle).__stackacres;
-    const animal = scene.hunt?.inSight(scene.pos);
-    return animal ? scene.clientPointFor(animal.x, animal.y - 12) : null;
-  });
-  // The camera is still catching up with him, so wait until the animal holds still on screen.
-  let at = await find();
-  for (let looks = 0; looks < 30; looks += 1) {
-    await page.waitForTimeout(80);
-    const next = await find();
-    const still = at && next && Math.hypot(next.x - at.x, next.y - at.y) < 2;
-    at = next;
-    if (still) break;
-  }
-  if (!at) return;
+  const at = await pickWoodsAnimal(page);
   await page.mouse.click(at.x, at.y);
 }
 
@@ -288,7 +243,7 @@ test.describe("a shot the farm did not take in first time", () => {
     await expect(review).toHaveCount(1);
   });
 
-  test("another hunt waits until the last shot is settled, then can start", async ({ context, page }) => {
+  test("another hunt request waits until the last shot is settled", async ({ context, page }) => {
     await goHunting(context, page);
     await drawOnAnAnimal(page);
     const replies: ("harvest" | "throttled")[] = ["throttled"];
@@ -298,14 +253,18 @@ test.describe("a shot the farm did not take in first time", () => {
     await expect(review.getByRole("status")).toContainText("Your shot is kept", UNCOVERED);
     await review.getByRole("button", { name: "Done" }).click();
 
-    await page.getByRole("button", { name: "Hunt", exact: true }).click();
-    // Nothing is on its way at this moment: the shot is waiting for its next turn.
-    await expect(page.getByRole("button", { name: "Saving the last shot…" })).toBeDisabled();
-    await expect(page.getByRole("button", { name: /Track game/ })).toHaveCount(0);
+    // The warren is quiet after the shot. A nearby band still exists at the meadow.
+    const at = await pickWoodsAnimal(page, "meadow");
+    await page.mouse.click(at.x, at.y);
+    await expect(page.getByText("Still saving the last shot.")).toBeVisible();
 
     replies.push("harvest");
     replies.shift();
-    await expect(page.getByRole("button", { name: /Track game/ })).toBeEnabled({ timeout: 45_000 });
+    await expect(page.getByText(/\+10 Hunting/).first()).toBeVisible({ timeout: 45_000 });
+    const requested = page.waitForRequest((request) => request.postData()?.includes('"start-hunt"') ?? false);
+    const next = await pickWoodsAnimal(page, "meadow");
+    await page.mouse.click(next.x, next.y);
+    expect((await requested).postDataJSON()).toMatchObject({ encounter: { habitat: "meadow" } });
     const asked = sent.length;
     await page.waitForTimeout(3_000);
     expect(sent).toHaveLength(asked);

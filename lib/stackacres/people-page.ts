@@ -1,5 +1,5 @@
 /**
- * The People page of the farm menu: where the farmer stands with everyone who takes gifts, read from the save, and the
+ * The Friends page of the farm menu: where the farmer stands with everyone who takes gifts, read from the save, and the
  * neighbours who don't, read from what they remember of talking.
  */
 

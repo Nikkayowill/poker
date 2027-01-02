@@ -52,12 +52,13 @@ test("pack a bakery loaf and freshly cooked snack, then eat both in town", async
   await openSave(page);
   await tapCounter(page, "farmhouse", "farmhouse");
   const house = page.getByRole("dialog", { name: "Your House" });
-  await house.getByLabel("Food to pack").selectOption("bread");
-  await house.getByRole("button", { name: "Pack", exact: true }).click();
+  await house.getByRole("button", { name: /Pack Bread, \+20 energy/ }).click();
   await expect(house).toContainText("1/3");
   await house.getByLabel("Fish or snack to cook").selectOption("seared_meat");
   await house.getByRole("button", { name: "Cook & pack" }).click();
   await expect(house).toContainText("2/3");
+  await house.getByRole("tab", { name: "Eat", exact: true }).click();
+  await expect(house.getByRole("button", { name: /Eat 1 Seared Meat/ })).toBeVisible();
   await house.getByRole("button", { name: "Close", exact: true }).click();
   await standAt(page, "city", { x: 1568, y: 672 });
   const reminder = page.getByRole("button", { name: "Open Lunch Bag" });
@@ -73,4 +74,46 @@ test("pack a bakery loaf and freshly cooked snack, then eat both in town", async
   await page.getByRole("button", { name: "Bag", exact: true }).click();
   await bag.getByRole("button", { name: /Eat 1 Seared Meat/ }).click();
   await expect(bag).toContainText("Energy 32/100");
+});
+
+test.describe("Lunch in the Farm menu", () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true });
+
+  test("all menu icons line up and the last available slot can be filled on a short phone", async ({ context, page }) => {
+    const id = await admitGuest(context);
+    await setGold(context.request, { id, goldBalance: (await read(context)).profile.goldBalance }, 3000);
+    await must(context, { action: "buy-equipment", kind: "lunch_bag" });
+    for (let i = 0; i < 3; i++) {
+      await must(context, { action: "buy-bakery-bread" });
+      if (i < 2) await must(context, { action: "pack", item: "bread" });
+    }
+    await openSave(page);
+    await page.setViewportSize({ width: 568, height: 320 });
+    await page.getByRole("button", { name: "More", exact: true }).tap();
+    const menu = page.getByRole("dialog", { name: "Farm menu" });
+    const tabs = menu.getByRole("tablist", { name: "Farm menu sections" }).getByRole("tab");
+    await expect(tabs).toHaveText(["Farm", "Board", "Items", "Friends", "Progress", "Settings"]);
+    const icons = tabs.locator("svg.sa-section-art");
+    await expect(icons).toHaveCount(await tabs.count());
+    const bounds = await icons.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+    for (const [i, box] of bounds.entries()) {
+      expect(box.x).toBe(bounds[0].x);
+      expect(box.width).toBe(bounds[0].width);
+      expect(box.y).toBeCloseTo(bounds[0].y + i * (bounds[1].y - bounds[0].y), 0);
+    }
+    await expect(tabs.last()).toBeInViewport({ ratio: 1 });
+    await menu.getByRole("tab", { name: "Items" }).tap();
+    const items = menu.getByRole("tabpanel", { name: "Items", exact: true });
+    await expect(items.getByRole("heading", { name: "Inventory" })).toBeVisible();
+    await expect(items.getByRole("button", { name: "All", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await items.getByRole("button", { name: "Bread, 1 held" }).tap();
+    const pack = menu.getByRole("button", { name: /Pack Bread/ });
+    await expect(pack).toBeInViewport({ ratio: 1 });
+    await pack.tap();
+    await expect(menu).toContainText("3/3 packed");
+    await expect(pack).toHaveCount(0);
+    await expect(menu.locator("[data-packed-meal]")).toHaveCount(3);
+    await expect(menu.locator("[data-packed-meal]").first()).toBeDisabled();
+    await expect(menu).toContainText("Energy full");
+  });
 });

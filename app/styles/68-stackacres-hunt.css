@@ -147,3 +147,55 @@ body:has(.sa-hunt-bar.is-shot) .sa-kit-key { visibility: hidden; }
   .sa-hunt-verdict { animation: sa-hunt-verdict .2s ease-out; }
 }
 @keyframes sa-hunt-verdict { from { opacity: 0; transform: translateY(8px); } }
+
+.sa-binocular-view {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: radial-gradient(ellipse 46% 47% at center, transparent 74%, #111510eb 100%);
+  touch-action: none;
+  cursor: crosshair;
+}
+.sa-binocular-view::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border: 1px solid #fff0b5;
+  border-radius: 50%;
+  translate: -50% -50%;
+  box-shadow: 0 0 0 1px #2f241c;
+  pointer-events: none;
+}
+.sa-binocular-tools {
+  position: absolute;
+  z-index: 4;
+  bottom: var(--hud-bottom, 10px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(72%, 30rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.sa-binocular-tools > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sa-binocular-tools > button:focus-visible {
+  outline: 2px solid var(--sa-corn);
+  outline-offset: -2px;
+}
+.sa-binocular-mark {
+  padding: 5px 9px;
+  border-radius: 4px;
+  background: #27291fee;
+  color: #fff0b5;
+  font-size: .8rem;
+}

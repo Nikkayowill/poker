@@ -75,3 +75,5 @@ After regenerating the City, Roadside, Far Field or Deep Woods ground, run
 Pass only the areas that were regenerated. This processes the finished LimeZu ground sheets. Run
 `python3 -I art/stackacres-td/limezu/overview.py . city roadside empire thicket` after the grass pass
 to refresh the matching thumbnails.
+
+Build the Deep Woods with `python3 -I art/stackacres-td/limezu/thicket.py <packs> .` before the outdoor grass and overview passes. Habitat names and anchors come from `lib/stackacres/deep-woods-habitats.json`. When changing the Homestead gate landing, update both `homestead.py` and the shipped Homestead area.

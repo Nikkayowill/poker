@@ -1,3 +1,4 @@
+import { woodsPeriod, woodsQuarry } from "@/lib/stackacres/deep-woods";
 import { isRainyDay } from "@/lib/stackacres/weather";
 import { RIFLE_HUNTING_LEVEL, WEAPON_PRICES, isBigGame } from "@/lib/stackacres/hunting";
 import { biteFor } from "./stackacres-fishing";
@@ -4818,6 +4819,23 @@ describe("hunting", () => {
     expect(await hasTags(id)).toBe(0);
   });
 
+  it("sells binoculars once without a weapon and refuses a short balance", async () => {
+    const { token } = await funded(500);
+    expect((await readStackAcres(token, T0)).equipment).not.toContain("binoculars");
+    const purchases = await Promise.allSettled([1, 2].map(() => buyStackAcresEquipment(token, "binoculars", T0)));
+    expect(purchases.filter((each) => each.status === "fulfilled")).toHaveLength(1);
+    await expect(buyStackAcresEquipment(token, "binoculars", T0)).rejects.toThrow("already own");
+    const saved = await readStackAcres(token, T0);
+    expect(saved.equipment).toContain("binoculars");
+    expect(saved.hunt.owned).toEqual({ bow: false, rifle: false });
+    expect(await balance(token)).toBe(350);
+
+    const poor = await funded(149);
+    await expect(buyStackAcresEquipment(poor.token, "binoculars", T0)).rejects.toThrow("150 Gold");
+    expect((await readStackAcres(poor.token, T0)).equipment).not.toContain("binoculars");
+    expect(await balance(poor.token)).toBe(149);
+  });
+
   it("sells each weapon once, and the rifle only from Hunting level 4", async () => {
     const { token, id } = await funded();
     const before = await balance(token);
@@ -4867,6 +4885,19 @@ describe("hunting", () => {
     await abandonStackAcresHunt(token, started.huntStarted!.attemptId, T0);
     woodsRoll("rabbit");
     await expect(startStackAcresHunt(token, { assist: false, weapon: "bow" }, new Date(T0.getTime() + 61_000))).rejects.toThrow(TOO_TIRED_TO_HUNT);
+  });
+
+  it("opens the band seen in Deep Woods and holds energy on refused approaches", async () => {
+    const { token, id } = await hunter();
+    const period = woodsPeriod(T0.getTime() + await readStackAcresClockOffset(id));
+    const warren = { habitat: "warren", period } as const;
+    await expect(startStackAcresHunt(token, {
+      assist: false, weapon: "bow", encounter: { ...warren, period: period - 4 },
+    }, T0)).rejects.toThrow("Those tracks have gone cold.");
+    expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX);
+    const started = await startStackAcresHunt(token, { assist: false, weapon: "bow", encounter: warren }, T0);
+    expect(started.huntStarted).toMatchObject({ ...woodsQuarry(warren), encounter: warren });
+    expect(started.energy.level).toBe(ENERGY_MAX - HUNTING_STALK_ENERGY);
   });
 
   it("trails only small game with no tag in the pack", async () => {

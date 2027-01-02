@@ -271,6 +271,16 @@ test("the keyboard alone: keys for the kit, map and menu, arrows in a menu, and 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true });
 
+  test("mobile title settings show gestures and hide desktop and controller controls", async ({ context, page }) => {
+    await admitGuest(context);
+    await page.goto("/games/stackacres");
+    await page.getByRole("button", { name: "Settings", exact: true }).tap();
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    await expect(dialog.getByText("Pinch", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Keyboard controls", { exact: true })).toBeHidden();
+    await expect(dialog.getByText("Controller", { exact: true })).toBeHidden();
+  });
+
   test("the thumb stick moves to the other side and the keys cross over, and the choice is kept", async ({ context, page }) => {
     await admitGuest(context);
     await page.addInitScript(() => {
@@ -292,9 +302,9 @@ test.describe("on a phone", () => {
     expect(await middle(".sa-joystick")).toBeLessThan(284);
     await page.locator(".sa-music-toggle").tap();
     await page.getByRole("tab", { name: "Settings" }).tap();
-    // Seen, not merely in the page: the keyboard's own list is taken away on a phone, and this must not go with it.
+    await expect(page.getByRole("navigation", { name: "Settings shortcuts" }).getByRole("button")).toHaveText(["Touch"]);
     await expect(page.getByRole("dialog").getByText("Pinch", { exact: true })).toBeVisible();
-    await expect(page.getByRole("dialog").getByText("Bumpers")).toBeVisible();
+    await expect(page.getByRole("dialog").getByText("Bumpers")).toBeHidden();
     await expect(page.getByRole("dialog").getByText("Move up")).toBeHidden();
     await page.getByRole("button", { name: "Thumb stick: left side" }).tap();
     await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).tap();

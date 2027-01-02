@@ -1,4 +1,5 @@
 import type Phaser from "phaser4";
+import { mulberry32 } from "@/lib/seeded-random";
 import { footClear, findPath, lineClear, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
   LOOK_AT,
@@ -36,7 +37,7 @@ export type StalkSound = "looked" | "fled" | "charge";
 export interface HuntGroundOptions {
   readonly seed: number;
   readonly species: QuarrySpecies;
-  readonly weapon: HuntingWeapon;
+  readonly weapon?: HuntingWeapon;
   readonly raining: boolean;
   readonly onSound: (sound: StalkSound) => void;
   /** They are running, and this is what gave him away. */
@@ -46,6 +47,8 @@ export interface HuntGroundOptions {
   /** Something has come into reach of what he carries, or gone out of it. */
   readonly onReach: (inReach: boolean) => void;
 }
+
+export const BINOCULAR_REACH = 320;
 
 const OVER = 9_990;
 const LEAVES = 9;
@@ -93,6 +96,7 @@ export class HuntGround {
       const width = SPRITES[quarryKind(animal.species, look)].w * 0.18;
       const shadow = keep(scene.add.ellipse(animal.x, animal.y, width, width * 0.28, 0x140c1c, 0.3).setSmoothness(SHADOW_SMOOTHNESS));
       sprite.setAlpha(0);
+      shadow.setAlpha(0);
       return { animal, sprite, shadow, shown: 0, covered: 0, stood: 0, heading: newHeading(), wasX: animal.x, wasY: animal.y };
     });
     const view = scene.cameras.main.worldView;
@@ -170,9 +174,26 @@ export class HuntGround {
     return new HuntGround(scene, grid, keep, options, band, second ? tracksAlong([first.at, ...second.path], random, false) : []);
   }
 
+  static inHabitat(
+    scene: Phaser.Scene,
+    grid: Grid,
+    keep: <T extends Phaser.GameObjects.GameObject>(object: T) => T,
+    { sign, feed, refuge }: { sign: Point; feed: Point; refuge: Point },
+    options: HuntGroundOptions,
+  ): HuntGround | null {
+    const open = (x: number, y: number) => footClear(grid, { x, y });
+    const path = findPath(grid, sign, feed);
+    if (!path.length || !open(feed.x, feed.y) || !open(refuge.x, refuge.y)) return null;
+    const random = mulberry32(options.seed);
+    const tracks = tracksAlong([sign, ...path], random, options.raining);
+    const onward = tracksAlong([feed, ...findPath(grid, feed, refuge)], random, false);
+    const band = newBand({ seed: options.seed, species: options.species, spots: [feed, refuge], tracks, now: scene.time.now, open }, mulberry32(options.seed));
+    return new HuntGround(scene, grid, keep, options, band, onward);
+  }
+
   private hidden = (from: Point, to: Point): boolean => !lineClear(this.grid, from, to);
 
-  update(time: number, delta: number, farmer: Point, speed: number, hour: number, reducedMotion: boolean): void {
+  update(time: number, delta: number, farmer: Point, speed: number, hour: number, reducedMotion: boolean, wind = true, binoculars = false): void {
     const around: BandSurroundings = {
       now: time,
       farmer,
@@ -209,9 +230,10 @@ export class HuntGround {
       this.reached = reached;
       this.options.onReach(reached);
     }
-    this.drawAnimals(time, delta, farmer);
+    this.drawAnimals(time, delta, farmer, binoculars);
     this.drawTrail();
-    this.drawWind(delta, farmer, reducedMotion);
+    if (wind) this.drawWind(delta, farmer, reducedMotion);
+    else for (const { image } of this.leaves) image.setVisible(false);
   }
 
   /** How far off the closest of them is. */
@@ -227,14 +249,15 @@ export class HuntGround {
   }
 
   /** The one he would raise the rifle on from here, if he can see any. */
-  inSight(farmer: Point): BandAnimal | null {
+  inSight(farmer: Point, weapon = this.options.weapon): BandAnimal | null {
+    if (!weapon) return null;
     // At rifle range an animal can still be invisible in the woods.
-    return inSight(this.band, farmer, (a, b) => this.drawn[a.id].shown <= 0.5 || this.hidden(a, b), this.options.weapon);
+    return inSight(this.band, farmer, (a, b) => this.drawn[a.id].shown <= 0.5 || this.hidden(a, b), weapon);
   }
 
   /** The animal under a finger, if he can make it out and has a line to it. */
-  hit(at: Point, farmer: Point): BandAnimal | null {
-    if (this.band.phase !== "feeding") return null;
+  hit(at: Point, farmer: Point, weapon = this.options.weapon): BandAnimal | null {
+    if (!weapon || this.band.phase !== "feeding") return null;
     // Overlapping finger-sized hit areas should pick the animal touched,
     // independent of its position in the herd.
     let best: BandAnimal | null = null;
@@ -242,14 +265,30 @@ export class HuntGround {
     for (const { animal, shown } of this.drawn) {
       const d = Math.hypot(at.x - animal.x, at.y - (animal.y - 12));
       if (shown <= 0.5 || d >= closest) continue;
-      if (Math.hypot(animal.x - farmer.x, animal.y - farmer.y) > SHOT_REACH[this.options.weapon] || this.hidden(animal, farmer)) continue;
+      if (Math.hypot(animal.x - farmer.x, animal.y - farmer.y) > SHOT_REACH[weapon] || this.hidden(animal, farmer)) continue;
       closest = d;
       best = animal;
     }
     return best;
   }
 
-  private drawAnimals(time: number, delta: number, farmer: Point): void {
+  canSee(animal: BandAnimal, farmer: Point, reach: number): boolean {
+    return animal.act !== "gone" && Math.hypot(animal.x - farmer.x, animal.y - farmer.y) <= reach && !this.hidden(animal, farmer);
+  }
+
+  spot(at: Point, farmer: Point): BandAnimal | null {
+    let nearest = 22;
+    let found: BandAnimal | null = null;
+    for (const { animal, shown } of this.drawn) {
+      const distance = Math.hypot(at.x - animal.x, at.y - (animal.y - 12));
+      if (shown <= 0.5 || distance >= nearest || !this.canSee(animal, farmer, BINOCULAR_REACH)) continue;
+      nearest = distance;
+      found = animal;
+    }
+    return found;
+  }
+
+  private drawAnimals(time: number, delta: number, farmer: Point, binoculars: boolean): void {
     for (const d of this.drawn) {
       const { animal: a, sprite } = d;
       const moved = Math.hypot(a.x - d.wasX, a.y - d.wasY);
@@ -263,8 +302,10 @@ export class HuntGround {
       d.shadow.setVisible(!gone);
       if (gone) continue;
       // It comes out of the trees as he nears it. One he has made out, or one running, stays plain a good way further.
-      const reach = PICKED_OUT + (d.shown > 0.5 || a.act === "run" ? 70 : 0);
-      const want = Math.hypot(a.x - farmer.x, a.y - farmer.y) < reach ? 1 : 0;
+      const reach = binoculars ? BINOCULAR_REACH : PICKED_OUT + (d.shown > 0.5 || a.act === "run" ? 70 : 0);
+      const nearby = Math.hypot(a.x - farmer.x, a.y - farmer.y) < reach;
+      const visible = (!binoculars && (this.options.weapon || a.act === "run")) || !this.hidden(farmer, a);
+      const want = nearby && visible ? 1 : 0;
       d.shown = Math.max(0, Math.min(1, d.shown + (want ? delta : -delta) / 420));
       sprite.setAlpha(d.shown);
       d.shadow.setAlpha(0.3 * d.shown);

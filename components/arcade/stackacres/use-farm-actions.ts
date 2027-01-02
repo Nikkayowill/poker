@@ -503,10 +503,11 @@ export function useFarmActions({
         }
         if (body.action === "buy-equipment" && data.boughtEquipment) {
           goldSound();
+          const gear = STACKACRES_EQUIPMENT_DEFS[data.boughtEquipment];
           setLastCollect({
-            text: STACKACRES_EQUIPMENT_DEFS[data.boughtEquipment].tool === "can"
+            text: gear.tool === "can"
               ? "A better can. It holds more water. Hold still to pour a whole row."
-              : "A better hoe. It works more beds with each press.",
+              : gear.tool === "hoe" ? "A better hoe. It works more beds with each press." : `${gear.label} bought. ${gear.blurb}`,
             nonce: Date.now(),
           });
         }

@@ -2,7 +2,11 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Backpack, BookOpen, Fish, Sandwich } from "lucide-react";
+import { isFoodItem } from "@/lib/stackacres/energy";
+import { isFishSpecies } from "@/lib/stackacres/fishing";
+import type { Angler } from "@/lib/stackacres/fishing-trips";
+import { LUNCH_CAPACITY } from "@/lib/stackacres/lunch";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import {
   GUIDE_ITEM_IDS,
@@ -11,6 +15,8 @@ import {
   type GuideItemId,
   type ResourceGuideEntry,
 } from "@/lib/stackacres/resource-guide";
+import { Lunch, PackFood, type LunchProps } from "./lunch";
+import { StackAcresFishLog } from "./stackacres-fish-log";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
 
@@ -22,8 +28,20 @@ function ItemIcon({ entry, size }: { entry: ResourceGuideEntry; size: number }) 
   return <StackAcresIcon name={entry.icon as PainterName} size={size} />;
 }
 
-export function FarmItems({ inventory, initialItem = null }: { inventory: StackAcresInventory; initialItem?: GuideItemId | null }) {
-  const [selected, setSelected] = useState<GuideItemId | null>(initialItem);
+const FILTERS = [
+  { label: "All", matches: () => true, empty: "Your inventory is empty. Gather wood or harvest crops to get started." },
+  { label: "Lunch", icon: Sandwich, matches: isFoodItem, empty: "No meals to pack. Buy bread at the Bakery or cook at home." },
+  { label: "Fish", icon: Fish, matches: isFishSpecies, empty: "No fish on hand. Try casting from the shore." },
+];
+
+export function FarmItems({ inventory, lunch, angler, initialItem = null }: {
+  inventory: StackAcresInventory;
+  lunch: LunchProps;
+  angler: Angler;
+  initialItem?: GuideItemId | null;
+}) {
+  const [filter, setFilter] = useState(FILTERS[0]);
+  const [selected, setSelected] = useState<GuideItemId | "log" | null>(initialItem);
   const [showAll, setShowAll] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   const listScroll = useRef(0);
@@ -32,24 +50,50 @@ export function FarmItems({ inventory, initialItem = null }: { inventory: StackA
     if (panel) panel.scrollTop = selected ? 0 : listScroll.current;
   }, [selected]);
 
-  const held = GUIDE_ITEM_IDS.filter((item) => heldOf(item, inventory) > 0);
-  const listed = showAll || held.length === 0 ? GUIDE_ITEM_IDS : held;
-  const entry = selected ? resourceGuideEntry(selected) : null;
-  const quantity = selected ? heldOf(selected, inventory) : 0;
+  const available = GUIDE_ITEM_IDS.filter(filter.matches);
+  const listed = showAll ? available : available.filter(item => heldOf(item, inventory) > 0);
+  const entry = selected && selected !== "log" ? resourceGuideEntry(selected) : null;
+  const quantity = entry ? heldOf(entry.item, inventory) : 0;
+  const showBag = !showAll && (filter.label === "Lunch" || (filter.label === "All" && !!lunch.meals?.length));
+  function openItem(item: GuideItemId | "log") {
+    if (!selected) listScroll.current = content.current?.parentElement?.scrollTop ?? 0;
+    setSelected(item);
+  }
+  const fishLog = (
+    <button type="button" className="sa-guide-back" onClick={() => openItem("log")}>
+      <BookOpen size={16} aria-hidden="true" /> Fish Log
+    </button>
+  );
 
   return (
     <div className="sa-guide" ref={content}>
-      {entry && selected ? (
+      {selected && (
+        <button type="button" className="sa-guide-back" onClick={() => setSelected(null)}>
+          <ArrowLeft size={14} aria-hidden="true" /> Back to items
+        </button>
+      )}
+      {selected === "log" ? (
+        <section className="sa-inventory-log" aria-label="Fish Log">
+          <StackAcresFishLog angler={angler} inventory={inventory} />
+        </section>
+      ) : entry && selected ? (
         <div className="sa-guide-detail">
-          <button type="button" className="sa-guide-back" onClick={() => setSelected(null)}>
-            <ArrowLeft size={14} aria-hidden="true" /> Back to items
-          </button>
-
           <h3>{entry.label}</h3>
+          {isFoodItem(selected) && (quantity > 0 || lunch.meals?.includes(selected)) && (
+            <>
+              {quantity > 0 && lunch.meals && lunch.meals.length < LUNCH_CAPACITY && (
+                <div className="sa-pack-list"><PackFood item={selected} {...lunch} /></div>
+              )}
+              <Lunch {...lunch} packedOnly showEnergy />
+            </>
+          )}
+          {isFishSpecies(selected) && <div className="sa-items-actions">{fishLog}</div>}
           <div className="sa-guide-hero">
             <ItemIcon entry={entry} size={36} />
             <div>
-              <p className="sa-guide-qty">You have {quantity.toLocaleString()}</p>
+              <p className="sa-guide-qty">{isFoodItem(selected) && lunch.meals?.includes(selected)
+                ? `${quantity.toLocaleString()} unpacked`
+                : `You have ${quantity.toLocaleString()}`}</p>
               <p className="sa-guide-desc">{entry.description}</p>
             </div>
           </div>
@@ -84,14 +128,28 @@ export function FarmItems({ inventory, initialItem = null }: { inventory: StackA
       ) : (
         <>
           <div className="sa-items-heading">
-            <p className="sa-sheet-note">Select an item to see its uses and where to find it.</p>
-            {held.length > 0 && (
-              <button type="button" className="sa-guide-back" onClick={() => setShowAll((value) => !value)}>
-                {showAll ? "Only what I have" : `Show all ${GUIDE_ITEM_IDS.length} items`}
-              </button>
-            )}
+            <h3>{showAll ? "Item guide" : "Inventory"}</h3>
+            <div role="group" aria-label="Filter inventory" className="sa-inventory-filters">
+              {FILTERS.map(option => (
+                <button key={option.label} type="button" aria-pressed={filter === option}
+                  onClick={() => setFilter(option)}>
+                  {option.icon && <option.icon size={16} aria-hidden="true" />}
+                  {option.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <ul className="sa-guide-list">
+          {showAll && (
+            <div className="sa-items-actions">
+              <button type="button" className="sa-guide-back" onClick={() => setShowAll(false)}>
+                <Backpack size={16} aria-hidden="true" /> Only what I have
+              </button>
+            </div>
+          )}
+          {!listed.length && !(showBag && lunch.meals?.length) && (
+            <p className="sa-sheet-note">{filter.empty}</p>
+          )}
+          <ul className="sa-guide-list" aria-label={showAll ? "Item guide" : "Items on hand"}>
             {listed.map((item) => {
               const row = resourceGuideEntry(item);
               const count = heldOf(item, inventory);
@@ -101,10 +159,7 @@ export function FarmItems({ inventory, initialItem = null }: { inventory: StackA
                     type="button"
                     className={clsx("sa-guide-item", count === 0 && "is-empty")}
                     aria-label={`${row.label}, ${count.toLocaleString()} held`}
-                    onClick={() => {
-                      listScroll.current = content.current?.parentElement?.scrollTop ?? 0;
-                      setSelected(item);
-                    }}
+                    onClick={() => openItem(item)}
                   >
                     <ItemIcon entry={row} size={22} />
                     <span className="sa-guide-item-name">{row.label}</span>
@@ -114,6 +169,18 @@ export function FarmItems({ inventory, initialItem = null }: { inventory: StackA
               );
             })}
           </ul>
+          {showBag && <Lunch {...lunch} packedOnly showEnergy />}
+          {!showAll && (
+            <div className="sa-items-actions">
+              {filter.label === "Fish" && fishLog}
+              <button type="button" className="sa-guide-back" onClick={() => {
+                if (content.current?.parentElement) content.current.parentElement.scrollTop = 0;
+                setShowAll(true);
+              }}>
+                <BookOpen size={16} aria-hidden="true" /> Show all {available.length} items
+              </button>
+            </div>
+          )}
         </>
       )}
     </div>

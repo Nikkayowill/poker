@@ -39,12 +39,60 @@ The hunt now gives the player three things to read.
 The farm keeps its existing skill levels, unlocks and harvests. The reward for reading a cue is a better chance at a
 clean shot. The comparison informed the design. No code or assets were imported.
 
-## What is playable
+## Deep Woods · January map pass
 
-A hunt starts where it did: the brush in the Deep Woods, or **Track game** in the Far Field.
+The old Deep Woods clearings acted like hunt buttons. They asked the server for a trail, then drew it from the
+farmer's current position to a random point elsewhere. Knowing the map gave the player little advantage.
 
-**Trail and stalk.** Prints lead off through the trees. Rain can wash away every other print at most. Move while heads are down and freeze when one looks up. Nothing
-floats over the animals and nothing is written on the screen.
+| Reference | What informed the map |
+|---|---|
+| [Way of the Hunter 2 developer FAQ](https://ninerocksgames.com/posts/way-of-the-hunter-2-faq) | Tracks connect places animals use. A spooked animal may leave fresh sign worth following. |
+| [theHunter: Call of the Wild developer guide](https://blog.playstation.com/2021/08/30/thehunter-call-of-the-wild-7-tips-to-master-desert-hunting-in-rancho-del-arroyo/) | Feeding, watering and resting ground give the map a rhythm that the player can learn. |
+| [Bow Hunter on Steam](https://store.steampowered.com/app/3718170/Bow_Hunter/) | The top-down approach carries into the first-person shot. Check that the chosen animal reads as the same one across the transition. |
+
+Kayo also supplied [a Way of the Hunter 2 tutorial](https://youtu.be/AhfVQLUeh5M). Its captions were inaccessible during this pass.
+
+The Homestead gate leads to a main trail. Bramble Warren is the nearest place to look for small game. Birch
+Meadow opens up on the north-west side, and Alder Wallow sits near the creek and pool to the east. The high trail
+joins the meadow and wallow from behind. The creekside path makes a longer loop back to the Homestead trail.
+All three habitats are named on the map. The fork and the two loops give the player ways to approach from
+more than one direction or walk out without doubling back through a herd.
+
+Each place has an approach with fresh prints, a feeding pocket, and a nearby refuge. The farm clock changes
+which animals use each habitat. They are present with or without hunting gear. Follow prints, watch for movement,
+or keep walking. Spooked animals leave new prints toward cover, and the ordinary Homestead gate is the way out.
+The Far Field guide holds equipment options, the journal and free practice.
+
+The first time a player raises an owned weapon on a visible animal, the server matches it to its habitat and time
+window, checks tags, weapon and energy, and opens the attempt. Walking and watching are free. The server replays
+the shot against the opened attempt. Approaches that lose the animal before it is possible to raise a weapon cost
+no energy. Prompts are limited to the existing weapon control when there is a target in range and the shot controls
+once it is raised.
+
+### Spotting with binoculars
+
+Buy binoculars once for 150 Gold under **Hunting** at the General Store. That farm keeps them even without a weapon.
+In Deep Woods, tap the binoculars or press the left stick in on a controller. Drag the view or
+pan with the movement keys or stick. Tap a visible
+animal to mark it, or centre the dot and press **Mark animal** or Use. Lowering the binoculars brings back the
+ordinary view. One animal stays marked, and if it goes behind cover, the marker fades at its last visible position.
+
+The equipped bow or rifle becomes available when the marked animal is in range and clear of cover. The **Too far**
+cue follows the selected weapon. Raise the weapon to take a closer look at that same animal, or clear the mark to
+use the ordinary nearest-animal shortcut. You can still tap an animal directly without using binoculars.
+
+### Playtest and next work
+
+- Walk from the Homestead gate with empty hands. Find small-game tracks and spot movement in the warren without
+  opening a menu. Repeat at night and in rain with a bow, then let the band pass and walk back out.
+- Try both routes into Birch Meadow on a phone. At default zoom, check that prints can be seen before the animal
+  and that the canopy doesn't hide the alternative route. Spook a band and see whether its next prints read clearly.
+- Walk to the pool, turn back by the creek, and check how the new landmarks read on the Map sheet. Raise both weapons
+  in a playtest and compare species, facing and initial motion before and after the camera change.
+- After that tuning pass, prototype actual travel between feeding and watering grounds and persistent habitat pressure.
+  Test optional high-contrast signs if prints prove difficult to read on a small screen.
+
+## Taking the shot
 
 **Two weapons, both bought.** Nobody starts with one. The Store sells them under Hunting.
 
@@ -118,7 +166,7 @@ Practice ends quickly so players can make small adjustments between attempts.
 
 ![Bow shot review at 667 × 375](screenshots/stackacres-hunt/shot-review.png)
 
-**Field journal** opens from Hunt in the Far Field. Pick any of the eleven animals to see its habits, active hours
+**Field journal** opens from the Field guide in the Far Field. Pick any of the eleven animals to see its habits, active hours
 and tag requirement, then practise directly with an eligible weapon. The journal keeps each species' best combined
 score and weapon in this browser, keyed by profile and farm slot. Only a server-confirmed harvest qualifies.
 There is no backfill or cross-device sync. The journal grants no items, XP or unlocks.
@@ -184,8 +232,8 @@ does, so an average hunt with no tag is worth about a tenth more than before. No
 ## Who decides
 
 - `buy-hunting-weapon`: the server charges once and records it on `homestead_hunt`.
-- `start-hunt`: names the weapon, which has to be owned. The server picks the animal and a seed, and spends the energy.
-  The weapon is kept with the attempt, so the shot is replayed with it.
+- `start-hunt` validates the habitat and time of the selected band and the owned weapon before spending energy.
+  The server derives the band species and seed and keeps the weapon with the attempt for replay.
 - `lib/stackacres/hunt-band.ts` moves the band in the browser. It reports the animal’s opening pose and facing
   and one of 16 approach bearings. The server checks those inputs and derives wind from the attempt seed.
   It does not independently simulate the map walk.

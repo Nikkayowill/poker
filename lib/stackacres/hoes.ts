@@ -3,7 +3,7 @@
  * `homestead_equipment.kind`.
  */
 
-export const STACKACRES_EQUIPMENT = ["steel_hoe", "wide_hoe", "copper_can", "steel_can", "lunch_bag"] as const;
+export const STACKACRES_EQUIPMENT = ["steel_hoe", "wide_hoe", "copper_can", "steel_can", "lunch_bag", "binoculars"] as const;
 
 export type StackAcresEquipment = (typeof STACKACRES_EQUIPMENT)[number];
 
@@ -15,16 +15,24 @@ interface StackAcresEquipmentDef {
   label: string;
   blurb: string;
   gold: number;
-  tool: "hoe" | "can" | "bag";
+  tool: "hoe" | "can" | "bag" | "binoculars";
   rowLength: number;
   capacity?: number;
   needs: StackAcresEquipment | null;
 }
 
 export const STACKACRES_EQUIPMENT_DEFS: Readonly<Record<StackAcresEquipment, StackAcresEquipmentDef>> = {
+  binoculars: {
+    label: "Binoculars",
+    blurb: "Spot and mark animals in the Deep Woods. Yours to keep.",
+    gold: 150,
+    tool: "binoculars",
+    rowLength: 1,
+    needs: null,
+  },
   lunch_bag: {
     label: "Lunch Bag",
-    blurb: "Pack three meals in your Bag and eat anywhere.",
+    blurb: "Carry three meals. Select food in Items to pack it and eat anywhere.",
     gold: 2_000,
     tool: "bag",
     rowLength: 1,

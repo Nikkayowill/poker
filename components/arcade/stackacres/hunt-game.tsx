@@ -226,7 +226,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save, or
         if (why === "gone" && watching) {
           stalkSound("fled");
           setEscape({ params: paramsFor(watching), called });
-        } else if (!free) toast(LOST_WORDS[why]);
+        } else if (!free && !(hunt.encounter && why === "left")) toast(LOST_WORDS[why]);
       },
       onClosed: () => {
         sceneOpen.current = false;
@@ -295,9 +295,9 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save, or
         {stage !== "none" && (
           <div className={clsx("sa-hunt-bar", stage === "shot" && "is-shot")}>
             <p className="sr-only" role="status">{heard}</p>
-            {!verdict && (
+            {!verdict && (practising || stage === "shot") && (
               <button type="button" className="sa-hunt-leave" onClick={() => world.current?.endHunt()}>
-                {practising ? "Done" : "Leave"}
+                {practising ? "Done" : "End aim"}
               </button>
             )}
           </div>

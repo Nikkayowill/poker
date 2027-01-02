@@ -31,7 +31,7 @@ const LOOK_CSS_PER_SECOND = 620;
  * A controller on the farm. It drives the same calls the keyboard does, so everything those already guard (a cast
  * in the air, a screen coming up) is guarded here too. Menus are `use-gamepad-menus.ts`'s.
  */
-export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLook, onCancel, onAbortUse, hidden, aiming }: {
+export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLook, onCancel, onAbortUse, onBinoculars, hidden, aiming }: {
   onStick: (point: Point | null) => void;
   onUseHeld: (held: boolean) => void;
   onToolStep: (way: -1 | 1) => void;
@@ -40,6 +40,7 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
   onLook: (dx: number, dy: number) => void;
   onCancel: () => void;
   onAbortUse?: () => void;
+  onBinoculars?: () => void;
   /** Something else has the farmer: a cast in the air, a fish on the line. */
   hidden: boolean;
   /** A hunter is lining up a shot. The map key whistles then, as C does. */
@@ -131,6 +132,7 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
         else if (button === "toolNext") onToolStep(1);
         else if (button === "zoomOut") onZoom(-1);
         else if (button === "zoomIn") onZoom(1);
+        else if (button === "binoculars" && !aiming) onBinoculars?.();
         else if (button === "resetView") onZoom("reset");
         else if (button === "map" && aiming) sendKey("keydown", "c", "KeyC");
         else if (button === "kit" || button === "map" || button === "menu") {
@@ -144,7 +146,7 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
       stop();
       letGo();
     };
-  }, [hidden, aiming, onStick, onUseHeld, onToolStep, onZoom, onLook, onCancel, onAbortUse]);
+  }, [hidden, aiming, onStick, onUseHeld, onToolStep, onZoom, onLook, onCancel, onAbortUse, onBinoculars]);
 
   return null;
 }

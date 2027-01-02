@@ -260,8 +260,6 @@ export function interactWordForTag(tag: string): string | null {
     case "old-coop":
     case "away":
       return "Look";
-    case "thicket":
-      return "Search";
     default:
       return null;
   }

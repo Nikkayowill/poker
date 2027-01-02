@@ -620,7 +620,7 @@ SPAWN = {"x": 344, "y": 376}
 exits = [dict(fh, to="farmhouse", spawn={"x": 160, "y": 150}),
          {"to": "empire", "x": W*T-10, "y": 520, "w": 10, "h": 40, "spawn": {"x": 48, "y": 240}},
          {"to": "roadside", "x": 0, "y": 584, "w": 10, "h": 40, "spawn": {"x": 536, "y": 152}},
-         {"to": "thicket", "x": 968, "y": 20, "w": 40, "h": 12, "spawn": {"x": 320, "y": 430}}]
+         {"to": "thicket", "x": 968, "y": 20, "w": 40, "h": 12, "spawn": {"x": 320, "y": 526}}]
 fhr = tagged("farmhouse")
 lights = [{"kind": "window", "x": fhr["lx"] + dx, "y": fhr["ty"] + 104} for dx in (62, 104)]
 meadow = [[int(x), int(y)] for y, x in zip(*np.where(hoe & (N3 > .5)))]

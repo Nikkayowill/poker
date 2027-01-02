@@ -1,7 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { serverNow } from "@/lib/stackacres/server-clock";
+import { sameWoodsEncounter } from "@/lib/stackacres/deep-woods";
+import { Binoculars } from "lucide-react";
+import type { WoodsMarkStatus, WoodsPick } from "./deep-woods";
 import type { FishingWater, FishingDepth } from "@/lib/stackacres/fishing";
 import { BELT_TOOLS, WATER_TOOLS } from "@/lib/stackacres/toolbelt";
 import type { FishingMiss } from "@/lib/stackacres/fishing-feedback";
@@ -146,6 +149,30 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   /** The hunt going on, and the close-up of its shot once he has settled to aim. */
   const huntRef = useRef<HuntRequest | null>(null);
   const aimRef = useRef<HuntAimScene | null>(null);
+  const openingAim = useRef<HuntRequest | null>(null);
+  const woodsAim = useRef<WoodsPick | null>(null);
+  const [woodsReach, setWoodsReach] = useState(false);
+  const [inWoods, setInWoods] = useState(false);
+  const lensesUp = useRef(false);
+  const [binoculars, setBinoculars] = useState(false);
+  const [woodsMark, setWoodsMark] = useState<WoodsMarkStatus | null>(null);
+  const lensDrag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const setLenses = useCallback((up: boolean) => {
+    if (lensesUp.current === up) return;
+    if (up && !sceneRef.current?.setBinoculars(true)) return;
+    if (!up) sceneRef.current?.setBinoculars(false);
+    lensesUp.current = up;
+    lensDrag.current = null;
+    setBinoculars(up);
+  }, []);
+  const readWoodsMark = useCallback(() => {
+    const next = sceneRef.current?.woodsMarkStatus() ?? null;
+    setWoodsMark((last) => last?.name === next?.name && last?.state === next?.state ? last : next);
+  }, []);
+  const markWoodsAnimal = useCallback((at: Point | null) => {
+    sceneRef.current?.markWoodsAnimal(at);
+    readWoodsMark();
+  }, [readWoodsMark]);
   /** When the trail was found, by this page's clock. */
   const huntFrom = useRef(0);
   const [aiming, setAiming] = useState(false);
@@ -159,9 +186,12 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   // times a second: the map moves every frame, and this is one small button.
   const [viewOff, setViewOff] = useState(false);
   useEffect(() => {
-    const timer = window.setInterval(() => setViewOff(sceneRef.current?.viewIsOff ?? false), VIEW_CHECK_MS);
+    const timer = window.setInterval(() => {
+      setViewOff(sceneRef.current?.viewIsOff ?? false);
+      if (inWoods) readWoodsMark();
+    }, VIEW_CHECK_MS);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [inWoods, readWoodsMark]);
   const [castLocked, setCastLocked] = useState(false);
   const [hunting, setHunting] = useState<HuntingWeapon | null>(null);
   /** Something on the stalk is close enough for what he carries. */
@@ -172,6 +202,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     const request = huntRef.current;
     if (!request) return;
     huntRef.current = null;
+    openingAim.current = null;
     if (why === "left" && aimRef.current?.finishOnExit()) why = null;
     aimRef.current = null;
     setAiming(false);
@@ -192,17 +223,27 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   /** He settles to aim: the map sleeps and the shot takes the canvas (hunt-aim-scene.ts). */
   const openShot = useCallback(async (pick: HuntPick) => {
     const request = huntRef.current;
-    if (!request || aimRef.current) return;
+    if (!request || aimRef.current || openingAim.current === request) return;
+    openingAim.current = request;
     sceneRef.current?.setStick(null);
     setAiming(true);
     request.onAim?.(pick);
     // Imported here, not at the top: the scene imports Phaser, and this file keeps Phaser out of the page bundle.
-    const { launchHuntAim } = await import("./hunt-aim-scene");
+    const aimModule = await import("./hunt-aim-scene").catch(() => null);
+    if (huntRef.current !== request) return;
+    openingAim.current = null;
+    if (!aimModule) {
+      endHunt("nowhere");
+      return;
+    }
     const game = gameRef.current;
     const scene = sceneRef.current;
-    if (huntRef.current !== request || aimRef.current || !game || !scene) return;
+    if (!game || !scene) {
+      endHunt("nowhere");
+      return;
+    }
     let shot = false;
-    aimRef.current = launchHuntAim(
+    aimRef.current = aimModule.launchHuntAim(
       game,
       {
         species: request.species,
@@ -216,7 +257,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         dpr: hostRef.current?.clientWidth ? game.canvas.width / hostRef.current.clientWidth : canvasDpr(),
         reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
         practice: request.practice ?? false,
-        holdMs: request.practice ? 0 : Math.max(0, HUNT_MIN_STALK_MS - (performance.now() - huntFrom.current)),
+        holdMs: request.practice || request.encounter ? 0 : Math.max(0, HUNT_MIN_STALK_MS - (performance.now() - huntFrom.current)),
       },
       {
         onCue: (cue, miss) => request.onCue?.(cue, miss),
@@ -255,6 +296,28 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   // render's handlers with the previous render's crops.
   const sceneUnits = useMemo(() => toSceneUnits(units), [units]);
   const propsRef = useRef(props);
+  const tryAim = useCallback((at: Point | null): boolean => {
+    const scene = sceneRef.current;
+    const current = huntRef.current;
+    if (current && !current.encounter) {
+      const picked = scene?.huntPick(at);
+      if (picked) void openShot(picked);
+      return !!picked;
+    }
+    const weapon = current?.weapon ?? propsRef.current.woodsWeapon;
+    if (!weapon) return false;
+    const target = scene?.woodsPick(at, weapon);
+    if (!target) return !at && !!scene?.woodsMarkStatus();
+    setLenses(false);
+    if (current) void openShot(target.pick);
+    else if (!woodsAim.current) {
+      woodsAim.current = target;
+      void propsRef.current.onWoodsAim(target.encounter).finally(() => {
+        if (woodsAim.current === target) woodsAim.current = null;
+      });
+    }
+    return true;
+  }, [openShot, setLenses]);
   useLayoutEffect(() => {
     propsRef.current = props;
   });
@@ -325,7 +388,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
               .then(({ warmFishingArt }) => sceneRef.current && warmFishingArt(sceneRef.current))
               .catch(() => {});
           },
-          onThicketTap: (at) => p().onThicketTap(at),
           onTreeTap: (nodeId, at) => p().onTreeTap(nodeId, at),
           maySwing: (at) => p().maySwing(at),
           onStoneTap: (nodeId, at) => p().onStoneTap(nodeId, at),
@@ -339,11 +401,19 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onMirrorTap: () => p().onMirrorTap(),
           onViewMoved: () => { setCastResult(null); p().onViewMoved(); },
           onPlaceEntered: (name) => {
+            woodsAim.current = null;
+            setLenses(false);
+            setWoodsMark(null);
+            setInWoods(name === "The Deep Woods");
             p().onPlaceEntered(name);
           },
           onInputLocked: setCastLocked,
           onChoosingGear: (cast) => { setCastResult(null); setChoosingGear(cast); },
           onHuntLeft: () => endHunt("left"),
+          onWoodsLost: (charged) => endHunt(charged ? "charged" : "gone"),
+          onWoodsReach: setWoodsReach,
+          ownsBinoculars: () => p().ownsBinoculars,
+          woodsWeapon: () => p().woodsWeapon,
           onNearWater: (near) => p().onNearWater(near),
           onFront: (probe) => p().onFront(probe),
           onBuildTap: (tile, pieceId) => p().onBuildTap(tile, pieceId),
@@ -458,7 +528,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         delete (window as unknown as { __stackacres?: unknown }).__stackacres;
       }
     };
-  }, [getSaveKey, endHunt]);
+  }, [getSaveKey, endHunt, setLenses]);
 
   useImperativeHandle(
     api,
@@ -582,6 +652,16 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           void openShot({ antlers: true, stalk: 60, ...request.practiceSetup, young: false });
           return;
         }
+        if (request.encounter) {
+          const target = woodsAim.current;
+          const current = target && sameWoodsEncounter(request.encounter, target.encounter) && scene.beginWoodsAim(target, request.weapon);
+          if (!current) {
+            endHunt("gone");
+            return;
+          }
+          void openShot(current.pick);
+          return;
+        }
         const started = scene.startHunt({
           seed: request.seed,
           species: request.species,
@@ -600,17 +680,25 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useInputMode();
   useSecondFingerTap();
   const cancel = useCallback(() => {
+    if (lensesUp.current) {
+      setLenses(false);
+      return;
+    }
     if (castResult) {
       setCastResult(null);
       return;
     }
+    woodsAim.current = null;
     endHunt("left");
     sceneRef.current?.cancel();
     propsRef.current.onCancel();
-  }, [endHunt, castResult]);
+  }, [endHunt, castResult, setLenses]);
   const onToolKey = useCallback((slot: number) => propsRef.current.onToolKey(slot), []);
   const onToolStep = useCallback((way: -1 | 1) => propsRef.current.onToolStep(way), []);
-  const onLook = useCallback((dx: number, dy: number) => sceneRef.current?.lookBy(dx, dy), []);
+  const onLook = useCallback((dx: number, dy: number) => {
+    if (lensesUp.current) sceneRef.current?.panBinoculars(dx, dy);
+    else sceneRef.current?.lookBy(dx, dy);
+  }, []);
   const onZoom = useCallback((ask: ViewAsk) => (ask === "reset" ? sceneRef.current?.resetView() : sceneRef.current?.zoomBy(ask)), []);
   const abortCast = useCallback(() => sceneRef.current?.abortCharge(), []);
   const aimCast = useCallback((push: Point | null) => {
@@ -623,6 +711,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   }, []);
   const onStick = useCallback((push: Point | null) => {
     if (aimRef.current) aimRef.current.setPush(push);
+    else if (lensesUp.current) sceneRef.current?.setBinocularLook(push);
     else sceneRef.current?.setStick(push);
   }, []);
   // Phaser's input manager is disabled. The shot takes every press while it is up; during the stalk only a
@@ -635,7 +724,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       return { x: event.clientX - rect.left, y: event.clientY - rect.top };
     };
     const down = (event: PointerEvent) => {
-      if (!huntRef.current) return;
       const aim = aimRef.current;
       if (aim) {
         // Every finger counts up close: one aims, one holds his breath, one fires. The right button lowers the scope.
@@ -646,10 +734,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         return;
       }
       if (event.button !== 0) return;
-      const picked = sceneRef.current?.huntPick({ x: event.clientX, y: event.clientY });
-      if (!picked) return;
-      event.stopImmediatePropagation();
-      void openShot(picked);
+      if (tryAim({ x: event.clientX, y: event.clientY })) event.stopImmediatePropagation();
     };
     const move = (event: PointerEvent) => {
       const aim = aimRef.current;
@@ -680,7 +765,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       host.removeEventListener("pointercancel", up, true);
       host.removeEventListener("contextmenu", menu);
     };
-  }, [openShot]);
+  }, [tryAim]);
   const onUseHeld = useCallback((down: boolean) => {
     // Up close the Use key raises and fires. On the stalk it puts the rifle on whatever is in front of him.
     if (aimRef.current) {
@@ -688,13 +773,14 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       else aimRef.current.release();
       return;
     }
-    if (huntRef.current) {
-      const picked = down ? sceneRef.current?.huntPick(null) : null;
-      if (picked) void openShot(picked);
+    if (lensesUp.current) {
+      if (down) markWoodsAnimal(null);
       return;
     }
+    if (down && tryAim(null)) return;
+    if (huntRef.current) return;
     sceneRef.current?.setUseHeld(down);
-  }, [openShot]);
+  }, [markWoodsAnimal, tryAim]);
 
   useScenePush(sceneRef, "setUnits", sceneUnits);
   useScenePush(sceneRef, "setSoil", soilTiles);
@@ -750,10 +836,68 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useScenePush(sceneRef, "setGrocery", grocery);
   useScenePush(sceneRef, "setGroceryGhost", groceryGhost);
 
+  const moveLenses = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = lensDrag.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = drag.x - event.clientX;
+    const dy = drag.y - event.clientY;
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+    sceneRef.current?.panBinoculars(dx, dy);
+    lensDrag.current = { id: drag.id, x: event.clientX, y: event.clientY, moved: true };
+  };
+  const canSpot = props.ownsBinoculars && inWoods && !castLocked && !aiming && !buildMode;
+  const toggleBinoculars = useCallback(() => {
+    if (canSpot) setLenses(!lensesUp.current);
+  }, [canSpot, setLenses]);
+  const binocularLabel = binoculars ? "Lower binoculars" : "Binoculars";
+  const markCue = woodsMark?.state === "far" ? "Too far" : woodsMark?.state === "hidden" ? "Out of sight" : null;
+  const heldWeapon = hunting ?? (inWoods && woodsReach ? props.woodsWeapon : undefined);
+
   return (
     <>
       <div ref={hostRef} className="sa-world sa-world-topdown" aria-hidden="true" />
-      {viewOff && !castLocked && !aiming && (
+      {binoculars && (
+        <div className="sa-binocular-view" aria-hidden="true"
+          onPointerDown={(event) => {
+            if (event.button !== 0 || lensDrag.current) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            lensDrag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+          }}
+          onPointerMove={moveLenses}
+          onPointerUp={(event) => {
+            const drag = lensDrag.current;
+            if (drag?.id !== event.pointerId) return;
+            lensDrag.current = null;
+            if (!drag.moved) markWoodsAnimal({ x: event.clientX, y: event.clientY });
+          }}
+          onLostPointerCapture={(event) => {
+            if (lensDrag.current?.id === event.pointerId) lensDrag.current = null;
+          }}
+        />
+      )}
+      {canSpot && (
+        <div className="sa-binocular-tools" role={binoculars ? "toolbar" : "group"} aria-label="Wildlife spotting">
+          <button type="button" className="sa-hunt-leave" aria-label={binocularLabel} title={binocularLabel}
+            aria-pressed={binoculars} onClick={(event) => {
+              if (event.detail > 0) event.currentTarget.blur();
+              toggleBinoculars();
+            }}><Binoculars size={19} aria-hidden="true" /></button>
+          {binoculars && <button type="button" className="sa-hunt-leave" onClick={() => markWoodsAnimal(null)}>Mark animal</button>}
+          {woodsMark && (
+            <>
+              <span className="sa-binocular-mark" role="status">{woodsMark.name}{markCue && ` · ${markCue}`}</span>
+              {woodsMark.state === "ready" && props.woodsWeapon && (
+                <button type="button" className="sa-hunt-leave" onClick={() => tryAim(null)}>Raise the {props.woodsWeapon}</button>
+              )}
+              <button type="button" className="sa-hunt-leave" aria-label="Clear animal mark" title="Clear animal mark" onClick={() => {
+                sceneRef.current?.clearWoodsMark();
+                readWoodsMark();
+              }}>×</button>
+            </>
+          )}
+        </div>
+      )}
+      {viewOff && !castLocked && !aiming && !binoculars && (
         <button type="button" className="sa-recentre" aria-label="Back to the farmer" title="Back to the farmer"
           onClick={(event) => {
             // A mouse click would leave this focused, and the next Space would press it again instead of farming.
@@ -793,7 +937,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onDepth={setDepth}
         />
       )}
-      <StackAcresJoystick onStick={onStick} hidden={castLocked || aiming} />
+      <StackAcresJoystick onStick={onStick} hidden={castLocked || aiming || binoculars} />
       <StackAcresDesktopControls
         onStick={choosingGear ? aimCast : onStick}
         onUseHeld={onUseHeld}
@@ -810,19 +954,20 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         onToolStep={onToolStep}
         onZoom={onZoom}
         onLook={onLook}
+        onBinoculars={toggleBinoculars}
         onCancel={cancel}
         hidden={castLocked && !choosingGear}
         aiming={aiming}
       />
       {!choosingGear && <StackAcresUseKey
         onHeld={onUseHeld}
-        label={hunting ? `Raise the ${hunting}` : props.useKeyLabel}
-        word={hunting ? WEAPON_LABELS[hunting] : props.useKeyWord}
-        icon={hunting ? null : props.useKeyIcon}
-        glyph={hunting ? <StackAcresIcon name={`ico-${hunting}`} size={30} /> : undefined}
-        waiting={hunting !== null && !inReach}
-        idle={props.useKeyIdle && !hunting}
-        hidden={castLocked || aiming || buildMode}
+        label={heldWeapon ? `Raise the ${heldWeapon}` : props.useKeyLabel}
+        word={heldWeapon ? WEAPON_LABELS[heldWeapon] : props.useKeyWord}
+        icon={heldWeapon ? null : props.useKeyIcon}
+        glyph={heldWeapon ? <StackAcresIcon name={`ico-${heldWeapon}`} size={30} /> : undefined}
+        waiting={hunting !== null && !(inWoods ? woodsReach : inReach)}
+        idle={props.useKeyIdle && !heldWeapon}
+        hidden={castLocked || aiming || binoculars || buildMode}
       />}
     </>
   );

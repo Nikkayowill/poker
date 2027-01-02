@@ -14,7 +14,7 @@ import { RarityStars } from "./stackacres-catch-card";
 
 const WHEN = { any: "Day or night", day: "By day", night: "After dark" } as const;
 
-/** The Fish tab: every kind there is, a shadow until it has been landed, then its best. */
+/** The Fish Log: every kind there is, a shadow until it has been landed, then its best. */
 export function StackAcresFishLog({ angler: { log, book, update }, inventory }: { angler: Angler; inventory: StackAcresInventory }) {
   return (
     <>
@@ -25,7 +25,7 @@ export function StackAcresFishLog({ angler: { log, book, update }, inventory }: 
         <strong>{FISH_SPECIES.filter((s) => isTrophy(s, log[s]?.best ?? 0)).length}</strong> trophy sizes · Land a fish in the top fifth of its size range.
       </p>
       <p className="sa-sheet-note">
-        Open Items and choose a fish to see recipes and orders. To sell, take the west road from the farm
+        Choose a fish in Inventory to see recipes and orders. To sell, take the west road from the farm
         to your booth {MARKET_BOOTH_LOCATION}. Get licensed at the Post Office first.
       </p>
       <DailyFishingCard book={book} log={log} />
@@ -67,7 +67,7 @@ export function StackAcresFishLog({ angler: { log, book, update }, inventory }: 
                   <RarityStars rarity={def.rarity} />
                   <span>{DEPTH_LABEL[FISH_DEPTH[species]]} · {WHEN[def.when]}</span>
                   {held && <strong>{isTrophy(species, held.best) ? "Trophy" : "Best"} {fishLengthLabel(held.best)}</strong>}
-                  {held && <span>{inventoryQuantity(inventory, species)} in Items</span>}
+                  {held && <span>{inventoryQuantity(inventory, species)} in Inventory</span>}
                   {held && <em>{def.note}</em>}
                   {memory && <span>{fishingBankLabel(memory.bank, water)} · {clockLabel(memory.hour)} · {DEPTH_LABEL[memory.depth]} · {BELT_TOOL_DEFS[memory.gear].label}</span>}
                   {held && <button type="button" className="sa-fish-pin" aria-pressed={book.pinned === species}

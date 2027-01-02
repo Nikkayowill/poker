@@ -59,7 +59,7 @@ test("the title screen offers Play, Settings and Back to StackChips", async ({ b
   }
 });
 
-test("landscape title keeps the controls on the right and the lake visible through loading and retry", async ({ browser }) => {
+test("landscape title centres the controls under the logo and keeps the farm visible through loading and retry", async ({ browser }) => {
   const admin = await browser.newContext();
   const farmer = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true });
   try {
@@ -80,16 +80,27 @@ test("landscape title keeps the controls on the right and the lake visible throu
     await expect(logo).toHaveAttribute("src", "/brand/stackacres/wordmark.png");
     const menu = page.getByRole("navigation", { name: "StackAcres" });
     await expect(menu.getByRole("button")).toHaveCount(3);
+    const counter = menu.locator(".sa-beta-spots");
+    await expect(counter).toBeVisible();
+    const play = menu.getByRole("button", { name: "Play" });
     await page.evaluate(() => document.fonts.ready);
-    for (const [width, height] of [[844, 390], [568, 320], [1440, 900]]) {
+    for (const [width, height] of [[844, 390], [568, 320], [1024, 768], [1440, 900]]) {
       await page.setViewportSize({ width, height });
       const mark = await logo.boundingBox();
-      expect(Math.abs(mark!.x + mark!.width / 2 - width / 2)).toBeLessThan(1);
+      const centre = mark!.x + mark!.width / 2;
+      expect(Math.abs(centre - width / 2)).toBeLessThan(1);
+      for (const element of [menu, counter, play]) {
+        const box = await element.boundingBox();
+        expect(Math.abs(box!.x + box!.width / 2 - centre)).toBeLessThan(1);
+      }
+      const controls = await menu.boundingBox();
+      const footer = await page.locator(".sa-site-legal").boundingBox();
+      expect(controls!.y + controls!.height).toBeLessThan(footer!.y);
       for (const button of await menu.getByRole("button").all()) {
         const box = await button.boundingBox();
         expect(box!.width).toBeGreaterThanOrEqual(44);
         expect(box!.height).toBeGreaterThanOrEqual(44);
-        expect(box!.x).toBeGreaterThan(width / 2);
+        expect(box!.x).toBeGreaterThan(0);
         expect(box!.y).toBeGreaterThan(mark!.y + mark!.height);
         expect(box!.x + box!.width).toBeLessThan(width);
         expect(box!.y + box!.height).toBeLessThan(height);
@@ -98,19 +109,11 @@ test("landscape title keeps the controls on the right and the lake visible throu
     }
 
     await page.setViewportSize({ width: 844, height: 390 });
-    const play = menu.getByRole("button", { name: "Play" });
-    const sheen = () => play.evaluate(button => getComputedStyle(button, "::before").animationName);
-    expect(await sheen()).toBe("sa-play-sheen");
-    const lake = page.locator(".sa-title-lake");
-    const frame = () => lake.evaluate((element: HTMLCanvasElement) => element.toDataURL());
-    const first = await frame();
-    await expect.poll(frame).not.toBe(first);
+    const backdrop = /homestead-shore\.webp/;
+    await expect(page.locator(".sa-play-screen")).toHaveCSS("background-image", backdrop);
+    await expect(page.locator(".sa-play-screen canvas")).toHaveCount(0);
+    expect(await play.evaluate(button => getComputedStyle(button, "::before").animationName)).toBe("none");
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await expect.poll(sheen).toBe("none");
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    const still = await frame();
-    await page.waitForTimeout(250);
-    expect(await frame()).toBe(still);
 
     await play.tap();
     const save = page.getByRole("button", { name: /Open farm save 1|Start a new farm in save slot 1/ });
@@ -120,7 +123,7 @@ test("landscape title keeps the controls on the right and the lake visible throu
     const loading = page.locator(".sa-field .sa-loading");
     await expect(loading.getByRole("alert")).toBeVisible();
     await expect(loading.locator(".sa-play-logo")).toHaveAttribute("src", "/brand/stackacres/wordmark.png");
-    await expect(loading.locator(".sa-title-lake")).toBeVisible();
+    await expect(loading).toHaveCSS("background-image", backdrop);
     failLoad = false;
     pending = new Promise<void>(resolve => { resume = resolve; });
     await loading.getByRole("button", { name: "Try again" }).tap();

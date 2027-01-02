@@ -19,7 +19,6 @@ import { StackAcresFullscreenRow } from "./fullscreen-controls";
 import { STACKCHIPS_ORIGIN } from "@/lib/stackacres/site";
 import { StackAcresBetaPanel } from "./stackacres-beta-panel";
 import { StackAcresAccount } from "./stackacres-account";
-import { StackAcresLake } from "./stackacres-lake";
 import { neverPlayed } from "@/lib/stackacres/intro";
 import { dropCachedStackAcresView } from "@/lib/stackacres/save-visit";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
@@ -179,10 +178,9 @@ export function StackAcresPlayScreen({ notice, musicEnabled, toggleMenuMusic, on
 
   return (
     <div className={clsx("sa-play-screen", { "is-fading": !isActive && !toBlack, "is-fading-dark": !isActive && toBlack })}>
-      <StackAcresLake paused={menu !== "root"} />
       <div className="sa-play-content" inert={menu !== "root"}>
         <h1 className="sr-only">StackAcres</h1>
-        <StackAcresLogo variant="wordmark" className="sa-play-logo" aria-hidden="true" alt="" />
+        <StackAcresLogo variant="wordmark" fetchPriority="high" className="sa-play-logo" aria-hidden="true" alt="" />
         <nav className="sa-play-menu" aria-label="StackAcres">
           <BetaSpots />
           <button

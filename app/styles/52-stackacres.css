@@ -402,25 +402,23 @@
   flex: none;
 }
 
-/* Keep the same lake in view from the route fallback through world boot.
+/* Keep the farm visible from the route fallback through world boot.
    The in-field overlay must cover the HUD until Phaser paints its first frame. */
 .sa-loading {
   position: absolute;
   inset: 0;
   z-index: 10;
   overflow: hidden;
-  background: #58439a;
-  image-rendering: pixelated;
   transition: opacity 320ms ease;
 }
 .sa-loading-full { position: fixed; z-index: 9999; }
 .sa-loading-hiding { opacity: 0; pointer-events: none; }
-.sa-loading .sa-play-logo { filter: drop-shadow(0 4px 0 #32162e55); }
 
 .sa-loading-status,
 .sa-loading-error {
   position: absolute;
-  right: max(4vw, env(safe-area-inset-right, 0px) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
   bottom: max(8dvh, env(safe-area-inset-bottom, 0px) + 8px);
   color: #fff5d6;
   text-align: center;
@@ -2218,17 +2216,16 @@
 
 /* ---- the orientation gate -------------------------------------------- */
 
-/* A player holding the phone upright should already be looking at the farm: the Homestead's own
-   ground behind a phone that tips onto its side, and the farmer walking across it once it has. */
+/* Keep the farmer and shore in frame on upright phones. */
 .sa-rotate {
   position: fixed;
   inset: 0;
   z-index: 10000;
   display: grid;
-  place-items: center;
-  padding: 24px 20px calc(24px + var(--safe-bottom));
-  overflow: hidden;
-  background: #1c1a10;
+  place-items: safe center;
+  overflow-y: auto;
+  padding: max(6dvh, env(safe-area-inset-top)) 16px max(3dvh, var(--safe-bottom));
+  background: #160e21;
   color: var(--sa-cream);
   text-align: center;
 }
@@ -2236,90 +2233,32 @@
 .sa-rotate-ground {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse 70% 45% at 50% 48%, rgba(20, 12, 28, .15), rgba(20, 12, 28, .72)),
-    url("/stackacres-td/areas/homestead/ground-0.png") 38% 30% / auto 160% repeat;
+  height: clamp(65%, 132% - 360px, 94%);
   image-rendering: pixelated;
+  background:
+    linear-gradient(transparent 56%, #160e21cc 79%, #160e21),
+    url("/brand/stackacres/homestead-shore.webp") 23% top / cover;
 }
 
 .sa-rotate-card {
   position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  width: min(100%, 340px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(6px, 1.4dvh, 14px);
+  width: min(100%, 440px);
+  height: 100%;
 }
 
 .sa-rotate-logo {
-  width: 186px;
+  width: min(100%, 54dvh);
   height: auto;
   image-rendering: pixelated;
-  filter: drop-shadow(0 4px 0 rgba(52, 34, 18, .55));
-}
-
-.sa-rotate-stage {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 200px;
-  height: 200px;
-  margin: 6px 0 2px;
-}
-
-@media (orientation: portrait) and (max-height: 620px) {
-  .sa-rotate:has(.sa-cookie-notice) {
-    overflow-y: auto;
-    place-items: safe center;
-    padding-block: max(12px, env(safe-area-inset-top)) calc(12px + var(--safe-bottom));
-  }
-  .sa-rotate-card:has(.sa-cookie-notice) { gap: 6px; }
-  .sa-rotate-card:has(.sa-cookie-notice) .sa-rotate-stage { height: 128px; scale: .7; }
-}
-
-.sa-rotate-phone {
-  display: block;
-  width: 96px;
-  height: 168px;
-  padding: 10px 6px;
-  border-radius: 20px;
-  background: #2a1d12;
-  box-shadow:
-    inset 0 0 0 3px var(--sa-cream),
-    inset 0 0 0 6px #2a1d12,
-    0 8px 0 rgba(20, 12, 28, .45),
-    0 18px 30px rgba(0, 0, 0, .45);
-  animation: sa-rotate-tip 4.2s var(--sa-ease-out, ease-out) infinite;
-}
-
-.sa-rotate-screen {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 8px;
-  background: url("/stackacres-td/areas/homestead/ground-0.png") 34% 38% / 360px auto;
-  image-rendering: pixelated;
-  animation: sa-rotate-light 4.2s ease-out infinite;
-}
-
-/* The farmer stays upright over the phone: he appears as it lands on its side
-   and walks along its length (the four walk-right frames start at cell 12 of the 18-column atlas). */
-.sa-rotate-farmer {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 96px;
-  height: 96px;
-  margin: -58px 0 0 -48px;
-  background: url("/stackacres-td/characters/farmer.png") -1952px -24px / 2880px 3520px no-repeat;
-  image-rendering: pixelated;
-  opacity: 0;
-  animation:
-    sa-rotate-walk 480ms steps(4) infinite,
-    sa-rotate-stroll 4.2s linear infinite;
+  filter: drop-shadow(0 4px 0 #32162e55);
 }
 
 .sa-rotate-card h1 {
-  margin: 0;
+  margin: auto 0 0;
   font: 800 26px/1.1 var(--sa-font);
   color: var(--sa-cream);
   text-shadow: 0 3px 0 rgba(20, 12, 28, .6), 0 8px 18px rgba(0, 0, 0, .55);
@@ -2333,38 +2272,6 @@
   text-shadow: 0 2px 0 rgba(20, 12, 28, .6);
 }
 
-@keyframes sa-rotate-tip {
-  0%, 18% { transform: rotate(0deg); }
-  34%, 82% { transform: rotate(-90deg); }
-  96%, 100% { transform: rotate(0deg); }
-}
-
-@keyframes sa-rotate-light {
-  0%, 22% { filter: brightness(.35) saturate(.4); }
-  36%, 80% { filter: none; }
-  94%, 100% { filter: brightness(.35) saturate(.4); }
-}
-
-@keyframes sa-rotate-walk {
-  to { background-position-x: -2592px; }
-}
-
-@keyframes sa-rotate-stroll {
-  0%, 36% { opacity: 0; transform: translateX(-56px); }
-  42% { opacity: 1; }
-  74% { opacity: 1; }
-  80%, 100% { opacity: 0; transform: translateX(56px); }
-}
-
-/* Still: the phone already on its side with the farmer standing on it. */
-@media (prefers-reduced-motion: reduce) {
-  .sa-rotate-phone,
-  .sa-rotate-screen,
-  .sa-rotate-farmer { animation: none; }
-  .sa-rotate-phone { transform: rotate(-90deg); }
-  .sa-rotate-farmer { opacity: 1; background-position: -2112px -24px; }
-}
-
 /* ---- the title screen ------------------------------------------------ */
 .sa-play-screen {
   position: fixed;
@@ -2374,12 +2281,10 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: #58439a;
-  image-rendering: pixelated;
   user-select: none;
 }
 
-/* Leave the lake and wordmark in place for the world loader. */
+/* Leave the farm and wordmark in place for the world loader. */
 .sa-play-screen.is-fading { pointer-events: none; }
 .sa-play-screen.is-fading .sa-play-menu { opacity: 0; }
 
@@ -2398,46 +2303,55 @@
 .sa-play-screen.is-fading-dark { pointer-events: none; }
 .sa-play-screen.is-fading-dark::after { opacity: 1; }
 
-/* The canvas and its background share a crop, including on wide phones.
-   Limit the vertical crop so the dock and sky survive short browser windows. */
-.sa-title-lake {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: max(100%, 147dvh);
-  height: clamp(100%, 56.25vw, 133%);
-  transform: translate(-50%, -50%);
-  background: url("/brand/stackacres/lakeside.webp") center / 100% 100% no-repeat;
-  pointer-events: none;
+/* Keep the farmhouse and the farmer in view as the lake and fields crop at the edges. */
+.sa-play-screen,
+.sa-loading {
+  background: #1265be url("/brand/stackacres/homestead-shore.webp") 40% 34% / cover no-repeat;
+  image-rendering: pixelated;
+}
+
+/* On landscape phones, crop the left orchard so the centred buttons clear the front door. */
+@media (min-aspect-ratio: 3/2) and (max-width: 1000px) {
+  .sa-play-screen,
+  .sa-loading {
+    background-position: right 34%;
+    background-size: max(100dvh * 16 / 9, clamp(108%, 85% + 190px, 118%)) auto;
+  }
 }
 
 .sa-play-content {
   position: absolute;
   inset: 0;
-  filter: drop-shadow(0 4px 0 #32162e55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5dvh;
 }
 
 .sa-play-logo {
   position: absolute;
-  top: max(9%, env(safe-area-inset-top, 0px));
+  top: max(3%, env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
-  width: min(49vw, 103dvh, 744px);
+  width: min(44vw, 80dvh, 930px);
   height: auto;
   image-rendering: pixelated;
+  filter: drop-shadow(0 4px 0 #32162e55);
 }
 
 .sa-play-menu {
-  position: absolute;
-  right: max(3.4vw, env(safe-area-inset-right, 0px) + 8px);
-  bottom: max(5dvh, env(safe-area-inset-bottom, 0px) + 6px);
+  /* A pair of reflected highlights sits behind the labels and inside the pixel rims. */
+  --sa-button-glass: linear-gradient(116deg,
+    transparent 12%, #fff7 12% 20%, transparent 20% 22%, #fff5 22% 24%,
+    transparent 24% 79%, #fff4 79% 90%, transparent 90%);
   display: grid;
   grid-template-columns: var(--key) 1fr;
   --key: clamp(44px, 12dvh, 56px);
   gap: clamp(5px, 1.6dvh, 9px);
   width: clamp(222px, 27vw, 250px);
   transition: opacity 300ms ease-out;
-  filter: drop-shadow(0 2px 0 #391a3399) drop-shadow(0 3px 8px #24103980);
+  filter: drop-shadow(0 3px 0 #391a3399) drop-shadow(0 4px 8px #24103980);
 }
 
 /* Stepped corners, a sunlit rim and a darker lip below the face. */
@@ -2475,6 +2389,7 @@
   background:
     linear-gradient(#fff, #fff) 8px 4px / 14px 2px no-repeat,
     linear-gradient(#fff, #fff) 5px 6px / 3px 3px no-repeat,
+    var(--sa-button-glass, none),
     linear-gradient(#fff3d0 6%, #fff9dc 12%, #ffeabd 44%, #ffce8b 45%, #ffe2a9 78%);
   box-shadow:
     inset 0 3px #fffdec, inset 0 -4px #b65536, inset 0 -7px #ef9958,
@@ -2493,26 +2408,14 @@
 .sa-play-menu .sa-play-go::before,
 .sa-loading-error .sa-loading-action::before {
   background:
-    linear-gradient(116deg, transparent 44%, #fffad688 44% 49%, transparent 49% 51%,
-      #fffbd55c 51% 53%, transparent 53%) 150% 0 / 220% 100% no-repeat,
     linear-gradient(#fff, #fff) 10px 5px / 14% 3px no-repeat,
     linear-gradient(#fff, #fff) 6px 8px / 4px 4px no-repeat,
     linear-gradient(#fff9bb, #fff9bb) right 10px top 5px / 8px 3px no-repeat,
+    var(--sa-button-glass, none),
     linear-gradient(#ffdc55 5%, #fff193 13%, #ffda53 42%, #ffac19 43%, #ffc631 75%, #ffe765 90%);
   box-shadow:
     inset 0 4px #fff7a3, inset 0 -5px #af4120, inset 0 -8px #e76a16,
     inset 0 -10px #ff9b18, inset 4px 0 #ffe867, inset -4px 0 #fa8b1d;
-}
-
-/* Only the first background moves. Keep the lettering free of glare. */
-@keyframes sa-play-sheen {
-  0%, 75% { background-position-x: 118%, 10px, 6px, right 10px, 0; }
-  99%, 100% { background-position-x: -18%, 10px, 6px, right 10px, 0; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .sa-play-go::before { animation: sa-play-sheen 6s -3.5s infinite linear; }
-  .sa-play-content[inert] .sa-play-go::before { animation-play-state: paused; }
 }
 
 .sa-play-go::after {
@@ -2530,10 +2433,7 @@
 :is(.sa-play-menu button, .sa-loading-action):disabled { cursor: wait; opacity: .8; }
 
 @media (min-height: 540px) and (min-width: 900px) {
-  .sa-play-logo { top: 13%; }
   .sa-play-menu {
-    right: max(5vw, env(safe-area-inset-right));
-    bottom: 7%;
     width: clamp(260px, 22vw, 320px);
     --key: clamp(56px, 7dvh, 68px);
     gap: 10px;
@@ -2545,6 +2445,12 @@
 @media (prefers-reduced-motion: reduce) {
   .sa-play-menu,
   .sa-play-screen::after { transition: none; }
+}
+
+@media (max-height: 420px) {
+  .sa-play-content { gap: 4dvh; }
+  .sa-play-content:has(.sa-a2hs-entry) { gap: 6px; }
+  .sa-play-content:has(.sa-a2hs-entry) .sa-play-logo { width: min(46vw, 75dvh); top: 5%; }
 }
 
 /* Settings rows: a pixel icon, the name, and its value on the right. */

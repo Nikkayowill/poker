@@ -143,6 +143,7 @@ export interface StackAcresResponse {
   boughtTag?: true;
   boughtWeapon?: HuntingWeapon;
   woodNodes?: WoodNodeSnapshot[];
+  woodChopped?: { felled: boolean } | null;
   workedOut?: { station: GymStationId; xp: number; level: number; leveledUp: boolean };
   landCleared?: { ground: ClearingGround; sectorOpened: boolean } | null;
   stoneNodes?: StoneNodeSnapshot[];
@@ -158,6 +159,7 @@ export interface StackAcresResponse {
   greenhouse?: GreenhouseSite | null;
   cropFieldsUnlocked?: boolean;
   openingSeen?: boolean;
+  rayHen?: import("@/lib/stackacres/ray-hen").RayHenStage;
   soilTiles?: SoilTile[];
   seedStock?: SeedStock;
   error?: string;

@@ -77,4 +77,22 @@ export const STACKACRES_TOUR_STEPS: DriveStep[] = [
   },
 ];
 
+export const STACKACRES_DESKTOP_TOUR_STEPS: DriveStep[] = [
+  {
+    ...STACKACRES_TOUR_STEPS[0],
+    popover: {
+      ...STACKACRES_TOUR_STEPS[0].popover,
+      description: "Click to walk, talk or use a building. Follow Ray’s notes beside Map to grow your first crop.",
+    },
+  },
+  {
+    ...STACKACRES_TOUR_STEPS[1],
+    popover: {
+      title: "Your kit",
+      description: "Click a tool or press its shortcut, then click the ground. Hand picks crops. Smart chooses a tool for each square.",
+    },
+  },
+  STACKACRES_TOUR_STEPS[2],
+];
+
 export const STACKACRES_TOUR_LOOK = { popoverClass: "sa-tour", overlayColor: "#1a1525" };

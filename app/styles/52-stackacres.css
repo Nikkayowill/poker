@@ -4725,7 +4725,12 @@
 .sa-letter-head p { margin: 2px 0 0; font-size: 12px; opacity: .7; }
 .sa-letter-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .sa-letter-body p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
-.sa-letter-sign { font-style: italic; font-weight: 700; }
+.sa-letter-body .sa-letter-sign { margin-bottom: 0; font-style: italic; font-weight: 700; }
+
+@media (max-height: 360px) {
+  .sa-letter-portrait { width: 44px; height: 44px; }
+  .sa-letter-head { margin-bottom: 6px; }
+}
 
 .sa-letter-close {
   flex: none;
@@ -4745,6 +4750,9 @@
 
 .sa-letter-close:hover { filter: brightness(1.05); }
 
+.sa-ray-guide h3,
+.sa-ray-guide p { margin: 0; }
+.sa-ray-guide p + p { margin-top: 4px; }
 .sa-first-days { display: grid; gap: 8px; margin: 0 0 12px; }
 .sa-first-days-head { display: flex; align-items: center; gap: 10px; }
 .sa-first-days-face { width: 40px; height: 40px; }
@@ -4766,7 +4774,7 @@
 .sa-first-days-list li.is-done strong { text-decoration: line-through; opacity: .6; }
 .sa-first-days-list li > span,
 .sa-first-days-list li > button { grid-column: 2; justify-self: start; font-size: 12px; opacity: .75; }
-.sa-first-days-list li.is-done > span { display: none; }
+
 .sa-first-days-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .sa-first-days-actions button,
 .sa-first-days-list button {

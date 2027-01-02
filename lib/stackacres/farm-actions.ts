@@ -69,6 +69,8 @@ export type Action =
   | { action: "water"; unitId: string; unitIds?: string[] }
   | { action: "draw-water" }
   | { action: "claim-starter-seeds" }
+  | { action: "ray-supper" }
+  | { action: "welcome-ray-hen" }
   | { action: "pay-upkeep" }
   // A landed fish: how it was cast and when it bit. Which fish that was is the
   // server's to work out, same posture as `collect`'s Gold.

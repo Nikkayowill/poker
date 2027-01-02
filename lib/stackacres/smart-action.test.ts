@@ -42,6 +42,17 @@ const plan = (over: Partial<SmartInput>) =>
   resolveSmartAction({ world: null, soil: grass, ctx: ctx(), pinned: "hand", nearWater: false, ...over });
 
 describe("resolveSmartAction priority", () => {
+  it("keeps the chosen desktop tool on crops and soil while Smart adapts", () => {
+    expect(plan({ manual: true }).kind).toBe("none");
+    expect(plan({}).kind).toBe("dig");
+    expect(plan({ manual: true, pinned: "hoe", soil: bareBed }).kind).toBe("none");
+    expect(plan({ manual: true, pinned: "seeds", soil: bareBed }).word).toBe("Plant");
+    const dry = onBed(unit({ state: "dry" }));
+    expect(plan({ manual: true, pinned: "seeds", soil: dry }).kind).toBe("none");
+    expect(plan({ manual: true, pinned: "can", soil: dry }).word).toBe("Water");
+    expect(plan({ manual: true, pinned: "hoe", world: { kind: "interact", word: "Talk" } }).world).toBe(true);
+  });
+
   it("interact beats harvest, even over a ripe crop", () => {
     const ripe = onBed(unit({ state: "ready" }));
     const result = plan({ world: { kind: "interact", word: "Talk" }, soil: ripe });

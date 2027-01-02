@@ -16,7 +16,7 @@ export const STACKACRES_SITE_SIGN_IN = "/?signin=1";
 
 export const STACKACRES_TITLE = "StackAcres: Grow a farm that feeds a town";
 export const STACKACRES_DESCRIPTION =
-  "StackAcres is a pixel art farming game you play in your browser. Name your animals, breed family lines, cook, fish, and help Granddaddy Ray feed the town.";
+  "StackAcres is a pixel art farming game you play in your browser. Name your animals, breed family lines, cook, fish, and help Ray feed the town.";
 
 /** "hay" is the proposed hay bale logo. "chips" is the one the farm has today. Only the farm's own site reads this. */
 const LOGO: keyof typeof SITE_ART = "hay";

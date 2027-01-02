@@ -52,6 +52,7 @@ export interface SmartInput {
   soil: BeltTarget;
   ctx: BeltContext;
   pinned: BeltTool;
+  manual?: boolean;
   nearWater: boolean;
 }
 
@@ -156,7 +157,7 @@ const belt = (tool: BeltTool, kind: SmartKind, tier: 2 | 3 | 4, action: BeltActi
   icon: TOOL_ICON[tool],
 });
 
-export function resolveSmartAction({ world, soil, ctx, pinned, nearWater }: SmartInput): SmartPlan {
+export function resolveSmartAction({ world, soil, ctx, pinned, nearWater, manual }: SmartInput): SmartPlan {
   if (nearWater && isFishingGear(pinned)) {
     return { kind: "pinned", tier: 4, tool: pinned, world: false, word: pinned === "net" ? "Throw" : "Cast", icon: pinned };
   }
@@ -164,6 +165,11 @@ export function resolveSmartAction({ world, soil, ctx, pinned, nearWater }: Smar
     return { kind: "interact", tier: 1, tool: null, world: true, word: world.word, icon: iconForWord(world.word) };
   }
 
+  // The desktop belt keeps field work on the selected tool. Animals and scenery still respond directly.
+  if (manual && !world && !(soil.unit && isLivestock(soil.unit.stock))) {
+    const chosen = resolveBeltAction(pinned, soil, ctx);
+    return isLiveAction(chosen) ? belt(pinned, "pinned", 4, chosen) : { ...NO_PLAN, tool: pinned };
+  }
   const hand = resolveBeltAction("hand", soil, ctx);
   if (isLiveAction(hand)) return belt("hand", "harvest", 2, hand);
   // An animal answers for itself. Falling through would dig up the square it calls home.

@@ -10,9 +10,11 @@ import {
   firstDaysMark,
   firstDaysNext,
   firstDaysStart,
+  firstDaysStorageKey,
   firstDaysTip,
   firstDaysTaskFor,
   initialFirstDays,
+  nextRayStarterHint,
   parseFirstDays,
 } from "./first-days";
 import { createElement } from "react";
@@ -102,6 +104,30 @@ describe("Ray's tip on a new farm", () => {
     expect(firstDaysTip(state)).toContain("Plant some seed");
     expect(firstDaysTip(firstDaysMark(state, "plant"))).toBeNull();
     expect(firstDaysTip({ ...state, hidden: true })).toBeNull();
+  });
+});
+
+describe("Ray's spoken starter hints", () => {
+  it("skips the current hint when already heard and stops after three different steps", () => {
+    let state = firstDaysStart(true);
+    for (const task of ["letter", "clear", "dig"] as const) {
+      expect(nextRayStarterHint(state)?.id).toBe(task);
+      state = { ...state, spokenHints: [...(state.spokenHints ?? []), task] };
+      expect(nextRayStarterHint(state)).toBeNull();
+      state = firstDaysMark(state, task);
+    }
+    expect(firstDaysTip(state)).toContain("Plant some seed");
+    expect(nextRayStarterHint(state)).toBeNull();
+  });
+
+  it("remembers heard hints across reloads and gives each save its own key", () => {
+    const state = parseFirstDays(JSON.stringify({ done: [], hidden: false, spokenHints: ["letter", "letter", "unknown"] }))!;
+    expect(state.spokenHints).toEqual(["letter"]);
+    expect(nextRayStarterHint(state)).toBeNull();
+    expect(nextRayStarterHint(firstDaysMark(state, "letter"))?.id).toBe("clear");
+    expect(nextRayStarterHint(firstDaysStart(false))).toBeNull();
+    expect(nextRayStarterHint(firstDaysMark(firstDaysStart(true), "plant"))).toBeNull();
+    expect(firstDaysStorageKey("farm", "1:a")).not.toBe(firstDaysStorageKey("farm", "2:b"));
   });
 });
 

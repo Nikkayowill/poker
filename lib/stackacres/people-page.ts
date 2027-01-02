@@ -14,7 +14,7 @@ import { PEOPLE } from "./talk/people";
 
 /** What they do and where they are mostly found, so the farmer knows where to walk. */
 const ABOUT: Readonly<Record<NpcId, string>> = {
-  ray: "Farmer · the Homestead",
+  ray: "Former bricklayer · the Homestead",
   ivy: "Farmhand · the Homestead",
   pierre: "Cook · the Homestead",
   ada: "Stays at the shelter · the hall",
@@ -55,7 +55,7 @@ export interface PersonRow {
   loved: string | null;
 }
 
-export function peoplePage(friendship: Readonly<Record<NpcId, StackAcresFriendshipView>>): PersonRow[] {
+export function peoplePage(friendship: Readonly<Record<NpcId, StackAcresFriendshipView>>, rayRetired = false): PersonRow[] {
   return FRIENDSHIP_NPCS.map((id): PersonRow => {
     const view = friendship[id];
     const closeness = closenessOf(view.points);
@@ -64,7 +64,7 @@ export function peoplePage(friendship: Readonly<Record<NpcId, StackAcresFriendsh
     return {
       id,
       name: displayName(id),
-      about: ABOUT[id],
+      about: id === "ray" && rayRetired ? "Retired bricklayer · Town Square" : ABOUT[id],
       closeness,
       standing: STANDING[closeness],
       points: view.points,

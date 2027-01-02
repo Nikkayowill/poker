@@ -1,11 +1,11 @@
 import type { Point } from "@/lib/stackacres-td/movement";
-import { GOAL_NOTE_ID } from "@/lib/stackacres/goal";
+
+import { GOAL_NOTE_ID } from "@/lib/stackacres/ray-guide";
 
 const SEEN_KEY = "stackacres.gates-seen";
 const INSET = { left: 62, right: 10, top: 72, bottom: 112 } as const;
 const NEAR_VIEW = 0.15;
 const LIFT = 30;
-const NOTE_GAP = 6;
 
 export interface GateTarget {
   to: string;
@@ -95,9 +95,8 @@ export class GatePointers {
       pointer.el.style.left = `${Math.round(left)}px`;
       const lifted = cy + dy * t - (over ? LIFT : 0);
       let top = over ? Math.max(lifted, INSET.top + halfH) : lifted;
-      // The open note is about this same step, so its sign waits just below rather than underneath.
       if (note && hostAt && left + halfW > note.left - hostAt.left && left - halfW < note.right - hostAt.left) {
-        top = Math.max(top, note.bottom - hostAt.top + NOTE_GAP + halfH);
+        top = Math.max(top, note.bottom - hostAt.top + 6 + halfH);
       }
       pointer.el.style.top = `${Math.round(top)}px`;
       const angle = over ? Math.atan2(target.out.y, target.out.x) : Math.atan2(dy, dx);

@@ -24,6 +24,7 @@ import type { StackAcresToolTier } from "@/lib/stackacres/equipment";
 import type { AxeLevel } from "@/lib/stackacres/axe";
 import type { StackAcresCutter } from "@/lib/stackacres/cutters";
 import { canStartMachine, type MachineKind, type StackAcresMachineSnapshot, toMachineSnapshot } from "@/lib/stackacres/machines";
+import { rayHenStage, type RayHenStage, RAY_HEN, RAY_SUPPER } from "@/lib/stackacres/ray-hen";
 import { marketProgress, MARKET_BOOTH_FLAG, SELLING_LICENSE_FLAG, type MarketProgress } from "@/lib/stackacres/town-trade";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import type { StackAcresContractRow } from "@/lib/stackacres/contracts";
@@ -222,6 +223,7 @@ export interface StackAcresView {
   machines: (StackAcresMachineSnapshot & { canStart: boolean })[];
   inventory: StackAcresInventory;
   marketProgress: MarketProgress;
+  rayHen: RayHenStage;
   contract: StackAcresContractRow | null;
   community: CommunitySupply;
   revival: RevivalStages;
@@ -574,6 +576,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
   let influence: number;
   let catQty: number;
   let market: MarketProgress;
+  let rayHen: RayHenStage;
   let made: ChapterGoal[];
   let greenhouse: GreenhouseSite | null;
   let cropFieldsUnlocked: boolean;
@@ -608,6 +611,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     const ledgerQty = (key: string) => stackAcresSecretLedgerQtyFromBatchRows(batch.secret_ledger, key);
     catQty = ledgerQty(HOMESTEAD_CAT_FLAG);
     market = marketProgress(ledgerQty);
+    rayHen = rayHenStage(ledgerQty(RAY_SUPPER), ledgerQty(RAY_HEN));
     made = CHAPTER_GOALS.filter((goal) => ledgerQty(chapterMadeKey(goal)) > 0);
     greenhouse = stackAcresGreenhouseFromBatchRow(batch.greenhouse);
     cropFieldsUnlocked = stackAcresCropFieldsUnlockedFromBatchRow(batch.crop_fields);
@@ -659,7 +663,10 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
       groceryState,
       ownedAcres,
     ] = fallback;
-    const [license, booth] = await Promise.all([readStackAcresSecretLedgerQty(profile.id, SELLING_LICENSE_FLAG), readStackAcresSecretLedgerQty(profile.id, MARKET_BOOTH_FLAG)]);
+    const [license, booth, supper, hen] = await Promise.all(
+      [SELLING_LICENSE_FLAG, MARKET_BOOTH_FLAG, RAY_SUPPER, RAY_HEN].map(flag => readStackAcresSecretLedgerQty(profile.id, flag)),
+    );
+    rayHen = rayHenStage(supper, hen);
     market = marketProgress((flag) => flag === SELLING_LICENSE_FLAG ? license : booth);
     const madeQtys = await Promise.all(CHAPTER_GOALS.map((goal) => readStackAcresSecretLedgerQty(profile.id, chapterMadeKey(goal))));
     made = CHAPTER_GOALS.filter((_, index) => madeQtys[index] > 0);
@@ -721,6 +728,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     })),
     inventory,
     marketProgress: market,
+    rayHen,
     contract: contract ? toContractView(contract) : null,
     community: { ...communitySupplyFrom(filledSupply), lastDelivery: filledSupply.at(-1) },
     revival: revivalRead.stages,

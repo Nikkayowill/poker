@@ -179,7 +179,6 @@ test("desktop controls move, stop, rebind and put the corners under the mouse", 
   await page.waitForTimeout(150);
   expect(await position(page)).toEqual(before);
 
-  await page.locator(".sa-kit-key").click();
   await expect(page.getByRole("radio", { name: "Hand", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Bag", exact: true }).click();
   const bag = page.getByRole("group", { name: "Bag" });
@@ -189,6 +188,34 @@ test("desktop controls move, stop, rebind and put the corners under the mouse", 
   await page.screenshot({ path: testInfo.outputPath("desktop-bag.png") });
   await page.keyboard.press("Escape");
   await expect(bag).toHaveCount(0);
+});
+
+test("desktop tools stay along the bottom and work by mouse and shortcut", async ({ context, page }) => {
+  await admitGuest(context);
+  await openSave(page);
+  const belt = page.getByRole("radiogroup", { name: "Tool belt" });
+  const tool = (id: string) => belt.locator(`[data-tool="${id}"]`);
+  for (const width of [1280, 900, 568]) {
+    const height = width === 568 ? 320 : 720;
+    await page.setViewportSize({ width, height });
+    await expect(belt).toBeInViewport({ ratio: 1 });
+    const box = (await belt.boundingBox())!;
+    expect(height - box.y - box.height).toBeLessThan(40);
+    await expect(tool("can")).toBeVisible();
+    await expect(tool("sprinkler")).toBeVisible();
+  }
+  await tool("smart").click();
+  await expect(tool("smart")).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("1");
+  await expect(tool("hand")).toHaveAttribute("aria-checked", "true");
+  await tool("hoe").click();
+  await expect(tool("hoe")).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("3");
+  await expect(tool("can")).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("q");
+  await expect(page.getByRole("group", { name: "Bag", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(belt).toBeVisible();
 });
 
 test.describe("mobile landscape controls", () => {
@@ -243,13 +270,10 @@ test("full screen: the key, F and Settings turn it on, the title keeps it, leavi
   await page.waitForTimeout(400);
   expect(await full()).toBe(true);
 
-  // Nor the kit: it stays open under Space.
-  await page.locator(".sa-kit-key").click();
-  await expect(page.locator(".sa-kit-key")).toHaveAttribute("aria-expanded", "true");
+  // Space still works the farm after a tool click, without pressing the focused tool a second time.
+  await page.getByRole("radio", { name: "Hoe", exact: true }).click();
   await page.keyboard.press("Space");
-  await page.waitForTimeout(400);
-  await expect(page.locator(".sa-kit-key")).toHaveAttribute("aria-expanded", "true");
-  await page.locator(".sa-kit-key").click();
+  await expect(page.getByRole("radio", { name: "Hoe", exact: true })).toHaveAttribute("aria-checked", "true");
 
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("tab", { name: "Settings" }).click();

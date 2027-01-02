@@ -19,6 +19,7 @@ export interface TalkContext {
   hour: number;
   day: number;
   rainy: boolean;
+  rayRetired?: boolean;
   revival: RevivalStages;
   repaired: RepairedDaysAgo;
   /** The animals, catches and skills the town has heard about. */

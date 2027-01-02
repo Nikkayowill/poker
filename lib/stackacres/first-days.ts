@@ -1,8 +1,7 @@
-/** A new farm's first days: no cutscene and no guided walk. */
+import type { RayLesson } from "./ray-story";
 
 import type { Point } from "@/lib/stackacres-td/movement";
 import type { Action } from "./farm-actions";
-import { STARTER_SEED_COUNT } from "./starter-seeds";
 import { MARKET_BOOTH_WOOD } from "./town-trade";
 import { townBuyerFor } from "./town-buyers";
 import type { RayMood } from "./ray-portrait";
@@ -15,13 +14,8 @@ export const HOMESTEAD_PORCH: Point = { x: 300, y: 380 };
 export const RAY_LETTER_AT: Point = { x: 310, y: 358 };
 
 export const RAY_LETTER: readonly string[] = [
-  "This farm used to feed the whole town. I had good people working it with me. Most of them have passed now, and I'm too old to run it on my own. That's why I'm glad you volunteered.",
-  "Some folks in town have no home and not much to eat. They get by on food sent in from other places. I'd like it to come from here again.",
-  "Take the west gate to town. The Sale Barn rents and sells animals. The General Store has feed, tools and hunting supplies.",
-  "Chop trees for Wood and break boulders for Stone. Open your bag and choose Build & arrange to put up a Workshop or Barn. You pick the spot and can move it for free.",
-  `I left you ${STARTER_SEED_COUNT} radish seeds. The number on your pouch shows how many are left. Pull the weeds beside the house, dig beds with the hoe and plant one seed in each. Water them from the well and they'll be up tomorrow.`,
-  `Sell your harvest or fish in town, or keep the radishes for bait. Get a free selling license at the Post Office. Bring ${MARKET_BOOTH_WOOD} Wood to the sign left of Cora to build your booth.`,
-  "Most mornings I'm by the well. Come say hello.",
+  "My little hen’s on the kitchen step again. The others won’t let her eat.",
+  "Let’s get those radishes in, bud. I’ve got an idea.",
 ];
 
 type FirstDaysTask = "letter" | "clear" | "dig" | "plant" | "water" | "pick" | "sell";
@@ -30,22 +24,28 @@ interface FirstDaysItem {
   readonly id: FirstDaysTask;
   readonly label: string;
   readonly hint: string;
+  readonly why: string;
 }
 
 export const FIRST_DAYS_ITEMS: readonly FirstDaysItem[] = [
-  { id: "letter", label: "Read Ray's letter", hint: "It's on the step by the front door." },
-  { id: "clear", label: "Pull the weeds", hint: "They're the green tufts in the grass west of the house. Tap one." },
-  { id: "dig", label: "Dig a bed", hint: "Find clear soil or grass in the yard, then tap the square in front of you." },
-  { id: "plant", label: "Plant some seed", hint: "Tap a bed to use one seed. Check the pouch for how many are left." },
-  { id: "water", label: "Water it", hint: "Tap the bed. The can comes out on its own. The well fills it." },
-  { id: "pick", label: "Pick a crop", hint: "Crops grow overnight. Sleep from 6 PM, then tap what's ripe." },
-  { id: "sell", label: "Sell something in town", hint: `Take the west road. Get licensed at the Post Office, then build your booth left of Cora with ${MARKET_BOOTH_WOOD} Wood.` },
+  { id: "letter", label: "Read Ray's letter", hint: "It's on the step by the front door.", why: "Ray has an idea for the little hen on his kitchen step." },
+  { id: "clear", label: "Pull the weeds", hint: "They're the green tufts in the grass west of the house. Tap one.", why: "Clearing weeds gives you room for beds." },
+  { id: "dig", label: "Dig a bed", hint: "Use the Hoe on a clear square of soil or grass in the yard.", why: "Each bed holds one seed and can be planted again after harvest." },
+  { id: "plant", label: "Plant some seed", hint: "Use Seeds on a bed. The pouch shows how many seeds are left.", why: "Ray's radishes are a quick crop you can sell or use as fishing bait." },
+  { id: "water", label: "Water it", hint: "Use the watering can on the planted bed. Refill it at the well.", why: "Watered crops grow at 6 AM. Rain can do the watering for you." },
+  { id: "pick", label: "Pick a crop", hint: "Crops grow overnight. Sleep from 6 PM, then use Hand or Smart on ripe crops.", why: "Harvesting puts the crop in your Bag and frees the bed for another seed." },
+  { id: "sell", label: "Sell something in town", hint: `Take the west road. Get licensed at the Post Office, then build your booth left of Cora with ${MARKET_BOOTH_WOOD} Wood.`, why: "Selling crops or fish earns Gold for more seed and equipment like the Feed Grinder and Oven for your first loaf." },
 ];
 
 export interface FirstDaysState {
   readonly done: readonly FirstDaysTask[];
   readonly hidden: boolean;
   readonly soldVegetable?: true;
+  readonly rayLessons?: readonly RayLesson[];
+  readonly rayRest?: boolean;
+  readonly raySeen?: readonly string[];
+  readonly rayNews?: { day: number; heard: readonly string[] };
+  readonly spokenHints?: readonly FirstDaysTask[];
   /** Ray has spoken about the first loaf. */
   readonly loafPraised?: true;
   /** And about the first stew. */
@@ -142,38 +142,43 @@ export function firstDaysTaskFor(action: Action, harvest: readonly { item: strin
   }
 }
 
-export function rayGreeting(state: FirstDaysState, hour: number, rainy = false): { text: string; mood: RayMood } {
-  const next = state.hidden ? null : firstDaysNext(rainy ? firstDaysMark(state, "water") : state);
-  if (next && next.id !== "letter") return { text: `${next.label}, if you haven't yet. ${next.hint}`, mood: "neutral" };
-  if (next) return { text: "I left you a letter on the step by the door. Have a read when you get a minute.", mood: "happy" };
+const RAY_STARTER_HINT_LIMIT = 3;
+
+/** A tap on Ray can teach a few early steps. A repeat tap goes straight to conversation. */
+export function nextRayStarterHint(state: FirstDaysState, spoken = state.spokenHints ?? []): FirstDaysItem | null {
+  if (state.hidden || firstDaysDone(state, "plant") || spoken.length >= RAY_STARTER_HINT_LIMIT) return null;
+  const next = firstDaysNext(state);
+  return next && ["letter", "clear", "dig", "plant"].includes(next.id) && !spoken.includes(next.id) ? next : null;
+}
+
+export function rayGreeting(hour: number): { text: string; mood: RayMood } {
   if (hour >= 20 || hour < 5) return { text: "It's late. I'm about ready to turn in myself.", mood: "tired" };
-  if (hour < 10 && !rainy) return { text: "Morning. Get the watering done before the sun's up high.", mood: "happy" };
-  return { text: "Place is looking better already. Keep at it.", mood: "happy" };
+  return { text: "Good to see you. The old place is looking better already.", mood: "happy" };
 }
 
-/** What Ray says once his list is done, while the farm has not baked its first loaf. */
-export function rayAfterList(nextStep: string): string {
-  return `That's my list done. Fancy baking bread? ${nextStep}`;
-}
-
-/** The morning after the first loaf: what it meant to him, and the next thing worth wanting. */
+/** The morning after the first loaf. */
 export const RAY_ON_BREAD =
-  "I could smell that bread from my porch. First loaf off this land in years. A Stew Pot next, and you could feed a whole table.";
+  "I could smell that bread from my porch. First loaf off this land in years.";
 
-/** The morning after the first stew, on a farm with no hens yet. */
+/** The morning after the first stew. */
 export const RAY_ON_STEW =
-  "Now that's a supper. You know what this yard's missing? Hens. They'll want a coop first, so start putting some Gold by.";
+  "Now that's a supper. The house hasn't smelled like that in years.";
 
 /** Iris, over the first thing a new farmer ever sells her. */
 export function irisFirstSale(item: string): string {
   return `${item}, from Ray's old farm? I’m glad to see you here at the market. I’ll take them!`;
 }
 
-export function firstDaysStorageKey(profileId: string): string {
-  return `stackacres-first-days:${profileId}`;
+export function firstDaysStorageKey(profileId: string, save?: string | null): string {
+  const key = `stackacres-first-days:${profileId}`;
+  return save ? `${key}:${save}` : key;
 }
 
 const TASKS = new Set<string>(FIRST_DAYS_ITEMS.map((item) => item.id));
+
+function knownTasks(values: unknown[]): FirstDaysTask[] {
+  return [...new Set(values.filter((task): task is FirstDaysTask => typeof task === "string" && TASKS.has(task)))];
+}
 
 export function parseFirstDays(raw: string | null): FirstDaysState | null {
   if (!raw) return null;
@@ -182,8 +187,23 @@ export function parseFirstDays(raw: string | null): FirstDaysState | null {
     if (typeof value !== "object" || value === null) return null;
     const { done, hidden } = value as Record<string, unknown>;
     if (!Array.isArray(done) || typeof hidden !== "boolean") return null;
-    const tasks = done.filter((task): task is FirstDaysTask => typeof task === "string" && TASKS.has(task));
-    return { done: [...new Set(tasks)], hidden, ...("soldVegetable" in value && value.soldVegetable === true && { soldVegetable: true }), ...("loafPraised" in value && value.loafPraised === true && { loafPraised: true }), ...("stewPraised" in value && value.stewPraised === true && { stewPraised: true }) };
+    const { spokenHints, rayNews, rayLessons, rayRest, raySeen } = value as Record<string, unknown>;
+    const news = rayNews as Partial<NonNullable<FirstDaysState["rayNews"]>> | undefined;
+    return {
+      done: knownTasks(done),
+      ...(rayRest === true && { rayRest: true }),
+      ...(Array.isArray(raySeen) && { raySeen: raySeen.filter(id => typeof id === "string") }),
+      ...(Array.isArray(rayLessons) && { rayLessons: rayLessons.filter((id): id is RayLesson =>
+        ["fish", "timber", "hunt", "barn", "bread"].includes(id)) }),
+      ...(typeof news?.day === "number" && Array.isArray(news.heard) && {
+        rayNews: { day: news.day, heard: news.heard.filter(id => typeof id === "string") },
+      }),
+      hidden,
+      ...(Array.isArray(spokenHints) && { spokenHints: knownTasks(spokenHints) }),
+      ...("soldVegetable" in value && value.soldVegetable === true && { soldVegetable: true }),
+      ...("loafPraised" in value && value.loafPraised === true && { loafPraised: true }),
+      ...("stewPraised" in value && value.stewPraised === true && { stewPraised: true }),
+    };
   } catch {
     return null;
   }

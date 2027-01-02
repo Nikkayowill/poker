@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 type InputMode = "mouse" | "touch";
 
@@ -29,4 +29,17 @@ export function useInputMode(): void {
       delete root.dataset.saInput;
     };
   }, []);
+}
+
+function watchControls(changed: () => void) {
+  const observer = new MutationObserver(changed);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-sa-input", "data-sa-pad"] });
+  return () => observer.disconnect();
+}
+
+export function useDesktopBelt(): boolean {
+  return useSyncExternalStore(watchControls, () => {
+    const { saInput, saPad } = document.documentElement.dataset;
+    return !saPad && (saInput ? saInput === "mouse" : !window.matchMedia("(pointer: coarse)").matches);
+  }, () => false);
 }

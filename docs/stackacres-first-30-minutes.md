@@ -63,7 +63,7 @@ No P0 was found.
 - **Ray's tag.** One line beside the Map button says the next thing to do, with a short how-to that opens when the step changes and folds itself away. It reads the farm each time (`goal.ts`), saves nothing and uses the existing list, so it is not a second set of quests. It leaves once the first loaf is baked or the list is hidden.
 - **Signs.** The existing gate signs now follow the next step: out of the farm, through town to the right door, home again, to the front door at bedtime, and to the player's Workshop wherever they built it. The same place is marked on the Map.
 - **The wait.** While crops grow the tag names what the first loaf still needs, such as Wood for the Workshop.
-- **The letter** has an arrow over it, takes a wider tap and turns its pages before it can be put away.
+- **The letter** has an arrow over it and a wider tap target. Ray’s short note fits on one screen and closes in one tap.
 - **Selling.** For two thirds of a second after a card leaves the list, taps on Sell do nothing. Tapping "Sell 1" repeatedly is as quick as before.
 - **The west gate.** A farmer headed out through a gate the truck is waiting in now squeezes past.
 - **Doormats** work as doors.
@@ -176,7 +176,7 @@ A script then did only what the tag said, from day four on, through the game's o
 ## Checks
 
 - More than 5,360 unit tests, the save, access and payment tests (`pnpm test:acres`), the 17 save-integrity browser tests, type check, lint and production build all pass.
-- 29 focused browser tests cover the opening, letter, list, town buyers, seed seller, signs and tour. The new ones (`stackacres-first-steps.spec.ts`) include the letter's pages, the sign to the first weed, the signs to a first sale with a double tap, and the signs into a player-built Workshop and back to the house.
+- 29 focused browser tests cover the opening, letter, list, town buyers, seed seller, signs and tour. The new ones (`stackacres-first-steps.spec.ts`) check the letter at three screen sizes, the sign to the first weed, the signs to a first sale with a double tap, and the signs into a player-built Workshop and back to the house.
 - Opening, tour and tag checked at 667×375, 844×390, 932×430, 1366×768 and 1920×1080. Nothing overlapped or scrolled sideways. At 375×667, 390×844, 430×932 and 768×1024 held upright, the notice to turn the device shows.
 - On desktop: Escape skips the film, D and the arrow keys walk, Enter folds the tag, and the mouse opens the letter. Reopening the save, and turning the window upright and back, kept the same step.
 - Not checked: sound, the film's restart, a long spell in the background, a filled Supply Board order, and any real device.

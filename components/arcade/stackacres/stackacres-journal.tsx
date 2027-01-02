@@ -3,9 +3,12 @@
 import { INSTITUTION_IDS, INSTITUTION_LABELS, type CommunitySupply } from "@/lib/stackacres/institutions";
 import { REVIVAL_MAX_STAGE, type RevivalStages } from "@/lib/stackacres/revival";
 import { BookOpen, Check, MapPin, X } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
+import { RAY_LESSONS, RAY_LESSON_BOOK, type RayStoryStep } from "@/lib/stackacres/ray-story";
+import type { RayLead } from "@/lib/stackacres/ray-guide";
+import type { FarmGoal } from "@/lib/stackacres/goal";
 import type { FarmBoardLine } from "@/lib/stackacres/farm-board";
 import type { JournalBus, JournalCue, JournalMarket, JournalStep, JournalView } from "@/lib/stackacres/journal";
 import { influenceTier, townFavorLine } from "@/lib/stackacres/influence-tiers";
@@ -294,10 +297,22 @@ export function StackAcresJournalSheet({
   settings,
   onClaimBoard,
   firstDays,
-  opensAt = "today",
+  goal,
+  story, canWalk, onRest, onNextLesson, onPractice,
+  lead,
+  onReadLead,
+  opensAt,
   onClose,
 }: {
-  opensAt?: "today" | "board";
+  goal: FarmGoal | null;
+  story: RayStoryStep | null;
+  canWalk: boolean;
+  onRest: (paused: boolean) => void;
+  onNextLesson?: () => void;
+  onPractice?: () => void;
+  lead: RayLead | null;
+  onReadLead: () => void;
+  opensAt: "today" | "people";
   view: JournalView;
   angler: Angler;
   people: readonly PersonRow[];
@@ -312,7 +327,13 @@ export function StackAcresJournalSheet({
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
   const [section, setSection] = useState<JournalTab | "flour">(opensAt);
   const tab = section === "flour" ? "items" : section;
+  useEffect(() => {
+    if (tab === "people" && lead && !firstDays.state.rayNews?.heard.includes(lead.id)) onReadLead();
+  }, [tab, lead, firstDays.state.rayNews, onReadLead]);
   const itemsTab = useRef<HTMLButtonElement>(null);
+  const boardTab = useRef<HTMLButtonElement>(null);
+  const progressTab = useRef<HTMLButtonElement>(null);
+  const tabRefs: Partial<Record<JournalTab, typeof itemsTab>> = { items: itemsTab, board: boardTab, progress: progressTab };
   const ready: Partial<Record<JournalTab, boolean>> = {
     today: view.waiting.some((row) => row.ready),
     board: view.board.some((line) => line.claimable),
@@ -352,7 +373,7 @@ export function StackAcresJournalSheet({
                 tabIndex={tab === id ? 0 : -1}
                 aria-controls={`sa-journal-panel-${id}`}
                 className={clsx("sa-journal-tab", tab === id && "is-on")}
-                ref={id === "items" ? itemsTab : undefined}
+                ref={tabRefs[id]}
                 onClick={() => setSection(id)}
               >
                 {icon ? (
@@ -370,10 +391,56 @@ export function StackAcresJournalSheet({
 
           {tab === "today" && (
             <div role="tabpanel" id="sa-journal-panel-today" aria-labelledby="sa-journal-tab-today" className="sa-journal-panel">
-              <NowBlock cue={view.now} onFlour={() => {
+              {story && (
+                <section className="sa-journal-card sa-ray-guide" aria-label="A home for hens">
+                  <p className="sa-journal-kicker">With Ray · A home for hens</p>
+                  <h3>{story.label}</h3>
+                  <p>{story.text}</p>
+                  <p>{story.why}</p>
+                  <div className="sa-journal-foot-actions">
+                    {onPractice && <button type="button" className="sa-journal-replay" onClick={() => { onClose(); onPractice(); }}>Practice free</button>}
+                    {onNextLesson && <button type="button" className="sa-journal-replay" onClick={onNextLesson}>{story.reply}</button>}
+                    <button type="button" className="sa-journal-replay" onClick={() => onRest(true)}>I’ll explore on my own</button>
+                  </div>
+                </section>
+              )}
+              {canWalk && firstDays.state.rayRest && !firstDays.state.hidden && (
+                <button type="button" className="sa-journal-replay" onClick={() => onRest(false)}>Walk with Ray again</button>
+              )}
+              {!story && <NowBlock cue={view.now} onFlour={() => {
                 setSection("flour");
                 itemsTab.current?.focus();
-              }} />
+              }} />}
+              {goal && (
+                <section className="sa-journal-card sa-ray-guide" aria-labelledby="sa-ray-guide-title" data-testid="farm-goal" data-goal={goal.id}>
+                  <h3 id="sa-ray-guide-title">Ray&apos;s guide</h3>
+                  <p><strong>{goal.label}</strong></p>
+                  <p>{goal.hint}</p>
+                  {goal.why && <p>{goal.why}</p>}
+                  <div className="sa-journal-foot-actions">
+                    {goal.opens === "board" && (
+                      <button type="button" className="sa-journal-replay" onClick={() => {
+                        setSection("board");
+                        boardTab.current?.focus();
+                      }}>Open the Farm Board</button>
+                    )}
+                    <button type="button" className="sa-journal-replay" onClick={() => {
+                      setSection("progress");
+                      progressTab.current?.focus();
+                    }}>See what this leads to</button>
+                  </div>
+                </section>
+              )}
+              <details className="sa-starter-checklist">
+                <summary>Ray’s lessons around the Homestead</summary>
+                {RAY_LESSONS.map(id => (
+                  <section key={id} className="sa-journal-card sa-ray-guide">
+                    <h3>{RAY_LESSON_BOOK[id].label}</h3>
+                    <p>{RAY_LESSON_BOOK[id].text}</p>
+                    <p>{RAY_LESSON_BOOK[id].why}</p>
+                  </section>
+                ))}
+              </details>
               {view.waiting.length === 0 && <p className="sa-journal-foot">Nothing waiting on your farm.</p>}
               {view.waiting.length > 0 && (
                 <section className="sa-journal-block" aria-labelledby="sa-journal-waiting">
@@ -448,6 +515,12 @@ export function StackAcresJournalSheet({
 
           {tab === "people" && (
             <div role="tabpanel" id="sa-journal-panel-people" aria-labelledby="sa-journal-tab-people" className="sa-journal-panel">
+              {lead && (
+                <section className="sa-journal-card sa-ray-guide" aria-label="Word from Ray">
+                  <h3>Ray on {lead.name}</h3>
+                  <p>{lead.line}</p>
+                </section>
+              )}
               <StackAcresPeople rows={people} readNeighbours={readNeighbours} />
             </div>
           )}

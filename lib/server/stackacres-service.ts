@@ -36,6 +36,7 @@ export {
   stockStackAcresGroup,
   retireStackAcresStock,
   claimStackAcresStarterSeeds,
+  visitRayForHen,
 } from "./stackacres/sowing";
 export {
   buyStackAcresFeed,

@@ -71,6 +71,14 @@ const HOMES: Spot[] = [
   spot(879, 375, "up", "idle", 60_000),
 ];
 
+export const RAY_TOWN_STATIONS: Record<string, Station> = {
+  "ray-flat": { area: "city", spots: [{ ...HOMES[14], indoors: true }] },
+  "ray-bakery": { area: "city", spots: [PLACES.bakery[1]] },
+  "ray-bench": { area: "city", spots: [PLACES.bench[0]] },
+  "ray-board": { area: "city", spots: [PLACES.board[1]] },
+  "ray-inn": { area: "city", spots: [PLACES.inn[0]] },
+};
+
 /** The chapter that ends everyone's story. */
 export const LAST_CHAPTER = 4;
 

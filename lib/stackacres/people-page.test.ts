@@ -18,6 +18,8 @@ describe("the People page", () => {
   it("says how far it is to the next step, and stops at family", () => {
     const [luis] = peoplePage(everyone({ luis: { points: 30 } }));
     expect(luis).toMatchObject({ toNext: 15, fill: 6 / 21 });
+    expect(peoplePage(everyone()).find(row => row.id === "ray")?.about).toBe("Former bricklayer · the Homestead");
+    expect(peoplePage(everyone(), true).find(row => row.id === "ray")?.about).toBe("Retired bricklayer · Town Square");
     const [ray] = peoplePage(everyone({ ray: { points: 200 } }));
     expect(ray).toMatchObject({ standing: "Family", toNext: null, fill: 1 });
     expect(peoplePage(everyone()).every((row) => row.toNext === 9 && row.fill === 0)).toBe(true);

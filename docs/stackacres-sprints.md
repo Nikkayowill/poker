@@ -10,6 +10,16 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Ray’s walkthrough, community clues and desktop tools · `codex/acres-ray-guide`
+
+- Ray’s 24-word letter introduces a hen who gets pushed away from her feed. Verified in Chromium that it fits without scrolling and closes in one tap at 568 × 320, 667 × 375 and 1280 × 720. He walks beside the farmer on the Homestead. After the first watered bed he introduces fishing, forestry, free hunting practice, the Sale Barn, wheat, bread and building a coop. The player can leave a lesson for later, pause the walk and look back in the Farm menu.
+- A placed coop with four adjoining fence pieces opens a favour in conversation. Ray asks for one Wheat. Speak to him again to feed and keep his hen for free. The server saves the favour and gift per farm. Apply `20270102175755_stackacres_ray_hen.sql` before releasing the new actions.
+- Ray is a former bricklayer. Once the player takes in his hen, he retires to Town Square. His schedule includes the bakery, the bench, the notice board and Sunday choir. He walks back to the hens on dry Wednesday evenings. People shows his new home. The saved gift keeps this change across visits.
+- After the walk, Ray offers up to one fresh clue per farm day about a neighbour, an open order or a shared interest. People keeps the clue while it applies. The device remembers which notes and clues have been read. Use Ray’s name consistently.
+- The Farm menu keeps the next step and a checklist that explains how crops and sales lead to kitchen equipment and bread.
+- On desktop, choose a tool in the bottom row or press its shortcut. Hand starts selected. Smart lets the game choose a tool. Touch and controller players still have the compact kit.
+- 352 focused unit tests, ten Chromium checks, 25 database tests and 118 StackAcres SQL tests passed. TypeScript and targeted lint passed. `pnpm test:acres` had 531 passes and 3 skips. The browser test grew wheat, built and fenced the coop, accepted the hen in person, reloaded and found Ray in Town Square. Check the opening pace with new players and try the touch controls on a physical phone.
+
 ## Live Homestead opening · `feat/acres-live-homecoming`
 
 - Follow the live Homestead from the pond to the farmhouse and back over the dock for the title. Keep the existing soundtrack, coach and wardrobe animation. The map supplies water, weather, chimney smoke and window light.
@@ -371,7 +381,7 @@ Kayo asked for big upgrades to both, so they are an exception to the no new game
 
 The playback check is to-do item 1.
 
-- [x] Add the 59-second opening with an original score, coach sounds and footsteps. The saved farmer rides into the valley, steps off the coach, and meets Granddaddy Ray. The stop bell returns in the porch chimes. The soundtrack drives the camera and sprite animation. Each empty slot opens the farmer creator before the movie, even if the account already has a look. Appearance remains shared across slots.
+- [x] Add the 59-second opening with an original score, coach sounds and footsteps. The saved farmer rides into the valley, steps off the coach, and meets Ray. The stop bell returns in the porch chimes. The soundtrack drives the camera and sprite animation. Each empty slot opens the farmer creator before the movie, even if the account already has a look. Appearance remains shared across slots.
 
 ### Picture and title passes
 
@@ -522,7 +532,7 @@ The other three edits on this list (seed pouch, shed trim and Ray's portrait) sh
 - Saves and payments: each request hits the right farm, and failed sales and payouts can be finished (#928, #932, #937, #939).
 - A reset waits for unpaid receipts, and queued farm actions finish before sleeping or leaving (#950).
 - First growing and trading day checked on desktop and emulated touch (#950).
-- Opening: each new farm starts with the farmer creator, then the bus arrival with Granddaddy Ray (#954).
+- Opening: each new farm starts with the farmer creator, then the bus arrival with Ray (#954).
 - First morning: free access, home screen onboarding, Bread and Stew finish when the food is made (#927, #933, #936, #938).
 - Guidance: the first loaf in the Wheat guide and fence placement at the coop (#952).
 - Economy: carrot yield, bread per Flour, coop Straw and house rent. See [balance notes](stackacres-balance-2026-12-26.md) (#953).
@@ -549,7 +559,7 @@ Follow-up on the same bakery branch: distinct bread/biscuit/cake/pie dough work 
 
 - [x] Ray's tag beside the Map button names the next step until the first loaf, and the gate signs and map lead to it, including to a player-built Workshop.
 - [x] A double tap on Sell no longer sells the next item, the Supply Truck no longer holds the farmer at the west gate, and doormats work as doors.
-- [x] The letter turns its pages, and the Workshop is first in the build list.
+- [x] The letter fits on one screen, and the Workshop is first in the build list.
 - [x] Iris marks the first sale, the tag offers the day's jobs while the Wheat grows, Ray speaks the morning after the first loaf, and the night summary names what was built.
 - [x] A sign leads to the first weed, which was off the screen, and the tag only offers jobs the farm can do that day.
 - [x] `codex/dec31-opening` · Digging before weeding used to put the tag and the checklist at odds. Ray’s tip and list now put planting first, then watering if needed. Weeding stays unticked until the farmer does it.

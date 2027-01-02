@@ -67,6 +67,7 @@ interface UseFieldWorkInput {
   liveUnits: StackAcresUnitSnapshot[];
   guardDogs: readonly GuardDog[];
   pinned: BeltTool;
+  manual: boolean;
   nearWater: boolean;
   equipment: import("@/lib/stackacres/hoes").StackAcresEquipment[];
   worldRef: RefObject<StackAcresWorldApi | null>;
@@ -112,6 +113,7 @@ export function useFieldWork({
   liveUnits,
   guardDogs,
   pinned,
+  manual,
   nearWater,
   equipment,
   worldRef,
@@ -266,11 +268,11 @@ export function useFieldWork({
       const on = front.square.unitId ? liveUnits.find((candidate) => candidate.id === front.square.unitId) ?? null : null;
       const soil = targetFor(front.square.tile, on);
       return {
-        smart: resolveSmartAction({ world: front.world, soil, ctx: beltContext, pinned, nearWater }),
+        smart: resolveSmartAction({ world: front.world, soil, ctx: beltContext, pinned, manual, nearWater }),
         live: liveTools(soil, beltContext, nearWater),
       };
     });
-  }, [squareAhead, beltView, liveUnits, pinned, nearWater]);
+  }, [squareAhead, beltView, liveUnits, pinned, manual, nearWater]);
   const { smart, live } = useSyncExternalStore(squareAhead.subscribe, readPlan, readPlan);
   const belt: BeltTool = smart.tool ?? pinned;
 
@@ -323,7 +325,7 @@ export function useFieldWork({
       const unit = square.unitId ? liveUnits.find((candidate) => candidate.id === square.unitId) ?? null : null;
       const { targetFor, beltContext } = beltView();
       const soil = targetFor(square.tile, unit);
-      const plan = resolveSmartAction({ world: square.world ?? null, soil, ctx: beltContext, pinned, nearWater });
+      const plan = resolveSmartAction({ world: square.world ?? null, soil, ctx: beltContext, pinned, manual, nearWater });
       if (plan.world) {
         if (!square.stroke) worldRef.current?.useFront();
         return;
@@ -366,7 +368,7 @@ export function useFieldWork({
         setArmedLift(null);
       }
       if (action.kind === "idle" || action.kind === "nothing") {
-        const says = animal || (tool === "path" && !unit && soil.tile !== null);
+        const says = (manual && pinned !== "hand" && !!square.tile) || animal || (tool === "path" && !unit && soil.tile !== null);
         const reason = square.stroke ? null : says && action.kind === "nothing" ? action.reason : cropWaitReason(soil, beltContext);
         if (reason) worldRef.current?.floatAt(square.at, reason, "deny");
         return;
@@ -490,7 +492,7 @@ export function useFieldWork({
         }
       }
     },
-    [liveUnits, beltView, pinned, nearWater, rowRunFor, armedLift, worldRef, tapAnchorRef, setArmedLift, seed, soilMapForTiles, act, onPlaceSoilRow, onSowRow, acreDeed, tapBatched, onTendAnimal, ask, onPlaceSoilTile, onRemoveSoilTile, onSowTile, inFlightRef, pickComboRef, triggerCascade, lastHarvestsRef, setError, feedPen, queueSow],
+    [liveUnits, beltView, pinned, manual, nearWater, rowRunFor, armedLift, worldRef, tapAnchorRef, setArmedLift, seed, soilMapForTiles, act, onPlaceSoilRow, onSowRow, acreDeed, tapBatched, onTendAnimal, ask, onPlaceSoilTile, onRemoveSoilTile, onSowTile, inFlightRef, pickComboRef, triggerCascade, lastHarvestsRef, setError, feedPen, queueSow],
   );
 
   return { onUseCharge, smart, belt, workPreview, placement, onUseSquare, live };

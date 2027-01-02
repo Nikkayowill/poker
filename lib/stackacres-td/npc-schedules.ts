@@ -3,7 +3,7 @@
 import { greenhousePoint, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import type { Temperament } from "./npc-mind";
 import type { Routine, Spot, Station } from "./npc-routine";
-import { LAST_CHAPTER, TOWNSFOLK_ROUTINES, TOWNSFOLK_STATIONS, TOWNSFOLK_TEMPERAMENTS, withGatherings, withTownWeek } from "./npc-townsfolk";
+import { LAST_CHAPTER, RAY_TOWN_STATIONS, TOWNSFOLK_ROUTINES, TOWNSFOLK_STATIONS, TOWNSFOLK_TEMPERAMENTS, withGatherings, withTownWeek } from "./npc-townsfolk";
 
 const spot = (x: number, y: number, facing: Spot["facing"], chore: Spot["chore"], ms: number, seat?: Spot["seat"]): Spot => ({ x, y, facing, chore, ms, ...(seat ? { seat } : {}) });
 
@@ -472,17 +472,39 @@ const UMAR_ROUTINE: Routine = {
   })),
 };
 
+export type RayRole = "guide" | "farmer" | "retired";
+
+// After the handoff, even the last friendship chapter only brings the call back on a visit.
+const RETIRED_RAY: Routine = {
+  speed: FOUNDING_ROUTINES.ray.speed,
+  steps: [
+    { hour: 7, station: "ray-bakery" },
+    { hour: 8.5, station: "ray-bench" },
+    { hour: 12, station: "ray-board" },
+    { hour: 14, station: "ray-bench" },
+    { hour: 19, station: "ray-inn" },
+    { hour: 21, station: "ray-flat" },
+  ],
+  outings: {
+    0: { from: 8, to: 12, dryOnly: false, steps: [{ hour: 8, station: "ray-church" }] },
+    3: { from: 15.5, to: 19, dryOnly: true, steps: [{ hour: 15.5, station: "ray-hens" }] },
+  },
+};
+
 const schedules = new Map<string, FarmSchedule>();
 
-export function scheduleFor(site: GreenhouseSite | null): FarmSchedule {
-  const key = site ? `${site.tx},${site.ty}` : "none";
+export function scheduleFor(site: GreenhouseSite | null, rayRetired = false): FarmSchedule {
+  const key = (site ? `${site.tx},${site.ty}` : "none") + (rayRetired ? ":retired" : "");
   let kept = schedules.get(key);
   if (!kept) {
     const routines = site
       ? FOUNDING_ROUTINES
       : Object.fromEntries(Object.entries(FOUNDING_ROUTINES).map(([name, routine]) => [name, name === "ray" || name === "ivy" ? without(routine, GREENHOUSE_STATIONS) : routine]));
     const stations = site ? { ...FOUNDING_STATIONS, ...greenhouseStations(site) } : FOUNDING_STATIONS;
-    const week = withTownWeek({ ...routines, ...TOWNSFOLK_ROUTINES, uma: UMAR_ROUTINE }, { ...stations, ...TOWNSFOLK_STATIONS });
+    const week = withTownWeek(
+      { ...routines, ...TOWNSFOLK_ROUTINES, uma: UMAR_ROUTINE, ...(rayRetired && { ray: RETIRED_RAY }) },
+      { ...stations, ...TOWNSFOLK_STATIONS, ...(rayRetired && RAY_TOWN_STATIONS) },
+    );
     kept = withGatherings(week.routines, week.stations);
     schedules.set(key, kept);
   }

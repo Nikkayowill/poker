@@ -8,6 +8,7 @@ import { useAppShell } from "@/components/shell/app-shell";
 import { useFarmSite } from "@/components/shell/use-farm-site";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { useFloorBack } from "@/components/arcade/floor-back-link";
+import { BetaSpots } from "@/components/stackacres-beta-spots";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { ProfileModal } from "@/components/profile/profile-modal";
 import type { PlayerProfile } from "@/lib/profile/types";
@@ -183,6 +184,7 @@ export function StackAcresPlayScreen({ notice, musicEnabled, toggleMenuMusic, on
         <h1 className="sr-only">StackAcres</h1>
         <StackAcresLogo variant="wordmark" className="sa-play-logo" aria-hidden="true" alt="" />
         <nav className="sa-play-menu" aria-label="StackAcres">
+          <BetaSpots />
           <button
             type="button"
             className="sa-play-go"

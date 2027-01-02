@@ -61,3 +61,18 @@ body:has(.sa-own-site) .app-loading-screen { display: none; }
   color: #ffd76b;
   font-size: 14px;
 }
+
+.sa-play-menu .sa-beta-spots {
+  grid-column: 1 / -1;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  border: 2px solid #552c36;
+  background: #331e30ed;
+  color: #fff5d6;
+  font: 700 clamp(14px, 2.5dvh, 18px)/1.1 var(--sa-font);
+  box-shadow: inset 0 0 0 1px #af7653;
+}
+.sa-beta-spots strong { color: #ffda74; font-variant-numeric: tabular-nums; }

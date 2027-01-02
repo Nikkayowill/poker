@@ -1,5 +1,5 @@
 import "server-only";
-import type { BetaAccess, BetaDecision } from "@/lib/stackacres/beta";
+import { BETA_SPOTS, type BetaAccess, type BetaDecision } from "@/lib/stackacres/beta";
 import { cleanDisplayName, isReservedDisplayName } from "@/lib/profile/display-name";
 import { randomUUID } from "crypto";
 import { avatarPresets, profileAccents } from "@/lib/profile/types";
@@ -31,9 +31,9 @@ interface StoredProfile extends Omit<PlayerProfile, "isRegistered"> {
   banned: boolean;
   lastSeenIp: string | null;
   stackacresAccess: boolean;
-  /** Seconds the farm has been open, for the refund rule. Admin-only. */
   betaDecision: BetaDecision;
   betaRequestedAt: string | null;
+  /** Seconds the farm has been open, for the refund rule. Admin-only. */
   stackacresPlaySeconds: number;
   stackacresLastPingAt: string | null;
   adminBadge: boolean;
@@ -779,6 +779,23 @@ export async function restorePaidStackAcresAccess(profileId: string): Promise<vo
   if (error) throw new Error("Could not restore the purchase.");
 }
 
+function memoryBetaSpotsFilled(): number {
+  let count = 0;
+  for (const player of memoryProfiles.values()) {
+    if (player.betaDecision === "approved") count++;
+  }
+  return count;
+}
+
+export async function betaSpotsFilled(): Promise<number> {
+  const db = adminClient();
+  if (!db) return memoryBetaSpotsFilled();
+  const { count, error } = await db.from("profiles").select("id", { count: "exact", head: true })
+    .eq("stackacres_beta", "approved");
+  if (error || count == null) throw new Error("Could not count approved testers.");
+  return count;
+}
+
 export async function setStackAcresAccess(profileId: string, allowed: boolean, expected?: BetaDecision): Promise<boolean> {
   const db = adminClient();
   if (db) {
@@ -786,6 +803,7 @@ export async function setStackAcresAccess(profileId: string, allowed: boolean, e
     const { data, error } = await db.rpc("decide_stackacres_beta", {
       p_profile: profileId, p_expected: expected, p_allow: allowed,
     });
+    if (error?.code === "P1500") return false;
     if (error) throw new Error("Could not update StackAcres access.");
     return data === true;
   }
@@ -797,6 +815,7 @@ export async function setStackAcresAccess(profileId: string, allowed: boolean, e
     player.userId ??= randomUUID();
   }
   if (!player.userId || (allowed && player.banned) || (expected && expected !== player.betaDecision)) return false;
+  if (allowed && player.betaDecision !== "approved" && memoryBetaSpotsFilled() >= BETA_SPOTS) return false;
   player.betaDecision = allowed ? "approved" : "declined";
   player.stackacresAccess = allowed;
   return true;

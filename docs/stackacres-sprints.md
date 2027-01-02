@@ -23,6 +23,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - Eight focused Chromium checks passed across the review runs. They covered a sale from Ray’s radishes, the next goal while Wheat grows, a Bakery purchase, grinding and baking, machine prices, campfire and stove cooking, eating in town, and Earl reaching a planted tile and watering the crop.
 - StackAcres rules and services had 3,760 passes and 115 skips. The separate `pnpm test:acres` run had 526 passes and 3 skips. TypeScript and lint passed for the review. Apply the booth, lunch, sandwich and Bread order migrations before release.
 
+## Beta spots · `feat/acres-beta-spots`
+
+- Show approved testers out of 15 on the title, lobby tiles and Admin. Pending requests stay in the queue. Revoking access frees a spot.
+- Apply `20270102015617_stackacres_beta_capacity.sql` before deployment to enforce the limit across simultaneous approvals.
+- Checked the last spot race and reuse in disposable Postgres, the aggregate response in `pnpm test:acres` and the title, lobby and Admin counters in Chromium.
+
 ## Private beta by account · `feat/acres-account-approval`
 
 - Share https://farm.stackchips.app/ with prospective testers. Anyone can see the title. Play asks guests to sign up or sign in. A verified account can request access once. Match the Player ID privately with the tester and choose Approve or Decline in Admin. Search the player list to revoke or reconsider a decision.

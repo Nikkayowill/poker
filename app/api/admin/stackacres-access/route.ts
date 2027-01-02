@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { setStackAcresAccess } from "@/lib/server/profile-store";
+import { BETA_SPOTS } from "@/lib/stackacres/beta";
+import { betaSpotsFilled, setStackAcresAccess } from "@/lib/server/profile-store";
 import { adminPost } from "@/lib/server/admin-route";
 import { recordAdminAction } from "@/lib/server/admin-audit";
 
@@ -20,6 +21,9 @@ export const POST = adminPost({
   failure: "Could not update that profile's StackAcres access.",
 }, async (body, request) => {
   if (!(await setStackAcresAccess(body.profileId, body.allowed, body.expected))) {
+    if (body.allowed && await betaSpotsFilled() >= BETA_SPOTS) {
+      return NextResponse.json({ error: "All beta spots are filled. Revoke access to free a spot." }, { status: 409 });
+    }
     return NextResponse.json({ error: "Access changed or the account is unavailable. Refresh the list." }, { status: 409 });
   }
   await recordAdminAction(request, "stackacres.access", body.profileId, { allowed: body.allowed, previous: body.expected });

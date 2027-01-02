@@ -9,6 +9,7 @@ const ART = {
   site: STACKACRES_SITE_ART.stacked,
   row: { src: "/brand/stackacres/lockup-row.png", width: 231, height: 37 },
   badge: { src: "/brand/stackacres/badge.png", width: 72, height: 72 },
+  harvest: { src: "/brand/stackacres/harvest.webp", width: 1080, height: 360 },
   title: { src: "/brand/stackacres/title.webp", width: 431, height: 76 },
   emblem: { src: "/brand/stackacres/emblem.webp", width: 256, height: 256 },
 } as const;

@@ -10,6 +10,11 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Static farm title · `codex/acres-title-sunrise`
+
+- The title, rotation prompt and loading screen share a still landscape adapted from the opening valley and the farm and livestock screenshots. The gold StackAcres logo sits above the barn. On short landscape screens, Settings and the account or arcade button sit beside Play.
+- Checked both addresses locally in Chromium at six sizes. The standalone sign-in panel opened. Five focused browser tests passed for the menu, privacy notice, rotation, loading, retry and return to the arcade. `pnpm test:acres` had 528 passes and 3 skips. Lint passed on the changed components and tests.
+
 ## Public policies and player help · `docs/onsite-refresh-jan`
 
 - Explain farm access, browser storage, cross-site sign-in, playtime, refunds, save removal and account deletion across Help and Legal. Link Help from the farm site. Keep live prices at checkout.

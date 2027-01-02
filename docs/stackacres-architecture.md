@@ -18,6 +18,14 @@ pnpm dev               # the whole app; with no Supabase settings it keeps every
 The farm opens at `/games/stackacres`. Everything works without a database: each store has an in-memory copy
 that is used when Supabase is not configured, and the tests run on it.
 
+## Opening movie
+
+Replay with `/games/stackacres?intro=1`. After the farmer creator, `stackacres-intro.tsx` waits for the
+Homestead to draw. Its transparent canvas carries the coach, actors and title. The running Phaser map
+supplies the scenery. Both cameras use the audio time through `lib/stackacres/arrival-timing.ts`.
+`TopdownScene.setHomecoming` hides the usual cast from that camera and adds `homecoming-lane.ts` for
+the shot. Passing `null` restores gameplay on exit. The lane never enters the save or collision grid.
+
 ## Map water
 
 The map and its fishing gauge share the `phaser4` package alias. The pnpm patch scopes Phaser 4’s TypeScript declarations to that module so other games can keep Phaser 3. It changes no runtime code.

@@ -19,7 +19,7 @@ export const LANDINGS = {
 const LINES = [
   { from: 19.2, to: 22.2, text: "There you are. Glad to see you!" },
   { from: 22.6, to: 26.5, text: "Bus is on time. I'm the one who's early." },
-  { from: 26.9, to: 33.3, text: "See that barn? We used to load a wagon there every morning. Fed half the town." },
+  { from: 26.9, to: 33.3, text: "We used to line that fence with baskets every morning. Fed half the town." },
   { from: 33.7, to: 39.2, text: "Can't do it alone these days. I'm glad you volunteered." },
   { from: 39.6, to: 45, text: `Left you a letter on the step. And ${STARTER_SEED_COUNT} radish seeds. That's a start.` },
   { from: 45.4, to: 48, text: "Welcome home, bud." },
@@ -82,10 +82,29 @@ export function arrivalPoses(frame: number) {
   };
 }
 
-// Leave the whole coach in shot. Ease towards the gate once it has pulled away.
+// The coach and the LPC cast play on a 640 × 360 stage in front of the
+// farmhouse. Both canvases follow the same centre, including the final rise.
+const STOP = { x: 304, y: 340, zoom: 1.25 };
+
+export function homesteadShot(t: number) {
+  const ease = (from: number, seconds: number) => smoothstep(clamp01((t - from) / seconds));
+  const ride = 1 - ease(0, 5.6);
+  const meet = ease(18, 8);
+  const rise = ease(34 + TALK_SECONDS, 6);
+  return {
+    x: STOP.x + 76 * ride + 12 * meet + 4 * rise,
+    y: STOP.y - 190 * ride + 12 * meet - 154 * rise,
+    zoom: STOP.zoom + 0.25 * ride + 0.15 * meet - 0.3 * rise,
+  };
+}
+
+export type HomesteadShot = ReturnType<typeof homesteadShot>;
+
 export function arrivalCamera(t: number) {
-  const approach = smoothstep(clamp01((t - 18) / 8));
-  const retreat = smoothstep(clamp01((t - 34 - TALK_SECONDS) / 3));
-  const move = approach - retreat;
-  return { x: 320 + 12 * move, y: 180 + 30 * move, zoom: 1 + 0.2 * move };
+  const shot = homesteadShot(t);
+  return {
+    x: 320 + (shot.x - STOP.x) * STOP.zoom,
+    y: 180 + (shot.y - STOP.y) * STOP.zoom,
+    zoom: shot.zoom / STOP.zoom,
+  };
 }

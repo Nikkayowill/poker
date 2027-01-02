@@ -482,6 +482,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       farmerAction: (action, impact) => sceneRef.current?.farmerAction(action, impact),
       rowImpact: (tiles, kind) => sceneRef.current?.rowImpact(tiles, kind),
       useFront: () => sceneRef.current?.useFront(),
+      setHomecoming: (shot) => sceneRef.current?.setHomecoming(shot),
       setFarmerSheet: (image) => sceneRef.current?.setFarmerSheet(image),
       emote: (who, kind) => sceneRef.current?.emote(who, kind),
       gymSession: (station) => sceneRef.current?.gymSession(station),

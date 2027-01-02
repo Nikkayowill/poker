@@ -21,8 +21,9 @@ async function openFishLog(page: Page) {
   await page.getByRole("button", { name: "More", exact: true }).tap();
   const menu = page.getByRole("dialog", { name: "Farm menu" });
   await menu.getByRole("tab", { name: "Items", exact: true }).tap();
-  await menu.getByRole("tab", { name: "Fish", exact: true }).tap();
-  return menu.getByRole("tabpanel", { name: "Fish", exact: true });
+  await menu.getByRole("button", { name: "Fish", exact: true }).tap();
+  await menu.getByRole("button", { name: "Fish Log" }).tap();
+  return menu.getByRole("region", { name: "Fish Log", exact: true });
 }
 
 async function targetIn(panel: Locator) {

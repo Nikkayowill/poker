@@ -107,7 +107,8 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Farm menu and Lunch Bag · `codex/deep-woods-encounters`
 
-- Give Farm menu sections equally spaced icons and labels. Keep six sidebar entries. Items opens the inventory, with Lunch and Fish in the same panel. Friends shows town relationships and story updates. Keep the Bag and low-energy shortcut available. Use the same three meal slots, energy readout and Pack buttons in the Bag, Farm menu and kitchen.
+- Give Farm menu sections equally spaced icons and labels. Keep six sidebar entries. Items opens one inventory. Select any item directly, or filter the list by Lunch or Fish. Pack food from its details and open the Fish Log from the Fish filter or a catch. Friends shows town relationships and story updates. Keep the Bag and low-energy shortcut available. Use the same three meal slots, energy readout and Pack buttons in the Bag, Farm menu and kitchen.
+- Keep desktop keyboard and controller settings and their shortcuts out of both mobile settings menus. Keep touch controls and gesture help available.
 - Show which meals can be packed, the energy each serving restores and where to get a Lunch Bag. Keep cooking available without a bag and show packed food on the house’s Eat tab.
 - Align tool icons, shop and house tabs, and the hunting prices and buttons. Give binoculars and the Lunch Bag their own artwork.
 - Checked the stove, free campfire, packing and eating in town, full bag, short-phone menu, touch scrolling, desktop controls and General Store in Chromium. Phone checks use touch emulation.

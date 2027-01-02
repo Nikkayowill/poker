@@ -14,7 +14,7 @@ import { RarityStars } from "./stackacres-catch-card";
 
 const WHEN = { any: "Day or night", day: "By day", night: "After dark" } as const;
 
-/** The Fish tab: every kind there is, a shadow until it has been landed, then its best. */
+/** The Fish Log: every kind there is, a shadow until it has been landed, then its best. */
 export function StackAcresFishLog({ angler: { log, book, update }, inventory }: { angler: Angler; inventory: StackAcresInventory }) {
   return (
     <>

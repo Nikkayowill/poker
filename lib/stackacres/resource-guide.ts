@@ -328,7 +328,7 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
   }
 
   if (isFoodItem(item)) {
-    uses.push({ kind: "eat", label: `Eat it for ${FOOD_ENERGY[item]} energy`, detail: "Eat at home or open Items → Lunch to pack it in your Lunch Bag." });
+    uses.push({ kind: "eat", label: `Eat it for ${FOOD_ENERGY[item]} energy`, detail: "Eat at home or pack it in your Lunch Bag to eat anywhere." });
   }
 
   const cooking = "Use the house stove or set up a free campfire from your Bag on the Homestead.";

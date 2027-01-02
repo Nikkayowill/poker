@@ -2,7 +2,7 @@
 
 import { INSTITUTION_IDS, INSTITUTION_LABELS, type CommunitySupply } from "@/lib/stackacres/institutions";
 import { REVIVAL_MAX_STAGE, type RevivalStages } from "@/lib/stackacres/revival";
-import { Backpack, BookOpen, Boxes, ChartNoAxesColumnIncreasing, Check, ClipboardList, Fish, MapPin, Sandwich, Settings, Sprout, Users, X } from "lucide-react";
+import { Backpack, BookOpen, ChartNoAxesColumnIncreasing, Check, ClipboardList, MapPin, Settings, Sprout, Users, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
@@ -15,9 +15,8 @@ import { BUS_LEAVES_HOUR, TRUCK_WHERE } from "@/lib/stackacres/supply-bus";
 import { rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { firstDaysNext, type FirstDaysState } from "@/lib/stackacres/first-days";
 import type { Angler } from "@/lib/stackacres/fishing-trips";
-import { StackAcresFishLog } from "./stackacres-fish-log";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
-import { Lunch, type LunchProps } from "./lunch";
+import type { LunchProps } from "./lunch";
 import { FarmItems } from "./resource-guide-sheet";
 import { FirstDaysCard } from "./stackacres-first-days";
 import { deliveryLabel } from "./supply-receipt";
@@ -284,13 +283,6 @@ const TABS = [
 
 type JournalTab = (typeof TABS)[number]["id"];
 
-const ITEM_TABS = [
-  { id: "items", label: "Inventory", icon: Boxes },
-  { id: "lunch", label: "Lunch", icon: Sandwich },
-  { id: "fish", label: "Fish", icon: Fish },
-] as const;
-type ItemTab = (typeof ITEM_TABS)[number]["id"];
-
 export function StackAcresJournalSheet({
   view,
   angler,
@@ -319,9 +311,8 @@ export function StackAcresJournalSheet({
   onClose: () => void;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
-  const [section, setSection] = useState<JournalTab | ItemTab | "flour">(opensAt);
-  const tab = section === "flour" || section === "lunch" || section === "fish" ? "items" : section;
-  const itemTab = section === "lunch" || section === "fish" ? section : "items";
+  const [section, setSection] = useState<JournalTab | "flour">(opensAt);
+  const tab = section === "flour" ? "items" : section;
   const itemsTab = useRef<HTMLButtonElement>(null);
   const ready: Partial<Record<JournalTab, boolean>> = {
     today: view.waiting.some((row) => row.ready),
@@ -439,33 +430,8 @@ export function StackAcresJournalSheet({
           )}
 
           {tab === "items" && (
-            <div role="tabpanel" id="sa-journal-panel-items" aria-labelledby="sa-journal-tab-items" className="sa-items-panel">
-              <div role="tablist" aria-label="Item categories" className="sa-item-tabs"
-                onKeyDown={(event) => {
-                  const index = ITEM_TABS.findIndex(({ id }) => id === itemTab);
-                  const next = event.key === "ArrowRight" ? (index + 1) % ITEM_TABS.length
-                    : event.key === "ArrowLeft" ? (index + ITEM_TABS.length - 1) % ITEM_TABS.length
-                    : event.key === "Home" ? 0 : event.key === "End" ? ITEM_TABS.length - 1 : null;
-                  if (next === null) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setSection(ITEM_TABS[next].id);
-                  event.currentTarget.querySelectorAll("button")[next]?.focus();
-                }}>
-                {ITEM_TABS.map(({ id, label, icon: Icon }) => (
-                  <button key={id} type="button" role="tab" id={`sa-item-tab-${id}`}
-                    aria-selected={itemTab === id} tabIndex={itemTab === id ? 0 : -1}
-                    aria-controls={`sa-item-panel-${id}`} onClick={() => setSection(id)}>
-                    <Icon size={18} aria-hidden="true" />{label}
-                  </button>
-                ))}
-              </div>
-              <div key={itemTab} role="tabpanel" id={`sa-item-panel-${itemTab}`}
-                aria-labelledby={`sa-item-tab-${itemTab}`} className="sa-journal-panel">
-                {itemTab === "items" && <FarmItems inventory={inventory} initialItem={section === "flour" ? "flour" : null} />}
-                {itemTab === "lunch" && <Lunch {...lunch} />}
-                {itemTab === "fish" && <StackAcresFishLog angler={angler} inventory={inventory} />}
-              </div>
+            <div role="tabpanel" id="sa-journal-panel-items" aria-labelledby="sa-journal-tab-items" className="sa-journal-panel">
+              <FarmItems inventory={inventory} lunch={lunch} angler={angler} initialItem={section === "flour" ? "flour" : null} />
             </div>
           )}
 

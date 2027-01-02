@@ -1,7 +1,7 @@
 /**
  * The Fish Log: every kind a farmer has landed, how many, and the longest of each.
  *
- * Kept by the server (lib/server/stackacres-fish-log-store.ts), read by the Fish tab under Items
+ * Kept by the server (lib/server/stackacres-fish-log-store.ts), opened from the Fish filter in Items
  * and the catch card. It pays nothing. It only remembers.
  */
 

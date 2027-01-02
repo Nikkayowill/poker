@@ -31,7 +31,7 @@ export function StackAcresKeyboardSettings() {
       {/* First, where there is a screen to touch: that is how most of those players play. Outside the keyboard's
           section, which the stylesheet takes away on a phone. */}
       <TouchHelp />
-      <section className="sa-keyboard-settings" aria-label="Keyboard controls">
+      <section className="sa-keyboard-settings sa-desktop-control" aria-label="Keyboard controls">
       <h3>Keyboard controls</h3>
       <p>Choose a control, then press any key. Escape cancels. Arrows also move, Space also uses, and the number pad also picks tools, unless you give those keys another job. Left click uses, right click cancels, and the wheel zooms like + and -. 0 puts the view back.</p>
       {(Object.keys(CONTROL_LABELS) as ControlAction[]).map((action) => (
@@ -110,7 +110,7 @@ function ControllerHelp() {
   const confirm = usePadConfirm();
   const names = PAD_NAMES[family];
   return (
-    <section className="sa-controls-help" aria-label="Controller">
+    <section className="sa-controls-help sa-desktop-control" aria-label="Controller">
       <h3>Controller</h3>
       <p>Plug one in or pair it, then press any button on it.</p>
       <button type="button" className="sa-settings-row" aria-label={`Confirm button: ${confirm === "lower" ? names.use : names.cancel}`} onClick={() => savePadConfirm(confirm === "lower" ? "right" : "lower")}>

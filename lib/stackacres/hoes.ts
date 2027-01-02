@@ -32,7 +32,7 @@ export const STACKACRES_EQUIPMENT_DEFS: Readonly<Record<StackAcresEquipment, Sta
   },
   lunch_bag: {
     label: "Lunch Bag",
-    blurb: "Carry three meals. Go to Items → Lunch to pack or eat anywhere.",
+    blurb: "Carry three meals. Select food in Items to pack it and eat anywhere.",
     gold: 2_000,
     tool: "bag",
     rowLength: 1,

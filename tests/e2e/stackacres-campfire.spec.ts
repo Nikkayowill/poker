@@ -104,8 +104,9 @@ test.describe("Lunch in the Farm menu", () => {
     await expect(tabs.last()).toBeInViewport({ ratio: 1 });
     await menu.getByRole("tab", { name: "Items" }).tap();
     const items = menu.getByRole("tabpanel", { name: "Items", exact: true });
-    await expect(items.getByRole("tab", { name: "Inventory" })).toHaveAttribute("aria-selected", "true");
-    await items.getByRole("tab", { name: "Lunch" }).tap();
+    await expect(items.getByRole("heading", { name: "Inventory" })).toBeVisible();
+    await expect(items.getByRole("button", { name: "All", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await items.getByRole("button", { name: "Bread, 1 held" }).tap();
     const pack = menu.getByRole("button", { name: /Pack Bread/ });
     await expect(pack).toBeInViewport({ ratio: 1 });
     await pack.tap();

@@ -40,8 +40,8 @@ export function StackAcresMenuSettings({ soundEnabled, onToggleSound, musicOn, o
     <div className="sa-farm-settings" ref={menu}>
       <nav aria-label="Settings shortcuts">
         {touch && <button type="button" onClick={() => jump(".sa-farm-touch")}>Touch</button>}
-        <button type="button" className="sa-farm-keys-link" onClick={() => jump(".sa-keyboard-settings")}>Keyboard</button>
-        <button type="button" onClick={() => jump('.sa-controls-help[aria-label="Controller"]')}>Controller</button>
+        <button type="button" className="sa-desktop-control" onClick={() => jump(".sa-keyboard-settings")}>Keyboard</button>
+        <button type="button" className="sa-desktop-control" onClick={() => jump('.sa-controls-help[aria-label="Controller"]')}>Controller</button>
       </nav>
       <section aria-label="General">
         <h3>General</h3>

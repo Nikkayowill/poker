@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Flame, Sandwich, Utensils, X, Zap } from "lucide-react";
-import { ENERGY_MAX, FOOD_ITEMS, isFoodItem } from "@/lib/stackacres/energy";
+import { ENERGY_MAX, FOOD_ITEMS, isFoodItem, type FoodItem } from "@/lib/stackacres/energy";
 import { isFishSpecies } from "@/lib/stackacres/fishing";
 import { STACKACRES_EQUIPMENT_DEFS } from "@/lib/stackacres/hoes";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
@@ -70,7 +70,19 @@ function QuickSnacks({ meals, energy, busy, inventory, ask, fireId }: LunchProps
   );
 }
 
-export function Lunch(props: LunchProps & { stove?: boolean; fireId?: string; packedOnly?: boolean }) {
+export function PackFood({ item, inventory, busy, ask }: Pick<LunchProps, "inventory" | "busy" | "ask"> & { item: FoodItem }) {
+  return (
+    <button type="button" disabled={busy}
+      aria-label={`Pack ${MACHINE_ITEM_CATALOGUE[item].label}, +${LUNCH_ENERGY[item]} energy, ${inventory[item]} available`}
+      onClick={() => ask({ action: "pack", item })}>
+      <MealIcon item={item} />
+      <span>{MACHINE_ITEM_CATALOGUE[item].label} ×{inventory[item]}<small>+{LUNCH_ENERGY[item]} energy</small></span>
+      <b>Pack</b>
+    </button>
+  );
+}
+
+export function Lunch(props: LunchProps & { stove?: boolean; fireId?: string; packedOnly?: boolean; showEnergy?: boolean }) {
   const { meals, energy, busy, inventory, ask, stove, fireId, packedOnly } = props;
   const cooking = stove || !!fireId;
   const full = energy >= ENERGY_MAX;
@@ -85,7 +97,7 @@ export function Lunch(props: LunchProps & { stove?: boolean; fireId?: string; pa
           Lunch Bag
           {meals && <span aria-live="polite">{meals.length}/{LUNCH_CAPACITY} packed</span>}
         </div>
-        {!packedOnly && (
+        {(!packedOnly || props.showEnergy) && (
           <div className="sa-lunch-energy" aria-live="polite">
             <Zap size={15} aria-hidden="true" fill="#ffcf58" />
             {full ? "Energy full" : `Energy ${energy}/${ENERGY_MAX}`}
@@ -123,13 +135,7 @@ export function Lunch(props: LunchProps & { stove?: boolean; fireId?: string; pa
             {!packedOnly && space && (ready.length ? (
               <div className="sa-pack-list">
                 {ready.map(item => (
-                  <button key={item} type="button" disabled={busy}
-                    aria-label={`Pack ${MACHINE_ITEM_CATALOGUE[item].label}, +${LUNCH_ENERGY[item]} energy, ${inventory[item]} available`}
-                    onClick={() => ask({ action: "pack", item })}>
-                    <MealIcon item={item} />
-                    <span>{MACHINE_ITEM_CATALOGUE[item].label} ×{inventory[item]}<small>+{LUNCH_ENERGY[item]} energy</small></span>
-                    <b>Pack</b>
-                  </button>
+                  <PackFood key={item} item={item} {...props} />
                 ))}
               </div>
             ) : !meals.length && (

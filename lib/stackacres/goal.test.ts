@@ -107,9 +107,9 @@ describe("while the wheat grows", () => {
     const bare = { ...waiting, units: [tomorrow, lettuce], bareBeds: 3, openSeeds: ["corn", "potato", "carrot", "wheat"] as const, day: 0, kitchen: [stew] };
     expect(at(bare)).toMatchObject({ id: "bare-beds", label: "Fill your bare beds", hint: expect.stringMatching(/^Cora sells Carrot.* seed\. .*Your wheat is ripe tomorrow morning\.$/), place: { tag: "stall:2" } });
     expect(at(bare)?.hint, "corn costs more than a new farm can spare").not.toContain("Corn");
-    // A radish sells for what its seed costs.
-    expect(at({ ...bare, openSeeds: ["radish", "carrot", "wheat"] })?.hint).toMatch(/^Cora sells Carrot seed\./);
-    expect(at({ ...bare, openSeeds: ["radish", "wheat"] })?.id).toBe("kitchen:stew_pot");
+    // A radish sells for twice its seed, so it is worth a bare bed, after the carrot.
+    expect(at({ ...bare, openSeeds: ["radish", "carrot", "wheat"] })?.hint).toMatch(/^Cora sells Carrot and Radish seed\./);
+    expect(at({ ...bare, openSeeds: ["radish", "wheat"] })?.hint).toMatch(/^Cora sells Radish seed\./);
     expect(at({ ...bare, bareBeds: 1 })?.label).toBe("Fill your bare bed");
     expect(at({ ...bare, canFish: true })?.id, "planting comes before fishing").toBe("bare-beds");
     expect(at({ ...bare, bareBeds: 0 })?.id).toBe("kitchen:stew_pot");

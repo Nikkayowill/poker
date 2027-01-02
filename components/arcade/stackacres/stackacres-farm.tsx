@@ -350,8 +350,34 @@ const RAIN_RETRY_MS = 20_000;
 const SILO_RETRY_MS = 30_000;
 const SILO_SAYS_AFTER_MS = 2_400;
 
+/** The last reading of each stored unit, and of each stored list, so a reading that says the same is the same object. */
+const LIVE_UNIT = new WeakMap<StackAcresUnitSnapshot, StackAcresUnitSnapshot>();
+const LIVE_UNITS = new WeakMap<StackAcresUnitSnapshot[], StackAcresUnitSnapshot[]>();
+
+function sameReading(a: StackAcresUnitSnapshot, b: StackAcresUnitSnapshot): boolean {
+  const keys = Object.keys(a) as (keyof StackAcresUnitSnapshot)[];
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((key) => a[key] === b[key]);
+}
+
+/**
+ * Each unit as the clock reads it now. The clock ticks every second and a crop only changes with the day, so a
+ * reading equal to the last one is handed back as the last one: everything worked out from the units, and the map's
+ * own copy of them, is then left alone until something really changes.
+ */
 function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: number, hasBarn: boolean): StackAcresUnitSnapshot[] {
-  return units.map((unit) => withLocalClockUnit(unit, nowMs, day, barnComfort(hasBarn)));
+  const comfort = barnComfort(hasBarn);
+  const live = units.map((unit) => {
+    const now = withLocalClockUnit(unit, nowMs, day, comfort);
+    const last = LIVE_UNIT.get(unit);
+    if (last && sameReading(last, now)) return last;
+    LIVE_UNIT.set(unit, now);
+    return now;
+  });
+  const last = LIVE_UNITS.get(units);
+  if (last && last.length === live.length && last.every((unit, index) => unit === live[index])) return last;
+  LIVE_UNITS.set(units, live);
+  return live;
 }
 
 const NO_CLAIMS: ReadonlySet<ClaimKey> = new Set();
@@ -2897,7 +2923,6 @@ function StackAcresFarmScreen({
               marketForSale={grocery !== null && !grocery.owned}
               boothBuilt={marketProgress === "built"}
               shelvesBare={supplyBus?.bareShelves ?? false}
-              millRunning={millMachine?.status === "working" && millMachine.readyAt !== null}
               rainy={rainy}
               rainyDays={rainyDays}
               sky={skyKey(todaySky, calendar(growDay).season, skyOf(rainyDays.includes(growDay - 1), forecast(profile?.id ?? "", growDay - 1)))}

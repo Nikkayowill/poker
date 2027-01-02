@@ -23,7 +23,7 @@ interface RestaurantManagerContext {
 
 /** A paid worker or an owner covering an otherwise understaffed kitchen may take a station. */
 export function managerCanWork(context: RestaurantManagerContext): boolean {
-  return context.employeeShift || Boolean(context.status.fix?.includes("Work the kitchen yourself"));
+  return context.employeeShift || context.status.where === "hiring";
 }
 
 const FIX_LABELS: Readonly<Record<NonNullable<RestaurantStatus["where"]>, string>> = {

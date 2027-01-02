@@ -55,9 +55,10 @@ export function newGroceryState(now: Date): Omit<GroceryState, "version"> {
 }
 
 export function groceryView(state: GroceryState | null, profileId: string, now: Date, elsewhere: readonly string[] = [], day = 0, offset = 0): GroceryView {
-  const shown = state ? (state.supply ? settleGrocery(state, profileId, now, offset) : state) : { ...newGroceryState(now), stock: npcStock(profileId, day), version: 0 };
+  const settled = state ? settleGrocery(state, profileId, now, offset) : null;
+  const shown = state ? (state.supply && settled ? settled : state) : { ...newGroceryState(now), stock: npcStock(profileId, day), version: 0 };
   // Counted as it stands. The stock and till below are the saved ones, which the desk carries forward itself.
-  const stock = state ? settleGrocery(state, profileId, now, offset).stock : shown.stock;
+  const stock = settled ? settled.stock : shown.stock;
   return {
     owned: state !== null,
     clockOffset: offset,

@@ -42,5 +42,5 @@ export async function writeStackAcresHouse(profileId: string, expectedVersion: n
       ? await supabase.from("homestead_house").upsert({ profile_id: profileId, ...row }, { onConflict: "profile_id", ignoreDuplicates: true }).select("profile_id")
       : await supabase.from("homestead_house").update(row).eq("profile_id", profileId).eq("version", expectedVersion).select("profile_id");
   if (error) throw new Error(`Could not save your house: ${error.message}`);
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }

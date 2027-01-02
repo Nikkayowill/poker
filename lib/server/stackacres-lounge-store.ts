@@ -84,7 +84,7 @@ export async function createLounge(profileId: string, state: Omit<LoungeState, "
     )
     .select("profile_id");
   if (error) throw new Error(`Could not buy the Lounge: ${error.message}`);
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }
 
 export function loungeRow(state: Omit<LoungeState, "version">, version: number) {
@@ -113,5 +113,5 @@ export async function writeLounge(profileId: string, expected: number, next: Omi
     .eq("version", expected)
     .select("profile_id");
   if (error) throw new Error(`Could not save your Lounge: ${error.message}`);
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }

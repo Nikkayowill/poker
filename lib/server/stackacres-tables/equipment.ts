@@ -113,7 +113,7 @@ export async function readStackAcresCutters(profileId: string): Promise<StackAcr
     .select("cutter")
     .eq("profile_id", profileId);
   if (error) throw new Error(`Could not read your cutters: ${error.message}`);
-  return stackAcresCuttersFromBatchRows((data ?? []) as { cutter: unknown }[]);
+  return stackAcresCuttersFromBatchRows(data as { cutter: unknown }[]);
 }
 
 /** False when already owned; the caller refunds. */
@@ -136,5 +136,5 @@ export async function recordStackAcresCutter(
     .upsert({ profile_id: profileId, cutter }, { onConflict: "profile_id,cutter", ignoreDuplicates: true })
     .select("cutter");
   if (error) throw new Error(`Could not record your ${cutter}: ${error.message}`);
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }

@@ -210,7 +210,7 @@ export class HuntGround {
       this.options.onReach(reached);
     }
     this.drawAnimals(time, delta, farmer);
-    this.drawTrail();
+    this.drawTrail(delta);
     this.drawWind(delta, farmer, reducedMotion);
   }
 
@@ -285,13 +285,18 @@ export class HuntGround {
     }
   }
 
-  private drawTrail(): void {
+  private drawTrail(delta: number): void {
     const { read } = this.band;
+    // By time: 12% of the way each frame at 60 frames a second, and the same pace on a faster screen.
+    const share = 1 - Math.exp(-delta / 130);
     this.prints.forEach((print, i) => {
       if (i >= read) return;
       // The freshest ones show a little darker, so the way on can be picked out.
       const want = i > read - 7 ? 0.75 : 0.42;
-      print.setAlpha(print.alpha + (want - print.alpha) * 0.12);
+      const gap = want - print.alpha;
+      // Arrived: a print that has reached its shade is left alone, not set again every frame.
+      if (gap === 0) return;
+      print.setAlpha(Math.abs(gap) < 0.004 ? want : print.alpha + gap * share);
     });
   }
 

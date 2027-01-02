@@ -43,8 +43,21 @@ export function cropStress(profileId: string, crop: StackAcresCrop, day: number,
   return stress;
 }
 
-export function retainsWater(stock: string | undefined, day: number) {
+/** Whether a day is cool enough for a bed to hold its water. The same for every farm, so each day is worked out once. */
+const COOL_DAYS = new Map<number, boolean>();
+
+function coolDay(day: number): boolean {
+  let cool = COOL_DAYS.get(day);
+  if (cool === undefined) {
+    const today = forecast("", day).temperature;
+    cool = today > 0 && today <= 16 && forecast("", day + 1).temperature < 24;
+    if (COOL_DAYS.size >= 512) COOL_DAYS.clear();
+    COOL_DAYS.set(day, cool);
+  }
+  return cool;
+}
+
+export function retainsWater(stock: string | undefined, day: number): boolean {
   if (stock !== "cabbage" && stock !== "celery" && stock !== "broccoli" && stock !== "potato") return false;
-  const today = forecast("", day).temperature;
-  return today > 0 && today <= 16 && forecast("", day + 1).temperature < 24;
+  return coolDay(day);
 }

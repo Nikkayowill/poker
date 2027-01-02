@@ -87,7 +87,7 @@ export async function buyStackAcresHuntingTag(
         if (await landed().catch(() => false)) return;
         const current = await readStackAcresHunt(profile.id).catch(() => null);
         if (current) {
-          await writeStackAcresHunt(profile.id, current.version, { ...current, tags: hunt.tags }, now).catch(() => false);
+          await writeStackAcresHunt(profile.id, current.version, { ...current, tags: hunt.tags }, now).catch(lost("hunt tag count"));
         }
         throw error;
       }

@@ -78,7 +78,7 @@ export function nextToolTier(tier: StackAcresToolTier): StackAcresToolTier | nul
 
 export function toolUpgradePrice(tier: StackAcresToolTier): number | null {
   const next = nextToolTier(tier);
-  return next ? (STACKACRES_TOOL_TIER_DEFS[next].price ?? null) : null;
+  return next ? STACKACRES_TOOL_TIER_DEFS[next].price : null;
 }
 
 export function harvestChance(tier: StackAcresToolTier, stock: StackAcresStock, skills: SkillXp): number {

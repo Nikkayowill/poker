@@ -183,6 +183,16 @@ describe("predictStackAcresAction: the processing track", () => {
     expect(patch?.contract).toBe(contract);
   });
 
+  it("fills a town order: the goods leave with it, and only the order in hand is filled", () => {
+    const contract = { id: "c1", status: "open", item: "eggs", quantity: 3, goldReward: 40, influenceReward: 2, createdAt: "" } as const;
+    const filled = predictStackAcresAction({ action: "fulfill-contract", contractId: "c1" }, ctx({ inventory: { eggs: 5 }, contract }));
+    expect(filled?.inventory).toEqual({ eggs: 2 });
+    expect(filled?.contract).toBeNull();
+    // The server refuses both of these, so neither is guessed.
+    expect(predictStackAcresAction({ action: "fulfill-contract" }, ctx({ inventory: { eggs: 2 }, contract }))).toBeNull();
+    expect(predictStackAcresAction({ action: "fulfill-contract", contractId: "c0" }, ctx({ inventory: { eggs: 5 }, contract }))).toBeNull();
+  });
+
   it("puts a Cake in an idle Oven: every input leaves now and the Oven runs for its own time", () => {
     const patch = predictStackAcresAction(
       { action: "process", recipe: "cake" },

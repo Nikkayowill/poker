@@ -75,7 +75,7 @@ export async function listStackAcresSoilTiles(profileId: string): Promise<Stored
     .select(SOIL_TILE_COLUMNS)
     .eq("profile_id", profileId);
   if (error) throw new Error(`Could not read the placed soil: ${error.message}`);
-  return ((data ?? []) as SoilTileDbRow[]).map(fromRow);
+  return (data as SoilTileDbRow[]).map(fromRow);
 }
 
 type PlaceSoilSlotOutcome =
@@ -177,5 +177,5 @@ export async function setStackAcresSoilTileEnriched(
     .eq("enriched", !enriched)
     .select("tile_order");
   if (error) throw new Error(`Could not update that bed: ${error.message}`);
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }

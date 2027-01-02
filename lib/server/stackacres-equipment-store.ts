@@ -29,7 +29,7 @@ export async function readEquipmentAndLunch(profileId: string) {
   };
   const { data, error } = await supabase.from("homestead_equipment").select("kind,lunch").eq("profile_id", profileId);
   if (error) throw new Error(`Could not read your equipment: ${error.message}`);
-  const rows = (data ?? []) as { kind: unknown; lunch: LunchItem[] }[];
+  const rows = data as { kind: unknown; lunch: LunchItem[] }[];
   return {
     equipment: ownedStackAcresEquipment(rows.map(row => row.kind)),
     lunch: rows.find(row => row.kind === "lunch_bag")?.lunch ?? [],
@@ -54,5 +54,5 @@ export async function recordStackAcresEquipment(
     .upsert({ profile_id: profileId, kind }, { onConflict: "profile_id,kind", ignoreDuplicates: true })
     .select("kind");
   if (error) throw new Error(`Could not record your ${kind}: ${error.message}`);
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }

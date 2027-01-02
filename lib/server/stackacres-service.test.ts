@@ -3499,6 +3499,22 @@ describe("Chapter 1: the bread basket", () => {
     expect(await balance(token)).toBe(before);
   });
 
+  it("two snack orders at once cannot both take the day's last place", async () => {
+    const { token, id } = await funded();
+    for (let served = 0; served < LOUNGE_SNACKS_A_DAY - 1; served += 1) {
+      await writeStackAcresEnergy(id, (await readStackAcresEnergy(id))?.version ?? 0, { level: 0, updatedAt: T0.toISOString() });
+      await buyStackAcresLoungeRefreshment(token, "stew", T0);
+    }
+    await writeStackAcresEnergy(id, (await readStackAcresEnergy(id))?.version ?? 0, { level: 0, updatedAt: T0.toISOString() });
+    const before = await balance(token);
+    const orders = await Promise.allSettled([
+      buyStackAcresLoungeRefreshment(token, "stew", T0),
+      buyStackAcresLoungeRefreshment(token, "stew", T0),
+    ]);
+    expect(orders.filter((order) => order.status === "fulfilled")).toHaveLength(1);
+    expect(await balance(token)).toBe(before - 18);
+  });
+
   it("sells the Lounge once, for its price, and refuses a second sale", async () => {
     const { token } = await funded();
     const before = await balance(token);

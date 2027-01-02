@@ -138,7 +138,7 @@ export async function createGrocery(profileId: string, state: Omit<GroceryState,
     .select("profile_id");
   if (error?.code === "23505") return false;
   if (error) throw new Error(`Could not take the store over: ${error.message}`);
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }
 
 export function groceryRow(state: Omit<GroceryState, "version">, version: number) {
@@ -173,5 +173,5 @@ export async function writeGrocery(profileId: string, expected: number, next: Om
     .select("profile_id");
   if (error?.code === "23505") return false;
   if (error) throw new Error(`Could not save your store: ${error.message}`);
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }

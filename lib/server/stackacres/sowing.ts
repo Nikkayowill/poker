@@ -203,7 +203,8 @@ export async function sowStackAcresBed(
 
   // A clean refusal; the migration's advisory-locked trigger is the real cap.
   const [occupied, cap, greenhouseStands, greenhouseOccupied] = await Promise.all([
-    countOccupiedStackAcresUnits(profile.id, stock),
+    // Only animals have a cap, so only they are counted: every sow of a crop made this read for nothing.
+    isLivestock(stock) ? countOccupiedStackAcresUnits(profile.id, stock) : 0,
     capacityFor(profile.id, stock),
     inGreenhouse ? readStackAcresGreenhouse(profile.id) : Promise.resolve(null),
     inGreenhouse ? countGreenhouseStackAcresUnits(profile.id) : Promise.resolve(0),

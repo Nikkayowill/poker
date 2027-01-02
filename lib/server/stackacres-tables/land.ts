@@ -43,7 +43,7 @@ export async function readStackAcresCapacity(
     .select("stock, extra_slots")
     .eq("profile_id", profileId);
   if (error) throw new Error(`Could not read your capacity: ${error.message}`);
-  return stackAcresCapacityFromBatchRows((data ?? []) as { stock: string; extra_slots: number | string }[]);
+  return stackAcresCapacityFromBatchRows(data as { stock: string; extra_slots: number | string }[]);
 }
 
 /** Null when the ceiling would be broken; treat it like a lost race. */
@@ -97,7 +97,7 @@ export async function readStackAcresSectors(profileId: string): Promise<SectorId
     .select("sector")
     .eq("profile_id", profileId);
   if (error) throw new Error(`Could not read your land: ${error.message}`);
-  return stackAcresSectorsFromBatchRows((data ?? []) as { sector: string }[]);
+  return stackAcresSectorsFromBatchRows(data as { sector: string }[]);
 }
 
 /** False when it was already cleared. The primary key is the guard, so there is no read-then-write to race. */
@@ -123,7 +123,7 @@ export async function recordStackAcresSectorCleared(
     .select("sector");
   if (error) throw new Error(`Could not clear that land: ${error.message}`);
   // `ignoreDuplicates` returns no row on a conflict.
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }
 
 const memoryCropFields = farmMemory("CropFields", () => new Set<string>());
@@ -166,7 +166,7 @@ export async function recordStackAcresCropFieldsUnlocked(
     .select("profile_id");
   if (error) throw new Error(`Could not unlock the Crop Fields: ${error.message}`);
   // `ignoreDuplicates` returns no row on a conflict.
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }
 
 const memoryGreenhouse = farmMemory("Greenhouse", () => new Map<string, GreenhouseSite>());
@@ -213,14 +213,8 @@ export async function buildStackAcresGreenhouseRow(profileId: string, site: Gree
   const supabase = adminClient();
   if (!supabase) {
     if (memoryGreenhouse.has(profileId)) return false;
-    let flour = 0;
-    let cloth = 0;
-    for (const [key, quantity] of memoryInventory) {
-      const [id, item] = key.split(":");
-      if (id !== profileId) continue;
-      if (item === "flour") flour = quantity;
-      if (item === "cloth") cloth = quantity;
-    }
+    const flour = memoryInventory.get(`${profileId}:flour`) ?? 0;
+    const cloth = memoryInventory.get(`${profileId}:cloth`) ?? 0;
     if (flour < GREENHOUSE_BUILD_COST.flour || cloth < GREENHOUSE_BUILD_COST.cloth) return false;
     memoryInventory.set(`${profileId}:flour`, flour - GREENHOUSE_BUILD_COST.flour);
     memoryInventory.set(`${profileId}:cloth`, cloth - GREENHOUSE_BUILD_COST.cloth);

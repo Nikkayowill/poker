@@ -21,9 +21,10 @@ import {
 } from "@/lib/stackacres/lounge";
 import { ensureProfile, goldMovesSince } from "../profile-store";
 import { ENERGY_MAX, energyAt } from "@/lib/stackacres/energy";
-import { readStackAcresEnergy } from "../stackacres-store";
+import { adjustStackAcresSecretLedger, readStackAcresEnergy } from "../stackacres-store";
 import { createLounge, loungeRow, readLounge, writeLounge } from "../stackacres-lounge-store";
 import {
+  lost,
   moveStackAcresEnergy,
   refusal,
   StackAcresRequestError,
@@ -60,13 +61,27 @@ export async function buyStackAcresLoungeRefreshment(
   }
   const bought = await goldMovesSince(profile.id, LOUNGE_SNACK_SPEND, `${stackacresExchangeDay(now)}T00:00:00.000Z`);
   if (bought.length >= LOUNGE_SNACKS_A_DAY) throw await refusal(profile.id, now, loungeLastOrders(now));
-  await payForChange(profile.id, now, {
-    gold: price,
-    reason: LOUNGE_SNACK_SPEND,
-    short: `You need ${price.toLocaleString()} Gold.`,
-    change: () => moveStackAcresEnergy(profile.id, loungeSnackEnergy(item), now),
-    landed: async () => energyAt(await readStackAcresEnergy(profile.id), now) > before,
-  });
+  // The count above is read, then spent against: two orders at once both read one under the cap. A place at the
+  // bar is claimed in one step first, and given back if the snack is not served.
+  const place = `lounge_snack:${stackacresExchangeDay(now)}`;
+  const giveBack = () => adjustStackAcresSecretLedger(profile.id, place, -1).catch(lost("lounge snack place"));
+  const taken = await adjustStackAcresSecretLedger(profile.id, place, 1);
+  if (taken !== null && taken > LOUNGE_SNACKS_A_DAY) {
+    await giveBack();
+    throw await refusal(profile.id, now, loungeLastOrders(now));
+  }
+  try {
+    await payForChange(profile.id, now, {
+      gold: price,
+      reason: LOUNGE_SNACK_SPEND,
+      short: `You need ${price.toLocaleString()} Gold.`,
+      change: () => moveStackAcresEnergy(profile.id, loungeSnackEnergy(item), now),
+      landed: async () => energyAt(await readStackAcresEnergy(profile.id), now) > before,
+    });
+  } catch (error) {
+    await giveBack();
+    throw error;
+  }
   return viewAfresh(token, now);
 }
 

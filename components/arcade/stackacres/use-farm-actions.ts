@@ -285,6 +285,8 @@ export function useFarmActions({
       // Set only once the outcome is known. Until then the key survives, so the next press is a retry. A resolved
       // `fetch` is not enough: the body may not parse.
       let answered = false;
+      // The farm's answer is in hand. Anything thrown after this is our own handling of it, not the connection.
+      let heard = false;
       let sent: SentAction<Action> | undefined;
       try {
         // A crop sent before its bed can fall back to another bed. Page teardown may release other queued actions.
@@ -367,6 +369,7 @@ export function useFarmActions({
           return { ok: false, message: STILL_SAVING, unanswered: true };
         }
         answered = true;
+        heard = true;
         if (!mountedRef.current) return { ok: false, message: "Left the farm." };
         if (!response.ok) {
           refusedSound();
@@ -589,8 +592,15 @@ export function useFarmActions({
         }
         if (levelUps.length > 0) toast(levelUpLine(levelUps[0]));
         return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, restaurantPaid: data.restaurantPaid, loungePaid: data.loungePaid, shipped: data.shipped, siloLine: data.silo?.line ?? undefined };
-      } catch {
+      } catch (error) {
         window.setTimeout(() => void refresh(), 0);
+        if (heard) {
+          // Reported as what it is. Called "unanswered", the next press would have asked for the same thing again.
+          console.error("StackAcres: handling a farm answer failed", error);
+          const unshown = "Something went wrong showing that. Your farm is refreshing.";
+          if (mountedRef.current) setError(unshown);
+          return { ok: false, message: unshown };
+        }
         const unreachable = "Could not reach the farm. Check your connection.";
         if (mountedRef.current) setError(unreachable);
         return { ok: false, message: unreachable, unanswered: Boolean(sent) };

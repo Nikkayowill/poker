@@ -44,7 +44,6 @@ export type StackAcresActionResult = StackAcresView & {
   restaurantPaid?: number;
   cooked?: { score: number };
   shipped?: StackAcresShipment;
-  discovery?: unknown;
   gift?: {
     npc: NpcId;
     points: number;

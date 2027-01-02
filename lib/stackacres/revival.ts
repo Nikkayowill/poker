@@ -3,7 +3,7 @@
  * stored (no row means stage 0).
  */
 
-import { INSTITUTION_IDS, INSTITUTION_LABELS, SUPPLY_GOODS, type CommunitySupply, type InstitutionId, type SupplyInstitution } from "./institutions";
+import { INSTITUTION_LABELS, isInstitutionId, SUPPLY_GOODS, type CommunitySupply, type InstitutionId, type SupplyInstitution } from "./institutions";
 import { machineItemLabel, type MachineItemId } from "./machine-items";
 
 export const REVIVAL_MAX_STAGE = 3;
@@ -125,8 +125,8 @@ export function repairBlockMessage(block: RepairBlock, institution: InstitutionI
 export function revivalFromRows(rows: readonly { readonly institution: string; readonly stage: number }[]): RevivalStages {
   const stages: Record<InstitutionId, number> = { ...FRESH_REVIVAL };
   for (const row of rows) {
-    if ((INSTITUTION_IDS as readonly string[]).includes(row.institution)) {
-      stages[row.institution as InstitutionId] = Math.max(0, Math.min(REVIVAL_MAX_STAGE, Math.trunc(row.stage)));
+    if (isInstitutionId(row.institution)) {
+      stages[row.institution] = Math.max(0, Math.min(REVIVAL_MAX_STAGE, Math.trunc(row.stage)));
     }
   }
   return stages;

@@ -402,7 +402,6 @@ export interface StackAcresWorldProps extends StackAcresWorldCallbacks {
   townGoal: string | null;
   boothBuilt: boolean;
   shelvesBare: boolean;
-  millRunning: boolean;
   rainy: boolean;
   rainyDays: readonly number[];
   /** What the forecast calls today and the season, as one word such as `storm:2` (see `lib/stackacres-td/sky.ts`).

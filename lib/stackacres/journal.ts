@@ -520,7 +520,7 @@ function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]):
   const gold = step.lines[0];
   const goldShort = gold.met ? "" : ` and ${(gold.need - gold.have).toLocaleString("en-US")} more Gold`;
   if (short) return cue("gather", `The ${step.name} still wants ${short.need - short.have} more ${short.label}${goldShort}. ${short.source}.${why}`);
-  return cue("gather", `The ${step.name} is ${(gold.need - gold.have).toLocaleString()} Gold away. ${gold.source}.${why}`, step.place);
+  return cue("gather", `The ${step.name} is ${(gold.need - gold.have).toLocaleString("en-US")} Gold away. ${gold.source}.${why}`, step.place);
 }
 
 /** A tick remembers past work. Only the live crop and inventory can tell Ray what can be done now. */

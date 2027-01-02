@@ -161,18 +161,14 @@ export async function recordFarmBoardEvents(
   now: Date,
 ): Promise<void> {
   if (events.length === 0) return;
-  // Everything is wrapped: this runs inside an action that has already settled.
-  try {
-    await Promise.all(
-      farmBoardPeriods(now).map((period) =>
-        advanceOnePeriod(profileId, period, events).catch((error) => {
-          console.error("stackacres.farm_board_event_failed", { profileId, period: period.kind, error });
-        }),
-      ),
-    );
-  } catch (error) {
-    console.error("stackacres.farm_board_events_failed", { profileId, error });
-  }
+  // Each period catches its own failure: this runs inside an action that has already settled.
+  await Promise.all(
+    farmBoardPeriods(now).map((period) =>
+      advanceOnePeriod(profileId, period, events).catch((error) => {
+        console.error("stackacres.farm_board_event_failed", { profileId, period: period.kind, error });
+      }),
+    ),
+  );
 }
 
 async function advanceOnePeriod(

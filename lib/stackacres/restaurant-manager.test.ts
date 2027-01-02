@@ -45,13 +45,13 @@ describe("restaurant manager dialogue", () => {
   });
 
   it("welcomes a paid shift even when the public kitchen has no cook", () => {
-    const context = { ...ready, employeeShift: true, status: { title: "Closed", fix: "There's no cook. Work the kitchen yourself or hire one." } };
+    const context = { ...ready, employeeShift: true, status: { title: "Closed", fix: "There's no cook. Work the kitchen yourself or hire one.", where: "hiring" as const } };
     expect(managerGreeting(context)).toContain("Welcome to the shift");
     expect(managerShiftOffer(context)).toContain("prep board");
   });
 
   it("lets an owner cover an understaffed kitchen", () => {
-    const context = { ...ready, status: { title: "Closed", fix: "There's no cook. Work the kitchen yourself or hire one." } };
+    const context = { ...ready, status: { title: "Closed", fix: "There's no cook. Work the kitchen yourself or hire one.", where: "hiring" as const } };
     expect(managerGreeting(context)).toContain("Welcome to the shift");
     expect(managerShiftOffer(context)).toContain("prep board");
   });

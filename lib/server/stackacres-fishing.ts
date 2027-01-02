@@ -36,7 +36,9 @@ export interface CastReport {
 
 /** Numbers in 0..1 off a keyed hash of `seed`. */
 function keyedRandom(seed: string): () => number {
-  const secret = process.env.SESSION_SECRET ?? "stackacres-local";
+  // The same chain as the site ticket: an empty or missing SESSION_SECRET must not leave bites keyed by a constant
+  // anyone can read in the repository.
+  const secret = process.env.SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "stackacres-local";
   const digest = createHmac("sha256", secret).update(`stackacres-bite:${seed}`).digest();
   let at = 0;
   return () => {

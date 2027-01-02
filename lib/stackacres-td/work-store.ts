@@ -152,7 +152,7 @@ export class GroceryMarket {
   private siteRoute: Router = () => null;
   private routedBy: Router | null = null;
   private readonly routes = new Map<string, Router>();
-  private lastDelivery = -1;
+  private lastDeliveryHour = -1;
   private open: Record<QueueKind, number[]> = { till: [], produce: [] };
 
   constructor(
@@ -245,11 +245,12 @@ export class GroceryMarket {
 
   private deliver(now: number): void {
     if (!this.hourAt) return;
+    // Once per hour on the farm's clock. A day counted from real milliseconds never turned over, so a shop with
+    // one delivery hour got its truck on the first day only.
     const hour = Math.floor(this.hourAt(now));
-    const day = Math.floor(now / (24 * 3_600_000));
-    const slot = day * 24 + hour;
-    if (slot === this.lastDelivery || !this.tuning.deliveries.includes(hour)) return;
-    this.lastDelivery = slot;
+    if (hour === this.lastDeliveryHour) return;
+    this.lastDeliveryHour = hour;
+    if (!this.tuning.deliveries.includes(hour)) return;
     this.stockroom += this.tuning.delivery;
     this.emit({ kind: "delivered", count: this.tuning.delivery });
   }

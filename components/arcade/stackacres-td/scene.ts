@@ -315,6 +315,15 @@ const GATHERING_JOIN_REACH = 72;
 const GATHERING_GREET_REACH = 150;
 const VISITOR_SHEET_RETRY_MS = 60_000;
 
+/** Whether two readings of a unit draw the same. Growth only shows as the half-grown step (`drawUnit`). */
+function sameDrawnUnit(a: StackAcresSceneUnit, b: StackAcresSceneUnit): boolean {
+  if ((a.progress ?? 0) < 0.5 !== (b.progress ?? 0) < 0.5) return false;
+  const keys = Object.keys(a) as (keyof StackAcresSceneUnit)[];
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const key of keys) if (key !== "progress" && a[key] !== b[key]) return false;
+  return true;
+}
+
 export class TopdownScene extends Phaser.Scene {
   private readonly callbacks: TopdownCallbacks;
   private readonly host: HTMLElement;
@@ -332,7 +341,9 @@ export class TopdownScene extends Phaser.Scene {
   private zoom = 1;
   private playerShadow!: Phaser.GameObjects.Ellipse;
   private animated: { sprite: Phaser.GameObjects.Image; frames: string[] }[] = [];
-  private millRunning = false;
+  private warmCheckAt = 0;
+  /** Undefined until looked for in this place; null when the place has no dock. */
+  private dock: (typeof this.propImages)[number] | null | undefined = undefined;
   private falls: Phaser.GameObjects.TileSprite[] = [];
   private propImages: {
     spec: PropSpec;
@@ -715,7 +726,7 @@ export class TopdownScene extends Phaser.Scene {
     this.callbacks.onReady();
   }
 
-  update(time: number, delta: number): void {
+  override update(time: number, delta: number): void {
     // Still false when the map's files never came: the page is offering to try again.
     if (!this.booted) return;
     this.marketOwnerClock += delta;
@@ -835,11 +846,6 @@ export class TopdownScene extends Phaser.Scene {
     }
     this.updateRestaurant(time, delta);
     this.storeSpeaker(time);
-    if (!cityView && !this.reducedMotion && this.millRunning) {
-      for (const { spec, image } of this.propImages) {
-        if (spec.frame === "windmillBlades") image.rotation += delta * 0.004;
-      }
-    }
   }
 
   setRevival(stages: RevivalStages): void {
@@ -873,10 +879,6 @@ export class TopdownScene extends Phaser.Scene {
     if (!this.booted) return;
     if (this.asleep) this.buildRain();
     else this.rain.setFall(this.fallNow());
-  }
-
-  setMillRunning(running: boolean): void {
-    this.millRunning = running;
   }
 
   private reflectable(): ReflectSource[] {
@@ -1117,7 +1119,9 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private warmPlaces(now: number): void {
-    if (this.travelling || !this.booted) return;
+    if (this.travelling || !this.booted || now < this.warmCheckAt) return;
+    // Gates are hundreds of pixels apart and a retry waits seconds, so four looks a second is plenty.
+    this.warmCheckAt = now + 250;
     const here = LOADS_WITH[this.areaName];
     const nearest = new Map<TopdownArea, number>();
     for (const exit of this.area.exits) {
@@ -1139,8 +1143,23 @@ export class TopdownScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Wraps an effect that finishes later, so it only plays in the place it began. A timer or counter has no object
+   * for leaving a place to destroy, so a tree felled at the gate shook, dusted and dropped wood on the next map.
+   */
+  private here<Args extends unknown[]>(effect: (...args: Args) => void): (...args: Args) => void {
+    const moves = this.moves;
+    return (...args) => {
+      if (this.moves === moves) effect(...args);
+    };
+  }
+
   private travelTo(to: TopdownArea, spawn: Point): void {
     this.travelling = true;
+    // Every door comes through here. A walk left over from the place he is leaving would carry on in the next one.
+    this.path = [];
+    this.pending = null;
+    this.clearMarker();
     const moves = this.moves;
     if (!this.placesLoaded.has(LOADS_WITH[to])) this.stand();
     this.withArea(to, (ok) => {
@@ -1205,6 +1224,8 @@ export class TopdownScene extends Phaser.Scene {
       },
       onComplete: () => {
         veil.destroy();
+        // A picture of the whole screen: dropped now, not held until the next trip.
+        if (this.textures.exists(key)) this.textures.remove(key);
         this.travelling = false;
       },
     });
@@ -1390,6 +1411,7 @@ export class TopdownScene extends Phaser.Scene {
     this.animated = [];
     this.falls = [];
     this.propImages = [];
+    this.dock = undefined;
     this.checkoutChairs = [];
     this.scenery.clear();
     for (const tween of this.growing.values()) tween.stop();
@@ -1657,7 +1679,7 @@ export class TopdownScene extends Phaser.Scene {
   /** Outdoors a map holds one to two thousand pictures and the screen shows a hundred or so of them. */
   private cullStillScenery(): void {
     for (const { spec, image, canopy, treeShade, extras } of this.propImages) {
-      const turns = image.originX !== 0 || image.originY !== 0 || spec.frame === "windmillBlades" || spec.frames.length > 1;
+      const turns = image.originX !== 0 || image.originY !== 0 || spec.frames.length > 1;
       this.scenery.add(image, turns);
       if (canopy) this.scenery.add(canopy);
       if (treeShade) this.scenery.add(treeShade);
@@ -3070,7 +3092,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private dockFront(): Standing | null {
-    const dock = this.propImages.find(({ spec }) => spec.tag === "dock");
+    const dock = this.dockProp();
     return dock?.image.visible ? this.dockTarget(dock.spec) : null;
   }
 
@@ -3374,7 +3396,7 @@ export class TopdownScene extends Phaser.Scene {
 
   swingHit(tag: string, left: number, total: number, item: "wood" | "stone"): void {
     if (!this.booted) return;
-    this.time.delayedCall(SWING_STRIKE_MS, () => {
+    this.time.delayedCall(SWING_STRIKE_MS, this.here(() => {
       const parts = this.propImages.filter(({ spec, stump }) => spec.tag === tag && !stump);
       if (parts.length === 0) return;
       const images = parts.flatMap(({ image, canopy }) => (canopy ? [image, canopy] : [image]));
@@ -3389,7 +3411,7 @@ export class TopdownScene extends Phaser.Scene {
       const away = this.player.x > base.x ? -1 : 1;
       const rest = { x: base.x + away * (6 + Math.random() * 6), y: base.y + 2 + Math.random() * 3 };
       this.drops.drop(item, { x: base.x, y: base.y - 14 - Math.random() * 8 }, [rest], this.time.now);
-    });
+    }));
   }
 
   private healthBars = new Map<string, { back: Phaser.GameObjects.Rectangle; fill: Phaser.GameObjects.Rectangle; timer: Phaser.Time.TimerEvent }>();
@@ -3513,7 +3535,7 @@ export class TopdownScene extends Phaser.Scene {
     const { at, lift } = SPOUT[facing];
     const depth = facing === "up" ? this.player.depth - 0.5 : Math.max(this.player.depth + 0.5, square.y + 1);
     for (const [index, drop] of pourDrops().entries()) {
-      this.time.delayedCall(drop.delay, () => {
+      this.time.delayedCall(drop.delay, this.here(() => {
         const spout = { x: this.player.x + at.x, y: this.player.y + at.y };
         const land = { x: square.x + drop.land.x, y: square.y + drop.land.y };
         const bead = this.keep(this.add.rectangle(spout.x, spout.y, 1, 1, DROP_COLOURS[index % 2]).setDepth(depth));
@@ -3531,7 +3553,7 @@ export class TopdownScene extends Phaser.Scene {
             else this.fleck(land);
           },
         });
-      });
+      }));
     }
   }
 
@@ -3731,7 +3753,7 @@ export class TopdownScene extends Phaser.Scene {
         const angle = fallAngle(tween.getValue() ?? 1, side);
         for (const copy of copies) copy.setRotation(angle);
       },
-      onComplete: () => {
+      onComplete: this.here(() => {
         treeFallSound();
         this.shake = { left: 1, ms: 160 };
         const crown = { x: base.x + side * height * 0.7, y: base.y - 2 };
@@ -3752,7 +3774,7 @@ export class TopdownScene extends Phaser.Scene {
           rests.map((rest) => ({ x: base.x + rest.x, y: base.y + rest.y })),
           this.time.now,
         );
-      },
+      }),
     });
   }
 
@@ -3823,10 +3845,10 @@ export class TopdownScene extends Phaser.Scene {
       const corner = this.soilTilePoint(tile.tx, tile.ty);
       if (!corner) return;
       const at = { x: corner.x + SOIL_TILE / 2, y: corner.y + SOIL_TILE / 2 };
-      this.time.delayedCall(strike + index * ROW_RIPPLE_MS, () => {
+      this.time.delayedCall(strike + index * ROW_RIPPLE_MS, this.here(() => {
         if (kind === "hoe") this.hoeImpactAt(at);
         else this.dustAt(at, SEED_COLOURS);
-      });
+      }));
     });
   }
 
@@ -4262,7 +4284,13 @@ export class TopdownScene extends Phaser.Scene {
     }
   }
 
-  private nearDock(dock = this.propImages.find(({ spec }) => spec.tag === "dock")): boolean {
+  /** The dock in this place, found once per visit: the water check asked every prop for it on every frame. */
+  private dockProp(): (typeof this.propImages)[number] | undefined {
+    if (this.dock === undefined) this.dock = this.propImages.find(({ spec }) => spec.tag === "dock") ?? null;
+    return this.dock ?? undefined;
+  }
+
+  private nearDock(dock = this.dockProp()): boolean {
     if (!dock?.image.visible) return false;
     const dx = Math.max(DOCK_PLANKS.left - this.pos.x, 0, this.pos.x - DOCK_PLANKS.right);
     const dy = Math.max(DOCK_PLANKS.top - this.pos.y, 0, this.pos.y - DOCK_PLANKS.bottom);
@@ -4310,7 +4338,7 @@ export class TopdownScene extends Phaser.Scene {
         }
       }
     } else if (this.areaName === "homestead") {
-      const dock = this.propImages.find(({ spec }) => spec.tag === "dock");
+      const dock = this.dockProp();
       if (dock?.image.visible) sign("dock", DOCK_CAST_SPOT, "up", Infinity);
     }
   }
@@ -4333,7 +4361,7 @@ export class TopdownScene extends Phaser.Scene {
     const spot = this.shoreSpotNear(from);
     const shore = spot && this.shoreHere(spot);
     let target = spot && shore ? this.shoreTarget(spot, shore.side) : null;
-    const dock = this.propImages.find(({ spec }) => spec.tag === "dock");
+    const dock = this.dockProp();
     if (dock?.image.visible && (tap ? distance(DOCK_CAST_SPOT) <= CAST_MAX_REACH : this.nearDock(dock))
       && (!target || distance(DOCK_CAST_SPOT) < distance(target.anchor))) {
       target = this.dockTarget(dock.spec);
@@ -4783,7 +4811,8 @@ export class TopdownScene extends Phaser.Scene {
     if (meter) {
       meter.fill.style.width = `${run.power * 100}%`;
       meter.root.classList.add("is-thrown");
-      this.time.delayedCall(260, () => meter.root.remove());
+      // The page's own timer: a scene timer never fires once the map is gone, and the meter is on the page.
+      window.setTimeout(() => meter.root.remove(), 260);
     }
     this.setPlayerAt(this.pos);
     if (!run.legend && run.power >= PERFECT_CAST) {
@@ -5022,7 +5051,9 @@ export class TopdownScene extends Phaser.Scene {
     const net = run.gear === "net";
     const far = { x: end.x, y: run.fish || net ? end.y : end.y - 4 };
     line.length = Math.max(0.5, distance(tip, far) * run.slack);
-    if ((run.phase === "tension" || run.phase === "landing") && !this.reducedMotion && Math.random() < 0.35) {
+    // By time, not by frame: about 26 twitches a second, which 35% of frames gave at 60 frames a second and doubled
+    // on a 120 Hz screen.
+    if ((run.phase === "tension" || run.phase === "landing") && !this.reducedMotion && Math.random() < 1 - Math.exp(-delta * 0.026)) {
       twitchRope(line, 1.2);
     }
     stepRope(line, tip, far, delta);
@@ -5361,7 +5392,10 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   setUnits(units: StackAcresSceneUnit[]): void {
+    // The farm's clock hands over a new list every second. Nothing is redrawn unless something drawn has changed.
+    const same = units.length === this.units.length && units.every((unit, i) => sameDrawnUnit(unit, this.units[i]));
     this.units = units;
+    if (same) return;
     this.frontDirty = true;
     if (this.booted) this.drawUnits();
   }

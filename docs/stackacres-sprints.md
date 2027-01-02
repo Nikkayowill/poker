@@ -10,6 +10,16 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Code review and fixes · `claude/festive-shannon-3c5hwk`
+
+- Every StackAcres TypeScript file was read for logic flaws, dead fallbacks, slow structure and TypeScript practice, alongside the stricter compiler options and type-aware lint. [The review](stackacres-code-review.md) lists what changed, what was found and left, and why.
+- Fixed twelve flaws. The ones a player could meet: a second quick Farm Board claim or acre purchase was dropped, a farm answer that failed while being shown was called a lost connection, a refused refund was not retried or logged, and a shop with one delivery hour got its truck once.
+- Cut repeated work in the feet test, the map's unit redraw, the action-key sweep, sprinkler cover, obstacle lookups and the water check. None of it is measured in a browser.
+- A second pass closed six of the findings left open, among them the Lounge's snack cap, which two orders at once could pass, and the one-second clock, which no longer hands the map and the screen new units when nothing changed.
+- Eleven findings are left for a decision or a play-through. Two are Kayo's call: potato pay past 50,000 Gold a day, and whether Forestry's swing applies to land-clearing trees.
+- Radish seed costs 1, not 2, so a radish earns more than its seed: approved by Kayo on 2 January. [The balance page](stackacres-balance-recommendations.md#looked-at-again-2-january-2027) has the rest of that look at crops, and one proposal waiting.
+- TypeScript, lint on the changed files, 3,768 StackAcres unit tests, `pnpm test:acres` and the five game-feel browser tests pass. Not played by hand. No migration.
+
 ## Live Homestead opening · `feat/acres-live-homecoming`
 
 - Follow the live Homestead from the pond to the farmhouse and back over the dock for the title. Keep the existing soundtrack, coach and wardrobe animation. The map supplies water, weather, chimney smoke and window light.

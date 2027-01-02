@@ -42,7 +42,7 @@ export async function readStackAcresInventory(profileId: string): Promise<StackA
     .select("item, quantity")
     .eq("profile_id", profileId);
   if (error) throw new Error(`Could not read your stores: ${error.message}`);
-  return stackAcresInventoryFromBatchRows((data ?? []) as { item: string; quantity: number | string }[]);
+  return stackAcresInventoryFromBatchRows(data as { item: string; quantity: number | string }[]);
 }
 
 /** Null when it would go below zero. */

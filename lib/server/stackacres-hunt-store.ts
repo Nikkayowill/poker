@@ -110,7 +110,7 @@ export async function writeStackAcresHunt(
       .upsert({ profile_id: profileId, ...row }, { onConflict: "profile_id", ignoreDuplicates: true })
       .select("profile_id");
     if (error) throw new Error(`Could not write your hunting record: ${error.message}`);
-    return (data ?? []).length > 0;
+    return data.length > 0;
   }
   const { data, error } = await supabase
     .from("homestead_hunt")
@@ -119,5 +119,5 @@ export async function writeStackAcresHunt(
     .eq("version", expectedVersion)
     .select("profile_id");
   if (error) throw new Error(`Could not write your hunting record: ${error.message}`);
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }

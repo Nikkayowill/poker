@@ -39,6 +39,10 @@ export function handBeds(grid: Grid, beds: readonly SoilTile[]) {
   }
   return {
     spots,
-    contains: ({ x, y }: Point) => seen[Math.floor(y / tile) * width + Math.floor(x / tile)] === 2,
+    contains: ({ x, y }: Point) => {
+      // A column off either edge would otherwise read a square on the row above or below.
+      const tx = Math.floor(x / tile);
+      return tx >= 0 && tx < width && seen[Math.floor(y / tile) * width + tx] === 2;
+    },
   };
 }

@@ -214,7 +214,7 @@ export async function settlePendingStackAcresPayouts(farmProfileId?: string): Pr
       if (farmProfileId) query = query.eq("profile_id", farmProfileId);
       const { data, error } = await query;
       if (error) throw new Error(`Could not load waiting payouts: ${error.message}`);
-      return (data ?? []) as PayoutReceipt[];
+      return data as PayoutReceipt[];
     },
     async (receipt) => payStackAcresPayout(receipt, await stackAcresWalletOf(receipt.profile_id)),
     (receipt, error) => console.error("stackacres.payout_failed", { receipt: receipt.id, error }),

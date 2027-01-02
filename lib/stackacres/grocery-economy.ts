@@ -1,6 +1,6 @@
 /** What the city grocery earns and what it pays out, per real hour, and the till that holds it. */
 
-import { staffAtPosts, storePerson } from "@/lib/stackacres-td/store-cast";
+import { MAX_STOCKERS, staffAtPosts, storePerson } from "@/lib/stackacres-td/store-cast";
 import type { Job } from "@/lib/stackacres-td/work-board";
 import { hourlyWage, workRate } from "./grocery-crew";
 import type { GroceryCapacity } from "./grocery-layout";
@@ -108,7 +108,7 @@ export function groceryRates(staff: readonly string[], capacity: GroceryCapacity
   if (worst >= 1) {
     if (worst === short.tills) holdUp = count("cashier") < capacity.tills ? "hire-cashier" : "add-lane";
     else if (worst === short.produce) holdUp = count("produce") < capacity.counters ? "hire-produce" : "add-produce";
-    else holdUp = count("stocker") < 3 ? "hire-stocker" : "add-shelves";
+    else holdUp = count("stocker") < MAX_STOCKERS ? "hire-stocker" : "add-shelves";
   }
   if (capacity.counters === 0 && holdUp === null) holdUp = "add-produce";
 

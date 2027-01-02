@@ -39,7 +39,6 @@ const STACKACRES_INTENT_TTL_MS = 10 * 60 * 1000;
 
 /** Expired keys are cleared on a small share of claims, since nothing runs on a schedule here. */
 const SWEEP_CHANCE = 0.02;
-const SWEEP_LIMIT = 200;
 
 async function sweepExpired(now: number): Promise<void> {
   const supabase = adminClient();
@@ -51,29 +50,10 @@ async function sweepExpired(now: number): Promise<void> {
     return;
   }
 
-  const { data, error } = await supabase
-    .from("homestead_action_keys")
-    .select("profile_id, key")
-    .lt("created_at", cutoff)
-    .limit(SWEEP_LIMIT);
-  // Tidying only: a key left behind is swept on a later pass, so a failure is logged and never thrown.
-  if (error) {
-    console.error("stackacres.intent_sweep_failed", { error: error.message });
-    return;
-  }
-  if (!data || data.length === 0) return;
-  for (const row of data as { profile_id: string; key: string }[]) {
-    const { error: deleteError } = await supabase
-      .from("homestead_action_keys")
-      .delete()
-      .eq("profile_id", row.profile_id)
-      .eq("key", row.key)
-      .lt("created_at", cutoff);
-    if (deleteError) {
-      console.error("stackacres.intent_sweep_failed", { error: deleteError.message });
-      return;
-    }
-  }
+  // One statement on the `created_at` index. Tidying only: a key left behind goes on a later pass, so a failure is
+  // logged and never thrown.
+  const { error } = await supabase.from("homestead_action_keys").delete().lt("created_at", cutoff);
+  if (error) console.error("stackacres.intent_sweep_failed", { error: error.message });
 }
 
 /** The database claims the key under the same slot lock used by reset. */
@@ -109,11 +89,12 @@ export async function claimStackAcresIntent(
 
   const { data, error } = await supabase.rpc("claim_stackacres_save_action", {
     p_farm: profileId,
-    p_generation: currentStackAcresSaveSlot()?.generation,
+    // Null, like the payout, sale and bus stores: a missing argument is "function not found", and null is "stale".
+    p_generation: currentStackAcresSaveSlot()?.generation || null,
     p_key: key,
     p_action: action,
   });
-  if (error || !data) throw new Error("Could not claim farm action.");
+  if (error || !data) throw new Error(`Could not claim farm action: ${error?.message ?? "no answer"}`);
   if (data.kind === "stale") throw new ArcadeRequestError("This save changed. Choose your farm again.", 409, { reason: SAVE_GONE_REASON });
   return data as StackAcresIntent;
 }

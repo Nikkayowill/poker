@@ -29,7 +29,7 @@ export async function listStackAcresFences(profileId: string): Promise<FencePiec
   if (!supabase) return [...(memoryFences.get(profileId) ?? [])].map(parseKey);
   const { data, error } = await supabase.from("homestead_fences").select("tx, ty").eq("profile_id", profileId);
   if (error) throw new Error(`Could not read your fences: ${error.message}`);
-  return (data ?? []).map(stackAcresFenceFromBatchRow);
+  return data.map(stackAcresFenceFromBatchRow);
 }
 
 export async function placeStackAcresFence(profileId: string, tx: number, ty: number): Promise<FencePlacement> {

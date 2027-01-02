@@ -118,7 +118,10 @@ free to keep.
   Nobody else moves by more than a few percent over 365, except the fisherman, up from 179,270 to 197,314.
 - **What it removes:** 130 a day from a farm with a hen and an open crop field, or 367 if it had also bought every hen slot. That sink was small beside income.
 
-## P3 · 5. Sprinkled radish earns nothing
+## Applied · 5. Radish seed costs 1
+
+Approved by Kayo on 2 January 2027 (`catalogue.ts`). A sprinkled radish now earns 1 a day, and 3 watered by hand. Ray's
+tag offers radish seed for a bare bed once it is open, after carrot. The case as it was put:
 
 - **Rule and value:** seed 2, sells 2, yields 1.
 - **Source:** `catalogue.ts`, `items.ts`.
@@ -158,6 +161,34 @@ weight on time. The most either can sell for has not changed.
 - **Reproduce:** `--set price.market=200000`.
 - **Affects:** market owners. **Now:** doubling it changes the casual player's 365-day Gold by 5%.
 - **Proposed:** leave it; the loan is what makes the Market reachable. **Confidence:** medium. **Approval:** owner.
+
+## Looked at again, 2 January 2027
+
+The crop and recipe tables were rebuilt from the code and read against this page. The order of the paying crops
+still holds (sprinkled, a bed a day: wheat 6.25, carrot 7, the six middle crops 7.5, corn 10.7, eggplant 12.5).
+
+Two changes were tried and taken back, because each breaks a rule the tests hold on purpose:
+
+- **Dishes worth 25 to 40% more than what goes in.** `recipes.test.ts` keeps every made good at or under 1.15 times
+  its inputs, "so raw goods stay the income". Supply Board orders pay 1.25 times the inputs, so a dearer dish would
+  sell for more than its own order pays. A kitchen on Market delivery pays 1.9 times for ingredients, and a dearer
+  dish would let it earn unattended.
+- **One building for Tomato, both peppers and Celery.** Needing the Stew Pot and the Kitchen Counter together is
+  built and worded as its own step ("completing the pair"), and the two cost 1,800 between them.
+
+What is still true: Lettuce, Spinach, Onion, Cabbage and Potato earn 0.3 to 0.7 a bed a day sprinkled, and cooking
+adds 0 to 1 Gold a dish, so the Kitchen Counter's four crops pay in energy and orders only.
+
+**Proposed, not applied:** raise what those beds give, as carrots were on 26 December, and leave every price alone.
+No rule above is touched, because they are all set per item.
+
+| Sprinkled, a bed a day | Now | 2 a harvest | 3 a harvest |
+|---|--:|--:|--:|
+| Lettuce, Spinach | 0.5 | 1.5 | 2.5 |
+| Onion, Cabbage | 0.33 | 1.0 | 1.67 |
+| Radish | 1.0 | 3.0 | 5.0 |
+
+All stay under wheat and carrot. **Approval:** owner.
 
 ## The four that matter most
 

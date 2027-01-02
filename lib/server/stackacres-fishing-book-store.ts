@@ -59,7 +59,7 @@ export async function writeStackAcresFishingBook(
       .upsert({ profile_id: profileId, ...row }, { onConflict: "profile_id", ignoreDuplicates: true })
       .select("profile_id");
     if (error) throw new Error(`Could not save your fishing book: ${error.message}`);
-    return (data ?? []).length > 0;
+    return data.length > 0;
   }
   const { data, error } = await supabase
     .from("homestead_fishing_book")
@@ -68,5 +68,5 @@ export async function writeStackAcresFishingBook(
     .eq("version", expectedVersion)
     .select("profile_id");
   if (error) throw new Error(`Could not save your fishing book: ${error.message}`);
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }

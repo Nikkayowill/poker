@@ -38,7 +38,7 @@ export async function readStackAcresSeedStock(profileId: string): Promise<SeedSt
     .select("crop, quantity")
     .eq("profile_id", profileId);
   if (error) throw new Error(`Could not read the seed shelf: ${error.message}`);
-  return stackAcresSeedStockFromBatchRows((data ?? []) as { crop: string; quantity: number | string }[]);
+  return stackAcresSeedStockFromBatchRows(data as { crop: string; quantity: number | string }[]);
 }
 
 /** Null when it would go below zero. */

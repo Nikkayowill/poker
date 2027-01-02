@@ -457,7 +457,8 @@ export function stepBand(band: Band, around: BandSurroundings, dtMs: number, ran
   const { now, farmer } = around;
   const bodies = band.animals.map((a) => Object.assign(a.body, { x: a.x, y: a.y }));
 
-  for (let i = band.tracks.length - 1; i >= 0; i--) {
+  // A track below this index could not read the trail any further than it is read already.
+  for (let i = band.tracks.length - 1; i >= Math.max(0, band.read - TRACK_SIGHT); i--) {
     if (dist(band.tracks[i], farmer) > 40) continue;
     band.read = Math.max(band.read, i + 1 + TRACK_SIGHT);
     break;

@@ -103,10 +103,10 @@ function fromRow(row: UnitDbRow): StoredStackAcresUnit {
     version: Number(row.version),
     createdAt: String(row.created_at),
     housedIn: row.housed_in === "greenhouse" ? "greenhouse" : null,
-    soilSlot: row.soil_slot === null || row.soil_slot === undefined ? null : Number(row.soil_slot),
+    soilSlot: nullableInt(row.soil_slot),
     feedBonus: Number(row.feed_bonus),
-    mapTx: row.map_tx === null || row.map_tx === undefined ? null : Number(row.map_tx),
-    mapTy: row.map_ty === null || row.map_ty === undefined ? null : Number(row.map_ty),
+    mapTx: nullableInt(row.map_tx),
+    mapTy: nullableInt(row.map_ty),
     movedOn: row.moved_on ? String(row.moved_on).slice(0, 10) : null,
     movedLost: row.moved_lost === true,
     // Sliced so a driver that returns a full timestamp cannot make every day comparison false.
@@ -508,8 +508,9 @@ export async function collectStackAcresUnit(
 
   if (restart) {
     // A restarted crop is dry seed (`wateredAt` null) unless a water source already waters it.
-    const next: StoredStackAcresUnit = {
-      ...current,
+    // Only these columns are written. The memory copy lays them over the stored row, as the database does: a
+    // placement never bumps `version`, so the caller's copy can hold an older square.
+    const restarted = {
       status: "working",
       startedAt: now.toISOString(),
       readyAt: restart.readyAt.toISOString(),
@@ -528,12 +529,14 @@ export async function collectStackAcresUnit(
       // The bonus belonged to the collected batch; the streak and `caredOn` are the player's habit and stay.
       careBonus: 0,
       version,
-    };
+    } satisfies Partial<StoredStackAcresUnit>;
+    const next: StoredStackAcresUnit = { ...current, ...restarted };
     if (!supabase) {
       const stored = collectableInMemory(current, now);
       if (!stored) return null;
-      memoryUnits.set(current.id, clone(next));
-      return clone(next);
+      const saved: StoredStackAcresUnit = { ...stored, ...restarted };
+      memoryUnits.set(current.id, clone(saved));
+      return clone(saved);
     }
     const { data, error } = await supabase
       .from("homestead_units")
@@ -586,12 +589,12 @@ export async function collectStackAcresUnit(
     return data ? fromRow(data as UnitDbRow) : null;
   }
 
-  const next: StoredStackAcresUnit = { ...current, status: "mucked", muckFee, version };
   if (!supabase) {
     const stored = collectableInMemory(current, now);
     if (!stored) return null;
-    memoryUnits.set(current.id, clone(next));
-    return clone(next);
+    const saved: StoredStackAcresUnit = { ...stored, status: "mucked", muckFee, version };
+    memoryUnits.set(current.id, clone(saved));
+    return clone(saved);
   }
   const { data, error } = await supabase
     .from("homestead_units")

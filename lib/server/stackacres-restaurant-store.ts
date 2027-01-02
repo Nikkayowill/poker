@@ -121,7 +121,7 @@ export async function createRestaurant(profileId: string, state: Omit<Restaurant
     .select("profile_id");
   if (error?.code === "23505") return false;
   if (error) throw new Error(`Could not buy the restaurant: ${error.message}`);
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }
 
 export async function writeRestaurant(profileId: string, expected: number, next: Omit<RestaurantState, "version">): Promise<boolean> {
@@ -142,5 +142,5 @@ export async function writeRestaurant(profileId: string, expected: number, next:
     .select("profile_id");
   if (error?.code === "23505") return false;
   if (error) throw new Error(`Could not save your restaurant: ${error.message}`);
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }

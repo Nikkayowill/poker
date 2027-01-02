@@ -85,7 +85,7 @@ export async function hearStackAcresStory(profileId: string, npc: NpcId, chapter
     .or(`story_day.is.null,story_day.lt.${today}`)
     .select("npc");
   if (error) throw new Error(`Could not write down that story: ${error.message}`);
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }
 
 interface GiftAttemptResult {

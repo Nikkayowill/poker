@@ -2237,7 +2237,7 @@
   image-rendering: pixelated;
   background:
     linear-gradient(transparent 56%, #160e21cc 79%, #160e21),
-    url("/brand/stackacres/homestead-shore.webp") 19% top / cover;
+    url("/brand/stackacres/homestead-shore.webp") 23% top / cover;
 }
 
 .sa-rotate-card {
@@ -2303,10 +2303,10 @@
 .sa-play-screen.is-fading-dark { pointer-events: none; }
 .sa-play-screen.is-fading-dark::after { opacity: 1; }
 
-/* The title and loading screen share a still view of the Homestead shore. */
+/* Keep the farmhouse and the farmer in view as the lake and fields crop at the edges. */
 .sa-play-screen,
 .sa-loading {
-  background: #1265be url("/brand/stackacres/homestead-shore.webp") 27% center / cover no-repeat;
+  background: #1265be url("/brand/stackacres/homestead-shore.webp") 40% 34% / cover no-repeat;
   image-rendering: pixelated;
 }
 
@@ -2317,29 +2317,30 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  gap: clamp(10px, 13dvh, 180px);
+  gap: 5dvh;
 }
 
 .sa-play-logo {
   position: absolute;
-  top: max(10%, env(safe-area-inset-top, 0px));
+  top: max(3%, env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
-  width: min(54vw, 100dvh, 930px);
+  width: min(44vw, 80dvh, 930px);
   height: auto;
   image-rendering: pixelated;
   filter: drop-shadow(0 4px 0 #32162e55);
 }
 
-/* The farmer stands at 27% of the frame. Keep the menu on the opposite bank. */
+/* Centre the menu in the lane. On narrow screens keep it past the house at 40%. */
 .sa-play-menu {
-  align-self: flex-end;
-  margin-right: max(env(safe-area-inset-right, 0px), min(17vw, (100vw - 240px) / 3));
+  --menu-width: clamp(222px, 27vw, 250px);
+  align-self: flex-start;
+  margin-left: max(41.5%, (100% - var(--menu-width)) / 2);
   display: grid;
   grid-template-columns: var(--key) 1fr;
   --key: clamp(44px, 12dvh, 56px);
   gap: clamp(5px, 1.6dvh, 9px);
-  width: clamp(222px, 27vw, 250px);
+  width: var(--menu-width);
   transition: opacity 300ms ease-out;
   filter: drop-shadow(0 3px 0 #391a3399) drop-shadow(0 4px 8px #24103980);
 }
@@ -2422,7 +2423,7 @@
 
 @media (min-height: 540px) and (min-width: 900px) {
   .sa-play-menu {
-    width: clamp(260px, 22vw, 320px);
+    --menu-width: clamp(260px, 22vw, 320px);
     --key: clamp(56px, 7dvh, 68px);
     gap: 10px;
   }
@@ -2436,7 +2437,7 @@
 }
 
 @media (max-height: 420px) {
-  .sa-play-content { gap: 6dvh; }
+  .sa-play-content { gap: 4dvh; }
   .sa-play-content:has(.sa-a2hs-entry) { gap: 6px; }
   .sa-play-content:has(.sa-a2hs-entry) .sa-play-logo { width: min(46vw, 75dvh); top: 5%; }
 }

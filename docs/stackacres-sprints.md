@@ -10,10 +10,11 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
-## Homestead lake title · `codex/acres-title-sunrise`
+## Homestead farm title · `codex/acres-title-sunrise`
 
-- The title, loading screen and rotation prompt use a still frame from the running Homestead with its WebGL water, Mana Seed grass, LimeZu scenery and east-facing LPC farmer. The original pixel wordmark sits over the water. Place the menu to the right of the farmer.
-- To recapture `public/brand/stackacres/homestead-shore.webp`, use the local game with a 1280 × 720 canvas at 5× zoom. Set fair spring weather and 9 am, place the farmer at (162, 109) facing right and centre the camera at (222, 82). Capture the Phaser renderer directly to omit the HUD and save as lossless WebP.
+- The title, loading screen and rotation prompt use a still frame from the running Homestead. The original pixel wordmark sits over the lake. The menu fits between the farmhouse and the fields, leaving the front door visible on landscape phones.
+- Staged the farm in a local in-memory scene with the game's own WebGL water, Mana Seed grass, LimeZu scenery and east-facing LPC farmer. The barn starts at tile (42, 8), the coop at (32, 10), and the corn, tomato and wheat plots at (34, 20), (40, 20) and (46, 20). The scene changes only exist in the screenshot.
+- Captured `public/brand/stackacres/homestead-shore.webp` directly from Phaser without the HUD at 1728 × 972, 2× zoom, fair weather at 1 pm, farmer at (166, 126) and camera centred on (432, 243). Verified that the lossless WebP preserves every RGB pixel.
 - Checked both addresses locally in Chromium at six sizes. The standalone sign-in panel opened. Five focused browser tests passed for the menu, privacy notice, rotation, loading, retry and return to the arcade. `pnpm test:acres` had 529 passes and 3 skips. Lint passed on the changed components and tests.
 
 ## Public policies and player help · `docs/onsite-refresh-jan`

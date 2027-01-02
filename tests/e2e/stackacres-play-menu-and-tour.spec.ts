@@ -59,7 +59,7 @@ test("the title screen offers Play, Settings and Back to StackChips", async ({ b
   }
 });
 
-test("landscape title keeps the farmer clear and the lake visible through loading and retry", async ({ browser }) => {
+test("landscape title keeps the farmhouse clear and the farm visible through loading and retry", async ({ browser }) => {
   const admin = await browser.newContext();
   const farmer = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true });
   try {
@@ -81,13 +81,14 @@ test("landscape title keeps the farmer clear and the lake visible through loadin
     const menu = page.getByRole("navigation", { name: "StackAcres" });
     await expect(menu.getByRole("button")).toHaveCount(3);
     await page.evaluate(() => document.fonts.ready);
-    for (const [width, height] of [[844, 390], [568, 320], [1440, 900]]) {
+    for (const [width, height] of [[844, 390], [568, 320], [1024, 768], [1440, 900]]) {
       await page.setViewportSize({ width, height });
       const mark = await logo.boundingBox();
       expect(Math.abs(mark!.x + mark!.width / 2 - width / 2)).toBeLessThan(1);
       const controls = await menu.boundingBox();
       const footer = await page.locator(".sa-site-legal").boundingBox();
-      expect(controls!.x).toBeGreaterThan(width * 0.37);
+      // The house ends at 40% of the still, also its horizontal crop anchor.
+      expect(controls!.x).toBeGreaterThan(width * 0.4);
       expect(controls!.y + controls!.height).toBeLessThan(footer!.y);
       for (const button of await menu.getByRole("button").all()) {
         const box = await button.boundingBox();

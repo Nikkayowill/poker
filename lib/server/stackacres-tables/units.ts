@@ -508,8 +508,9 @@ export async function collectStackAcresUnit(
 
   if (restart) {
     // A restarted crop is dry seed (`wateredAt` null) unless a water source already waters it.
-    const next: StoredStackAcresUnit = {
-      ...current,
+    // Only these columns are written. The memory copy lays them over the stored row, as the database does: a
+    // placement never bumps `version`, so the caller's copy can hold an older square.
+    const restarted = {
       status: "working",
       startedAt: now.toISOString(),
       readyAt: restart.readyAt.toISOString(),
@@ -528,12 +529,14 @@ export async function collectStackAcresUnit(
       // The bonus belonged to the collected batch; the streak and `caredOn` are the player's habit and stay.
       careBonus: 0,
       version,
-    };
+    } satisfies Partial<StoredStackAcresUnit>;
+    const next: StoredStackAcresUnit = { ...current, ...restarted };
     if (!supabase) {
       const stored = collectableInMemory(current, now);
       if (!stored) return null;
-      memoryUnits.set(current.id, clone(next));
-      return clone(next);
+      const saved: StoredStackAcresUnit = { ...stored, ...restarted };
+      memoryUnits.set(current.id, clone(saved));
+      return clone(saved);
     }
     const { data, error } = await supabase
       .from("homestead_units")
@@ -586,12 +589,12 @@ export async function collectStackAcresUnit(
     return data ? fromRow(data as UnitDbRow) : null;
   }
 
-  const next: StoredStackAcresUnit = { ...current, status: "mucked", muckFee, version };
   if (!supabase) {
     const stored = collectableInMemory(current, now);
     if (!stored) return null;
-    memoryUnits.set(current.id, clone(next));
-    return clone(next);
+    const saved: StoredStackAcresUnit = { ...stored, status: "mucked", muckFee, version };
+    memoryUnits.set(current.id, clone(saved));
+    return clone(saved);
   }
   const { data, error } = await supabase
     .from("homestead_units")

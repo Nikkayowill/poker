@@ -1143,6 +1143,17 @@ export class TopdownScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Wraps an effect that finishes later, so it only plays in the place it began. A timer or counter has no object
+   * for leaving a place to destroy, so a tree felled at the gate shook, dusted and dropped wood on the next map.
+   */
+  private here<Args extends unknown[]>(effect: (...args: Args) => void): (...args: Args) => void {
+    const moves = this.moves;
+    return (...args) => {
+      if (this.moves === moves) effect(...args);
+    };
+  }
+
   private travelTo(to: TopdownArea, spawn: Point): void {
     this.travelling = true;
     // Every door comes through here. A walk left over from the place he is leaving would carry on in the next one.
@@ -3385,7 +3396,7 @@ export class TopdownScene extends Phaser.Scene {
 
   swingHit(tag: string, left: number, total: number, item: "wood" | "stone"): void {
     if (!this.booted) return;
-    this.time.delayedCall(SWING_STRIKE_MS, () => {
+    this.time.delayedCall(SWING_STRIKE_MS, this.here(() => {
       const parts = this.propImages.filter(({ spec, stump }) => spec.tag === tag && !stump);
       if (parts.length === 0) return;
       const images = parts.flatMap(({ image, canopy }) => (canopy ? [image, canopy] : [image]));
@@ -3400,7 +3411,7 @@ export class TopdownScene extends Phaser.Scene {
       const away = this.player.x > base.x ? -1 : 1;
       const rest = { x: base.x + away * (6 + Math.random() * 6), y: base.y + 2 + Math.random() * 3 };
       this.drops.drop(item, { x: base.x, y: base.y - 14 - Math.random() * 8 }, [rest], this.time.now);
-    });
+    }));
   }
 
   private healthBars = new Map<string, { back: Phaser.GameObjects.Rectangle; fill: Phaser.GameObjects.Rectangle; timer: Phaser.Time.TimerEvent }>();
@@ -3524,7 +3535,7 @@ export class TopdownScene extends Phaser.Scene {
     const { at, lift } = SPOUT[facing];
     const depth = facing === "up" ? this.player.depth - 0.5 : Math.max(this.player.depth + 0.5, square.y + 1);
     for (const [index, drop] of pourDrops().entries()) {
-      this.time.delayedCall(drop.delay, () => {
+      this.time.delayedCall(drop.delay, this.here(() => {
         const spout = { x: this.player.x + at.x, y: this.player.y + at.y };
         const land = { x: square.x + drop.land.x, y: square.y + drop.land.y };
         const bead = this.keep(this.add.rectangle(spout.x, spout.y, 1, 1, DROP_COLOURS[index % 2]).setDepth(depth));
@@ -3542,7 +3553,7 @@ export class TopdownScene extends Phaser.Scene {
             else this.fleck(land);
           },
         });
-      });
+      }));
     }
   }
 
@@ -3742,7 +3753,7 @@ export class TopdownScene extends Phaser.Scene {
         const angle = fallAngle(tween.getValue() ?? 1, side);
         for (const copy of copies) copy.setRotation(angle);
       },
-      onComplete: () => {
+      onComplete: this.here(() => {
         treeFallSound();
         this.shake = { left: 1, ms: 160 };
         const crown = { x: base.x + side * height * 0.7, y: base.y - 2 };
@@ -3763,7 +3774,7 @@ export class TopdownScene extends Phaser.Scene {
           rests.map((rest) => ({ x: base.x + rest.x, y: base.y + rest.y })),
           this.time.now,
         );
-      },
+      }),
     });
   }
 
@@ -3834,10 +3845,10 @@ export class TopdownScene extends Phaser.Scene {
       const corner = this.soilTilePoint(tile.tx, tile.ty);
       if (!corner) return;
       const at = { x: corner.x + SOIL_TILE / 2, y: corner.y + SOIL_TILE / 2 };
-      this.time.delayedCall(strike + index * ROW_RIPPLE_MS, () => {
+      this.time.delayedCall(strike + index * ROW_RIPPLE_MS, this.here(() => {
         if (kind === "hoe") this.hoeImpactAt(at);
         else this.dustAt(at, SEED_COLOURS);
-      });
+      }));
     });
   }
 
@@ -5040,7 +5051,9 @@ export class TopdownScene extends Phaser.Scene {
     const net = run.gear === "net";
     const far = { x: end.x, y: run.fish || net ? end.y : end.y - 4 };
     line.length = Math.max(0.5, distance(tip, far) * run.slack);
-    if ((run.phase === "tension" || run.phase === "landing") && !this.reducedMotion && Math.random() < 0.35) {
+    // By time, not by frame: about 26 twitches a second, which 35% of frames gave at 60 frames a second and doubled
+    // on a 120 Hz screen.
+    if ((run.phase === "tension" || run.phase === "landing") && !this.reducedMotion && Math.random() < 1 - Math.exp(-delta * 0.026)) {
       twitchRope(line, 1.2);
     }
     stepRope(line, tip, far, delta);

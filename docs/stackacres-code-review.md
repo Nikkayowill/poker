@@ -69,27 +69,37 @@ Nothing here was measured in a browser. Every "less work" item is traced through
   given, a list rebuilt every townspeople update and never read, and a per-frame loop for windmill blades no map
   has.
 
+## Fixed in a second pass
+
+- **The Lounge's daily snack cap.** The count was read, then spent against, so two orders at once both passed. A
+  place at the bar is now claimed in one step in the secret ledger and given back if the snack is not served. A
+  test sends two orders at the last place and fails without the claim. It adds one small ledger row for each day
+  a player buys a snack.
+- **The farm's one-second clock.** A unit whose reading says the same as the last one is handed back as the same
+  object (`withLocalClock`). A farm of crops now leaves its unit memos and the map alone between days. An animal's
+  progress still moves every second, so a farm with animals working still recomputes.
+- **Sowing a crop** no longer counts occupied units for a cap only animals have.
+- **The memory store** lays a collect's changed columns over the stored row, as the database does.
+- **Effects started in one place** (a struck tree, a pour, a hoed row, a felled tree) no longer finish in the next.
+- **The line twitch and the hunt's print fade** run by time, not by frame count. The two constants were converted
+  from their 60 frames a second values and want a look on a 120 Hz screen.
+
 ## Found and left
 
-These are real, and each needs either a decision or a play-through. They are in rough order of worth.
+Each needs a decision or a play-through.
 
 | Finding | Why it was left |
 |---|---|
-| The Lounge's daily snack cap is read, then spent, with no guard: two requests at once both pass (`lounge.ts:61`) | The fix claims a slot in the secret ledger first; it wants a database test |
-| The farm's one-second clock gives every unit a new object, so every memo keyed on units recomputes each second (`stackacres-farm.tsx:1239`) | The biggest render saving left. Needs the farm played by hand after |
-| `act` is rebuilt on every farm change, because its prediction context lists thirty values (`stackacres-farm.tsx:1067`) | Reading the farm through a ref makes it stable. Same caveat |
-| The restaurant's half-second clock is state in a hook the farm screen calls, so the whole screen re-renders twice a second inside the kitchen | Moves the clock into a child component |
-| Every action reads the `profiles` row at least twice, five times for a replant | Touches every service signature |
-| One sow tap makes about eight round trips in a row before the write; crops count occupied units for a cap that is infinite | Refusal order must be kept; needs the service tests read closely |
+| `act` is rebuilt on every farm change, because its prediction context lists thirty values (`stackacres-farm.tsx`) | Reading the farm through a ref makes it stable. It changes when every guess reads the farm, so it needs the game played by hand |
+| The restaurant's half-second clock is state in a hook the farm screen calls, so the whole screen re-renders twice a second inside the kitchen | Moves the clock into a child component; several values the hook's handlers use are derived from it |
+| Every action reads the `profiles` row at least twice, five times for a replant | Touches every service signature and the tests that call them |
+| One sow tap still makes about seven round trips in a row before the write | Making them parallel must keep the order refusals are given in |
 | Past 50,000 Gold a day, potatoes sold one at a time pay 1 each, and ten at once pay 6 (`crop-pay.ts:20`) | Lowers what a player earns and needs a migration with it. Kayo's call |
 | Forestry's "one swing less" applies to yard trees and not to land-clearing trees | Rule or wording; Kayo's call |
-| Effects started in one place (a falling tree, a pour) finish in the next | Small guard in five callbacks; wants playing |
-| The line twitch and hunt print fade run by frame count, so twice as fast at 120 Hz | The converted constants need tuning by eye |
-| The fishing and hunt mini games leave screen-sized canvases in the texture store | Removing them during shutdown may warn; wants a run |
+| The fishing and hunt mini games leave four screen-sized canvases each in the texture store | They are replaced by the next game, so it does not grow. Removing them during shutdown may warn |
 | Ember sparks live 1.2 to 1.6 times their set life through operator precedence (`ambient.ts:148`) | Fixing it changes the look |
 | Town routes built while the player is on the farm use the car lanes | May be deliberate |
 | "Did it land?" is answered by comparing a count in six purchases | Needs a key per write |
-| The memory store writes a collect's whole stale copy back; the database updates named columns | Differs only when a placement races a collect |
 | A bad `_supply` value in one Market row fails the whole farm read | Dropping it could lose a paid delivery; needs a decision |
 
 ## What the findings teach

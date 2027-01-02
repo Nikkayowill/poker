@@ -20,6 +20,7 @@ function setServerDay(clock: { offsetMs: number; serverNowMs: number }, day: num
 async function openFishLog(page: Page) {
   await page.getByRole("button", { name: "More", exact: true }).tap();
   const menu = page.getByRole("dialog", { name: "Farm menu" });
+  await menu.getByRole("tab", { name: "Items", exact: true }).tap();
   await menu.getByRole("tab", { name: "Fish", exact: true }).tap();
   return menu.getByRole("tabpanel", { name: "Fish", exact: true });
 }

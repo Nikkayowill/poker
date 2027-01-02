@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Backpack, BookOpen } from "lucide-react";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import {
   GUIDE_ITEM_IDS,
@@ -33,7 +33,7 @@ export function FarmItems({ inventory, initialItem = null }: { inventory: StackA
   }, [selected]);
 
   const held = GUIDE_ITEM_IDS.filter((item) => heldOf(item, inventory) > 0);
-  const listed = showAll || held.length === 0 ? GUIDE_ITEM_IDS : held;
+  const listed = showAll ? GUIDE_ITEM_IDS : held;
   const entry = selected ? resourceGuideEntry(selected) : null;
   const quantity = selected ? heldOf(selected, inventory) : 0;
 
@@ -84,12 +84,13 @@ export function FarmItems({ inventory, initialItem = null }: { inventory: StackA
       ) : (
         <>
           <div className="sa-items-heading">
-            <p className="sa-sheet-note">Select an item to see its uses and where to find it.</p>
-            {held.length > 0 && (
-              <button type="button" className="sa-guide-back" onClick={() => setShowAll((value) => !value)}>
-                {showAll ? "Only what I have" : `Show all ${GUIDE_ITEM_IDS.length} items`}
-              </button>
-            )}
+            <p className="sa-sheet-note">{listed.length
+              ? "Select an item for uses and sources."
+              : "Your inventory is empty. Gather wood or harvest crops to get started."}</p>
+            <button type="button" className="sa-guide-back" onClick={() => setShowAll((value) => !value)}>
+              {showAll ? <Backpack size={16} aria-hidden="true" /> : <BookOpen size={16} aria-hidden="true" />}
+              {showAll ? "Only what I have" : `Show all ${GUIDE_ITEM_IDS.length} items`}
+            </button>
           </div>
           <ul className="sa-guide-list">
             {listed.map((item) => {

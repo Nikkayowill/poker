@@ -142,9 +142,7 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
 
 /**
  * Raw gathering that has no catalogue to read from. `open` is checked
- * against the map files by resource-guide.test.ts, so it cannot go stale:
- * the day a boulder or a thicket lands on a map the test fails until the
- * flag is flipped.
+ * against the maps, obstacles and habitats by resource-guide.test.ts.
  */
 export const GATHER_SOURCES: Readonly<Record<"fishing" | "harbour" | "hunting" | "wood" | "stone", ResourceSource>> = {
   fishing: { label: "Fish from shore at the Homestead lake or creek, or in the Far Field", open: true },
@@ -330,7 +328,7 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
   }
 
   if (isFoodItem(item)) {
-    uses.push({ kind: "eat", label: `Eat it for ${FOOD_ENERGY[item]} energy`, detail: "Eat at home or pack it in your Lunch Bag to eat anywhere." });
+    uses.push({ kind: "eat", label: `Eat it for ${FOOD_ENERGY[item]} energy`, detail: "Eat at home or open Items → Lunch to pack it in your Lunch Bag." });
   }
 
   const cooking = "Use the house stove or set up a free campfire from your Bag on the Homestead.";

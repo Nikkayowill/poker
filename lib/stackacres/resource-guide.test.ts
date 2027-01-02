@@ -1,5 +1,8 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import farm from "../../public/stackacres-td/areas/homestead/area.json";
+import woods from "../../public/stackacres-td/areas/thicket/area.json";
+import { WOODS_HABITATS } from "./deep-woods";
 import { LAND_OBSTACLES } from "./land-clearing";
 import { describe, expect, it } from "vitest";
 import {
@@ -149,8 +152,10 @@ describe("gathering sources match the maps", () => {
     expect(breakable).toBe(GATHER_SOURCES.stone.open);
   });
 
-  it("has a thicket on a map exactly when hunting is open", () => {
-    expect(tags.some((tag) => tag.startsWith("thicket"))).toBe(GATHER_SOURCES.hunting.open);
+  it("has a gate to inhabited Deep Woods exactly when hunting is open", () => {
+    const gate = farm.exits.find((exit) => exit.to === "thicket");
+    const connected = gate?.spawn.x === woods.spawn.x && gate.spawn.y === woods.spawn.y;
+    expect(connected && Object.keys(WOODS_HABITATS).length > 0).toBe(GATHER_SOURCES.hunting.open);
   });
 });
 

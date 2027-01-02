@@ -336,6 +336,41 @@
   box-shadow: inset 0 3px #edd4aa;
 }
 .sa-journal-panel > * { min-width: 0; }
+.sa-items-panel {
+  grid-area: 2 / 2;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+.sa-journal-modal .sa-items-panel > .sa-journal-panel { grid-area: 2 / 1; }
+.sa-item-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.sa-journal-modal .sa-journal .sa-item-tabs button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 3px;
+  font: 700 clamp(14px, 1.7vw, 16px)/1.15 system-ui;
+  background: #e5c79b;
+  border: 2px solid #936349;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  color: var(--sa-ink);
+  cursor: pointer;
+}
+.sa-journal-modal .sa-journal .sa-item-tabs [aria-selected="true"] { background: #305938; color: #fffbea; }
+.sa-item-tabs button:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+@media (max-height: 360px) {
+  .sa-journal-modal .sa-journal .sa-item-tabs button { min-height: 38px; }
+  .sa-journal-modal .sa-items-panel > .sa-journal-panel { padding-block: 5px; }
+  .sa-items-panel .sa-lunch-bag { gap: 3px; }
+}
 .sa-journal-modal .sa-goals-list summary { gap: 10px; min-height: 46px; }
 .sa-goals-list summary h4 { flex: 1; }
 .sa-earned { display: inline-flex; gap: 4px; align-items: center; color: #426222; }
@@ -409,7 +444,15 @@
 .sa-journal-panel .sa-guide { min-height: 0; }
 .sa-journal-panel .sa-guide h3 { margin: 8px 0; }
 .sa-items-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.sa-items-heading button { flex-shrink: 0; }
+.sa-items-heading .sa-guide-back {
+  flex-shrink: 0;
+  margin: 0;
+  min-height: 40px;
+  padding-inline: 10px;
+  border-image: var(--sa-9-chip) 5 fill / 10px stretch;
+  color: var(--sa-ink);
+}
+.sa-items-heading .sa-guide-back:hover { filter: brightness(1.06); }
 .sa-journal-panel .sa-guide-list { margin: 10px 0; grid-template-columns: repeat(auto-fill, minmax(174px, 1fr)); }
 .sa-journal-panel .sa-guide-item { background: #fff9e7; border: 1px solid #dab887; }
 @media (max-width: 760px) {

@@ -3,17 +3,17 @@ import { expect, test } from "./fixtures";
 
 test.use({ viewport: { width: 932, height: 430 }, screenshot: "off" });
 
-test("People fits a narrow phone and can be read from the keyboard", async ({ context, page }) => {
+test("Friends fits a narrow phone and can be read from the keyboard", async ({ context, page }) => {
   await admitGuest(context);
   await openSave(page);
   await page.setViewportSize({ width: 568, height: 320 });
   await page.getByRole("button", { name: "More" }).click();
   const menu = page.getByRole("dialog", { name: "Farm menu" });
-  await menu.getByRole("tab", { name: "Fish" }).click();
+  await menu.getByRole("tab", { name: "Items" }).click();
   await page.keyboard.press("ArrowDown");
-  const people = menu.getByRole("tab", { name: "People" });
+  const people = menu.getByRole("tab", { name: "Friends" });
   await expect(people).toBeFocused();
-  const panel = menu.getByRole("tabpanel", { name: "People" });
+  const panel = menu.getByRole("tabpanel", { name: "Friends" });
   await expect(panel).toBeVisible();
 
   // Exercise the actual grid with an unbroken name, without changing the roster.

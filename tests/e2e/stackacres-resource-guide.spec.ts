@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
-import { enterFarm, grantAccess, unlockAdmin } from "./farm";
+import { admitGuest, enterFarm, grantAccess, openSave, unlockAdmin } from "./farm";
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -62,4 +62,25 @@ test("Stone names the boulders it comes from, now that they are on the map", asy
   await expect(guide.getByRole("button", { name: "Back to items" })).toBeInViewport();
   await expect(sources.getByText(/boulders/)).toBeVisible();
   await expect(sources.getByText(/Not open yet/)).toHaveCount(0);
+});
+
+test("an empty inventory keeps the guide optional and the category keys stay within Items", async ({ context, page }) => {
+  await admitGuest(context);
+  await openSave(page);
+  const items = await openGuide(page);
+  const inventory = items.getByRole("tab", { name: "Inventory" });
+  await expect(items).toContainText("Your inventory is empty");
+  await expect(items.locator(".sa-guide-item")).toHaveCount(0);
+  await items.getByRole("button", { name: /^Show all \d+ items$/ }).click();
+  await expect(items.getByRole("button", { name: "Stone, 0 held" })).toBeVisible();
+  await items.getByRole("button", { name: "Only what I have" }).click();
+  await expect(items).toContainText("Your inventory is empty");
+  await inventory.press("ArrowRight");
+  await expect(items.getByRole("tab", { name: "Lunch" })).toBeFocused();
+  await expect(items.getByRole("tabpanel", { name: "Lunch" })).toContainText("General Store");
+  await page.keyboard.press("ArrowRight");
+  await expect(items.getByRole("tab", { name: "Fish" })).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(inventory).toBeFocused();
+  await expect(items).toContainText("Your inventory is empty");
 });

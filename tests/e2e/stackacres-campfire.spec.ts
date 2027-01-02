@@ -91,7 +91,8 @@ test.describe("Lunch in the Farm menu", () => {
     await page.setViewportSize({ width: 568, height: 320 });
     await page.getByRole("button", { name: "More", exact: true }).tap();
     const menu = page.getByRole("dialog", { name: "Farm menu" });
-    const tabs = menu.getByRole("tab");
+    const tabs = menu.getByRole("tablist", { name: "Farm menu sections" }).getByRole("tab");
+    await expect(tabs).toHaveText(["Farm", "Board", "Items", "Friends", "Progress", "Settings"]);
     const icons = tabs.locator("svg.sa-section-art");
     await expect(icons).toHaveCount(await tabs.count());
     const bounds = await icons.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
@@ -101,7 +102,10 @@ test.describe("Lunch in the Farm menu", () => {
       expect(box.y).toBeCloseTo(bounds[0].y + i * (bounds[1].y - bounds[0].y), 0);
     }
     await expect(tabs.last()).toBeInViewport({ ratio: 1 });
-    await menu.getByRole("tab", { name: "Lunch" }).tap();
+    await menu.getByRole("tab", { name: "Items" }).tap();
+    const items = menu.getByRole("tabpanel", { name: "Items", exact: true });
+    await expect(items.getByRole("tab", { name: "Inventory" })).toHaveAttribute("aria-selected", "true");
+    await items.getByRole("tab", { name: "Lunch" }).tap();
     const pack = menu.getByRole("button", { name: /Pack Bread/ });
     await expect(pack).toBeInViewport({ ratio: 1 });
     await pack.tap();

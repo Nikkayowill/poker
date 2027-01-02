@@ -6,6 +6,7 @@ import { BookOpen, Check, MapPin, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
+import type { FarmGoal } from "@/lib/stackacres/goal";
 import type { FarmBoardLine } from "@/lib/stackacres/farm-board";
 import type { JournalBus, JournalCue, JournalMarket, JournalStep, JournalView } from "@/lib/stackacres/journal";
 import { influenceTier, townFavorLine } from "@/lib/stackacres/influence-tiers";
@@ -294,10 +295,10 @@ export function StackAcresJournalSheet({
   settings,
   onClaimBoard,
   firstDays,
-  opensAt = "today",
+  goal,
   onClose,
 }: {
-  opensAt?: "today" | "board";
+  goal: FarmGoal | null;
   view: JournalView;
   angler: Angler;
   people: readonly PersonRow[];
@@ -310,9 +311,12 @@ export function StackAcresJournalSheet({
   onClose: () => void;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
-  const [section, setSection] = useState<JournalTab | "flour">(opensAt);
+  const [section, setSection] = useState<JournalTab | "flour">("today");
   const tab = section === "flour" ? "items" : section;
   const itemsTab = useRef<HTMLButtonElement>(null);
+  const boardTab = useRef<HTMLButtonElement>(null);
+  const progressTab = useRef<HTMLButtonElement>(null);
+  const tabRefs: Partial<Record<JournalTab, typeof itemsTab>> = { items: itemsTab, board: boardTab, progress: progressTab };
   const ready: Partial<Record<JournalTab, boolean>> = {
     today: view.waiting.some((row) => row.ready),
     board: view.board.some((line) => line.claimable),
@@ -352,7 +356,7 @@ export function StackAcresJournalSheet({
                 tabIndex={tab === id ? 0 : -1}
                 aria-controls={`sa-journal-panel-${id}`}
                 className={clsx("sa-journal-tab", tab === id && "is-on")}
-                ref={id === "items" ? itemsTab : undefined}
+                ref={tabRefs[id]}
                 onClick={() => setSection(id)}
               >
                 {icon ? (
@@ -374,6 +378,26 @@ export function StackAcresJournalSheet({
                 setSection("flour");
                 itemsTab.current?.focus();
               }} />
+              {goal && (
+                <section className="sa-journal-card sa-ray-guide" aria-labelledby="sa-ray-guide-title" data-testid="farm-goal" data-goal={goal.id}>
+                  <h3 id="sa-ray-guide-title">Ray&apos;s guide</h3>
+                  <p><strong>{goal.label}</strong></p>
+                  <p>{goal.hint}</p>
+                  {goal.why && <p>{goal.why}</p>}
+                  <div className="sa-journal-foot-actions">
+                    {goal.opens === "board" && (
+                      <button type="button" className="sa-journal-replay" onClick={() => {
+                        setSection("board");
+                        boardTab.current?.focus();
+                      }}>Open the Farm Board</button>
+                    )}
+                    <button type="button" className="sa-journal-replay" onClick={() => {
+                      setSection("progress");
+                      progressTab.current?.focus();
+                    }}>See what this leads to</button>
+                  </div>
+                </section>
+              )}
               {view.waiting.length === 0 && <p className="sa-journal-foot">Nothing waiting on your farm.</p>}
               {view.waiting.length > 0 && (
                 <section className="sa-journal-block" aria-labelledby="sa-journal-waiting">

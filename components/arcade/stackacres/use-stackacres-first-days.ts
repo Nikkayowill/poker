@@ -8,6 +8,7 @@ import {
   firstDaysStorageKey,
   firstDaysTaskFor,
   initialFirstDays,
+  nextRayStarterHint,
   parseFirstDays,
   type FirstDaysState,
 } from "@/lib/stackacres/first-days";
@@ -26,7 +27,8 @@ interface Input {
 
 function readSaved(profileId: string, save: string | null): FirstDaysState | null {
   try {
-    const raw = window.localStorage.getItem(firstDaysStorageKey(profileId));
+    const raw = window.localStorage.getItem(firstDaysStorageKey(profileId, save))
+      ?? window.localStorage.getItem(firstDaysStorageKey(profileId));
     const from = raw ? (JSON.parse(raw) as { save?: string } | null)?.save : undefined;
     return from === save ? parseFirstDays(raw) : null;
   } catch {
@@ -38,6 +40,7 @@ export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimS
   const [state, setState] = useState<FirstDaysState | null>(null);
   const [letterOpen, setLetterOpen] = useState(false);
   const claiming = useRef(false);
+  const spoken = useRef<NonNullable<FirstDaysState["spokenHints"]>>([]);
   const latest = useRef({ claimSeeds, onClaimed, save });
   useEffect(() => {
     latest.current = { claimSeeds, onClaimed, save };
@@ -48,7 +51,8 @@ export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimS
     if (state !== null || !profileId || starterClaimed === null) return;
     const timer = window.setTimeout(() => {
       const initial = initialFirstDays(starterClaimed, readSaved(profileId, latest.current.save()));
-      setState((now) => now ?? initial);
+      spoken.current = initial.spokenHints ?? [];
+      setState(initial);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [state, profileId, starterClaimed]);
@@ -73,7 +77,8 @@ export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimS
   useEffect(() => {
     if (!state || !profileId) return;
     try {
-      window.localStorage.setItem(firstDaysStorageKey(profileId), JSON.stringify({ ...state, save: latest.current.save() }));
+      const save = latest.current.save();
+      window.localStorage.setItem(firstDaysStorageKey(profileId, save), JSON.stringify({ ...state, save }));
     } catch {
       // A browser that will not keep it only forgets the ticks on a reload.
     }
@@ -90,6 +95,15 @@ export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimS
         : next;
     });
   }, []);
+
+  const takeRayHint = useCallback(() => {
+    const hint = state && nextRayStarterHint(state, spoken.current);
+    if (!hint) return null;
+    const spokenHints = [...spoken.current, hint.id];
+    spoken.current = spokenHints;
+    setState((now) => now && { ...now, spokenHints });
+    return hint;
+  }, [state]);
 
   const openLetter = useCallback(() => {
     setLetterOpen(true);
@@ -108,6 +122,7 @@ export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimS
     openLetter,
     closeLetter,
     noteAction,
+    takeRayHint,
     hide,
     show,
     praise,

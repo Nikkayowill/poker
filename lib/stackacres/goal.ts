@@ -1,5 +1,5 @@
 /**
- * The one thing to do next, for the tag under the top bar until Ray's list, the first loaf and the first stew are done.
+ * The suggested next step for the Farm menu until Ray's list, the first loaf and the first stew are done.
  * Worked out from the farm each time, never saved. The list itself stays in first-days.ts.
  */
 
@@ -23,18 +23,16 @@ import { TOWN_BUYERS, townBuyerFor, type TownBuyerId } from "./town-buyers";
 import type { StackAcresUnitSnapshot } from "./units";
 
 export interface FarmGoal {
-  /** Changes when the step does, so the tag knows when to speak up. */
+  /** Identifies the current suggestion. */
   readonly id: string;
   readonly label: string;
   readonly hint: string;
+  readonly why?: string;
   /** Where the step is, when the way there is worth pointing out: its name on the map sheet and its building's tag. */
   readonly place?: { readonly name: string; readonly tag: string };
-  /** The Farm menu's tab for this step, when that is not the first-days list. */
+  /** Open the Farm Board for a paid job. */
   readonly opens?: "board";
 }
-
-/** The tag's open note, which the signs on the map keep clear of. */
-export const GOAL_NOTE_ID = "sa-goal-note";
 
 export interface FarmGoalInput {
   marketProgress?: MarketProgress;
@@ -287,7 +285,13 @@ function loafGoal(input: FarmGoalInput, crops: FarmGoalInput["units"], noSeed: b
     return { id: "wheat-seed", label: "Buy wheat seed", hint: `Bread starts with wheat, and it grows without watering. Cora sells the seed at ${SEED_SELLER_WHERE}.`, place: SEED_PLACE };
   }
   const place = LOAF_PLACES[input.loafAt ?? ""];
-  return { id: "loaf", label: "Bake your first loaf", hint: input.loafStep, ...(place && { place }) };
+  return {
+    id: "loaf",
+    label: "Bake your first loaf",
+    hint: input.loafStep,
+    why: "The Feed Grinder turns Wheat into Flour for the Oven. Eat the bread to restore energy.",
+    ...(place && { place }),
+  };
 }
 
 /** What has to be in the pantry for a Hearty Stew, by crop. */
@@ -363,7 +367,13 @@ function stewGoal(input: FarmGoalInput, crops: FarmGoalInput["units"], noSeed: b
   const tending = tendBeds(crops);
   if (tending) return tending;
   if (built && [...STEW_NEEDS].every(([item, need]) => inventoryQuantity(input.inventory, item) >= need)) {
-    return { id: "stew-cook", label: "Cook your first stew", hint: "Everything is in your bag. The Stew Pot is at the stove in your house.", place: HOUSE };
+    return {
+      id: "stew-cook",
+      label: "Cook your first stew",
+      hint: "Everything is in your bag. The Stew Pot is at the stove in your house.",
+      why: "Eat stew to restore energy or deliver it when the Supply Board requests it for the shelter.",
+      place: HOUSE,
+    };
   }
   const piece = nextKitchenPiece(pot, input.canFish ?? false, "");
   if (piece?.place === HOUSE) return piece;
@@ -388,6 +398,9 @@ function boothSetup(input: FarmGoalInput): FarmGoal {
     id: licensed ? "build-booth" : "selling-license",
     label: licensed ? "Build your market booth" : "Get a selling license",
     hint: marketDirections(input.marketProgress),
+    why: licensed
+      ? "Your booth turns crops and fish into Gold for seeds and equipment."
+      : "The free license lets you build a booth and sell your goods at the market.",
     place: licensed ? BOOTH_PLACE : { name: "Post Office", tag: "postoffice" },
   };
 }
@@ -414,7 +427,7 @@ function nextGoal(input: FarmGoalInput): FarmGoal | null {
   // Someone who planted without pulling a weed has moved past the weeds.
   const last = FIRST_DAYS_ITEMS.findLastIndex((item) => firstDaysDone(state, item.id));
   const next = FIRST_DAYS_ITEMS.slice(last + 1).find((item) => !firstDaysDone(state, item.id)) ?? firstDaysNext(state)!;
-  const listed: FarmGoal = { id: next.id, label: next.label, hint: next.hint, ...(next.id === "clear" && { place: { name: "Home", tag: WEED_GOAL } }) };
+  const listed: FarmGoal = { id: next.id, label: next.label, hint: next.hint, why: next.why, ...(next.id === "clear" && { place: { name: "Home", tag: WEED_GOAL } }) };
   const picked = firstDaysDone(state, "pick");
   if (!firstDaysDone(state, "water") || (picked && firstDaysDone(state, "sell"))) return listed;
 

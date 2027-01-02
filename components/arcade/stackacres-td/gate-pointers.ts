@@ -1,11 +1,9 @@
 import type { Point } from "@/lib/stackacres-td/movement";
-import { GOAL_NOTE_ID } from "@/lib/stackacres/goal";
 
 const SEEN_KEY = "stackacres.gates-seen";
 const INSET = { left: 62, right: 10, top: 72, bottom: 112 } as const;
 const NEAR_VIEW = 0.15;
 const LIFT = 30;
-const NOTE_GAP = 6;
 
 export interface GateTarget {
   to: string;
@@ -66,8 +64,6 @@ export class GatePointers {
     const height = this.host.clientHeight;
     if (width === 0 || height === 0) return;
     const reach = Math.max(width, height) * NEAR_VIEW;
-    const note = document.getElementById(GOAL_NOTE_ID)?.getBoundingClientRect();
-    const hostAt = note && this.host.getBoundingClientRect();
     for (const target of wanted) {
       const at = this.toCss(target.at);
       const outside = Math.hypot(Math.max(0, -at.x, at.x - width), Math.max(0, -at.y, at.y - height));
@@ -94,11 +90,7 @@ export class GatePointers {
       const left = cx + dx * t;
       pointer.el.style.left = `${Math.round(left)}px`;
       const lifted = cy + dy * t - (over ? LIFT : 0);
-      let top = over ? Math.max(lifted, INSET.top + halfH) : lifted;
-      // The open note is about this same step, so its sign waits just below rather than underneath.
-      if (note && hostAt && left + halfW > note.left - hostAt.left && left - halfW < note.right - hostAt.left) {
-        top = Math.max(top, note.bottom - hostAt.top + NOTE_GAP + halfH);
-      }
+      const top = over ? Math.max(lifted, INSET.top + halfH) : lifted;
       pointer.el.style.top = `${Math.round(top)}px`;
       const angle = over ? Math.atan2(target.out.y, target.out.x) : Math.atan2(dy, dx);
       pointer.arrow.style.transform = `rotate(${angle}rad)`;

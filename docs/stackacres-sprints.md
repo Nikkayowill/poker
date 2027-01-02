@@ -10,6 +10,13 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Ray’s guide in the Farm menu · `codex/acres-ray-guide`
+
+- Ray gives up to three distinct starter hints when spoken to, then opens his regular conversation. The farm remembers which hints he gave on this device.
+- The Farm menu holds the suggested next step, the starter checklist and a link to Progress. The checklist explains how beds lead to a harvest, how sales pay for equipment and how the first kitchen pieces lead to bread.
+- Use Ray’s name in the game description and opening notes.
+- Checked the starter hint limit and save history with focused unit tests. In Chromium, read Ray’s letter and followed a weed sign to the next step and Progress. TypeScript, targeted lint and `pnpm test:acres` passed.
+
 ## Live Homestead opening · `feat/acres-live-homecoming`
 
 - Follow the live Homestead from the pond to the farmhouse and back over the dock for the title. Keep the existing soundtrack, coach and wardrobe animation. The map supplies water, weather, chimney smoke and window light.
@@ -371,7 +378,7 @@ Kayo asked for big upgrades to both, so they are an exception to the no new game
 
 The playback check is to-do item 1.
 
-- [x] Add the 59-second opening with an original score, coach sounds and footsteps. The saved farmer rides into the valley, steps off the coach, and meets Granddaddy Ray. The stop bell returns in the porch chimes. The soundtrack drives the camera and sprite animation. Each empty slot opens the farmer creator before the movie, even if the account already has a look. Appearance remains shared across slots.
+- [x] Add the 59-second opening with an original score, coach sounds and footsteps. The saved farmer rides into the valley, steps off the coach, and meets Ray. The stop bell returns in the porch chimes. The soundtrack drives the camera and sprite animation. Each empty slot opens the farmer creator before the movie, even if the account already has a look. Appearance remains shared across slots.
 
 ### Picture and title passes
 
@@ -522,7 +529,7 @@ The other three edits on this list (seed pouch, shed trim and Ray's portrait) sh
 - Saves and payments: each request hits the right farm, and failed sales and payouts can be finished (#928, #932, #937, #939).
 - A reset waits for unpaid receipts, and queued farm actions finish before sleeping or leaving (#950).
 - First growing and trading day checked on desktop and emulated touch (#950).
-- Opening: each new farm starts with the farmer creator, then the bus arrival with Granddaddy Ray (#954).
+- Opening: each new farm starts with the farmer creator, then the bus arrival with Ray (#954).
 - First morning: free access, home screen onboarding, Bread and Stew finish when the food is made (#927, #933, #936, #938).
 - Guidance: the first loaf in the Wheat guide and fence placement at the coop (#952).
 - Economy: carrot yield, bread per Flour, coop Straw and house rent. See [balance notes](stackacres-balance-2026-12-26.md) (#953).

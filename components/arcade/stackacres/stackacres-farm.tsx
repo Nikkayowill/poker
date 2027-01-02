@@ -186,12 +186,11 @@ import { FRIEND_FROM } from "@/lib/stackacres/closeness";
 import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { useFarmPlaytime } from "./use-farm-playtime";
 import { StackAcresRayLetter } from "./stackacres-first-days";
-import { StackAcresGoalTag } from "./stackacres-goal-tag";
 import { STARTER_SEED_CROP } from "@/lib/stackacres/starter-seeds";
 import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
 import { introOwed, openingStep } from "@/lib/stackacres/intro";
-import { firstDaysChecklist, firstDaysComplete, firstDaysNext, rayAfterList, rayGreeting, RAY_ON_BREAD, RAY_ON_STEW } from "@/lib/stackacres/first-days";
+import { firstDaysChecklist, rayGreeting, RAY_ON_BREAD, RAY_ON_STEW } from "@/lib/stackacres/first-days";
 import { earlyNight } from "@/lib/stackacres/early-night";
 import { DayTally, type DayTallyData } from "@/lib/stackacres/day-tally";
 import { farmGoal } from "@/lib/stackacres/goal";
@@ -601,7 +600,7 @@ function StackAcresFarmScreen({
   /** The server's time, never the phone's: every timer it is held against came from the server. */
   const [nowMs, setNowMs] = useState(serverNow);
   const [showMap, setShowMap] = useState(false);
-  const [showFarmMenu, setShowFarmMenu] = useState<"today" | "board" | false>(false);
+  const [showFarmMenu, setShowFarmMenu] = useState(false);
   // A changing dismiss handler would refocus Close on every farm update.
   const closeFarmMenu = useCallback(() => {
     panelSound();
@@ -1279,26 +1278,22 @@ function StackAcresFarmScreen({
   }, [drainFarm, onBackToTitle]);
 
 
-  // The way to the first loaf, until it is baked. Ray says it once a visit, and once unasked when his list is done.
-  const loafStep = useRef<string | null>(null);
-  const rayPointed = useRef(false);
+  const { takeRayHint } = firstDays;
   const rayJob = farmBoard?.lines.some((line) => line.code === "easy_visit_ray" && !line.complete) ?? false;
-  const cropTip = useRef<string | null>(null);
   const onWorldRayTap = useCallback(() => {
     if (rayJob && !inFlight.current.has("reach-quest-place")) void act({ action: "reach-quest-place", placeId: "ray_porch" });
-    const state = firstDays.state ?? { done: ["letter"], hidden: true };
-    if (!state.hidden && cropTip.current) {
-      setRayLine({ text: cropTip.current, mood: "happy", nonce: Date.now() });
+    const hint = takeRayHint();
+    if (hint) {
+      const text = hint.id === "letter"
+        ? "I left you a letter on the front step. You can find my guide in the Farm menu."
+        : `${hint.label}. ${hint.hint}`;
+      setRayLine({ text, mood: "happy", nonce: Date.now() });
       return;
     }
-    if (!state.hidden && loafStep.current && firstDaysComplete(state) && !rayPointed.current) {
-      rayPointed.current = true;
-      setRayLine({ text: rayAfterList(loafStep.current), mood: "happy", nonce: Date.now() });
-      return;
-    }
-    if ((state.hidden || !firstDaysNext(state)) && world.current?.startTalk("ray")) return;
-    setRayLine({ ...rayGreeting(state, gameHourNow(), rainy), nonce: Date.now() });
-  }, [firstDays.state, gameHourNow, rainy, rayJob, act]);
+    setRayLine(null);
+    if (world.current?.startTalk("ray")) return;
+    setRayLine({ ...rayGreeting(gameHourNow()), nonce: Date.now() });
+  }, [takeRayHint, gameHourNow, rayJob, act]);
 
   const onWorldMirrorTap = useCallback(() => {
     panelSound();
@@ -2360,33 +2355,6 @@ function StackAcresFarmScreen({
     () => farmGoal({ gold, marketProgress, state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking, loafGrowing, loafBusy: journal.milestoneBusy, jobs: farmBoard?.lines, kitchen, stewAhead, openSeeds, bareBeds, canFish, day: growDay }),
     [gold, marketProgress, firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt, loafMaking, loafGrowing, journal.milestoneBusy, farmBoard, kitchen, stewAhead, openSeeds, bareBeds, canFish, growDay],
   );
-  const previousList = useRef(firstDays.state);
-  useEffect(() => {
-    const state = firstDays.state;
-    const previous = previousList.current;
-    const complete = state && firstDaysComplete(state);
-    loafStep.current = loafNext;
-    cropTip.current = state && !complete && state.done.includes("plant") && ["grow", "sell", "harvest", "water"].includes(journal.now.kind)
-      ? journal.now.line : null;
-
-    // A first sale can finish the list. Start Ray's reading time only after the receipt closes.
-    if (townBuyer && complete && previous && !firstDaysComplete(previous)) return;
-    previousList.current = state;
-    if (!state || !previous || state.hidden || previous.hidden || previous === state) return;
-    if (complete && !firstDaysComplete(previous) && loafStep.current) {
-      const text = rayAfterList(loafStep.current);
-      window.setTimeout(() => setRayLine({ text, mood: "happy", nonce: Date.now() }), 0);
-    } else if ((journal.now.kind === "grow" || journal.now.kind === "sell") && (
-      (!previous.done.includes("plant") && state.done.includes("plant")) ||
-      (!previous.done.includes("water") && state.done.includes("water"))
-    )) {
-      // The list changes on a confirmed action, never just from seeing a watered bed on load.
-      // With something to sell already, the tag by the Map button says so. This only teaches the night.
-      const text = journal.now.kind === "grow" ? journal.now.line : "Crops grow at 6 AM. You can sleep in the house from 6 PM.";
-      window.setTimeout(() => setLastCollect({ text, hint: true, nonce: Date.now() }), 0);
-    }
-  }, [journal, loafNext, firstDays.state, townBuyer]);
-
   const livestockBuyOptions: BuyOption[] = useMemo(
     () =>
       Array.from(new Set(STACKACRES_LIVESTOCK.map(stockZone)))
@@ -2724,9 +2692,6 @@ function StackAcresFarmScreen({
           <button type="button" className="htp-trigger" title={withKey("Map", mapKey)} onClick={openMap}>
             <StackAcresPixelIcon name="map" /> Map
           </button>
-          {goal && farmFree && !arranging && !huntGame.active && (
-            <StackAcresGoalTag goal={goal} onSeeList={() => { journalSound(); setShowFarmMenu(goal.opens ?? "today"); }} />
-          )}
         </div>
         <div className="sa-hud">
           <button
@@ -2777,7 +2742,7 @@ function StackAcresFarmScreen({
           />
           <StackAcresFullscreenKey />
           <button type="button" className="sa-music-toggle" aria-label="More" title={withKey("Farm menu", menuKey)}
-            aria-haspopup="dialog" aria-expanded={showFarmMenu !== false} onClick={() => { journalSound(); setShowFarmMenu("today"); }}>
+            aria-haspopup="dialog" aria-expanded={showFarmMenu !== false} onClick={() => { journalSound(); setShowFarmMenu(true); }}>
             <StackAcresPixelIcon name="more" />
           </button>
         </div>
@@ -3305,7 +3270,7 @@ function StackAcresFarmScreen({
 
       {showFarmMenu && (
         <StackAcresJournalSheet
-          opensAt={showFarmMenu}
+          goal={goal}
           tools={menuTools}
           inventory={processing.inventory}
           settings={<StackAcresMenuSettings soundEnabled={soundEnabled} onToggleSound={toggleAppSound}

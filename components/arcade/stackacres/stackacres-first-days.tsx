@@ -93,12 +93,11 @@ export function FirstDaysCard({
                 {item.label}
                 <span className="sr-only">{done ? " (done)" : ""}</span>
               </strong>
-              {item.id === "letter" && !done ? (
+              <span>{item.hint} {item.why}</span>
+              {item.id === "letter" && !done && (
                 <button type="button" onClick={onReadLetter}>
                   Read it now
                 </button>
-              ) : (
-                <span>{item.hint}</span>
               )}
             </li>
           );

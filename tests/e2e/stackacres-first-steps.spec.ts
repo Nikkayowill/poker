@@ -10,6 +10,9 @@ import { isHomesteadGrass } from "@/lib/stackacres/homestead-grass";
 test.use({ viewport: { width: 844, height: 390 } });
 
 const goal = (page: Page) => page.getByTestId("farm-goal");
+const menu = (page: Page) => page.getByRole("dialog", { name: "Farm menu" });
+const openGuide = (page: Page) => page.getByRole("button", { name: "More" }).click();
+const closeGuide = (page: Page) => menu(page).getByRole("button", { name: "Close", exact: true }).click();
 const sign = (page: Page, to: string) => page.locator(`[data-gate-pointer="${to}"]`);
 const act = async (context: BrowserContext, data: Record<string, unknown>) => {
   const answer = await context.request.post("/api/stackacres/actions", { data });
@@ -53,9 +56,9 @@ test("Ray's letter turns its pages before it can be put away", async ({ context,
   await page.setViewportSize({ width: 667, height: 375 });
   await farmAt(context, page, []);
   await openSave(page, { hour: 7 });
+  await expect(goal(page)).toHaveCount(0);
+  await openGuide(page);
   await expect(goal(page)).toHaveAttribute("data-goal", "letter");
-  await goal(page).getByRole("button", { name: /^Next:/ }).click();
-  await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("button", { name: "Read it now" }).click();
 
   const on = page.getByRole("button", { name: "Read on" });
@@ -67,24 +70,26 @@ test("Ray's letter turns its pages before it can be put away", async ({ context,
     await page.waitForTimeout(500);
   }
   await away.click();
+  await openGuide(page);
   await expect(goal(page)).toHaveAttribute("data-goal", "clear");
 });
 
-test("a sign clear of the note leads to the first weed, and ticks the job", async ({ context, page }) => {
+test("the sign leads to the first weed and the menu explains the next step", async ({ context, page }) => {
   await farmAt(context, page, ["letter"]);
   await openSave(page, { hour: 7 });
-  await expect(goal(page)).toHaveAttribute("data-goal", "clear");
-  await expect(goal(page).getByRole("status")).toBeVisible();
-  // A plain click fails if the note lies over the sign.
+  await expect(goal(page)).toHaveCount(0);
   await sign(page, "garden-weed").click();
-  // Walking up to it is also the first tug, which is all the list asks for.
+  await expect(sign(page, "garden-weed")).toHaveCount(0, { timeout: 15_000 });
+
+  await openGuide(page);
   await expect(goal(page)).toHaveAttribute("data-goal", "dig", { timeout: 15_000 });
-  // The note may lie over what the farmer wants to tap, so a tap on it puts it away.
-  await goal(page).getByRole("status").click({ position: { x: 12, y: 8 } });
-  await expect(goal(page).getByRole("status")).toHaveCount(0);
+  await expect(goal(page)).toContainText("Each bed holds one seed");
+  await goal(page).getByRole("button", { name: "See what this leads to" }).click();
+  await expect(menu(page).getByRole("tab", { name: "Progress" })).toBeFocused();
+  await expect(menu(page).getByRole("heading", { name: "Bread" })).toBeVisible();
 });
 
-test("the tag and signs lead to the first sale, and a double tap sells only what was tapped", async ({ context, page }) => {
+test("the guide and signs lead to the first sale, and a double tap sells only what was tapped", async ({ context, page }) => {
   const id = await farmAt(context, page, PLANTED);
   await enableClock(context);
   await act(context, { action: "begin-day" });
@@ -102,7 +107,9 @@ test("the tag and signs lead to the first sale, and a double tap sells only what
   await give(context, id, "wood", 10);
 
   await openSave(page, { hour: 9 });
+  await openGuide(page);
   await expect(goal(page)).toHaveAttribute("data-goal", "selling-license");
+  await closeGuide(page);
   await standAt(page, "homestead", { x: 496, y: 344 });
   await expect(sign(page, "roadside")).toHaveText("Town Square");
   await standAt(page, "city", doorOf("city", "postoffice"));
@@ -125,7 +132,6 @@ test("the tag and signs lead to the first sale, and a double tap sells only what
   await store.getByRole("button", { name: /Build booth/ }).click();
   await store.getByRole("button", { name: new RegExp(`^Sell all ${quantity}\\b`) }).dblclick();
   await expect(store.locator(".sa-stock-card", { hasText: "Radish" })).toHaveCount(0);
-  await expect(goal(page)).toHaveAttribute("data-goal", "seed");
   await expect(store.getByTestId("first-sale")).toContainText(`+${quantity * 2}`);
   const after = await farm(context);
   expect(after.inventory.radish ?? 0).toBe(0);
@@ -134,6 +140,8 @@ test("the tag and signs lead to the first sale, and a double tap sells only what
   await store.getByRole("button", { name: "Close" }).click();
 
   await expect(sign(page, "stall:2")).toHaveText("Cora’s Seeds");
+  await openGuide(page);
+  await expect(goal(page)).toHaveAttribute("data-goal", "seed");
 });
 
 test("the sign leads into the Workshop wherever the player built it", async ({ context, page, playwright, baseURL }) => {
@@ -147,7 +155,9 @@ test("the sign leads into the Workshop wherever the player built it", async ({ c
   await act(context, { action: "buy-building", area: "homestead", kind: "woodshed", ...workshopSpot() });
 
   await openSave(page, { hour: 9 });
+  await openGuide(page);
   await expect(goal(page)).toHaveAttribute("data-goal", "loaf");
+  await closeGuide(page);
   await expect(page.locator("[data-gate-pointer]")).toHaveText(["Workshop"]);
   await sign(page, "workshop:yard").click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __stackacres: { scene: { areaName: string } } }).__stackacres.scene.areaName), { timeout: 30_000 }).toBe("workshop");
@@ -171,7 +181,7 @@ test("with the Oven next to build, the sign leads to the front door", async ({ c
   await expect.poll(() => page.evaluate(() => (window as unknown as { __stackacres: { scene: { areaName: string } } }).__stackacres.scene.areaName), { timeout: 30_000 }).toBe("farmhouse");
 });
 
-test("while the wheat grows, the tag offers a paid job and counts the mornings", async ({ context, page, playwright, baseURL }) => {
+test("while the wheat grows, the guide offers a paid job and counts the mornings", async ({ context, page, playwright, baseURL }) => {
   const id = await farmAt(context, page, FIRST_DAYS_ITEMS.map((item) => item.id));
   const admin = await playwright.request.newContext({ baseURL });
   await unlockAdmin(admin);
@@ -200,6 +210,7 @@ test("while the wheat grows, the tag offers a paid job and counts the mornings",
   await act(context, { action: "build-market-booth" });
   await act(context, { action: "sell", buyer: "market-booth", item: "wood", quantity: 1, key: crypto.randomUUID() });
   await openSave(page, { hour: 9 });
+  await openGuide(page);
   await expect(goal(page)).toContainText(/Your wheat is ripe in \d mornings/);
   // Which jobs came up depends on the farm, and one it cannot do today is left out.
   const step = await goal(page).getAttribute("data-goal");

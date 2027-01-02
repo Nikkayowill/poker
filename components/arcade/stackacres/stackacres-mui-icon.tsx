@@ -34,7 +34,7 @@ export function StackAcresMuiIcon({ name, className }: { name: SmartIcon; classN
     <span
       aria-hidden="true"
       className={clsx("sa-mui", className)}
-      style={{ "--mui": `url("${BASE}/${file}.${name === "net" ? "svg" : "png"}")`, width: w, height: h } as CSSProperties}
+      style={{ "--mui": `url("${BASE}/${file}.${name === "net" ? "svg" : "png"}")`, width: `var(--slot-icon-width, ${w}px)`, height: `var(--slot-icon-height, ${h}px)` } as CSSProperties}
     />
   );
 }

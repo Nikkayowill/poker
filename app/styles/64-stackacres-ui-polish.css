@@ -282,15 +282,22 @@
 .sa-journal-modal .sa-journal { display: contents; }
 .sa-journal-modal .sa-journal-tabs {
   grid-area: 1 / 1 / 3 / 2;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-auto-rows: minmax(36px, 1fr);
   overflow-y: auto;
   gap: 2px;
 }
-.sa-journal-modal .sa-journal-tab:last-child { margin-top: auto; }
+.sa-journal-modal .sa-journal-tab .sa-section-art {
+  width: clamp(19px, 2.5vw, 24px);
+  height: auto;
+  stroke-width: 2;
+}
+.sa-journal-modal .sa-journal-tab:focus-visible { outline: 2px solid var(--sa-ink); outline-offset: -4px; }
+@media (max-height: 360px) {
+  .sa-journal-modal .sa-journal-tabs { gap: 0; grid-auto-rows: minmax(34px, 1fr); }
+}
 .sa-journal-modal .sa-journal-tab {
-  flex: 0 1 64px;
-  min-height: 44px;
+  min-height: 0;
   display: flex;
   align-items: center;
   gap: clamp(5px, 1vw, 12px);
@@ -917,4 +924,32 @@
 }
 .sa-store-card .sa-buy-swipe .sa-swipe-thumb {
   top: calc(50% - var(--sa-swipe-thumb) / 2);
+}
+
+/* Each shop category holds its place when the selected tab changes. */
+.sa-theme .sa-store-card > .sa-store-tabs.sa-shop-sections {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+.sa-theme .sa-store-card > .sa-store-tabs.sa-shop-sections .sa-store-tab {
+  min-width: 0;
+  height: 44px;
+  padding: 0 2px;
+}
+.sa-theme .sa-store-card .sa-hunting-gear .sa-stock-card .sa-stock-yield { margin-top: auto; padding-top: 6px; }
+.sa-theme .sa-store-card .sa-hunting-gear .sa-cta { margin-top: 0; min-height: 48px; line-height: 1.15; }
+@media (max-height: 500px) {
+  .sa-theme .sa-store-panel .sa-hunting-gear .sa-stock-card {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto auto;
+    column-gap: 6px;
+    padding-inline: 8px;
+  }
+  .sa-hunting-gear .sa-stock-card .sa-ico { width: 32px; height: 32px; }
+  .sa-hunting-gear .sa-stock-card h3 { align-self: center; }
+  .sa-hunting-gear .sa-stock-card > :is(p, button) { grid-column: 1 / -1; }
+  .sa-theme .sa-store-card .sa-hunting-gear .sa-stock-card .sa-stock-yield { padding: 0; margin-block: 0; }
+  .sa-theme .sa-store-card .sa-hunting-gear .sa-cta { min-height: 44px; padding: 2px 6px; }
 }

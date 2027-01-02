@@ -3,6 +3,7 @@
 import { Lunch, type LunchProps } from "./lunch";
 
 import clsx from "clsx";
+import { Flame } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { PATH_STONE_COST } from "@/lib/stackacres/cobblestone";
 import { FENCE_WOOD_COST } from "@/lib/stackacres/fences";
@@ -64,7 +65,8 @@ export function StackAcresBag({
       ?? bag?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
       ?? bag?.querySelector<HTMLButtonElement>(".sa-bag-row:enabled")
       ?? bag?.querySelector<HTMLButtonElement>(".sa-bag-close");
-    target?.focus();
+    target?.focus({ preventScroll: true });
+    if (target?.matches('[aria-pressed="true"], [data-packed-meal]')) target.scrollIntoView({ block: "nearest" });
   }, []);
   useEscape(onClose);
 
@@ -74,18 +76,21 @@ export function StackAcresBag({
         ×
       </button>
       <div className="sa-bag-list">
-        {lunch && <div className="sa-bag-section">
-          {onHomestead ? (
-            <button type="button" className="sa-bag-row" onClick={onSetUpFire}>
-              <StackAcresIcon name="ico-fish-perch" size={24} />
-              <span className="sa-bag-text">
-                <strong>Set up campfire · Free</strong>
-                <span>Place it, then tap the fire to cook fish or snacks.</span>
-              </span>
-            </button>
-          ) : <span>Set up a free campfire on your Homestead or cook at your house stove.</span>}
-          <Lunch {...lunch} />
-        </div>}
+        {lunch && (
+          <div className="sa-bag-section">
+            <strong className="sa-bag-heading">Food</strong>
+            <Lunch {...lunch} />
+            {onHomestead && (
+              <button type="button" className="sa-bag-row" onClick={onSetUpFire}>
+                <Flame size={26} fill="#ee862e" strokeWidth={1.6} aria-hidden="true" />
+                <span className="sa-bag-text">
+                  <strong>Set up campfire · Free</strong>
+                  <span>Tap the fire to cook fish or snacks.</span>
+                </span>
+              </button>
+            )}
+          </div>
+        )}
         {nearWater && (
           <div className="sa-bag-section" role="group" aria-label="Fishing">
             <strong className="sa-bag-heading">Fishing</strong>

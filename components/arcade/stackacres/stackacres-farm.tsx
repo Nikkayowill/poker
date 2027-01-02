@@ -25,6 +25,7 @@ import {
 } from "react";
 import clsx from "clsx";
 import {
+  Droplets,
   Heart,
   Home,
   X,
@@ -2598,7 +2599,7 @@ function StackAcresFarmScreen({
     <>
       {showFeedPill && <span title="Feed servings"><StackAcresIcon name="ico-feed" size={24} />{feed} feed</span>}
       <span className="sa-water" title="Fill your watering can at the well">
-        <StackAcresIcon name="ico-watering-can" size={24} />{water}/{canCapacity}<span className="sa-sr"> water</span>
+        <Droplets size={18} aria-hidden="true" />{water}/{canCapacity}<span className="sa-sr"> water</span>
       </span>
       {(barnCards.length > 0 || onHomesteadMap) && (
         <button type="button" data-label={barnCards.length ? "Animals" : "Pets"}
@@ -3297,6 +3298,7 @@ function StackAcresFarmScreen({
         <StackAcresJournalSheet
           opensAt={showFarmMenu}
           tools={menuTools}
+          lunch={lunch}
           inventory={processing.inventory}
           settings={<StackAcresMenuSettings soundEnabled={soundEnabled} onToggleSound={toggleAppSound}
             musicOn={!farmSound.muted} onToggleMusic={farmSound.toggle} />}

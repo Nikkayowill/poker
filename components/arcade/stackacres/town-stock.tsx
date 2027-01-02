@@ -1,7 +1,7 @@
 "use client";
 
 import { buySound, panelSound } from "@/lib/audio/stackacres-sfx";
-import { Binoculars, Lock, Sparkles } from "lucide-react";
+import { Lock, Sparkles } from "lucide-react";
 import { applyInfluenceDiscount, influenceTier, townFavorLine } from "@/lib/stackacres/influence-tiers";
 import { BuyOnce, BuyQuantityControls, StoreCost, StoreShelf, type StoreTab } from "./shop-parts";
 import { StackAcresIcon } from "./stackacres-icon";
@@ -169,7 +169,7 @@ export function TownStock({
       {storeTab === "hunting" && (
         <>
           <StoreShelf icon="ico-bow">Hunting gear</StoreShelf>
-          <div className="sa-stock-cards">
+          <div className="sa-stock-cards sa-hunting-gear">
             {HUNTING_WEAPONS.map((each) => {
               const owned = ownedWeapons[each];
               const locked = each === "rifle" && levelForXp(skills.hunting) < RIFLE_HUNTING_LEVEL;
@@ -179,13 +179,12 @@ export function TownStock({
                   <h3>{each === "bow" ? "Bow and arrows" : "Rifle"}</h3>
                   <p className="sa-stock-terms">
                     {each === "bow"
-                      ? "For small game and deer. You draw it, and you have to get close."
-                      : "Takes everything, boar, elk and bear too. Has a scope and reaches much further."}
+                      ? "Hunt small game and deer at close range."
+                      : "Use the scope for longer shots. Needed for boar, elk and bear."}
                   </p>
                   <p className="sa-stock-yield">
                     <StoreCost amount={WEAPON_PRICES[each]} />
                   </p>
-                  {locked && !owned && <p className="sa-sheet-note">Needs Hunting level {RIFLE_HUNTING_LEVEL}.</p>}
                   <button
                     type="button"
                     className="sa-cta"
@@ -200,13 +199,13 @@ export function TownStock({
                       ask({ action: "buy-hunting-weapon", weapon: each });
                     }}
                   >
-                    {owned ? "Owned" : locked ? "Locked" : "Buy"}
+                    {owned ? "Owned" : locked ? `Hunting level ${RIFLE_HUNTING_LEVEL} required` : "Buy"}
                   </button>
                 </div>
               );
             })}
             <div className="sa-stock-card" data-testid="sa-buy-binoculars">
-              <Binoculars size={40} aria-hidden="true" />
+              <StackAcresIcon name="ico-binoculars" size={40} />
               <h3>{binoculars.label}</h3>
               <p className="sa-stock-terms">{binoculars.blurb}</p>
               <p className="sa-stock-yield"><StoreCost amount={binoculars.gold} /></p>
@@ -281,7 +280,7 @@ export function TownStock({
         <>
           {(["bag", "can", "hoe"] as const).map((tool) => (
           <Fragment key={tool}>
-          <StoreShelf icon={tool === "bag" ? "ico-dish-bread" : tool === "hoe" ? "ico-hoe" : "ico-watering-can"}>{tool === "bag" ? "Lunch" : tool === "hoe" ? "Hoes" : "Watering cans"}</StoreShelf>
+          <StoreShelf icon={tool === "bag" ? "ico-lunch-bag" : tool === "hoe" ? "ico-hoe" : "ico-watering-can"}>{tool === "bag" ? "Lunch" : tool === "hoe" ? "Hoes" : "Watering cans"}</StoreShelf>
           <div className="sa-stock-cards">
             {STACKACRES_EQUIPMENT.filter((kind) => STACKACRES_EQUIPMENT_DEFS[kind].tool === tool).map((kind) => {
               const def = STACKACRES_EQUIPMENT_DEFS[kind];
@@ -290,11 +289,11 @@ export function TownStock({
               const enoughGold = gold >= def.gold;
               return (
                 <div className="sa-stock-card" key={kind} data-testid={`sa-buy-${kind}`}>
-                  <StackAcresIcon name={tool === "bag" ? "ico-dish-bread" : tool === "hoe" ? "ico-hoe" : "ico-watering-can"} size={32} />
+                  <StackAcresIcon name={tool === "bag" ? "ico-lunch-bag" : tool === "hoe" ? "ico-hoe" : "ico-watering-can"} size={32} />
                   <h3>{def.label}</h3>
                   <p className="sa-stock-terms">{def.blurb}</p>
                   {owned ? (
-                    <p className="sa-sheet-note">Yours.</p>
+                    <p className="sa-sheet-note">Owned</p>
                   ) : locked && def.needs ? (
                     <p className="sa-sheet-note">Get the {STACKACRES_EQUIPMENT_DEFS[def.needs].label} first.</p>
                   ) : (

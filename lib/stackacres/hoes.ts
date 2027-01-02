@@ -24,7 +24,7 @@ interface StackAcresEquipmentDef {
 export const STACKACRES_EQUIPMENT_DEFS: Readonly<Record<StackAcresEquipment, StackAcresEquipmentDef>> = {
   binoculars: {
     label: "Binoculars",
-    blurb: "Spot distant animals in the Deep Woods and mark one to follow. Yours to keep.",
+    blurb: "Spot and mark animals in the Deep Woods. Yours to keep.",
     gold: 150,
     tool: "binoculars",
     rowLength: 1,
@@ -32,7 +32,7 @@ export const STACKACRES_EQUIPMENT_DEFS: Readonly<Record<StackAcresEquipment, Sta
   },
   lunch_bag: {
     label: "Lunch Bag",
-    blurb: "Pack three meals in your Bag and eat anywhere.",
+    blurb: "Carry three meals. Open Lunch in the Farm menu to pack or eat anywhere.",
     gold: 2_000,
     tool: "bag",
     rowLength: 1,

@@ -91,7 +91,7 @@ export function StackAcresHouse({ onClose, angler, ...kitchen }: StackAcresHouse
           </button>
         </header>
 
-        <div className="sa-store-tabs" role="tablist" aria-label="House room">
+        <div className="sa-store-tabs sa-shop-sections" role="tablist" aria-label="House room">
           {HOUSE_TABS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}

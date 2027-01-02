@@ -398,7 +398,7 @@
 
 /* Bag tools. Only the contents scroll, leaving the close key within reach. */
 .sa-shell .sa-bag.sa-bag-tools {
-  width: 334px;
+  width: 366px;
   padding: 2px 44px 2px 2px;
   overflow: hidden;
   flex-wrap: nowrap;
@@ -415,6 +415,7 @@
 .sa-shell .sa-bag-tools .sa-bag-section {
   display: flex;
   flex: none;
+  min-width: 0;
   flex-direction: column;
   gap: 3px;
 }
@@ -498,35 +499,150 @@
   }
 }
 
+/* Align labels even when a tool uses a smaller sprite, such as the hand or a path. */
+.sa-shell .sa-belt-slot > .sa-mui { --slot-icon-height: 32px; background-size: contain; }
+.sa-shell .sa-bag-tools .sa-bag-row > .sa-mui { --slot-icon-width: 28px; --slot-icon-height: 28px; background-size: contain; }
+.sa-shell .sa-bag-tools .sa-bag-row { min-height: 58px; }
+.sa-shell .sa-bag-tools .sa-bag-heading { color: var(--kit-ink); }
+.sa-shell .sa-bag-tools .sa-bag-list { min-width: 0; }
+.sa-shell .sa-bag-tools .sa-bag-empty { align-self: center; }
+
+/* Lunch has the same packed meals, energy and actions wherever it opens. */
 .sa-shell .sa-lunch {
   display: grid;
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
   width: 100%;
   min-width: 0;
-  font-size: 13px;
+  color: #422c24;
+  font: 600 14px/1.3 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
 }
-.sa-shell .sa-lunch strong,
-.sa-shell .sa-lunch-buttons {
+.sa-lunch-bag, .sa-snacks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
+  gap: 8px;
+  padding: 12px;
+  background: #fff3d8;
+  border: 2px solid #ac7955;
+  box-shadow: inset 0 -3px #ecd3a7;
+}
+.sa-shell .sa-lunch-title, .sa-lunch-energy, .sa-lunch-buttons {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
+.sa-shell .sa-lunch-title { min-height: 24px; font-size: 16px; font-weight: 800; }
+.sa-lunch-title > span { margin-left: auto; color: #784932; font-size: 13px; }
+.sa-lunch-energy { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.sa-lunch-energy > span { flex: 1; height: 10px; background: #eedcb4; border: 1px solid #805138; }
+.sa-lunch-energy i { display: block; height: 100%; background: #76a342; }
+.sa-lunch-hint { font-size: 13px; line-height: 1.4; color: #69402e; }
 .sa-shell .sa-lunch :is(button, select) {
   min-width: 0;
-  flex: 1 1 auto;
-  min-height: 40px;
-  padding: 5px;
-  border: 1px solid currentColor;
-  border-radius: 5px;
-  background: #fff6da;
-  color: #473422;
+  min-height: 44px;
+  padding: 6px;
+  border: 1px solid #ad7954;
+  border-radius: 4px;
+  background: #fffaf0;
+  color: inherit;
   font: inherit;
   cursor: pointer;
+  touch-action: manipulation;
 }
-.sa-shell .sa-lunch button:disabled { opacity: .55; cursor: default; }
-.sa-shell .sa-store-card.sa-fire-card {
-  width: min(96vw, 390px);
-  height: auto;
-  max-height: 90dvh;
+.sa-shell .sa-lunch :is(button, select):focus-visible { outline: 3px solid #274c38; outline-offset: -3px; }
+.sa-shell .sa-lunch :is(button, select):disabled { cursor: default; }
+.sa-shell .sa-lunch button:enabled:hover { border-color: #385326; background-color: #f6f7dc; }
+.sa-shell .sa-lunch button:enabled:active { transform: translateY(1px); }
+.sa-shell .sa-lunch select { width: 100%; font-size: 14px; }
+.sa-lunch-buttons > button { flex: 1 1 0; }
+.sa-meal-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
 }
-.sa-shell .sa-lunch select { width: 100%; }
+.sa-shell .sa-meal-slots button, .sa-meal-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  gap: 3px;
+  padding: 5px 2px;
+  font: 700 13px/1.2 system-ui, sans-serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.sa-meal-empty {
+  min-height: 64px;
+  color: #826246;
+  font-size: 12px;
+  background: #f4e3c0;
+  border: 1px dashed #ab805a;
+  border-radius: 4px;
+}
+.sa-shell .sa-meal-slots button > span:not(.sa-asset-icon) { margin-block: auto; }
+.sa-shell .sa-lunch-buttons button:enabled, .sa-lunch button:enabled b {
+  display: grid;
+  place-items: center;
+  color: #253614;
+  font-weight: 800;
+  border: 0;
+  border-image: var(--sa-9-go) 5 fill / 9px stretch;
+  background: none;
+  border-radius: 0;
+  image-rendering: pixelated;
+}
+.sa-lunch button b { min-height: 27px; padding: 3px 6px; }
+.sa-meal-slots button b { width: 100%; font-size: 12px; }
+.sa-shell .sa-lunch button:disabled { opacity: 1; }
+.sa-shell .sa-lunch-buttons button:disabled, .sa-meal-slots button:disabled b {
+  color: #604937;
+  background: #f1e5ce;
+  border-image: none;
+  box-shadow: none;
+}
+.sa-pack-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 5px; }
+.sa-shell .sa-pack-list button {
+  display: grid;
+  grid-template-columns: 26px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  line-height: 1.2;
+  font-size: 14px;
+  font-weight: 750;
+}
+.sa-pack-list small { display: block; color: #63503a; font-size: 12px; font-weight: 600; }
+.sa-pack-list button b { min-width: 60px; min-height: 32px; }
+.sa-pack-list button:disabled b { color: #805a41; }
+.sa-meal-slots button:disabled b { display: grid; place-items: center; padding-inline: 0; }
+.sa-meal-slots button:disabled > span { color: #523925; }
+.sa-shell .sa-store-card.sa-fire-card { width: min(96vw, 680px); height: auto; max-height: 90dvh; }
+.sa-store-panel .sa-lunch:has(.sa-snacks) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.sa-bag-tools .sa-lunch-bag { gap: 5px; padding: 7px; }
+.sa-bag-tools .sa-lunch-title { font-size: 14px; }
+.sa-bag-tools .sa-lunch-hint { font-size: 12px; }
+/* Keep the packed row in sight on short phones. The bag itself is the only scroll area. */
+@media (max-height: 420px) {
+  .sa-bag-tools .sa-bag-section:has(.sa-lunch) > .sa-bag-heading { display: none; }
+  .sa-bag-tools .sa-lunch-bag { padding: 4px 6px; gap: 3px; }
+  .sa-bag-tools .sa-lunch-energy { font-size: 12px; }
+  .sa-shell .sa-bag-tools .sa-meal-slots button { padding-block: 2px; gap: 2px; }
+  .sa-bag-tools .sa-meal-slots button b { min-height: 23px; }
+}
+.sa-journal-panel .sa-lunch-bag { padding: 0; box-shadow: none; border: none; background: transparent; }
+.sa-journal-panel .sa-lunch-title { font-size: 19px; }
+.sa-journal-panel .sa-lunch-title > span { font-size: 14px; }
+.sa-journal-panel .sa-lunch-hint { font-size: 15px; }
+.sa-journal-panel .sa-meal-empty { font-size: 14px; }
+.sa-journal-panel .sa-meal-slots button { font-size: 15px; padding: 8px; }
+.sa-journal-panel .sa-meal-slots button b { max-width: 125px; font-size: 14px; }
+@media (max-height: 420px) {
+  .sa-shell .sa-bag-tools .sa-bag-row { min-height: 48px; }
+  .sa-lunch-bag, .sa-snacks { padding: 7px; gap: 5px; }
+  .sa-journal-panel .sa-meal-slots button { padding: 4px; font-size: 13px; }
+}

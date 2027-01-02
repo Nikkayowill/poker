@@ -125,6 +125,38 @@ const ICONS = {
     ell(c, 12, 8.5, 7.5, 2.4);
     F(c, "#f2c94c");
   }),
+  "ico-lunch-bag": painter(24, 24, (c) => {
+    // Red lunch tin with a folding handle and a brass catch.
+    rr(c, 8, 3, 8, 6, 2);
+    stroke(c, "#543536", 2);
+    rr(c, 2, 7, 20, 14, 3);
+    F(c, "#b34933");
+    stroke(c, "#533234", 1.6);
+    rr(c, 2, 7, 20, 6, 2);
+    F(c, "#ed7646");
+    stroke(c, "#533234", 1.5);
+    rr(c, 4, 8.5, 14, 1.5, .7);
+    F(c, "#ffc686");
+    rr(c, 10, 11, 4, 5, .8);
+    F(c, "#ffd671");
+    stroke(c, "#533234", 1.3);
+  }),
+  "ico-binoculars": painter(24, 24, (c) => {
+    rr(c, 8, 9, 8, 6, 1);
+    F(c, "#81593e");
+    stroke(c, "#392e36", 1.5);
+    for (const x of [6, 18]) {
+      const top = x === 6 ? 8 : 16;
+      poly(c, [[top - 2.5, 4], [top + 2.5, 4], [x + 4.5, 16], [x - 4.5, 16]]);
+      F(c, "#697967");
+      stroke(c, "#392e36", 1.5);
+      ell(c, x, 16, 4.5, 4.5);
+      F(c, "#85bdc4");
+      stroke(c, "#392e36", 2);
+      ell(c, x - 1, 15, 1.5, 1.1);
+      F(c, "#fff5da");
+    }
+  }),
   "ico-rifle": painter(24, 24, (c) => {
     // Stock, then barrel, then the scope on its two rings.
     poly(c, [[2, 17], [3, 14], [9, 12.5], [13, 11.5], [13, 14.5], [10, 15], [8, 17.5], [6, 17], [3, 19]]);

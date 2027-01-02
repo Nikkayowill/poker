@@ -145,7 +145,7 @@ export function TownBuyerSheet({
           </button>
         </header>
         {tabs.length > 0 && (
-          <div className="sa-store-tabs" role="tablist" aria-label={def.title}>
+          <div className="sa-store-tabs sa-shop-sections" role="tablist" aria-label={def.title}>
             {saleBarn && <button type="button" role="tab" aria-selected={shelf === null}
               className={shelf === null ? "sa-store-tab sa-store-tab-active" : "sa-store-tab"}
               onClick={() => setShelf(null)}>

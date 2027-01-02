@@ -16,3 +16,17 @@ it("walks Ray around blocked squares, gives the player room, and stops to talk",
   walk.step(grid, { x: 210, y: 396 }, 5000, 40, true);
   expect(walk.pose).toMatchObject({ x, y, doing: "idle" });
 });
+
+it("finishes the conversation, then walks all the way to the gate", () => {
+  const walk = new RayWalk();
+  const grid = { tile: 16, width: 40, height: 40, blocked: new Set<string>() };
+  const gate = { x: 80, y: 340 };
+  walk.step(grid, { x: 460, y: 396 }, 0, 40, false);
+  const start = walk.pose;
+  expect(walk.walkHome(grid, gate, 40, 40, true)).toBe(false);
+  expect(walk.pose).toMatchObject({ x: start.x, y: start.y });
+  let arrived = false;
+  for (let t = 80; !arrived && t < 5000; t += 40) arrived = walk.walkHome(grid, gate, t, 40, false);
+  expect(arrived).toBe(true);
+  expect(walk.pose).toMatchObject(gate);
+});

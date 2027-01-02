@@ -365,6 +365,16 @@ describe("a chapter of someone's own story", () => {
     expect(talk.ask("scene").told).toBeUndefined();
   });
 
+  it("Ray only promises a weekly farm visit once he retires", () => {
+    const lines = (rayRetired: boolean) => PEOPLE.ray.general
+      .filter(line => typeof line === "string" || !line.when || line.when(ctx({ rayRetired, stories: { ray: 4 } })))
+      .map(text).join(" ");
+    expect(lines(false)).toContain("Six o'clock");
+    expect(lines(false)).not.toContain("Wednesday evenings");
+    expect(lines(true)).toContain("Wednesday evenings");
+    expect(lines(true)).not.toContain("Six o'clock");
+  });
+
   it("changes what the town says only once it has settled", () => {
     const says = (who: string, stories: TalkContext["stories"]) =>
       [...PEOPLE[who].general, ...PEOPLE[who].story].filter((line) => typeof line === "string" || !line.when || line.when(ctx({ stories }))).map(text).join(" | ");

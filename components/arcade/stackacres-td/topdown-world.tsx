@@ -125,7 +125,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     smartLit,
     marketForSale,
     rayLetter,
-    rayWalking,
+    rayRole = "farmer",
     townGoal,
     boothBuilt,
     shelvesBare,
@@ -413,7 +413,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setSmartHighlight(now.smartLit);
       scene.setMarketForSale(now.marketForSale);
       scene.setRayLetter(now.rayLetter);
-      scene.setRayWalking(Boolean(now.rayWalking));
+      scene.setRayRole(now.rayRole ?? "farmer");
       scene.setTownGoal(now.townGoal);
       scene.setBoothBuilt(now.boothBuilt);
       scene.setShelvesBare(now.shelvesBare);
@@ -728,7 +728,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useScenePush(sceneRef, "setSmartHighlight", smartLit);
   useScenePush(sceneRef, "setMarketForSale", marketForSale);
   useScenePush(sceneRef, "setRayLetter", rayLetter);
-  useScenePush(sceneRef, "setRayWalking", Boolean(rayWalking));
+  useScenePush(sceneRef, "setRayRole", rayRole);
   useScenePush(sceneRef, "setTownGoal", townGoal);
   useScenePush(sceneRef, "setBoothBuilt", boothBuilt);
   useScenePush(sceneRef, "setShelvesBare", shelvesBare);

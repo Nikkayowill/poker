@@ -186,11 +186,13 @@ test("Ray gives his hen in person after the coop, the favour and a handful of wh
   const gold = (await farm(context)).profile.goldBalance;
   await openSave(page, { hour: 9 });
   const hud = page.getByTestId("ray-hud");
+  const rayPoint = () => page.evaluate(() => (window as unknown as { __stackacres: { scene: {
+    npcPoint(name: string): { x: number; y: number } | null;
+  } } }).__stackacres.scene.npcPoint("ray"));
   const talk = async (name: RegExp) => {
     await expect(async () => {
-      const at = await page.evaluate(() => (window as unknown as { __stackacres: { scene: {
-        npcPoint(name: string): { x: number; y: number };
-      } } }).__stackacres.scene.npcPoint("ray"));
+      const at = await rayPoint();
+      if (!at) throw new Error("Ray is out of sight");
       await tapSettledWorld(page, { x: at.x, y: at.y - 11 });
       await page.getByRole("button", { name }).click({ timeout: 2500 });
     }).toPass({ timeout: 15_000 });
@@ -203,6 +205,13 @@ test("Ray gives his hen in person after the coop, the favour and a handful of wh
   await openSave(page, { hour: 9 });
   await expect(hud.getByRole("button", { name: /^About / })).toBeVisible();
   expect(await farm(context)).toMatchObject({ profile: { goldBalance: gold }, inventory: { wheat: wheat - 1 }, rayHen: "given" });
+  await expect.poll(rayPoint).toBeNull();
+  await openGuide(page);
+  await menu(page).getByRole("tab", { name: "People" }).click();
+  await expect(menu(page).getByText("Retired bricklayer · Town Square")).toBeVisible();
+  await closeGuide(page);
+  await standAt(page, "city", { x: 764, y: 740 });
+  await expect.poll(rayPoint).not.toBeNull();
 });
 
 test("after pausing the walk Ray waits for a tap", async ({ context, page }) => {

@@ -14,10 +14,11 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 - Ray’s 24-word letter introduces a hen who gets pushed away from her feed. Verified in Chromium that it fits without scrolling and closes in one tap at 568 × 320, 667 × 375 and 1280 × 720. He walks beside the farmer on the Homestead. After the first watered bed he introduces fishing, forestry, free hunting practice, the Sale Barn, wheat, bread and building a coop. The player can leave a lesson for later, pause the walk and look back in the Farm menu.
 - A placed coop with four adjoining fence pieces opens a favour in conversation. Ray asks for one Wheat. Speak to him again to feed and keep his hen for free. The server saves the favour and gift per farm. Apply `20270102175755_stackacres_ray_hen.sql` before releasing the new actions.
+- Ray is a former bricklayer. Once the player takes in his hen, he retires to Town Square. His schedule includes the bakery, the bench, the notice board and Sunday choir. He walks back to the hens on dry Wednesday evenings. People shows his new home. The saved gift keeps this change across visits.
 - After the walk, Ray offers up to one fresh clue per farm day about a neighbour, an open order or a shared interest. People keeps the clue while it applies. The device remembers which notes and clues have been read. Use Ray’s name consistently.
 - The Farm menu keeps the next step and a checklist that explains how crops and sales lead to kitchen equipment and bread.
 - On desktop, choose a tool in the bottom row or press its shortcut. Hand starts selected. Smart lets the game choose a tool. Touch and controller players still have the compact kit.
-- 273 focused unit tests, ten Chromium checks and 118 disposable Postgres tests passed. TypeScript and targeted lint passed. `pnpm test:acres` had 531 passes and 3 skips. The browser test grew wheat, built and fenced the coop, accepted the hen in person and reloaded. Check the opening pace with new players and try the touch controls on a physical phone.
+- 352 focused unit tests, ten Chromium checks, 25 database tests and 118 StackAcres SQL tests passed. TypeScript and targeted lint passed. `pnpm test:acres` had 531 passes and 3 skips. The browser test grew wheat, built and fenced the coop, accepted the hen in person, reloaded and found Ray in Town Square. Check the opening pace with new players and try the touch controls on a physical phone.
 
 ## Live Homestead opening · `feat/acres-live-homecoming`
 

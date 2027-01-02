@@ -1827,7 +1827,8 @@ function StackAcresFarmScreen({
     () => farmKnown({ stock: units.map((unit) => unit.stock), herd: herdBook, fishLog, skills, cat: ownsCat, dogs: guardDogs.length }),
     [units, herdBook, fishLog, skills, ownsCat, guardDogs.length],
   );
-  const peopleRows = useMemo(() => peoplePage(friendship), [friendship]);
+  const rayRetired = rayHen === "given";
+  const peopleRows = useMemo(() => peoplePage(friendship, rayRetired), [friendship, rayRetired]);
   const readNeighbours = useCallback(() => {
     const save = currentSave();
     return neighboursPage(save ? readTalkRecord(save) : {}, gameDayNow());
@@ -1858,6 +1859,7 @@ function StackAcresFarmScreen({
       const wanted = known ? (Object.keys(processing.inventory) as MachineItemId[]).filter((item) => isGiftableItem(item) && (processing.inventory[item] ?? 0) > 0).length : 0;
       return {
         rainy,
+        rayRetired,
         revival,
         repaired,
         landlord: isCityHome(npc) && cityHomes.includes(npc),
@@ -1878,7 +1880,7 @@ function StackAcresFarmScreen({
         stories,
       };
     },
-    [friendship, friendCount, farmHeardOf, lastSold, stories, pendingByPrefix, processing.inventory, rainy, revival, repaired, cityHomes, community, skills.fitness, grocery?.owned, restaurantView?.owned, bakeryView?.owned],
+    [friendship, friendCount, farmHeardOf, lastSold, stories, pendingByPrefix, processing.inventory, rainy, rayRetired, revival, repaired, cityHomes, community, skills.fitness, grocery?.owned, restaurantView?.owned, bakeryView?.owned],
   );
 
   const onWorldTownTalk = useCallback((talk: TownTalk) => {
@@ -2381,9 +2383,10 @@ function StackAcresFarmScreen({
   // A player can turn off the walkthrough and still speak to Ray about a finished coop.
   const conversation = story ?? (coop.state === "placed" && !coop.missing
     ? rayStory({ done: [], hidden: false }, storyFarm) : null);
-  const teaching = checklist && !checklist.hidden && !checklist.rayRest && rayHen !== "given";
+  const teaching = checklist && !checklist.hidden && !checklist.rayRest && !rayRetired;
+  const guiding = teaching && (!checklist.done.includes("water") || story?.lesson || (coop.state === "placed" && !coop.missing));
   const news = teaching ? null : lead;
-  const current = story ? { ...story, automatic: true } : rayNote(checklist, rayHen === "given" ? null : goal, news, clockDay, controls);
+  const current = story ? { ...story, automatic: true } : rayNote(checklist, rayRetired ? null : goal, news, clockDay, controls);
   const note = current && { ...current, automatic: current.automatic && !checklist?.raySeen?.includes(current.id) };
   const destination = story?.place ?? goal?.place;
   const livestockBuyOptions: BuyOption[] = useMemo(
@@ -2514,7 +2517,7 @@ function StackAcresFarmScreen({
       setTalkingCoop(true);
       return;
     }
-    const hint = rayHen === "given" ? null : takeRayHint();
+    const hint = rayRetired ? null : takeRayHint();
     if (hint) {
       const text = hint.id === "letter"
         ? "I left you a letter on the front step. You can find my guide in the Farm menu."
@@ -2543,7 +2546,7 @@ function StackAcresFarmScreen({
     if (!result.ok) return;
     const text = action === "ray-supper"
       ? "Bring me one Wheat, whole. Remember that hen at my kitchen step? I want to see if she’ll eat from your hand."
-      : "Look at that. She’s never taken grain from anyone else. She’s yours. Feed her when she’s hungry and collect the eggs when they’re ready.";
+      : "She ate right out of your hand. She’s yours, bud. Reckon I can retire now. Come sit with me on the bench in Town Square.";
     setRayLine({ text, mood: "happy", nonce: Date.now() });
   };
   const coopCards: DockCard[] = [];
@@ -2552,7 +2555,7 @@ function StackAcresFarmScreen({
     const offer = conversation.id === "ray-offer";
     coopCards.push({
       key: conversation.id, who: "ray", name: "Ray",
-      line: favour ? "You made that roof yourself. I’d sleep under it. Mind doing me one last favour before I head home?" :
+      line: favour ? "I laid brick for years, bud. I still sight down every wall I pass. Yours is straight. Mind doing me one last favour?" :
         offer ? "Here’s the little hen from my kitchen step. See how she’s watching your hand? If you’ll give her that Wheat, I’d like you to keep her. No charge." :
         conversation.text,
       choices: [
@@ -2974,7 +2977,7 @@ function StackAcresFarmScreen({
               revival={revival}
               onSignpostTap={onWorldSignpostTap}
               rayLetter={firstDays.letterOnStep}
-              rayWalking={Boolean(teaching && (!checklist.done.includes("water") || story?.lesson || (coop.state === "placed" && !coop.missing)))}
+              rayRole={rayRetired ? "retired" : guiding ? "guide" : "farmer"}
               townGoal={destination?.tag ?? null}
               onRayLetterTap={() => { panelSound(); firstDays.openLetter(); }}
               onWorkshopTap={onWorldWorkshopTap}
@@ -3384,7 +3387,7 @@ function StackAcresFarmScreen({
         <StackAcresJournalSheet
           goal={goal}
           story={story}
-          canWalk={rayHen !== "given"}
+          canWalk={!rayRetired}
           onRest={firstDays.rest}
           onNextLesson={advanceLesson}
           onPractice={practice}

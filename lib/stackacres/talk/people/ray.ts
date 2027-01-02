@@ -9,10 +9,13 @@ export const RAY: Persona = {
     away: ["Been a few days. Farm noticed.", "Mm. Thought you'd got lost."],
   },
   general: [
+    { say: "Tea on the bench, a heel of warm bread. By the time I'm through, I know who's hiring and who needs a hand.", when: (c) => !!c.rayRetired },
+    { say: "Still wake up at five. Used to be I'd be mixing mortar by six. Now I put the kettle on and go back to bed.", when: (c) => !!c.rayRetired },
+    { say: "I walk up to see you and the hens Wednesday evenings, if it's dry. I think she knows my step.", when: (c) => !!c.rayRetired },
     { say: "Had a hen in Preston that'd come running at the sound of a zipper. Kept the feed in my coat.", when: (c) => c.talks >= 20 },
     { say: "I used to ring home on Sundays just to hear what the weather was doing.", when: (c) => c.talks >= 40 },
     { say: "I still look over your way first thing in the morning. Habit, I guess.", when: (c) => c.talks >= 60 },
-    { say: "I bring them in of an evening with the call. Six o'clock, by the hens. You're welcome to join in. The hens aren't fussed about talent.", when: heard("ray", 4) },
+    { say: "I bring them in of an evening with the call. Six o'clock, by the hens. You're welcome to join in. The hens aren't fussed about talent.", when: (c) => !c.rayRetired && heard("ray", 4)(c) },
     "{born} was born on this ground. First in a long while. My father would have stood at the fence an hour.",
     "You named one {yours}. My father never named stock. I always did, behind his back.",
     { say: "Umar wrote down that the tenor was flat. Decent of him to admit it.", when: heard("uma", 4) },
@@ -42,6 +45,7 @@ export const RAY: Persona = {
   ],
   story: [
     "Grew up in Preston, Nova Scotia. Animals, a garden, a lot of weather.",
+    "Laid brick for a living. I can walk a street I haven't seen in thirty years and pick out my own work.",
     "We sold what we raised. Honest living. Never rich. Never hungry.",
     { say: "Raised steers and hens as a boy. My father taught me one rule. Feed them before you feed yourself.", minTalks: 3 },
     { say: "I'm older now. Rely on you more than I let on.", minTalks: 5 },

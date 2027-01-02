@@ -1,3 +1,4 @@
+import { FARM_GATE } from "@/lib/stackacres-td/npc-townsfolk";
 import { RayWalk } from "@/lib/stackacres-td/ray-walk";
 import { gatheringNow } from "@/lib/stackacres/gatherings";
 import { gatheringHeart } from "@/lib/stackacres-td/gathering-dressing";
@@ -25,7 +26,7 @@ import {
   type Dir,
   type Pose,
 } from "@/lib/stackacres-td/npc-routine";
-import { NPC_ROUTINES, NPC_TEMPERAMENTS, scheduleFor, type FarmSchedule } from "@/lib/stackacres-td/npc-schedules";
+import { NPC_ROUTINES, NPC_TEMPERAMENTS, scheduleFor, type FarmSchedule, type RayRole } from "@/lib/stackacres-td/npc-schedules";
 import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { mulberry32 } from "@/lib/seeded-random";
 
@@ -117,9 +118,16 @@ export class NpcWalkers {
 
   private rayWalk: RayWalk | null = null;
 
-  setRayWalking(active: boolean) {
-    if (active === Boolean(this.rayWalk)) return;
-    this.rayWalk = active ? new RayWalk() : null;
+  private rayRole: RayRole = "farmer";
+  private greenhouse: GreenhouseSite | null = null;
+
+  setRayRole(role: RayRole) {
+    if (role === this.rayRole) return;
+    this.rayRole = role;
+    // Let him finish the last visit on foot. Loading a settled save starts him in town.
+    if (role === "guide") this.rayWalk = new RayWalk();
+    else if (role === "farmer" || this.live?.area !== "homestead") this.rayWalk = null;
+    this.setGreenhouse(this.greenhouse);
     this.minds.get("ray")?.reset();
   }
 
@@ -215,7 +223,8 @@ export class NpcWalkers {
   }
 
   setGreenhouse(site: GreenhouseSite | null): void {
-    const next = scheduleFor(site);
+    this.greenhouse = site;
+    const next = scheduleFor(site, this.rayRole === "retired");
     if (next === this.schedule) return;
     this.schedule = next;
     this.ownStations = null;
@@ -372,8 +381,14 @@ export class NpcWalkers {
       this.talk = null;
     }
 
+    if (this.rayWalk && this.rayRole === "retired" && area !== "homestead") this.rayWalk = null;
     if (this.rayWalk && area === "homestead" && this.live?.area === area) {
-      this.rayWalk.step(this.live.grid, farmer, now, dt, this.talk?.name === "ray" || waitingFor === "ray");
+      const talking = this.talk?.name === "ray" || waitingFor === "ray";
+      if (this.rayRole === "retired") {
+        if (this.rayWalk.walkHome(this.live.grid, FARM_GATE, now, dt, talking)) this.rayWalk = null;
+      } else {
+        this.rayWalk.step(this.live.grid, farmer, now, dt, talking);
+      }
     }
     const shown: { name: string; x: number; y: number; mind: Mind; doing: string }[] = [];
     const fishing: Fisher[] = [];

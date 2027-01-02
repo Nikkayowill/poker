@@ -17,7 +17,7 @@ import { visitCall } from "@/lib/stackacres/talk/gifts";
 import { gatheringNow, type GatheringId } from "@/lib/stackacres/gatherings";
 import { DRESSING, dressedFor, dressingTiles, gatheringHeart } from "@/lib/stackacres-td/gathering-dressing";
 import { FARM_GATE, LAST_CHAPTER } from "@/lib/stackacres-td/npc-townsfolk";
-import { RAY_CALLS_FROM } from "@/lib/stackacres-td/npc-schedules";
+import { RAY_CALLS_FROM, type RayRole } from "@/lib/stackacres-td/npc-schedules";
 import type { Reply } from "@/lib/stackacres/talk/types";
 import Phaser from "phaser4";
 import { FRIEND_FROM } from "@/lib/stackacres/closeness";
@@ -664,7 +664,7 @@ export class TopdownScene extends Phaser.Scene {
     // Frost lies on open grass: where somebody could stand, and not a bed, a path or a roof.
     this.life.setGrass((x, y) => x >= 0 && y >= 0 && x < this.area.width * this.area.tile && y < this.area.height * this.area.tile && footClear(this.grid, { x, y }) && this.surfaceAt(x, y) === "grass");
     this.walkers = new NpcWalkers(new Map<string, AreaSpecForRoutines>(this.specs), STANDING);
-    this.walkers.setRayWalking(this.rayWalking);
+    this.walkers.setRayRole(this.rayRole);
     this.walkers.setHourLength(STACKACRES_HOUR_MS);
     this.walkers.shelvesBare = this.shelvesBare;
     this.walkers.setGreenhouse(this.greenhouse);
@@ -6667,11 +6667,11 @@ export class TopdownScene extends Phaser.Scene {
   private rayLetter: Phaser.GameObjects.Image | null = null;
   private rayLetterArrow: Phaser.GameObjects.Graphics | null = null;
 
-  private rayWalking = false;
+  private rayRole: RayRole = "farmer";
 
-  setRayWalking(active: boolean): void {
-    this.rayWalking = active;
-    this.walkers?.setRayWalking(active);
+  setRayRole(role: RayRole): void {
+    this.rayRole = role;
+    this.walkers?.setRayRole(role);
   }
 
   setRayLetter(shown: boolean): void {

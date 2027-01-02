@@ -9,7 +9,7 @@ export const RAY_SCENES: readonly Scene[] = [
       {
         say: "Listening. Stock will tell you everything, if you hush long enough to hear it.",
         replies: [
-          { label: "What do you hear?", answer: "Hens settling. One's off her feed. I'll know which by supper." },
+          { label: "What do you listen for?", answer: "Hens settling. One goes quiet when the grain hits the pan, you check on her." },
           { label: "I don't hear a thing", answer: "Good. Means nothing's wrong. That's the whole trick." },
         ],
       },
@@ -54,7 +54,7 @@ export const RAY_SCENES: readonly Scene[] = [
     ],
   },
   {
-    opens: "Come out to the fence. There's one job on this farm I've never handed to anybody.",
+    opens: "There's one job on this farm I've never handed to anybody.",
     ask: "Which job?",
     beats: [
       {
@@ -72,10 +72,10 @@ export const RAY_SCENES: readonly Scene[] = [
         ],
       },
       {
-        say: "See that hen by the fence? She's turned round. Give her the end of it again.",
+        say: "Picture that little hen by the fence. She's turned round. Give her the end of it again.",
         replies: [
-          { label: "Let the note rise", answer: "Mm. She's coming." },
-          { label: "Wait for Ray's nod", answer: "Now. Look at her run." },
+          { label: "Let the note rise", answer: "Mm. That'll bring her running." },
+          { label: "Wait for Ray's nod", answer: "Now. She'd be halfway here." },
         ],
       },
       { say: "That's it. It's yours now, the call and all the rest. I couldn't have picked better." },

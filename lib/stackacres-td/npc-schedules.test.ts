@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { preparePaths, tileKey } from "./movement";
 import { offTheRoad } from "./town-car";
 import { areaMapOf, daySeed, ownStations, planDay, poseAt, stepsFor, type AreaMap, type AreaSpecForRoutines } from "./npc-routine";
-import { NPC_ROUTINES, NPC_STATIONS } from "./npc-schedules";
+import { NPC_ROUTINES, NPC_STATIONS, scheduleFor } from "./npc-schedules";
 import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
 import { VISITORS, VISIT_TO } from "@/lib/stackacres/visitors";
 import { GATHERINGS } from "@/lib/stackacres/gatherings";
@@ -32,6 +32,31 @@ const openAt = (area: string, x: number, y: number) => {
 
 const FULL_REVIVAL = Object.fromEntries(INSTITUTION_IDS.map((id) => [id, REVIVAL_MAX_STAGE])) as RevivalStages;
 const OWN = ownStations(NPC_ROUTINES, NPC_STATIONS, areas, closedForGathering);
+
+describe("Ray's retirement", () => {
+  const retired = scheduleFor(null, true);
+  const own = ownStations(retired.routines, retired.stations, areas, closedForGathering).get("ray")!;
+  const plan = (day: number, rainy = false) =>
+    planDay(retired.routines.ray, own, areas, STACKACRES_HOUR_MS, daySeed("ray", day), day, rainy, FRESH_REVIVAL, 4);
+
+  it("lives in town after the gift and still sings on Sundays", () => {
+    expect(poseAt(plan(1), 3)).toMatchObject({ area: "city", indoors: true });
+    expect(poseAt(plan(1), 10)).toMatchObject({ area: "city", doing: "sit" });
+    expect(plan(0).steps.map(step => step.name)).toContain("ray-church");
+    expect(scheduleFor({ tx: 12, ty: 34 }, true).routines.ray.steps).toEqual(retired.routines.ray.steps);
+    expect(scheduleFor(null).routines.ray.steps.at(-1)?.station).toBe("ray-home");
+  });
+
+  it("visits the hens on dry Wednesday evenings, even after teaching the call", () => {
+    for (let day = 0; day < 7; day++) {
+      const today = plan(day);
+      expect(today.steps.some(step => step.station.area === "homestead")).toBe(day === 3);
+      expect(poseAt(today, 23.9)).toMatchObject({ area: "city", indoors: true });
+      expect(plan(day, true).steps.every(step => step.station.area === "city")).toBe(true);
+    }
+    expect(poseAt(plan(3), 18)).toMatchObject({ area: "homestead" });
+  });
+});
 
 describe("Umar's shelter round", () => {
   const town = { ...areas, city: { ...areas.city, route: preparePaths(offTheRoad(areas.city.grid)) } };

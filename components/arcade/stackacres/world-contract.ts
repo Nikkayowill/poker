@@ -1,5 +1,6 @@
 import type { HomesteadShot } from "@/lib/stackacres/arrival-timing";
 import type { HouseItemKind, HousePlacement } from "@/lib/stackacres/house-layout";
+import type { RayRole } from "@/lib/stackacres-td/npc-schedules";
 import type { CastSide } from "@/lib/stackacres-td/fishing-cast";
 import type { Angler, FeedingSpot, FishingBank } from "@/lib/stackacres/fishing-trips";
 import type { FishingRun } from "@/lib/stackacres/fishing-score";
@@ -398,7 +399,7 @@ export interface StackAcresWorldProps extends StackAcresWorldCallbacks {
   houseGhost: HouseGhost | null;
   marketForSale: boolean;
   rayLetter: boolean;
-  rayWalking?: boolean;
+  rayRole?: RayRole;
   /** The building in town where the player's next step is, "home", or the player's own Workshop. The way there is pointed out in every area between. */
   townGoal: string | null;
   boothBuilt: boolean;

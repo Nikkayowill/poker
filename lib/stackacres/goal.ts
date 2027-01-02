@@ -76,7 +76,7 @@ export const HOUSE_GOAL = "farmhouse";
 const HOUSE = { name: "Home", tag: HOUSE_GOAL };
 /** The weeds beside the house are small, and off the screen from the front door. */
 export const WEED_GOAL = "garden-weed";
-/** Ray himself, wherever on the farm his day has taken him. */
+/** Ray himself, wherever his day has taken him. */
 export const RAY_GOAL = "ray";
 /** The end of the Homestead's dock. */
 export const DOCK_GOAL = "homestead-dock";
@@ -102,7 +102,7 @@ const SAME_DAY_JOBS: ReadonlySet<string> = new Set(["chop", "mine", "fish", "rea
 function jobPlace(job: FarmBoardLine): FarmGoal["place"] {
   switch (farmBoardEntry(job.code)?.objective.kind) {
     case "reach-place":
-      return { name: "Home", tag: RAY_GOAL };
+      return { name: "Ray", tag: RAY_GOAL };
     case "fish":
       return { name: "Home", tag: DOCK_GOAL };
     default:

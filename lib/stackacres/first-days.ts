@@ -2,7 +2,6 @@ import type { RayLesson } from "./ray-story";
 
 import type { Point } from "@/lib/stackacres-td/movement";
 import type { Action } from "./farm-actions";
-import { STARTER_SEED_COUNT } from "./starter-seeds";
 import { MARKET_BOOTH_WOOD } from "./town-trade";
 import { townBuyerFor } from "./town-buyers";
 import type { RayMood } from "./ray-portrait";
@@ -15,13 +14,8 @@ export const HOMESTEAD_PORCH: Point = { x: 300, y: 380 };
 export const RAY_LETTER_AT: Point = { x: 310, y: 358 };
 
 export const RAY_LETTER: readonly string[] = [
-  "This farm used to feed the whole town. I had good people working it with me. Most of them have passed now, and I'm too old to run it on my own. That's why I'm glad you volunteered.",
-  "Some folks in town have no home and not much to eat. They get by on food sent in from other places. I'd like it to come from here again.",
-  "One little hen at my place gets pushed off the feed every morning. She waits by the kitchen step till I come out. I’ve been thinking about that old coop of ours.",
-  "Let’s get a crop in. While it grows I’ll walk with you. There’s fish off the dock, and I reckon we can find enough good timber to put up a new coop.",
-  `I left you ${STARTER_SEED_COUNT} radish seeds. The number on your pouch shows how many are left. Pull the weeds beside the house, dig beds with the hoe and plant one seed in each. Water them from the well and they'll be up tomorrow.`,
-  `Sell your harvest or fish in town, or keep the radishes for bait. Get a free selling license at the Post Office. Bring ${MARKET_BOOTH_WOOD} Wood to the sign left of Cora to build your booth.`,
-  "Most mornings I'm by the well. Come say hello.",
+  "My little hen’s on the kitchen step again. The others won’t let her eat.",
+  "Let’s get those radishes in, bud. I’ve got an idea.",
 ];
 
 type FirstDaysTask = "letter" | "clear" | "dig" | "plant" | "water" | "pick" | "sell";
@@ -34,7 +28,7 @@ interface FirstDaysItem {
 }
 
 export const FIRST_DAYS_ITEMS: readonly FirstDaysItem[] = [
-  { id: "letter", label: "Read Ray's letter", hint: "It's on the step by the front door.", why: "Ray explains how this farm used to feed the town and how you can get it growing again." },
+  { id: "letter", label: "Read Ray's letter", hint: "It's on the step by the front door.", why: "Ray has an idea for the little hen on his kitchen step." },
   { id: "clear", label: "Pull the weeds", hint: "They're the green tufts in the grass west of the house. Tap one.", why: "Clearing weeds gives you room for beds." },
   { id: "dig", label: "Dig a bed", hint: "Use the Hoe on a clear square of soil or grass in the yard.", why: "Each bed holds one seed and can be planted again after harvest." },
   { id: "plant", label: "Plant some seed", hint: "Use Seeds on a bed. The pouch shows how many seeds are left.", why: "Ray's radishes are a quick crop you can sell or use as fishing bait." },

@@ -53,7 +53,7 @@ function workshopSpot() {
 
 const PLANTED = ["letter", "clear", "dig", "plant", "water"] as const;
 
-test("Ray's letter turns its pages before it can be put away", async ({ context, page }) => {
+test("Ray's letter fits on a small phone and closes in one tap", async ({ context, page }) => {
   await page.setViewportSize({ width: 667, height: 375 });
   await farmAt(context, page, []);
   await openSave(page, { hour: 7 });
@@ -64,15 +64,16 @@ test("Ray's letter turns its pages before it can be put away", async ({ context,
   await expect(goal(page)).toHaveAttribute("data-goal", "letter");
   await page.getByRole("button", { name: "Read it now" }).click();
 
-  const on = page.getByRole("button", { name: "Read on" });
-  const away = page.getByRole("button", { name: "Put it away" });
-  await expect(on).toBeVisible();
-  await expect(away).toHaveCount(0);
-  for (let turn = 0; turn < 6 && await on.count(); turn++) {
-    await on.click();
-    await page.waitForTimeout(500);
+  const letter = page.getByTestId("ray-letter");
+  await expect(letter).toContainText("little hen");
+  await expect(letter).toContainText("radishes");
+  for (const [width, height] of [[667, 375], [568, 320], [1280, 720]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => letter.locator(".sa-letter-body").evaluate(box => box.scrollHeight - box.clientHeight)).toBe(0);
+    await expect(letter.getByRole("button", { name: "Put it away" })).toBeInViewport();
   }
-  await away.click();
+  await letter.getByRole("button", { name: "Put it away" }).click();
+  await expect(letter).toHaveCount(0);
   await openGuide(page);
   await expect(goal(page)).toHaveAttribute("data-goal", "clear");
 });

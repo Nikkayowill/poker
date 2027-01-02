@@ -4725,7 +4725,12 @@
 .sa-letter-head p { margin: 2px 0 0; font-size: 12px; opacity: .7; }
 .sa-letter-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .sa-letter-body p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
-.sa-letter-sign { font-style: italic; font-weight: 700; }
+.sa-letter-body .sa-letter-sign { margin-bottom: 0; font-style: italic; font-weight: 700; }
+
+@media (max-height: 360px) {
+  .sa-letter-portrait { width: 44px; height: 44px; }
+  .sa-letter-head { margin-bottom: 6px; }
+}
 
 .sa-letter-close {
   flex: none;

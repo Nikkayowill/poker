@@ -12,7 +12,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Ray’s walkthrough, community clues and desktop tools · `codex/acres-ray-guide`
 
-- Ray’s letter introduces a hen who gets pushed away from her feed. He walks beside the farmer on the Homestead. After the first watered bed he introduces fishing, forestry, free hunting practice, the Sale Barn, wheat, bread and building a coop. The player can leave a lesson for later, pause the walk and look back in the Farm menu.
+- Ray’s 24-word letter introduces a hen who gets pushed away from her feed. Verified in Chromium that it fits without scrolling and closes in one tap at 568 × 320, 667 × 375 and 1280 × 720. He walks beside the farmer on the Homestead. After the first watered bed he introduces fishing, forestry, free hunting practice, the Sale Barn, wheat, bread and building a coop. The player can leave a lesson for later, pause the walk and look back in the Farm menu.
 - A placed coop with four adjoining fence pieces opens a favour in conversation. Ray asks for one Wheat. Speak to him again to feed and keep his hen for free. The server saves the favour and gift per farm. Apply `20270102175755_stackacres_ray_hen.sql` before releasing the new actions.
 - After the walk, Ray offers up to one fresh clue per farm day about a neighbour, an open order or a shared interest. People keeps the clue while it applies. The device remembers which notes and clues have been read. Use Ray’s name consistently.
 - The Farm menu keeps the next step and a checklist that explains how crops and sales lead to kitchen equipment and bread.
@@ -558,7 +558,7 @@ Follow-up on the same bakery branch: distinct bread/biscuit/cake/pie dough work 
 
 - [x] Ray's tag beside the Map button names the next step until the first loaf, and the gate signs and map lead to it, including to a player-built Workshop.
 - [x] A double tap on Sell no longer sells the next item, the Supply Truck no longer holds the farmer at the west gate, and doormats work as doors.
-- [x] The letter turns its pages, and the Workshop is first in the build list.
+- [x] The letter fits on one screen, and the Workshop is first in the build list.
 - [x] Iris marks the first sale, the tag offers the day's jobs while the Wheat grows, Ray speaks the morning after the first loaf, and the night summary names what was built.
 - [x] A sign leads to the first weed, which was off the screen, and the tag only offers jobs the farm can do that day.
 - [x] `codex/dec31-opening` · Digging before weeding used to put the tag and the checklist at odds. Ray’s tip and list now put planting first, then watering if needed. Weeding stays unticked until the farmer does it.

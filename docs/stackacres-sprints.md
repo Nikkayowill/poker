@@ -12,7 +12,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Homestead farm title · `codex/acres-title-sunrise`
 
-- The title, loading screen and rotation prompt use a still frame from the running Homestead. The original pixel wordmark sits over the lake. The menu fits between the farmhouse and the fields, leaving the front door visible on landscape phones.
+- The title, loading screen and rotation prompt use a still frame from the running Homestead. The beta counter, Play button and lower controls share the horizontal centre of the original pixel wordmark. Fixed highlights give the controls a glass sheen. The phone crop keeps the farmhouse door visible beside the menu.
 - Staged the farm in a local in-memory scene with the game's own WebGL water, Mana Seed grass, LimeZu scenery and east-facing LPC farmer. The barn starts at tile (42, 8), the coop at (32, 10), and the corn, tomato and wheat plots at (34, 20), (40, 20) and (46, 20). The scene changes only exist in the screenshot.
 - Captured `public/brand/stackacres/homestead-shore.webp` directly from Phaser without the HUD at 1728 × 972, 2× zoom, fair weather at 1 pm, farmer at (166, 126) and camera centred on (432, 243). Verified that the lossless WebP preserves every RGB pixel.
 - Checked both addresses locally in Chromium at six sizes. The standalone sign-in panel opened. Five focused browser tests passed for the menu, privacy notice, rotation, loading, retry and return to the arcade. `pnpm test:acres` had 529 passes and 3 skips. Lint passed on the changed components and tests.

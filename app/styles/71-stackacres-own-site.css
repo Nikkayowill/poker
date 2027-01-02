@@ -73,7 +73,10 @@ body:has(.sa-own-site) .app-loading-screen { display: none; }
   gap: 10px;
   padding: 5px 12px;
   border: 2px solid #552c36;
-  background: #331e30ed;
+  background:
+    linear-gradient(#ffffff29, #ffffff0d 44%, transparent 45%),
+    linear-gradient(116deg, transparent 12%, #ffffff17 12% 20%, transparent 20% 22%, #ffffff12 22% 24%, transparent 24%),
+    #331e30f5;
   color: #fff5d6;
   font: 700 clamp(14px, 2.5dvh, 18px)/1.1 var(--sa-font);
   box-shadow: inset 0 0 0 1px #af7653;

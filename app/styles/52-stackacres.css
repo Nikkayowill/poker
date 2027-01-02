@@ -2310,6 +2310,15 @@
   image-rendering: pixelated;
 }
 
+/* On landscape phones, crop the left orchard so the centred buttons clear the front door. */
+@media (min-aspect-ratio: 3/2) and (max-width: 1000px) {
+  .sa-play-screen,
+  .sa-loading {
+    background-position: right 34%;
+    background-size: max(100dvh * 16 / 9, clamp(108%, 85% + 190px, 118%)) auto;
+  }
+}
+
 .sa-play-content {
   position: absolute;
   inset: 0;
@@ -2331,16 +2340,16 @@
   filter: drop-shadow(0 4px 0 #32162e55);
 }
 
-/* Centre the menu in the lane. On narrow screens keep it past the house at 40%. */
 .sa-play-menu {
-  --menu-width: clamp(222px, 27vw, 250px);
-  align-self: flex-start;
-  margin-left: max(41.5%, (100% - var(--menu-width)) / 2);
+  /* A pair of reflected highlights sits behind the labels and inside the pixel rims. */
+  --sa-button-glass: linear-gradient(116deg,
+    transparent 12%, #fff7 12% 20%, transparent 20% 22%, #fff5 22% 24%,
+    transparent 24% 79%, #fff4 79% 90%, transparent 90%);
   display: grid;
   grid-template-columns: var(--key) 1fr;
   --key: clamp(44px, 12dvh, 56px);
   gap: clamp(5px, 1.6dvh, 9px);
-  width: var(--menu-width);
+  width: clamp(222px, 27vw, 250px);
   transition: opacity 300ms ease-out;
   filter: drop-shadow(0 3px 0 #391a3399) drop-shadow(0 4px 8px #24103980);
 }
@@ -2380,6 +2389,7 @@
   background:
     linear-gradient(#fff, #fff) 8px 4px / 14px 2px no-repeat,
     linear-gradient(#fff, #fff) 5px 6px / 3px 3px no-repeat,
+    var(--sa-button-glass, none),
     linear-gradient(#fff3d0 6%, #fff9dc 12%, #ffeabd 44%, #ffce8b 45%, #ffe2a9 78%);
   box-shadow:
     inset 0 3px #fffdec, inset 0 -4px #b65536, inset 0 -7px #ef9958,
@@ -2401,6 +2411,7 @@
     linear-gradient(#fff, #fff) 10px 5px / 14% 3px no-repeat,
     linear-gradient(#fff, #fff) 6px 8px / 4px 4px no-repeat,
     linear-gradient(#fff9bb, #fff9bb) right 10px top 5px / 8px 3px no-repeat,
+    var(--sa-button-glass, none),
     linear-gradient(#ffdc55 5%, #fff193 13%, #ffda53 42%, #ffac19 43%, #ffc631 75%, #ffe765 90%);
   box-shadow:
     inset 0 4px #fff7a3, inset 0 -5px #af4120, inset 0 -8px #e76a16,
@@ -2423,7 +2434,7 @@
 
 @media (min-height: 540px) and (min-width: 900px) {
   .sa-play-menu {
-    --menu-width: clamp(260px, 22vw, 320px);
+    width: clamp(260px, 22vw, 320px);
     --key: clamp(56px, 7dvh, 68px);
     gap: 10px;
   }

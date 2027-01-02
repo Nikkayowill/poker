@@ -59,7 +59,7 @@ test("the title screen offers Play, Settings and Back to StackChips", async ({ b
   }
 });
 
-test("landscape title keeps the farmhouse clear and the farm visible through loading and retry", async ({ browser }) => {
+test("landscape title centres the controls under the logo and keeps the farm visible through loading and retry", async ({ browser }) => {
   const admin = await browser.newContext();
   const farmer = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true });
   try {
@@ -80,15 +80,21 @@ test("landscape title keeps the farmhouse clear and the farm visible through loa
     await expect(logo).toHaveAttribute("src", "/brand/stackacres/wordmark.png");
     const menu = page.getByRole("navigation", { name: "StackAcres" });
     await expect(menu.getByRole("button")).toHaveCount(3);
+    const counter = menu.locator(".sa-beta-spots");
+    await expect(counter).toBeVisible();
+    const play = menu.getByRole("button", { name: "Play" });
     await page.evaluate(() => document.fonts.ready);
     for (const [width, height] of [[844, 390], [568, 320], [1024, 768], [1440, 900]]) {
       await page.setViewportSize({ width, height });
       const mark = await logo.boundingBox();
-      expect(Math.abs(mark!.x + mark!.width / 2 - width / 2)).toBeLessThan(1);
+      const centre = mark!.x + mark!.width / 2;
+      expect(Math.abs(centre - width / 2)).toBeLessThan(1);
+      for (const element of [menu, counter, play]) {
+        const box = await element.boundingBox();
+        expect(Math.abs(box!.x + box!.width / 2 - centre)).toBeLessThan(1);
+      }
       const controls = await menu.boundingBox();
       const footer = await page.locator(".sa-site-legal").boundingBox();
-      // The house ends at 40% of the still, also its horizontal crop anchor.
-      expect(controls!.x).toBeGreaterThan(width * 0.4);
       expect(controls!.y + controls!.height).toBeLessThan(footer!.y);
       for (const button of await menu.getByRole("button").all()) {
         const box = await button.boundingBox();
@@ -103,7 +109,6 @@ test("landscape title keeps the farmhouse clear and the farm visible through loa
     }
 
     await page.setViewportSize({ width: 844, height: 390 });
-    const play = menu.getByRole("button", { name: "Play" });
     const backdrop = /homestead-shore\.webp/;
     await expect(page.locator(".sa-play-screen")).toHaveCSS("background-image", backdrop);
     await expect(page.locator(".sa-play-screen canvas")).toHaveCount(0);

@@ -1,5 +1,7 @@
 /** What the grocery's speaker says. */
 
+import { MARKET_HOURS } from "./shifts";
+
 export interface StoreState {
   hour: number;
   day: number;
@@ -44,7 +46,7 @@ export class StoreAnnouncer {
 
   constructor(
     private readonly random: () => number,
-    private readonly hours: { opens: number; closes: number } = { opens: 7, closes: 21 },
+    private readonly hours: { opens: number; closes: number } = MARKET_HOURS,
   ) {}
 
   private pick(list: readonly string[]): string {

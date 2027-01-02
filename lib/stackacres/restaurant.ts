@@ -53,6 +53,11 @@ const HOUSE_MENUS = [
   ["coleslaw", "biscuits", "fish_chowder", "pot_pie", "catfish_stew", "meat_pie"],
 ] as const;
 
+/** A receipt can continue a job only on the farm day Marlowe hired the player. */
+export function kitchenJobToday(shift: Shift, farmNow: number) {
+  return shift.employee?.day === Math.floor(farmNow / STACKACRES_DAY_MS) ? shift.employee.job : undefined;
+}
+
 /** A preview consumes nothing. Only the server starts the ticket and chooses a seat. */
 export function nextPaidOrder({ seed, shift }: Pick<RestaurantState, "seed" | "shift" | "menu">, farmNow: number) {
   const day = Math.floor(farmNow / STACKACRES_DAY_MS);

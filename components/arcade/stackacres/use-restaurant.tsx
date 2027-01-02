@@ -7,14 +7,14 @@ import type { Action } from "@/lib/stackacres/farm-actions";
 import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import type { Cell } from "@/lib/stackacres/grocery-layout";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
-import { inService, restaurantStatus, restaurantTillPay, settleRestaurant, type RestaurantState, type RestaurantStatus, type RestaurantView } from "@/lib/stackacres/restaurant";
+import { inService, kitchenJobToday, nextPaidOrder, restaurantStatus, restaurantTillPay, settleRestaurant, type RestaurantState, type RestaurantStatus, type RestaurantView } from "@/lib/stackacres/restaurant";
 import { COOK_MIN_MS, type CookStep } from "@/lib/stackacres/restaurant-cooking";
 import { restaurantPlan } from "@/lib/stackacres/restaurant-layout";
 import { awayForecast, fridgeWarning, whyGuestsLeft } from "@/lib/stackacres/restaurant-guests";
-import { managerCanWork, managerFixLabel, managerGreeting, managerShiftOffer } from "@/lib/stackacres/restaurant-manager";
+import { RESTAURANT_MANAGER, managerCanWork, managerFixLabel, managerGreeting, managerShiftOffer } from "@/lib/stackacres/restaurant-manager";
 import { dishLabel, platePicture, type Venue } from "@/lib/stackacres/restaurant-menu";
 import { roundNote } from "@/lib/stackacres/cooking-feedback";
-import { EMPLOYEE_PATIENCE, MAX_PAID_ORDERS, SERVICE, YOU, carriedPlate, cookSeed, plateToPickUp, shiftAt, ticketFor, ticketStatus, type Ticket, type TicketStatus } from "@/lib/stackacres/restaurant-shift";
+import { EMPLOYEE_PATIENCE, MAX_PAID_ORDERS, ORDER_WAGE, QUALITY_TIP, SERVICE, YOU, carriedPlate, cookSeed, plateToPickUp, shiftAt, ticketFor, ticketStatus, type Ticket, type TicketStatus } from "@/lib/stackacres/restaurant-shift";
 import { RestaurantPicture } from "./grocery-art";
 import { useRestaurantArrange } from "./restaurant-arrange";
 import { BakeryGame, BakeryReceipt } from "./bakery-game";
@@ -106,8 +106,6 @@ export function useRestaurant({
   view,
   businesses,
   venue,
-  onEnter,
-  onDismissSale,
   here,
   gold,
   unlimitedGold,
@@ -120,8 +118,6 @@ export function useRestaurant({
   view: RestaurantView | null;
   businesses: RestaurantDeskProps["businesses"];
   venue: Venue;
-  onEnter: () => void;
-  onDismissSale: () => void;
   here: boolean;
   gold: number;
   unlimitedGold: boolean;
@@ -146,17 +142,18 @@ export function useRestaurant({
   const [managerTalk, setManagerTalk] = useState<keyof typeof MANAGER_LINES | null>(null);
   const [checkedIn, setCheckedIn] = useState(false);
   const [managerVisits, setManagerVisits] = useState(0);
-  const employee = Boolean(state?.shift.employee);
-  // A paid worker was taken on at the door, so there is nobody left to ask.
-  const managerApproved = checkedIn || employee;
-  const active = here && state !== null;
+  const [busy, setBusy] = useState(false);
+  const owner = Boolean(view?.owned);
+  const active = here && view !== null;
   if (!here && desk) setDesk(null);
   if (!here && receipt) setReceipt(null);
+  if (!here && managerTalk) setManagerTalk(null);
+  if (!here && selling) setSelling(false);
+  if (!here && checkedIn) setCheckedIn(false);
+  if (!here && notice) setNotice(null);
 
   const stateRef = useRef(state);
   const cookingRef = useRef(cooking);
-  const activeBefore = useRef(false);
-  const greeted = useRef(false);
   useLayoutEffect(() => {
     stateRef.current = state;
     cookingRef.current = cooking;
@@ -172,50 +169,66 @@ export function useRestaurant({
       ? { served: live.shift.served, lost: live.shift.lost, pay: restaurantTillPay(live.till), why: whyGuestsLeft(live.shift),
           warning: managerTalk === "greeting" ? fridgeWarning(awayForecast(live, now)) : null }
       : undefined,
-    owner: Boolean(view?.owned),
+    owner,
     visits: managerVisits,
     tillPay: live ? restaurantTillPay(live.till) : 0,
     ownsMarket: Boolean(businesses.grocery?.owned),
-  }), [now, live, managerTalk, view?.owned, managerVisits, businesses.grocery?.owned]);
-  // Worded as the room stands now, so a clock or a fridge that moves on is not talked about as it was.
-  const managerLine = managerTalk && MANAGER_LINES[managerTalk](managerContext);
-  const askManagerForShift = useCallback(() => {
-    if (managerCanWork(managerContext) || !managerContext.status.fix) setCheckedIn(true);
-    setManagerTalk("offer");
-    setNotice(managerContext.status.fix && !managerCanWork(managerContext) ? "Marlowe needs the room ready first." : "Marlowe put you on the floor.");
-  }, [managerContext]);
-  const openManagerDesk = useCallback(() => {
-    setManagerTalk(null);
-    if (employee) setSelling(true);
-    else setDesk({ tab: "till", focus: null });
-  }, [employee]);
+  }), [now, live, managerTalk, owner, managerVisits, businesses.grocery?.owned]);
+  // A saved public room can be a previous visit, an offer or an unfinished paid order.
+  const paidOrder = !owner && live?.shift.tickets.some(t => t.step !== "eat" && t.step !== "clear");
+  const managerApproved = owner ? checkedIn : Boolean(paidOrder);
+  const employee = live?.shift.employee;
+  const hired = live && kitchenJobToday(live.shift, now) === "hired";
+  const done = live && !nextPaidOrder(live, now);
+  const waiting = venue === "bakery" && live?.shift.tickets.some(t => t.step === "eat");
+  const visitorLine = paidOrder ? "Your order is still on the go. You can pick up where you left off."
+    : waiting ? "Let me finish up with this guest first."
+    : done ? "That’s all the orders for today. Come back tomorrow."
+    : managerTalk === "offer"
+      ? `I need a hand with up to ${MAX_PAID_ORDERS} orders today. We supply the ingredients. Each delivery pays ${ORDER_WAGE} Gold, plus up to ${QUALITY_TIP} for quality. You have ${EMPLOYEE_PATIENCE / 60_000} minutes per order.`
+      : hired ? "Ready for the next order?" : `Welcome to the ${venue}. I’m Marlowe, the manager. What can I do for you?`;
+  const managerLine = managerTalk && (owner ? MANAGER_LINES[managerTalk](managerContext) : visitorLine);
+  const workLabel = owner ? "I’ll cover the kitchen"
+    : paidOrder || waiting || done ? null
+    : hired ? "Take the next order" : managerTalk === "offer" ? "Accept the job" : "Are you hiring?";
 
-  useEffect(() => {
-    if (!active) {
-      activeBefore.current = false;
+  const reply = async (choice: "work" | "desk") => {
+    if (busy) return;
+    if (owner) {
+      if (choice === "desk") {
+        setManagerTalk(null);
+        setDesk({ tab: "till", focus: null });
+      } else {
+        if (managerCanWork(managerContext) || !managerContext.status.fix) setCheckedIn(true);
+        setManagerTalk("offer");
+      }
       return;
     }
-    if (activeBefore.current) return;
-    activeBefore.current = true;
-    // A worker coming back in mid-shift has met Marlowe already.
-    if (employee && greeted.current) return;
-    greeted.current = true;
-    const timer = window.setTimeout(() => {
-      setCheckedIn(false);
-      setManagerVisits(greetedByManager());
-      setManagerTalk("greeting");
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [active, employee]);
+    const working = choice === "work" && (managerTalk === "offer" || hired);
+    setBusy(true);
+    const result = await act(working
+      ? { action: "restaurant-work", acceptOffer: !hired }
+      : { action: "restaurant-talk", topic: choice === "desk" ? "shop" : "job" });
+    setBusy(false);
+    if (!result.ok) {
+      setManagerTalk(null);
+      setNotice(result.message);
+    } else if (choice === "desk") {
+      setManagerTalk(null);
+      setSelling(true);
+    } else {
+      setManagerTalk(working ? null : "offer");
+    }
+  };
 
   const attendedAt = useRef(Number.NEGATIVE_INFINITY);
   useEffect(() => {
-    if (!active && !selling) return;
+    if (!active) return;
     const tick = () => {
       const at = farmNow();
       setNow(at);
       const shift = stateRef.current?.shift;
-      if (!active || !managerApproved || !shift || shift.employee || document.hidden || Math.abs(at - attendedAt.current) < ATTEND_EVERY_MS) return;
+      if (!owner || !managerApproved || !shift || shift.employee || document.hidden || Math.abs(at - attendedAt.current) < ATTEND_EVERY_MS) return;
       if (!shiftAt(at, shift.venue) && !shiftAt(at + ATTEND_AHEAD_MS, shift.venue) && shift.tickets.length + shift.waiting.length === 0) return;
       attendedAt.current = at;
       void act({ action: "restaurant-attend" });
@@ -226,7 +239,7 @@ export function useRestaurant({
       window.clearTimeout(first);
       window.clearInterval(timer);
     };
-  }, [active, selling, act, farmNow, managerApproved]);
+  }, [active, act, farmNow, managerApproved, owner]);
 
   useEffect(() => {
     if (!notice) return;
@@ -276,8 +289,7 @@ export function useRestaurant({
       const saved = stateRef.current;
       if (!saved || (cookingRef.current && !(continuing && cookingRef.current.over))) return;
       if (!managerApproved) {
-        setManagerTalk("greeting");
-        setNotice("Check in with Marlowe before taking a station.");
+        setNotice("Talk to Marlowe at the desk first.");
         return;
       }
       // Getting to work ends the chat, which otherwise covers half the room and the wages button.
@@ -323,13 +335,15 @@ export function useRestaurant({
     return saving;
   };
 
-  const forSale = view !== null && !view.owned;
   const onTap = useCallback(
     (what: RestaurantTap) => {
+      if (!owner && !paidOrder) {
+        setNotice("Talk to Marlowe at the desk.");
+        return;
+      }
       if (typeof what === "object" || what === "plate") {
         if (!managerApproved) {
-          setManagerTalk("greeting");
-          setNotice("Check in with Marlowe before handling an order.");
+          setNotice("Talk to Marlowe at the desk first.");
           return;
         }
         setManagerTalk(null);
@@ -368,12 +382,19 @@ export function useRestaurant({
         return;
       }
       panelSound();
-      if (what === "bakery" || what === "sign" || forSale) setSelling(true);
+      if (!owner) setNotice("Talk to Marlowe at the desk.");
       else setDesk({ tab: what === "fridge" ? "fridge" : "till", focus: null });
     },
-    [act, farmNow, forSale, managerApproved, startCooking],
+    [act, farmNow, owner, paidOrder, managerApproved, startCooking],
   );
-  const onStaffTap = useCallback((name: string) => setDesk({ tab: "staff", focus: name }), []);
+  const onStaffTap = useCallback((name: string) => {
+    if (!active || busy) return;
+    if (name === RESTAURANT_MANAGER) {
+      setNotice(null);
+      setManagerVisits(greetedByManager());
+      setManagerTalk("greeting");
+    } else if (owner) setDesk({ tab: "staff", focus: name });
+  }, [active, busy, owner]);
 
   const { layout } = arrange;
   const scene = useMemo(() => (state && layout && layout !== state.layout ? { ...state, layout: [...layout] } : state), [state, layout]);
@@ -387,8 +408,7 @@ export function useRestaurant({
   const closeSale = useCallback(() => {
     panelSound();
     setSelling(false);
-    if (!here) onDismissSale();
-  }, [here, onDismissSale]);
+  }, []);
 
   const nextStation = cooking && state?.shift.employee ? () => {
     if (cooking.step !== "plate") {
@@ -402,37 +422,36 @@ export function useRestaurant({
   const ui = (
     <>
       {!managerLine && controls}
-      {active && employee && !managerLine && (
-        <button type="button" className="sa-build-open" onClick={() => setSelling(true)}>
-          {state.till.takings ? `Collect ${state.till.takings} Gold` : "Shift board"}
-        </button>
+      {active && !owner && !managerLine && !paidOrder && !expired && (
+        <p className="sa-restaurant-strip" role="status">
+          {notice ?? (live?.till.takings ? `Talk to Marlowe at the desk to collect ${live.till.takings} Gold.` : "Talk to Marlowe at the desk.")}
+        </p>
       )}
-      {active && live && !arrange.buildMode && <RoomStrip state={live} now={now} notice={notice} expired={expired} working={managerApproved}
+      {active && live && (owner || paidOrder || expired) && !arrange.buildMode && <RoomStrip state={live} now={now} notice={notice} expired={expired} working={managerApproved}
         pinned={pinned} onPin={id => setPinned(id === pinned ? null : id)} />}
       {managerLine && active && (
         <div className="sa-dock">
           <RestaurantManagerDialogue
             line={managerLine}
             approved={managerApproved}
-            employee={employee}
-            bakeryOwner={venue === "bakery" && !employee}
-            fixLabel={managerFixLabel(managerContext)}
+            busy={busy}
+            workLabel={workLabel}
+            deskLabel={owner ? (venue === "bakery" ? "Check the till" : "Open the desk")
+              : live?.till.takings ? "Wages and sale" : venue === "bakery" ? "Bread and sale" : "Ask about buying"}
+            fixLabel={owner ? managerFixLabel(managerContext) : null}
             onFix={() => {
               const { where } = managerContext.status;
               setManagerTalk(null);
               if (where === "arrange") openTray();
               else if (where) setDesk({ tab: where, focus: null });
             }}
-            onShift={askManagerForShift}
-            onDesk={openManagerDesk}
-            onClose={() => setManagerTalk(null)}
+            onShift={() => void reply("work")}
+            onDesk={() => void reply("desk")}
+            onClose={() => { if (!busy) setManagerTalk(null); }}
           />
         </div>
       )}
-      {selling && (venue !== "bakery" || here) && view && !view.owned && <RestaurantSaleSheet venue={venue} state={live} onEnter={() => {
-        setSelling(false);
-        if (!here) onEnter();
-      }} price={view.price} gold={gold} unlimitedGold={unlimitedGold} act={act} onClose={closeSale} />}
+      {selling && active && view && !view.owned && <RestaurantSaleSheet venue={venue} state={live} price={view.price} gold={gold} unlimitedGold={unlimitedGold} act={act} onClose={closeSale} />}
       {desk && active && view?.owned && live && (
         <RestaurantDesk
           businesses={businesses}
@@ -455,7 +474,7 @@ export function useRestaurant({
           onClose={closeDesk}
         />
       )}
-      {receipt && active && live && venue === "restaurant" && state.shift.chef?.last.id === receipt.id && (
+      {receipt && active && live && venue === "restaurant" && state?.shift.chef?.last.id === receipt.id && (
         <RestaurantReview
           state={live}
           ticket={receipt}
@@ -523,7 +542,7 @@ function RoomStrip({ state, now, notice, expired, working, pinned, onPin }: {
   const { employee, venue } = state.shift;
   const bakery = venue === "bakery";
   const { title, fix, where }: RestaurantStatus = employee
-    ? { title: "Paid shift", fix: "Open the shift board for wages or another order." }
+    ? { title: "Paid shift", fix: "Talk to Marlowe for wages or another order." }
     : restaurantStatus(state, now);
   const { tickets, waiting } = state.shift;
   const open = tickets.filter((ticket) => ticket.step !== "eat" && ticket.step !== "clear");

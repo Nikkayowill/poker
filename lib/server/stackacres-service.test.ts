@@ -2068,6 +2068,7 @@ describe("the currency wall", () => {
       "restaurant-place",
       "restaurant-serve",
       "restaurant-stock",
+      "restaurant-talk",
       "restaurant-work",
       "retire",
       // Moves no Gold: the Feed Silo serves what it already owes, out of the barn.

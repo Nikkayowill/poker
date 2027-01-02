@@ -316,7 +316,8 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("house-add"), kind: z.enum(HOUSE_ITEM_KINDS), ...roomTile }),
   z.object({ action: z.literal("house-place"), id: z.string().min(1).max(48), to: z.object(roomTile).nullable() }),
   z.object({ action: z.literal("house-clear") }),
-  z.object({ action: z.literal("restaurant-work"), venue }),
+  z.object({ action: z.literal("restaurant-talk"), venue, topic: z.enum(["shop", "job"]) }),
+  z.object({ action: z.literal("restaurant-work"), venue, acceptOffer: z.boolean().optional() }),
   z.object({ action: z.literal("restaurant-buy"), venue }),
   z.object({ action: z.literal("restaurant-hire"), venue, name: shortName, role: z.enum(STAFF_ROLES) }),
   z.object({ action: z.literal("restaurant-assign"), venue, name: shortName, role: z.enum(STAFF_ROLES) }),
@@ -526,8 +527,10 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return placeStackAcresHouseItem(token, { id: action.id, to: action.to }, now);
     case "house-clear":
       return clearStackAcresHouse(token, now);
+    case "restaurant-talk":
+      return workStackAcresKitchen(token, now, action.venue, action.topic);
     case "restaurant-work":
-      return workStackAcresKitchen(token, now, action.venue);
+      return workStackAcresKitchen(token, now, action.venue, action.acceptOffer ? "accept" : "next");
     case "restaurant-buy":
       return buyStackAcresRestaurant(token, now, action.venue);
     case "restaurant-hire":

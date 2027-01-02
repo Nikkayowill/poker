@@ -4,7 +4,7 @@ import Image from "next/image";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
-import { nextPaidOrder, type RestaurantState } from "@/lib/stackacres/restaurant";
+import { kitchenJobToday, nextPaidOrder, type RestaurantState } from "@/lib/stackacres/restaurant";
 import { guestName, QUALITY_MARK, review, STATIONS, type ChefBook } from "@/lib/stackacres/restaurant-chef";
 import { COOK_STEPS } from "@/lib/stackacres/restaurant-cooking";
 import { DISH_IDS, dishLabel } from "@/lib/stackacres/restaurant-menu";
@@ -46,7 +46,7 @@ export function RestaurantReview({ state, ticket, servedAt, now, onClose, onNext
   const { chef } = state.shift;
   const { stars, quality, quick, request, focus } = review(ticket, servedAt);
   const wage = orderWage(ticket);
-  const next = nextPaidOrder(state, now);
+  const next = kitchenJobToday(state.shift, now) === "hired" && nextPaidOrder(state, now);
   return (
     <div className="sa-store-scrim" role="presentation" onMouseDown={onBackdropMouseDown}>
       <section className="sa-store-card sa-chef-review" role="dialog" aria-modal="true" aria-label="Guest review">

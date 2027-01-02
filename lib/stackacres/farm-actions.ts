@@ -81,7 +81,8 @@ export type Action =
   | { action: "lounge-stock"; item: MachineItemId; quantity: number }
   | { action: "lounge-collect" }
   | ({ venue?: Venue } & (
-    | { action: "restaurant-work" }
+    | { action: "restaurant-talk"; topic: "shop" | "job" }
+    | { action: "restaurant-work"; acceptOffer?: boolean }
     | { action: "restaurant-buy" }
     | { action: "restaurant-hire" | "restaurant-assign"; name: string; role: StaffRole }
     | { action: "restaurant-fire"; name: string }

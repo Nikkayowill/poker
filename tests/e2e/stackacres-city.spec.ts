@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
-import { admitGuest, openSave, standAt } from "./farm";
+import { admitGuest, openSave, standAt, tapShopkeeper } from "./farm";
 import { read } from "./stackacres-api";
 
 interface TopdownHandle {
@@ -67,6 +67,28 @@ test("the grocery's front doors lead in from the square and back out onto it", a
   const pos = await page.evaluate(() => ({ ...(window as unknown as Handle).__stackacres.scene.pos }));
   expect(Math.abs(pos.x - 1568)).toBeLessThan(32);
   expect(Math.abs(pos.y - 664)).toBeLessThan(32);
+});
+
+test("Market hours and the General Store clerk", async ({ context, page }) => {
+  await admitGuest(context);
+  await openSave(page, { hour: 22 });
+  await standAt(page, "city", { x: 1568, y: 672 });
+  const sign = page.locator('[data-city-sign="grocery"]');
+  await expect(sign).toHaveText("MarketClosed");
+  await tapMap(page, 1568, 624);
+  await page.waitForTimeout(800);
+  await arrived(page, "city");
+  await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setClock(6));
+  await expect(sign).toHaveText("MarketEnter");
+  await tapMap(page, 1568, 624);
+  await arrived(page, "grocery");
+  await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setClock(22));
+  await tapMap(page, 224, 284);
+  await arrived(page, "city");
+  await expect(sign).toHaveText("MarketClosed");
+  await standAt(page, "generalstore", { x: 216, y: 136 });
+  await tapShopkeeper(page, "nell");
+  await expect(page.getByRole("dialog", { name: "General Store" })).toBeVisible();
 });
 
 test.describe("mobile city rendering", () => {
@@ -138,18 +160,22 @@ test.describe("city wayfinding", () => {
     await standAt(page, "city", { x: 1416, y: 1136 });
     await expect(sign("icecream")).toHaveText("Ice CreamClosed");
     await standAt(page, "city", { x: 1760, y: 688 });
-    await expect(sign("bakery")).toHaveText("BakeryShop");
+    await expect(sign("bakery")).toHaveText("BakeryEnter");
     await tapMap(page, 1760, 640);
     const board = page.getByRole("dialog", { name: "The bakery is for sale" });
-    await expect(board).toBeVisible();
     await arrived(page, "restaurant");
+    await expect(board).toHaveCount(0);
+    await tapShopkeeper(page, "marlowe");
+    await page.getByRole("button", { name: "Bread and sale" }).click();
+    await expect(board).toBeVisible();
     const before = await read(context);
     await board.getByRole("button", { name: "Buy Bread · 40 Gold" }).click();
     await expect(board).toContainText("Added 1 Bread");
     const after = await read(context);
     expect(after.inventory.bread).toBe((before.inventory.bread ?? 0) + 1);
     expect(after.profile.goldBalance).toBe(before.profile.goldBalance - 40);
-    await board.getByRole("button", { name: "Work a shift" }).click();
+    await expect(board.getByRole("button", { name: /shift|order|job/i })).toHaveCount(0);
+    await board.getByRole("button", { name: "Close" }).click();
     await arrived(page, "restaurant");
     const pin = await page.evaluate(() => {
       const scene = (window as unknown as Handle).__stackacres.scene as TopdownHandle["scene"] & {
@@ -171,7 +197,7 @@ test.describe("city wayfinding", () => {
     };
     await standAt(page, "city", { x: 1568, y: 672 });
     await expect(sign("grocery")).toHaveText("MarketEnter");
-    await expect(sign("bakery")).toHaveText("BakeryShop");
+    await expect(sign("bakery")).toHaveText("BakeryEnter");
     await expect(sign("tailor")).toHaveText("TailorClosed");
     await tapSign("grocery");
     await arrived(page, "grocery");

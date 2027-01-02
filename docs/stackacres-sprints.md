@@ -60,6 +60,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - A first-party cookie remembers when the player dismisses the notice or opens the guide. The install button stays available. Desktop and installed launches skip the notice.
 - The notice appears on the title and rotate screens when enabled. The guide uses instructions for the current browser and offers a direct install only when the browser supplies it.
 
+## Public kitchens and Market hours · `fix/acres-job-entry`
+
+- Enter the restaurant and bakery freely. Tap Marlowe at the desk to shop, collect wages or buy the business. Ask about work and accept his offer before starting the first paid order at each venue each farm day. Unfinished orders keep their deadlines.
+- Nell serves customers at the General Store counter. The Market admits players and shoppers from 6 AM until 10 PM. Players already inside can finish up and leave. The staffing schedule and announcements follow the same hours. The owner’s real-time till rates stay the same.
+- Checked both venues, declining an offer, collecting bakery wages, purchases, bread, the clerk and opening and closing in focused Chromium runs. Unit tests cover missed conversations, changing venues, new days and payment retries. Ran `pnpm test:acres` against the local memory store.
+
 ## LPC farmer and Market motion · `codex/acres-lpc-motion`
 
 - The farmer uses LPC rod poses in all four directions. The float leaves the painted tip on the forward stroke. The fish and fingertips follow the same pose as the farmer straightens and holds the catch at chest height. [North cast preview on both bodies](../art/stackacres-td/lpc/north-cast.gif) uses the wardrobe sprites and a simplified float and line.

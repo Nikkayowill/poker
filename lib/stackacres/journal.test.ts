@@ -92,7 +92,7 @@ describe("Ray's first days on the farm", () => {
 
   it("names a real buyer for what remains without repeating a sale made out of order", () => {
     const harvest = { units: [], inventory: { radish: 2, carrot: 3 } };
-    expect(now(picked, harvest).line).toMatch(/2 Radishes.*west road.*General Store/);
+    expect(now(picked, harvest).line).toMatch(/2 Radishes.*west road.*Post Office/);
     expect(now(picked, { units: [], inventory: { wheat: 3 } }).line).toContain("Grain Elevator");
     expect(now(picked, { units: [], inventory: { radish: 0, stone: 4 } }).kind).toBe("sow");
     expect(now(firstDaysMark(watered, "sell")).kind).toBe("grow");
@@ -121,12 +121,13 @@ describe("Ray's first days on the farm", () => {
     expect(loaf({ seedStock: { carrot: 1 } }).now.line).toContain("Buy wheat seed from Cora");
   });
 
+  // Saved grinder batches still have their original 20-second wait.
   function batchAt(recipeId: "cattle_feed" | "cake", nowMs: number) {
     const recipe = RECIPE_CATALOGUE[recipeId];
     const start = FRESH.nowMs;
     const machine = {
       id: "m", kind: recipe.machine, status: "working" as const, recipeId, unitsProcessing: recipe.output.quantity,
-      startedAt: new Date(start).toISOString(), readyAt: new Date(start + recipe.processingMs).toISOString(), autoFeedsLeft: null,
+      startedAt: new Date(start).toISOString(), readyAt: new Date(start + (recipe.processingMs || 20_000)).toISOString(), autoFeedsLeft: null,
     };
     return { nowMs, machines: withMachineClock([machine], new Date(nowMs)) };
   }
@@ -136,7 +137,7 @@ describe("Ray's first days on the farm", () => {
     ["cake", { flour: 1 }, "House", "bake"],
   ] as const)("waits for %s to finish before sending the farmer to collect it", (recipeId, inventory, where, action) => {
     const recipe = RECIPE_CATALOGUE[recipeId];
-    const end = FRESH.nowMs + recipe.processingMs;
+    const end = FRESH.nowMs + (recipe.processingMs || 20_000);
     const busy = loaf({ inventory, ...batchAt(recipeId, end - 1) });
     expect(busy.milestoneBusy).toBe(true);
     expect(busy.milestoneStep).toBe(busy.now.line);
@@ -166,7 +167,7 @@ describe("Ray's first days on the farm", () => {
     expect(now(complete, { units: [unit("ready")] }).kind).toBe("harvest");
   });
 
-  it("sends Ray's carrots to town while the first seeds grow, unless it is getting late", () => {
+  it("sends a previous harvest to town while the first seeds grow, unless it is getting late", () => {
     const day = now(watered, { inventory: { carrot: 3 } }, 11);
     expect(day.kind).toBe("sell");
     expect(day.line).toMatch(/^Crops grow at 6 AM\. .*3 Carrots.*west road/);
@@ -231,7 +232,7 @@ describe("the one line", () => {
     const cue = journalView(farm({ built: new Set<MachineKind>(["mill"]), gold: 100 })).now;
     expect(cue.kind).toBe("gather");
     expect(cue.line).toContain("Oven");
-    expect(cue.line).toContain("400 Gold");
+    expect(cue.line).toContain("900 Gold");
   });
 
   it("tells the owner of a hungry sheep about Straw, and speaks of a missing animal by name", () => {
@@ -305,15 +306,15 @@ describe("the one line", () => {
 
   it("gives the chip the first sentence and the sheet the whole line", () => {
     const gather = journalView(farm()).now;
-    expect(gather.line).toBe("The Feed Grinder still wants 15 more Wood and 200 more Gold. Chop the trees on the Homestead. It grinds your wheat into flour, and flour makes bread.");
-    expect(gather.short).toBe("The Feed Grinder still wants 15 more Wood and 200 more Gold.");
-    const build = journalView(farm({ gold: 200, inventory: holding("wood", 15) })).now;
+    expect(gather.line).toBe("The Feed Grinder still wants 15 more Wood and 600 more Gold. Chop the trees on the Homestead. It grinds your wheat into flour, and flour makes bread.");
+    expect(gather.short).toBe("The Feed Grinder still wants 15 more Wood and 600 more Gold.");
+    const build = journalView(farm({ gold: 600, inventory: holding("wood", 15) })).now;
     expect(build.short).toBe("You can put up the Feed Grinder now.");
     expect(build.where).toBe("Workshop");
   });
 
   it("keeps the milestone's own step to hand when something more urgent leads", () => {
-    const view = journalView(farm({ units: [unit("ready")], gold: 200, inventory: holding("wood", 15) }));
+    const view = journalView(farm({ units: [unit("ready")], gold: 600, inventory: holding("wood", 15) }));
     expect(view.now.kind).toBe("harvest");
     // Nobody needs to go and stand by a machine that is still running.
     const grinder = { id: "m", kind: "mill" as const, status: "working" as const, startedAt: null, readyAt: null, recipeId: "flour" as const, unitsProcessing: 6, progress: 0.5, autoFeedsLeft: null };
@@ -322,7 +323,7 @@ describe("the one line", () => {
     expect(making(true)).toMatchObject({ milestoneBusy: false, milestoneStep: expect.stringMatching(/^Head to the workbench in your Workshop\. Collect your flour/) });
     // A place's own name is no help to a farmer already standing in it.
     expect(view.milestoneStep).toMatch(/^Head to the workbench in your Workshop\. .*Feed Grinder/);
-    const kitchen = farm({ built: new Set(["mill"] as const), gold: 500 });
+    const kitchen = farm({ built: new Set(["mill"] as const), gold: 1_000 });
     expect(journalView(kitchen).milestoneStep).toMatch(/^Head to the stove in your house\. .*Oven/);
     const finished = { built: new Set(CHAPTERS.flatMap((chapter) => chapter.steps)), made: new Set(["bread", "stew"] as const) };
     expect(journalView(farm(finished)).milestoneStep).toBeNull();

@@ -3,8 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import { HIRED_HAND_BEDS_TO_HIRE, HIRED_HAND_CHORES_EVERY_MS } from "@/lib/stackacres/hired-hand";
-import { SOIL_TILE, soilTileAt } from "@/lib/stackacres/soil";
-import { CROP_FIELD_BEDS } from "@/lib/stackacres/world";
+import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 import { adjustGold, ensureProfile } from "./profile-store";
 import { __resetStackAcresHiredHandForTest } from "./stackacres-hired-hand-store";
 import { __resetStackAcresIntentsForTest } from "./stackacres-intent-store";
@@ -55,7 +54,7 @@ describe("Earl sowing a bed again", () => {
     await adjustGold(profile.id, 1_000 - profile.goldBalance);
     await recordStackAcresCropFieldsUnlocked(profile.id, T0);
     await adjustStackAcresSeedStock(profile.id, "wheat", 100);
-    const origin = soilTileAt(CROP_FIELD_BEDS.x + SOIL_TILE, CROP_FIELD_BEDS.y + SOIL_TILE);
+    const origin = mapToSoilTile(17, 12);
     const tiles = Array.from({ length: HIRED_HAND_BEDS_TO_HIRE }, (_, i) => ({ tx: origin.tx + (i % 3), ty: origin.ty + Math.floor(i / 3) }));
     for (const tile of tiles) await placeStackAcresSoilTile(profile.id, tile.tx, tile.ty);
 

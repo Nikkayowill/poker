@@ -8,6 +8,8 @@ import { farmMemory } from "../stackacres-memory";
 import type { FoodItem, StackAcresEnergyAnchor } from "@/lib/stackacres/energy";
 import { adminClient } from "../supabase-admin";
 import { memoryInventory } from "./inventory";
+import { memoryEquipment, memoryLunch } from "../stackacres-equipment-store";
+import { lunchRecipe, LUNCH_CAPACITY, type LunchAction } from "@/lib/stackacres/lunch";
 
 export const memoryEnergy = farmMemory("Energy", () => new Map<string, StoredStackAcresEnergy>());
 
@@ -107,4 +109,48 @@ export async function eatStackAcresFood(
     throw new Error(`Could not eat that: ${error.message}`);
   }
   return data === "eaten" ? "eaten" : "no-food";
+}
+
+/** A packed serving leaves the barn, so selling or cooking cannot use it a second time. */
+export async function changeLunch(
+  profileId: string,
+  action: LunchAction,
+  expectedVersion: number,
+  next: StackAcresEnergyAnchor | null,
+): Promise<"ok" | "no-bag" | "full" | "missing" | "stale"> {
+  const supabase = adminClient();
+  const { meal, input } = lunchRecipe(action);
+  const sandwich = action.action === "grill" && meal === "meat_sandwich";
+  const fromBag = action.action === "eat-lunch";
+  if (!supabase) {
+    const lunch = memoryLunch.get(profileId) ?? [];
+    if ((fromBag || !next) && !memoryEquipment.get(profileId)?.has("lunch_bag")) return "no-bag";
+    if (!next && lunch.length >= LUNCH_CAPACITY) return "full";
+    const key = `${profileId}:${input}`;
+    const breadKey = `${profileId}:bread`;
+    const bread = memoryInventory.get(breadKey) ?? 0;
+    if (sandwich && bread < 1) return "missing";
+    const held = memoryInventory.get(key) ?? 0;
+    const index = lunch.indexOf(meal);
+    if (fromBag ? index < 0 : held < 1) return "missing";
+    if (next && (memoryEnergy.get(profileId)?.version ?? 0) !== expectedVersion) return "stale";
+    if (sandwich) memoryInventory.set(breadKey, bread - 1);
+    if (fromBag) memoryLunch.set(profileId, lunch.filter((_, i) => i !== index));
+    else memoryInventory.set(key, held - 1);
+    if (!next) memoryLunch.set(profileId, [...lunch, meal]);
+    else memoryEnergy.set(profileId, { ...next, version: expectedVersion + 1 });
+    return "ok";
+  }
+
+  const { data, error } = await supabase.rpc(sandwich ? "make_homestead_sandwich" : "change_homestead_lunch", {
+    p_profile_id: profileId,
+    p_input: input,
+    p_meal: meal,
+    p_expected_version: expectedVersion,
+    p_level: next?.level ?? null,
+    p_updated_at: next?.updatedAt ?? null,
+  });
+  if (error?.code === "40001") return "stale";
+  if (error) throw new Error(`Could not prepare lunch: ${error.message}`);
+  return data;
 }

@@ -2,6 +2,8 @@ import type Phaser from "phaser4";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import { PERSON } from "@/lib/stackacres-td/elbow-room";
+import { handBeds, HAND_HOME } from "@/lib/stackacres-td/hand-route";
+import type { SoilTile } from "@/lib/stackacres/soil";
 import { WalkRound } from "@/lib/stackacres-td/walk-round";
 import { advance, findPath, lineClear, type Grid, type Point } from "@/lib/stackacres-td/movement";
 
@@ -9,11 +11,10 @@ export type HandJobKind = "water" | "harvest";
 
 type Dir = "down" | "up" | "left" | "right";
 
-const HAND_HOME: Point = { x: 716, y: 392 };
+type Job = { slot: number; kind: HandJobKind };
 const SPEED = 46;
 const WORK_MS = 1_100;
 const MAX_QUEUE = 8;
-const STAND_BELOW = 10;
 
 export class HandRig {
   private sprite: Phaser.GameObjects.Sprite | null = null;
@@ -22,10 +23,13 @@ export class HandRig {
   private at: Point = { ...HAND_HOME };
   private path: Point[] = [];
   private dir: Dir = "down";
-  private jobs: { at: Point; kind: HandJobKind }[] = [];
+  private jobs: Job[] = [];
+  private grid: Grid | null = null;
+  private soil: readonly SoilTile[] | null = null;
+  private beds = new Map<number, Point>();
+  private inspect = true;
   private working: { kind: HandJobKind; until: number } | null = null;
-  private pending: HandJobKind | null = null;
-  private goingHome = false;
+  private pending: Job | null = null;
   private round = new WalkRound();
 
   constructor(
@@ -53,41 +57,72 @@ export class HandRig {
     this.play(this.working ? `${this.working.kind}_${this.dir}` : this.path.length > 0 ? `walk_${this.dir}` : `idle_${this.dir}`);
   }
 
-  queue(jobs: { at: Point; kind: HandJobKind }[]): void {
-    if (!this.hired) return;
-    this.jobs = [...this.jobs, ...jobs.map((job) => ({ at: { x: job.at.x, y: job.at.y + STAND_BELOW }, kind: job.kind }))].slice(-MAX_QUEUE);
-    this.goingHome = false;
+  queue(jobs: Job[]): void {
+    if (!this.hired || !jobs.length) return;
+    this.jobs = [...this.jobs, ...jobs].slice(-MAX_QUEUE);
+    // A real chore interrupts the initial walk to look over the beds.
+    if (!this.pending) this.path = [];
   }
 
-  update(time: number, delta: number, grid: Grid, farmer: Point, reducedMotion: boolean): void {
+  get label(): string {
+    if (this.busy || this.path.length) return "Earl, hired hand";
+    return this.beds.size ? "Earl · Waiting for dry or ripe crops" : "Earl · No reachable beds here";
+  }
+
+  private refresh(grid: Grid, soil: readonly SoilTile[]): void {
+    if (this.grid === grid && this.soil === soil) return;
+    const previous = this.grid;
+    const previousSoil = this.soil;
+    this.grid = grid;
+    this.soil = soil;
+    // Poll responses can replace both objects without moving a single tile.
+    if (previous && previousSoil && previousSoil.length === soil.length &&
+      soil.every(({ order, tx, ty }, i) => previousSoil[i].order === order && previousSoil[i].tx === tx && previousSoil[i].ty === ty) &&
+      previous.blocked.size === grid.blocked.size && [...grid.blocked].every(key => previous.blocked.has(key))) return;
+
+    const { spots, contains } = handBeds(grid, soil);
+    this.beds = spots;
+    this.inspect = true;
+    if (this.pending) this.jobs.unshift(this.pending);
+    this.pending = null;
+    this.path = [];
+    this.working = null;
+    this.round.reset();
+    // Building over him or sealing him inside a pen must not strand him there.
+    if (!contains(this.at)) this.place(HAND_HOME);
+    this.play("idle_down");
+  }
+
+  update(time: number, delta: number, grid: Grid, farmer: Point, reducedMotion: boolean, soil: readonly SoilTile[]): void {
     if (!this.sprite || !this.hired) return;
+    this.refresh(grid, soil);
     if (this.working) {
       if (time < this.working.until) return;
       this.working = null;
+      this.play("idle_down");
     }
-    if (this.path.length === 0) {
-      const next = this.jobs.shift();
-      if (next) {
-        if (reducedMotion) {
-          this.place(next.at);
-          this.work(time, next.kind);
-          return;
-        }
-        this.path = findPath(grid, this.at, next.at);
-        this.pending = next.kind;
-        if (this.path.length === 0) {
-          this.pending = null;
-          return;
-        }
-      } else if (!this.goingHome && Math.hypot(this.at.x - HAND_HOME.x, this.at.y - HAND_HOME.y) > 2) {
-        this.goingHome = true;
-        this.path = reducedMotion ? [] : findPath(grid, this.at, HAND_HOME);
-        if (this.path.length === 0) {
-          this.place(HAND_HOME);
-          this.play("idle_down");
-        }
+    if (!this.path.length) {
+      if (!this.jobs.length && !this.inspect) return;
+      // A slot survives harvest and replant. Resolve it only when setting off.
+      const near = (p: Point) => Math.hypot(this.at.x - p.x, this.at.y - p.y);
+      this.jobs = this.jobs.filter(job => this.beds.has(job.slot));
+      this.jobs.sort((a, b) => near(this.beds.get(a.slot)!) - near(this.beds.get(b.slot)!));
+      this.pending = this.jobs.shift() ?? null;
+      let goal = this.pending ? this.beds.get(this.pending.slot) : undefined;
+      if (!goal && this.inspect) {
+        for (const bed of this.beds.values()) if (!goal || near(bed) < near(goal)) goal = bed;
+      }
+      this.inspect = false;
+      if (!goal) {
+        this.play("idle_down");
         return;
-      } else {
+      }
+      this.path = findPath(grid, this.at, goal);
+      if (reducedMotion) {
+        this.place(goal);
+        this.path = [];
+        if (this.pending) this.work(time, this.pending.kind);
+        this.pending = null;
         return;
       }
     }
@@ -107,11 +142,11 @@ export class HandRig {
       this.play(`walk_${this.dir}`);
       return;
     }
-    if (this.pending) {
-      this.work(time, this.pending);
+    if (this.pending && Math.hypot(at.x - goal.x, at.y - goal.y) <= grid.tile) {
+      this.work(time, this.pending.kind);
       this.pending = null;
     } else {
-      this.goingHome = false;
+      this.pending = null;
       this.dir = "down";
       this.play("idle_down");
     }
@@ -141,7 +176,10 @@ export class HandRig {
     this.jobs = [];
     this.working = null;
     this.pending = null;
-    this.goingHome = false;
+    this.grid = null;
+    this.soil = null;
+    this.beds.clear();
+    this.inspect = true;
     this.dir = "down";
   }
 

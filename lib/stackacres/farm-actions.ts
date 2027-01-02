@@ -74,6 +74,7 @@ export type Action =
   // server's to work out, same posture as `collect`'s Gold.
   // `bait` spends one Radish on the hook for better odds.
   | { action: "catch-fish"; bait: boolean; cast: number; water: FishingWater; depth?: FishingDepth; castId?: string }
+  | import("./lunch").LunchAction
   | { action: "eat"; item: FoodItem }
   | { action: "buy-lounge-refreshment"; item: LoungeSnack }
   | { action: "lounge-buy" }
@@ -109,6 +110,9 @@ export type Action =
   | { action: "gather-forage"; nodeId: string }
   | { action: "clear"; unitId: string }
   | { action: "buy-feed"; itemId: string; quantity: number }
+  | { action: "selling-license" }
+  | { action: "build-market-booth" }
+  | { action: "buy-bakery-bread" }
   | { action: "sell"; buyer: TownBuyerId; item: MachineItemId; quantity: number }
   | { action: "ship-livestock" }
   | { action: "upgrade-tool" }
@@ -235,6 +239,7 @@ export function intentOf(body: Action): string {
   // Before the generic "item" branch: a gift carries `item` but no `quantity`.
   if (body.action === "hear-story") return `${body.action}:${body.npc}:${body.chapter}`;
   if ("npc" in body) return `${body.action}:${body.npc}:${body.item}`;
+  if (body.action === "pack" || body.action === "grill" || body.action === "eat-lunch") return "lunch";
   if (body.action === "eat" || body.action === "buy-lounge-refreshment") return `${body.action}:${body.item}`;
   if ("item" in body) return `${body.action}:${body.item}:${body.quantity}`;
   if ("itemId" in body) return `${body.action}:${body.itemId}`;

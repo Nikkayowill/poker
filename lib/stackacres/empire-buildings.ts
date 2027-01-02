@@ -68,11 +68,15 @@ function yardPiece(label: string, blurb: string, w: number, h: number, wood: num
   };
 }
 
+export function isCookingFire(kind: EmpireBuildingKind) {
+  return kind === "campfire" || kind === "cooking-fire";
+}
+
 /** Free until there are prices for them. */
 const YARD_DECOR_DEFS = Object.fromEntries(
   YARD_DECOR_KINDS.map((kind): [YardDecorKind, EmpireBuildingDef] => {
     const { label, w, h } = YARD_DECOR[kind];
-    return [kind, { label, blurb: "", w, h, gold: 0, materials: [], doorDx: null, areas: ["homestead"], soldIn: ["homestead"] }];
+    return [kind, { label, blurb: isCookingFire(kind) ? "Tap the fire to grill fish and make snacks." : "", w, h, gold: 0, materials: [], doorDx: null, areas: ["homestead"], soldIn: ["homestead"] }];
   }),
 ) as Record<YardDecorKind, EmpireBuildingDef>;
 
@@ -223,6 +227,11 @@ export function buildingTiles(kind: EmpireBuildingKind, tx: number, ty: number):
 export function doorTile(kind: EmpireBuildingKind, tx: number, ty: number): Tile | null {
   const def = EMPIRE_BUILDINGS[kind];
   return def.doorDx === null ? null : { tx: tx + def.doorDx, ty: ty + def.h };
+}
+
+export function fireAt(buildings: readonly PlacedEmpireBuilding[], tx: number, ty: number) {
+  return buildings.find(b => b.area === "homestead" && isCookingFire(b.kind) &&
+    ty === b.ty && tx >= b.tx && tx < b.tx + EMPIRE_BUILDINGS[b.kind].w);
 }
 
 /** Keep the interaction at the new door when a building moves. */

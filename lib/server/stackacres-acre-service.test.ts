@@ -29,6 +29,7 @@ import {
 } from "./stackacres-service";
 import {
   __resetStackAcresForTest,
+  recordStackAcresFlag,
   adjustStackAcresInventory,
   readStackAcresInventory,
   readStackAcresUpkeep,
@@ -321,6 +322,7 @@ describe("what holding acres costs", () => {
 
   it("is skimmed off a sale like the rest of land upkeep, and never taken from a wallet", async () => {
     const { token, id } = await player();
+    await recordStackAcresFlag(id, "market-booth");
     await buyStackAcresAcre(token, { acreId: FIRST.id }, T0);
     await buyStackAcresAcre(token, { acreId: SECOND.id }, T0);
     const fee = 2 * ACRE_UPKEEP_GOLD;
@@ -330,7 +332,7 @@ describe("what holding acres costs", () => {
     const before = (await ensureProfile(token)).goldBalance;
     expect(await readStackAcresUpkeep(id, DAY)).toBe(0);
 
-    const sold = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity, key: crypto.randomUUID() }, T0);
+    const sold = await sellStackAcresItem(token, { buyer: "market-booth", item: "eggs", quantity, key: crypto.randomUUID() }, T0);
 
     expect(await readStackAcresUpkeep(id, DAY)).toBe(fee);
     expect((await ensureProfile(token)).goldBalance).toBe(before + sold.sold.gold - fee);

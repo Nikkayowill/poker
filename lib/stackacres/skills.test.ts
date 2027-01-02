@@ -96,11 +96,15 @@ describe("what each skill says a level is worth", () => {
     expect(says("hunting")).toContain("level 4 lets you buy the rifle");
     expect(drainedEnergy(100, 1)).toBe(95);
     expect(says("fitness")).toContain("5% off");
-    expect(fishingBarBonus(1)).toBeGreaterThan(0);
+    expect([0, 1, 2, 10].map(fishingBarBonus)).toEqual([0, 0.015, 0.02, 0.06]);
     expect(says("fishing")).toContain("Each level makes your bar a little longer");
   });
 
-  it("does not let Farming or Husbandry pass for a bonus", () => {
-    for (const skill of ["farming", "husbandry"] as const) expect(says(skill)).toContain("changes nothing else");
+  it("names the benefit when a farmer advances", () => {
+    for (const skill of ["farming", "husbandry"] as const) {
+      expect(says(skill)).toContain("0.5 percentage points");
+      expect(levelUpLine({ skill, level: 1 })).toContain("Better odds");
+    }
+    expect(levelUpLine({ skill: "fishing", level: 1 })).toContain("wider");
   });
 });

@@ -84,6 +84,7 @@ export {
   type StackAcresHarvestEntry,
   recordStackAcresHarvests,
   stackAcresSecretLedgerQtyFromBatchRows,
+  buildStackAcresMarketBooth,
   recordStackAcresFlag,
   recordStackAcresCat,
   readStackAcresSecretLedgerQty,

@@ -2,7 +2,8 @@ import { admitWithWeather, expect, test, type APIRequestContext, type BrowserCon
 import { grassRun, pickSaveOne, standAt, unlockAdmin } from "./farm";
 import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 
-const BEDS = grassRun(6).map(({ tx, ty }) => mapToSoilTile(tx, ty));
+const PLOTS = grassRun(6);
+const BEDS = PLOTS.map(({ tx, ty }) => mapToSoilTile(tx, ty));
 const FIRST_PASS_MS = 50_000;
 
 interface HandHandle {
@@ -107,6 +108,11 @@ test("hire Earl at Ray's, see him on the farm, and watch him water the seed", as
       null,
       { timeout: 30_000 },
     );
+    // A queued chore alone can report busy even when the sprite is stuck at the house.
+    await expect.poll(async () => {
+      const { at } = await scene(page);
+      return { tx: Math.floor(at.x / 16), ty: Math.floor(at.y / 16) };
+    }, { timeout: 30_000 }).toEqual(PLOTS[0]);
     await page.screenshot({ path: test.info().outputPath("earl-at-work.png") });
     expect(choresAsked).toBeLessThanOrEqual(5);
   } finally {

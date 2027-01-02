@@ -1,5 +1,7 @@
 "use client";
 
+import { Lunch, type LunchProps } from "./lunch";
+
 import clsx from "clsx";
 import { useEffect, useRef } from "react";
 import { PATH_STONE_COST } from "@/lib/stackacres/cobblestone";
@@ -11,6 +13,8 @@ import { StackAcresMuiIcon } from "./stackacres-mui-icon";
 import { useEscape } from "./use-escape";
 
 interface StackAcresBagProps {
+  lunch?: LunchProps;
+  onSetUpFire: () => void;
   held: BeltTool;
   sprinklerKind: SprinklerKind;
   nearWater: boolean;
@@ -33,6 +37,8 @@ function cost(wood: number, stone: number): string {
 }
 
 export function StackAcresBag({
+  lunch,
+  onSetUpFire,
   held,
   sprinklerKind,
   nearWater,
@@ -54,7 +60,8 @@ export function StackAcresBag({
   useEffect(() => {
     const bag = bagRef.current;
     // Bait is a separate switch and can be on while a different tool is held.
-    const target = bag?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
+    const target = bag?.querySelector<HTMLButtonElement>("button[data-packed-meal]:enabled")
+      ?? bag?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
       ?? bag?.querySelector<HTMLButtonElement>(".sa-bag-row:enabled")
       ?? bag?.querySelector<HTMLButtonElement>(".sa-bag-close");
     target?.focus();
@@ -67,6 +74,18 @@ export function StackAcresBag({
         ×
       </button>
       <div className="sa-bag-list">
+        {lunch && <div className="sa-bag-section">
+          {onHomestead ? (
+            <button type="button" className="sa-bag-row" onClick={onSetUpFire}>
+              <StackAcresIcon name="ico-fish-perch" size={24} />
+              <span className="sa-bag-text">
+                <strong>Set up campfire · Free</strong>
+                <span>Place it, then tap the fire to cook fish or snacks.</span>
+              </span>
+            </button>
+          ) : <span>Set up a free campfire on your Homestead or cook at your house stove.</span>}
+          <Lunch {...lunch} />
+        </div>}
         {nearWater && (
           <div className="sa-bag-section" role="group" aria-label="Fishing">
             <strong className="sa-bag-heading">Fishing</strong>

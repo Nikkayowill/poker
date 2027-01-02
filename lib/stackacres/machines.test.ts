@@ -1,17 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  AUTO_START_MACHINES,
   canStartMachine,
   isMachineDone,
   withMachineClock,
 } from "./machines";
 import { RECIPE_CATALOGUE } from "./recipes";
-
-describe("AUTO_START_MACHINES", () => {
-  it("is the Feed Grinder alone, so the worker pass never spends flour on an Oven nobody started", () => {
-    expect([...AUTO_START_MACHINES]).toEqual(["mill"]);
-  });
-});
 
 describe("canStartMachine", () => {
   it("requires the mill's full input batch, not just some of it", () => {

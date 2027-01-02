@@ -45,6 +45,17 @@ test.beforeEach(async ({ context, page }) => {
   });
 });
 
+test("a wardrobe load failure leaves the mirror usable for retry", async ({ page }) => {
+  await page.route("**/api/stackacres/wardrobe", route => route.abort(), { times: 1 });
+  await openFarm(page, 1);
+  const sheet = await openMirror(page);
+  await expect(sheet.getByRole("alert")).toContainText("Couldn’t load");
+  await sheet.getByRole("button", { name: "Retry" }).click();
+  await expect(sheet.getByRole("tab", { name: "Clothing" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await expect(sheet).toBeHidden();
+});
+
 test("Escape keeps nothing, and a save beaten by another farm shows the confirmed clothes", async ({ context, page }) => {
   test.setTimeout(180_000);
   await openFarm(page, 1);
@@ -52,6 +63,7 @@ test("Escape keeps nothing, and a save beaten by another farm shows the confirme
   const before = await confirmed(context, one);
 
   let sheet = await openMirror(page);
+  await sheet.getByRole("tab", { name: "Appearance" }).click();
   await sheet.getByRole("tab", { name: "Hair" }).click();
   await sheet.getByRole("radio", { name: "Cowlick" }).click();
   await page.keyboard.press("Escape");
@@ -59,9 +71,10 @@ test("Escape keeps nothing, and a save beaten by another farm shows the confirme
   expect((await confirmed(context, one)).wardrobe.look).toEqual(before.wardrobe.look);
 
   sheet = await openMirror(page);
+  await sheet.getByRole("tab", { name: "Appearance" }).click();
   await sheet.getByRole("tab", { name: "Hair" }).click();
   await expect(sheet.getByRole("radio", { name: "Cowlick" })).not.toBeChecked();
-  await expect(sheet.getByRole("button", { name: "Wear this" })).toBeDisabled();
+  await expect(sheet.getByRole("button", { name: "Apply changes" })).toBeDisabled();
   await sheet.getByRole("radio", { name: "Cowlick" }).click();
 
   // The same player on a second farm saves different clothes while this sheet is open.
@@ -83,18 +96,19 @@ test("Escape keeps nothing, and a save beaten by another farm shows the confirme
   });
   expect(saved.ok()).toBe(true);
 
-  await sheet.getByRole("button", { name: "Wear this" }).click();
+  await sheet.getByRole("button", { name: "Apply changes" }).click();
   await expect(sheet.getByRole("alert")).toContainText("Showing the latest");
   await expect(sheet.getByRole("radio", { name: "Cowlick" })).not.toBeChecked();
-  await expect(sheet.getByRole("button", { name: "Wear this" })).toBeDisabled();
-  await sheet.getByRole("tab", { name: "Sets" }).click();
+  await expect(sheet.getByRole("button", { name: "Apply changes" })).toBeDisabled();
+  await sheet.getByRole("tab", { name: "Clothing" }).click();
   await expect(sheet.getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   // Change farm: the second save opens on what was confirmed, not on the abandoned try-on.
   await openFarm(page, 2);
   sheet = await openMirror(page);
-  await sheet.getByRole("tab", { name: "Sets" }).click();
+  await sheet.getByRole("tab", { name: "Clothing" }).click();
   await expect(sheet.getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("tab", { name: "Appearance" }).click();
   await sheet.getByRole("tab", { name: "Hair" }).click();
   await expect(sheet.getByRole("radio", { name: "Cowlick" })).not.toBeChecked();
 });
@@ -121,7 +135,7 @@ test("trying a saved outfit is not wearing it, and one tap or a double tap never
   await sheet.getByRole("tab", { name: "Saved" }).click();
   const slot = sheet.getByRole("listitem").filter({ hasText: "Outfit 1" });
   await slot.getByRole("button", { name: "Try on" }).click();
-  await expect(sheet.getByRole("button", { name: "Wear this" })).toBeEnabled();
+  await expect(sheet.getByRole("button", { name: "Apply changes" })).toBeEnabled();
   await page.keyboard.press("Escape");
   expect((await confirmed(context, one)).wardrobe.look).toEqual(look);
 
@@ -152,6 +166,7 @@ test("a double tap on Buy spends nothing, and a second tap does", async ({ conte
   const owned = async () =>
     ((await (await context.request.get("/api/stackacres/wardrobe", { headers: one })).json()) as { owned: string[] }).owned;
   const sheet = await openMirror(page);
+  await sheet.getByRole("tab", { name: "Accessories" }).click();
   await sheet.getByRole("tab", { name: "Hat" }).click();
   await sheet.getByRole("radio", { name: /Cavalier hat/ }).click();
   await sheet.getByRole("button", { name: /^Buy/ }).dblclick();
@@ -169,13 +184,15 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 568, height: 320 }
       test.setTimeout(150_000);
       await openFarm(page, 1);
       let sheet = await openMirror(page, true);
+      await sheet.getByRole("tab", { name: "Accessories" }).tap();
       await sheet.getByRole("tab", { name: "Hat" }).tap();
       await sheet.getByRole("radio", { name: /Cavalier hat/ }).tap();
-      await expect(sheet.getByRole("button", { name: "Wear this" })).toBeDisabled();
+      await expect(sheet.getByRole("button", { name: "Apply changes" })).toBeDisabled();
       await expect(sheet.getByRole("button", { name: "Needs 5,000 Gold" })).toBeInViewport({ ratio: 0.9 });
       await page.waitForTimeout(1500);
       await page.screenshot({ path: info.outputPath("try-on.png") });
       // Away from the Hat tab the sheet still says why it cannot be kept, and nothing covers the turn arrows.
+      await sheet.getByRole("tab", { name: "Appearance" }).tap();
       await sheet.getByRole("tab", { name: "Face" }).tap();
       await expect(sheet.getByText(/take off the Cavalier hat to keep this look/)).toBeVisible();
       for (const name of ["Turn left", "Turn right"]) await sheet.getByRole("button", { name }).tap({ trial: true });
@@ -191,10 +208,11 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 568, height: 320 }
       await expect(sheet).toBeHidden();
 
       sheet = await openMirror(page, true);
+      await sheet.getByRole("tab", { name: "Accessories" }).tap();
       await sheet.getByRole("tab", { name: "Hat" }).tap();
       await expect(sheet.getByRole("radio", { name: /Cavalier hat/ })).not.toBeChecked();
       await expect(sheet.getByText(/Trying it on is free/)).toHaveCount(0);
-      await expect(sheet.getByRole("button", { name: "Wear this" })).toBeDisabled();
+      await expect(sheet.getByRole("button", { name: "Apply changes" })).toBeDisabled();
     });
   });
 }
@@ -210,6 +228,7 @@ test.describe("first visit at 568x320", () => {
     await page.getByRole("button", { name: /Open farm save 1|Start a new farm in save slot 1/ }).click({ timeout: 30_000 });
     const sheet = page.getByRole("dialog", { name: "Make your farmer" });
     await expect(sheet).toBeVisible({ timeout: 30_000 });
+    await sheet.getByRole("tab", { name: "Appearance" }).tap();
     await sheet.getByRole("tab", { name: "Hair" }).tap();
     await sheet.getByRole("radio", { name: "Cowlick" }).tap();
     await sheet.getByRole("button", { name: "Start farming" }).tap();

@@ -147,17 +147,13 @@ describe("predictStackAcresAction: the processing track", () => {
     expect(patch?.machines?.[0].canStart).toBe(false);
   });
 
-  it("queues a Mill run: the wheat leaves now, the row becomes the queue entry", () => {
+  it("grinds wheat immediately without a queue entry", () => {
     const patch = predictStackAcresAction(
       { action: "process", recipe: "flour" },
       ctx({ machines: [machine({ id: "m1", kind: "mill", canStart: true })], inventory: { wheat: 3 } }),
     );
-    expect(patch?.inventory).toEqual({ wheat: 0 });
-    const mill = patch?.machines?.[0];
-    expect(mill?.status).toBe("working");
-    expect(mill?.recipeId).toBe("flour");
-    expect(mill?.unitsProcessing).toBe(RECIPE_CATALOGUE.flour.output.quantity);
-    expect(Date.parse(mill!.readyAt!)).toBe(NOW.getTime() + RECIPE_CATALOGUE.flour.processingMs);
+    expect(patch?.inventory).toEqual({ wheat: 0, flour: 1 });
+    expect(patch?.machines?.[0].status).toBe("idle");
   });
 
   it("refuses a recipe with no idle machine of its kind or too little input", () => {
@@ -179,7 +175,7 @@ describe("predictStackAcresAction: the processing track", () => {
   it("sells: the goods leave the shelf at once, the Gold waits for the server", () => {
     const contract = { id: "c1", status: "open" } as FarmPredictContext["contract"];
     const patch = predictStackAcresAction(
-      { action: "sell", buyer: "general-store", item: "eggs", quantity: 3 },
+      { action: "sell", buyer: "market-booth", item: "eggs", quantity: 3 },
       ctx({ inventory: { eggs: 5, milk: 2 }, contract }),
     );
     expect(patch?.inventory).toEqual({ eggs: 2, milk: 2 });

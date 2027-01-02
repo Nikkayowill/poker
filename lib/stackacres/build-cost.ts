@@ -23,7 +23,7 @@ const SOURCE: Partial<Record<MachineItemId, string>> = {
   straw: "Pick Wheat to get some",
 };
 
-const GOLD_SOURCE = "Sell your harvest in town. The grain elevator buys grain and the general store buys the rest";
+const GOLD_SOURCE = "Sell your harvest in town. Sell grain at the Grain Elevator and other goods at your booth";
 
 export interface BuildLine {
   label: string;

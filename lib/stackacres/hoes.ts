@@ -1,9 +1,9 @@
 /**
- * Better hoes and watering cans, and the row of beds they work. Kinds are kept in step with the CHECK on
+ * Equipment bought at the General Store. Kinds are kept in step with the CHECK on
  * `homestead_equipment.kind`.
  */
 
-export const STACKACRES_EQUIPMENT = ["steel_hoe", "wide_hoe", "copper_can", "steel_can"] as const;
+export const STACKACRES_EQUIPMENT = ["steel_hoe", "wide_hoe", "copper_can", "steel_can", "lunch_bag"] as const;
 
 export type StackAcresEquipment = (typeof STACKACRES_EQUIPMENT)[number];
 
@@ -15,13 +15,21 @@ interface StackAcresEquipmentDef {
   label: string;
   blurb: string;
   gold: number;
-  tool: "hoe" | "can";
+  tool: "hoe" | "can" | "bag";
   rowLength: number;
   capacity?: number;
   needs: StackAcresEquipment | null;
 }
 
 export const STACKACRES_EQUIPMENT_DEFS: Readonly<Record<StackAcresEquipment, StackAcresEquipmentDef>> = {
+  lunch_bag: {
+    label: "Lunch Bag",
+    blurb: "Pack three meals in your Bag and eat anywhere.",
+    gold: 2_000,
+    tool: "bag",
+    rowLength: 1,
+    needs: null,
+  },
   steel_hoe: {
     label: "Steel Hoe",
     blurb: "Breaks and sows three beds in a row with one press.",

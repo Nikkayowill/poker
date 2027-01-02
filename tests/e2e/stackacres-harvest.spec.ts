@@ -51,7 +51,7 @@ test("StackAcres runs on Gold alone: seeding debits it, and the sell/exchange ac
     expect(exchanged.status()).toBe(400);
 
     const nothing = await api.post("/api/stackacres/actions", {
-      data: { action: "sell", buyer: "general-store", item: "eggs", quantity: 1, key: crypto.randomUUID() },
+      data: { action: "sell", buyer: "grain-elevator", item: "flour", quantity: 1, key: crypto.randomUUID() },
     });
     expect(nothing.status()).toBe(409);
     expect((await nothing.json()) as { error?: string }).toMatchObject({ error: "Not enough on hand." });
@@ -90,7 +90,7 @@ test("the farm screen keeps one purse, hides the Harvest key until something is 
     const sheet = page.getByRole("dialog", { name: "General Store" });
     await expect(sheet).toBeVisible();
 
-    await expect(sheet.getByRole("tab")).toHaveText(["Sell", "Feed", "Tools", "Hunting"]);
+    await expect(sheet.getByRole("tab")).toHaveText(["Feed", "Tools", "Hunting"]);
     await sheet.getByRole("tab", { name: "Feed" }).click();
     // A price is a coin badge and a number (`StoreCost`), not the words
     // "96 Gold" it used to spell out.

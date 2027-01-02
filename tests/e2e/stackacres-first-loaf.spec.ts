@@ -1,3 +1,4 @@
+import { MACHINE_CATALOGUE } from "@/lib/stackacres/machines";
 import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 import { expect, test, type Page } from "./fixtures";
 import { admitGuest, enterFarm, grassRun, openSave, standAt, tapCounter, tapSettledWorld } from "./farm";
@@ -36,23 +37,27 @@ test("harvest Wheat, grind Flour and bake the first Bread across visits to the s
   const workshop = page.getByRole("dialog", { name: "The Workshop" });
   const grinder = workshop.getByRole("article").filter({ has: page.getByRole("heading", { name: "Feed Grinder" }) });
   await tapCounter(page, "workshop", "workshop");
+  await workshop.getByRole("button", { name: "Goods & tools" }).click();
   await expect(workshop.locator(".sa-workshop-shelf").getByText(`${wheat} Wheat`, { exact: true })).toBeVisible();
+  await workshop.getByRole("button", { name: "Machines" }).click();
   await grinder.getByRole("button", { name: /^Build/ }).click();
-  await grinder.getByRole("button", { name: `Grind ${batches} Flour`, exact: true }).click();
-  await expect(workshop).toContainText(/Come back for/);
+  const load = grinder.getByRole("button", { name: `${batches > 1 ? "Max" : "Grind"} · ${batches} Flour`, exact: true });
+  await load.click();
+  await grinder.getByRole("button", { name: "Turn the crank, step 1 of 4" }).click();
+  await grinder.getByRole("button", { name: "Cancel" }).click();
+  expect((await read(context)).inventory.wheat).toBe(wheat);
+  await load.click();
+  for (let step = 1; step <= 4; step++) {
+    await grinder.getByRole("button", { name: `Turn the crank, step ${step} of 4` }).click();
+  }
+  await expect(grinder).toContainText(`Made ${batches} Flour.`);
   const grinding = await read(context);
   expect(grinding.inventory.wood ?? 0).toBe(0);
-  expect(grinding.profile.goldBalance).toBe(harvested.profile.goldBalance - 200);
+  expect(grinding.profile.goldBalance).toBe(harvested.profile.goldBalance - MACHINE_CATALOGUE.mill.placeCost);
   expect(grinding.inventory.wheat ?? 0).toBe(wheat - 3 * batches);
-  expect(grinding.machines).toMatchObject([{ kind: "mill", recipeId: "flour", unitsProcessing: batches }]);
-
-  await finishWhileAway(page);
-  await tapCounter(page, "workshop", "workshop");
-  // Once built, the grinder opens its own controls at the workbench.
-  const mill = page.getByRole("dialog", { name: "The Feed Grinder" });
-  await mill.getByRole("button", { name: `Collect ${batches} Flour` }).click();
-  await expect(mill).toContainText(`${batches} Flour in barn`);
-  await mill.getByRole("button", { name: "Close" }).click();
+  expect(grinding.inventory.flour).toBe(batches);
+  expect(grinding.machines).toMatchObject([{ kind: "mill", status: "idle" }]);
+  await workshop.getByRole("button", { name: "Done", exact: true }).click();
 
   await tapCounter(page, "farmhouse", "farmhouse");
   const house = page.getByRole("dialog", { name: "Your House" });
@@ -61,7 +66,7 @@ test("harvest Wheat, grind Flour and bake the first Bread across visits to the s
   await house.getByRole("button", { name: "Bake Bread", exact: true }).click();
   await expect(house).toContainText("Bread is in the Oven");
   const baking = await read(context);
-  expect(baking.profile.goldBalance).toBe(grinding.profile.goldBalance - 500);
+  expect(baking.profile.goldBalance).toBe(grinding.profile.goldBalance - MACHINE_CATALOGUE.oven.placeCost);
   expect(baking.inventory.flour ?? 0).toBe(batches - 1);
   expect(baking.inventory.bread ?? 0).toBe(0);
   expect(baking.machines).toMatchObject([

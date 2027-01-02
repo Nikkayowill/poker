@@ -10,11 +10,11 @@ export const ENERGY_REGEN_CAP = 50;
 export const ENERGY_REGEN_MS = 6 * 60 * 1000;
 export const ENERGY_START = ENERGY_MAX;
 export const COOKING_ENERGY_PER_BATCH = 1;
-export const TOO_TIRED_TO_COOK = "You’re too tired to cook. Eat something or sleep once it’s evening.";
+export const TOO_TIRED_TO_COOK = "You’re too tired to cook this. Make a quick snack at the stove or campfire.";
 export const FISHING_CAST_ENERGY = 5;
-export const TOO_TIRED_TO_FISH = "You're too tired to fish. Eat in your kitchen, or sleep once it's evening.";
+export const TOO_TIRED_TO_FISH = "You're too tired to fish. Open your Bag to eat lunch or set up a free campfire at the Homestead.";
 export const HUNTING_STALK_ENERGY = 10;
-export const TOO_TIRED_TO_HUNT = "You're too tired to hunt. Eat in your kitchen, or sleep once it's evening.";
+export const TOO_TIRED_TO_HUNT = "You're too tired to hunt. Open your Bag to eat lunch or set up a free campfire at the Homestead.";
 
 export const FOOD_ITEMS = [
   "bread", "biscuits", "cake", "salad", "coleslaw", "stew", "pot_pie", "meat_pie", "venison_stew",

@@ -64,7 +64,7 @@ vi.mock("./stackacres-store", async (original) => {
 
 import { ensureProfile } from "./profile-store";
 import * as farm from "./stackacres-service";
-import { __resetStackAcresForTest, adjustStackAcresInventory, createStackAcresUnit, listStackAcresMachines, listStackAcresUnits, readStackAcresInventory } from "./stackacres-store";
+import { __resetStackAcresForTest, adjustStackAcresInventory, createStackAcresUnit, startStackAcresMachine, listStackAcresMachines, listStackAcresUnits, readStackAcresInventory } from "./stackacres-store";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOON = new Date(Math.floor(Date.parse("2026-12-20T12:00:00Z") / DAY) * DAY + 8 * 60 * 60 * 1000);
@@ -133,8 +133,8 @@ describe("a machine collected in one go", () => {
     const { id } = await ensureProfile(token);
     await adjustStackAcresInventory(id, "wood", 100);
     await farm.placeStackAcresMachine(token, "mill", NOON);
-    await adjustStackAcresInventory(id, "corn", 1);
-    await farm.processStackAcresRecipeAction(token, "cattle_feed", NOON);
+    // Recreate a pre-minigame save whose corn has already been debited.
+    await startStackAcresMachine((await listStackAcresMachines(id))[0], NOON, new Date(NOON.getTime() + 20_000), "cattle_feed", 4);
     return { token, id };
   }
   const later = new Date(NOON.getTime() + HOUR);

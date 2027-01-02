@@ -24,6 +24,7 @@ import type { StackAcresToolTier } from "@/lib/stackacres/equipment";
 import type { AxeLevel } from "@/lib/stackacres/axe";
 import type { StackAcresCutter } from "@/lib/stackacres/cutters";
 import { canStartMachine, type MachineKind, type StackAcresMachineSnapshot, toMachineSnapshot } from "@/lib/stackacres/machines";
+import { marketProgress, MARKET_BOOTH_FLAG, SELLING_LICENSE_FLAG, type MarketProgress } from "@/lib/stackacres/town-trade";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import type { StackAcresContractRow } from "@/lib/stackacres/contracts";
 import { type CommunitySupply, communitySupplyFrom } from "@/lib/stackacres/institutions";
@@ -154,7 +155,7 @@ import { readStackAcresClockOffset, stackAcresClockFromBatchRow } from "../stack
 import { listEmpireBuildings, stackAcresEmpireBuildingFromBatchRow } from "../stackacres-empire-building-store";
 import { readGrocery, stackAcresGroceryFromBatchRow } from "../stackacres-grocery-store";
 import { listStackAcresAcres, stackAcresAcresFromBatchRows } from "../stackacres-acre-store";
-import { readStackAcresEquipment } from "../stackacres-equipment-store";
+import { readEquipmentAndLunch } from "../stackacres-equipment-store";
 import { readStackAcresHiredHand, type StoredHiredHand } from "../stackacres-hired-hand-store";
 import { addStackAcresSkillXp, readStackAcresSkillXp } from "../stackacres-skill-store";
 import { listStackAcresPaths } from "../stackacres-path-store";
@@ -220,6 +221,7 @@ export interface StackAcresView {
   cutters: StackAcresCutter[];
   machines: (StackAcresMachineSnapshot & { canStart: boolean })[];
   inventory: StackAcresInventory;
+  marketProgress: MarketProgress;
   contract: StackAcresContractRow | null;
   community: CommunitySupply;
   revival: RevivalStages;
@@ -248,6 +250,7 @@ export interface StackAcresView {
   ownsCat: boolean;
   made: ChapterGoal[];
   equipment: StackAcresEquipment[];
+  lunch: import("@/lib/stackacres/lunch").LunchItem[];
   hand: HiredHandView | null;
   skills: SkillXp;
   /** Every kind of fish landed, how many and the longest (lib/stackacres/fish-log.ts). */
@@ -501,7 +504,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
   // Field migration, 20260928232207, says why). The `fallback` slot below is the per-table reads used when there is
   // no batch (memory mode, or the RPC failed); with a batch it does nothing.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revivalRead, housing, storedHerd, fishLog, storedHouse, recentBuses, limits] = await Promise.all([
+  const [batch, fallback, { equipment, lunch }, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revivalRead, housing, storedHerd, fishLog, storedHouse, recentBuses, limits] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     supabase
       ? Promise.resolve(null)
@@ -536,7 +539,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
           readGrocery(profile.id),
           listStackAcresAcres(profile.id),
         ] as const),
-    readStackAcresEquipment(profile.id),
+    readEquipmentAndLunch(profile.id),
     readStackAcresHiredHand(profile.id),
     listStackAcresSprinklers(profile.id),
     readStackAcresSkillXp(profile.id),
@@ -570,6 +573,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
   let contract: StoredContract | null;
   let influence: number;
   let catQty: number;
+  let market: MarketProgress;
   let made: ChapterGoal[];
   let greenhouse: GreenhouseSite | null;
   let cropFieldsUnlocked: boolean;
@@ -603,6 +607,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     influence = stackAcresInfluenceFromBatchRow(batch.influence);
     const ledgerQty = (key: string) => stackAcresSecretLedgerQtyFromBatchRows(batch.secret_ledger, key);
     catQty = ledgerQty(HOMESTEAD_CAT_FLAG);
+    market = marketProgress(ledgerQty);
     made = CHAPTER_GOALS.filter((goal) => ledgerQty(chapterMadeKey(goal)) > 0);
     greenhouse = stackAcresGreenhouseFromBatchRow(batch.greenhouse);
     cropFieldsUnlocked = stackAcresCropFieldsUnlockedFromBatchRow(batch.crop_fields);
@@ -654,6 +659,8 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
       groceryState,
       ownedAcres,
     ] = fallback;
+    const [license, booth] = await Promise.all([readStackAcresSecretLedgerQty(profile.id, SELLING_LICENSE_FLAG), readStackAcresSecretLedgerQty(profile.id, MARKET_BOOTH_FLAG)]);
+    market = marketProgress((flag) => flag === SELLING_LICENSE_FLAG ? license : booth);
     const madeQtys = await Promise.all(CHAPTER_GOALS.map((goal) => readStackAcresSecretLedgerQty(profile.id, chapterMadeKey(goal))));
     made = CHAPTER_GOALS.filter((_, index) => madeQtys[index] > 0);
     // Memory mode read the can before the shed was known, and a farm with no row yet starts full whatever it holds.
@@ -713,6 +720,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
       canStart: row.status === "idle" && canStartMachine(inventory, row.kind),
     })),
     inventory,
+    marketProgress: market,
     contract: contract ? toContractView(contract) : null,
     community: { ...communitySupplyFrom(filledSupply), lastDelivery: filledSupply.at(-1) },
     revival: revivalRead.stages,
@@ -745,6 +753,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     ownsCat: catQty > 0,
     made,
     equipment,
+    lunch,
     hand: storedHand ? handView(storedHand) : null,
     skills,
     fishLog,

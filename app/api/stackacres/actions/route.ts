@@ -16,6 +16,7 @@ import {
 import { PEN_ZONE_IDS } from "@/lib/stackacres/zones";
 import { MACHINE_KINDS } from "@/lib/stackacres/machines";
 import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_IDS } from "@/lib/stackacres/recipes";
+import { GRILL_CHOICES, LUNCH_ITEMS } from "@/lib/stackacres/lunch";
 import { FOOD_ITEMS } from "@/lib/stackacres/energy";
 import { LOUNGE_SNACK_ITEMS } from "@/lib/stackacres/lounge";
 import { COOK_STEPS, MAX_PRESSES } from "@/lib/stackacres/restaurant-cooking";
@@ -52,6 +53,7 @@ import {
   enterStackAcresFairFor,
   settleStackAcresHerd,
   eatStackAcresFoodAction,
+  lunchAction,
   buyStackAcresLounge,
   buyStackAcresLoungeRefreshment,
   collectStackAcresLoungeTill,
@@ -120,6 +122,9 @@ import {
   settleStackAcresSupplyBuses,
   prepareStackAcresAction,
   sellStackAcresItem,
+  issueStackAcresSellingLicense,
+  buildStackAcresBooth,
+  buyStackAcresBakeryBread,
   shipStackAcresLivestock,
   processStackAcresRecipeAction,
   placeStackAcresSoilTile,
@@ -296,7 +301,13 @@ const bodySchema = z.discriminatedUnion("action", [
     item: z.enum(ALL_MACHINE_ITEM_IDS),
     quantity: z.number().int().min(1).max(9_999),
   }),
+  z.object({ action: z.literal("selling-license") }),
+  z.object({ action: z.literal("build-market-booth") }),
+  z.object({ action: z.literal("buy-bakery-bread") }),
   z.object({ action: z.literal("ship-livestock") }),
+  z.object({ action: z.literal("grill"), item: z.enum(GRILL_CHOICES), pack: z.boolean(), fireId: z.string().min(1).max(100).optional() }),
+  z.object({ action: z.literal("pack"), item: z.enum(FOOD_ITEMS) }),
+  z.object({ action: z.literal("eat-lunch"), item: z.enum(LUNCH_ITEMS) }),
   z.object({ action: z.literal("eat"), item: z.enum(FOOD_ITEMS) }),
   z.object({ action: z.literal("buy-lounge-refreshment"), item: z.enum(LOUNGE_SNACK_ITEMS) }),
   z.object({ action: z.literal("lounge-buy") }),
@@ -495,6 +506,10 @@ function run(token: string, action: StackAcresAction, now: Date) {
         { castId: action.castId, water: action.water, depth: action.depth, bait: action.bait, cast: action.cast },
         now,
       );
+    case "grill":
+    case "pack":
+    case "eat-lunch":
+      return lunchAction(token, action, now);
     case "eat":
       return eatStackAcresFoodAction(token, action.item, now);
     case "buy-lounge-refreshment":
@@ -577,6 +592,12 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return placeStackAcresMachine(token, action.kind, now);
     case "work":
       return workStackAcres(token, now);
+    case "selling-license":
+      return issueStackAcresSellingLicense(token, now);
+    case "build-market-booth":
+      return buildStackAcresBooth(token, now);
+    case "buy-bakery-bread":
+      return buyStackAcresBakeryBread(token, now);
     case "sell":
       // POST refuses a sale without a key before it gets here.
       return sellStackAcresItem(token, { item: action.item, quantity: action.quantity, buyer: action.buyer, key: action.key! }, now);

@@ -74,6 +74,15 @@ describe("Workshop: what is actually in the way", () => {
     expect(cards({ wool: 4_000 }, [machine("loom")])("Loom")).toContain("(have 4,000)");
   });
 
+  it("offers both hand-ground recipes with single and capped loads and no timer", () => {
+    const grinder = cards({ wheat: 99, corn: 40 }, [machine("mill")])("Feed Grinder");
+    expect(grinder).toContain("Grind · 1 Flour");
+    expect(grinder).toContain("Max · 20 Flour");
+    expect(grinder).toContain("Grind · 4 Cattle Feed");
+    expect(grinder).toContain("Max · 80 Cattle Feed");
+    expect(grinder).not.toMatch(/takes|by itself|[0-9]:[0-9]/);
+  });
+
   it("names what an occupied Feed Grinder is making", () => {
     const busy = machine("mill", {
       status: "working",

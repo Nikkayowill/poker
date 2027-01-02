@@ -1,6 +1,7 @@
 /** The tool ladder. A rung is owned for good: never consumed, unequipped or sold back. */
 
-import type { StackAcresStock } from "./catalogue";
+import { levelForXp, NO_SKILL_XP, type SkillXp } from "./skills";
+import { isStackAcresCrop, type StackAcresStock } from "./catalogue";
 import { itemSellPrice, yieldItemOf } from "./items";
 import type { StackAcresShopLock } from "./shop-locks";
 
@@ -34,7 +35,7 @@ export const STACKACRES_TOOL_TIER_DEFS: Readonly<
   },
   "iron-shovel": {
     label: "Iron Shovel",
-    blurb: "About 1 harvest in 7 brings in three quarters more. Your trowel only manages 1 in 16, and half more.",
+    blurb: "A lucky harvest brings in three quarters more. Your trowel adds half.",
     price: 45_000,
     sprite: "/stackacres-td/ui/items/tool-iron-shovel.png",
     icon: "toolIronShovel",
@@ -44,7 +45,7 @@ export const STACKACRES_TOOL_TIER_DEFS: Readonly<
   },
   "golden-spade": {
     label: "Golden Spade",
-    blurb: "1 harvest in 4 comes in double.",
+    blurb: "A lucky harvest brings in twice as much.",
     price: 250_000,
     sprite: "/stackacres-td/ui/items/tool-golden-spade.png",
     icon: "toolGoldenSpade",
@@ -80,11 +81,19 @@ export function toolUpgradePrice(tier: StackAcresToolTier): number | null {
   return next ? (STACKACRES_TOOL_TIER_DEFS[next].price ?? null) : null;
 }
 
+export function harvestChance(tier: StackAcresToolTier, stock: StackAcresStock, skills: SkillXp): number {
+  const base = STACKACRES_TOOL_TIER_DEFS[tier].critChance;
+  const level = levelForXp(isStackAcresCrop(stock) ? skills.farming : skills.husbandry);
+  return base + level / 200;
+}
+
 export function rollHarvestCrit(
   tier: StackAcresToolTier,
   random: () => number,
+  stock: StackAcresStock,
+  skills: SkillXp,
 ): boolean {
-  return random() < STACKACRES_TOOL_TIER_DEFS[tier].critChance;
+  return random() < harvestChance(tier, stock, skills);
 }
 
 export function __setTrowelCritChanceForTest(chance: number): void {
@@ -105,17 +114,16 @@ interface Batch {
 }
 
 /** Gold a tool's rich harvests add to these batches on average, each picked once. */
-export function toolExtraGold(tier: StackAcresToolTier, batches: readonly Batch[]): number {
-  const { critChance } = STACKACRES_TOOL_TIER_DEFS[tier];
+export function toolExtraGold(tier: StackAcresToolTier, batches: readonly Batch[], skills: SkillXp = NO_SKILL_XP): number {
   return batches.reduce((total, { stock, quantity }) => {
     const item = yieldItemOf(stock);
-    return item === null ? total : total + critChance * critBonusQuantity(quantity, tier) * itemSellPrice(item);
+    return item === null ? total : total + harvestChance(tier, stock, skills) * critBonusQuantity(quantity, tier) * itemSellPrice(item);
   }, 0);
 }
 
 /** What the next tool adds over the one in hand, for this farm as it stands, set against its price. */
-export function toolGainLine(from: StackAcresToolTier, to: StackAcresToolTier, price: number, batches: readonly Batch[]): string {
-  const gain = toolExtraGold(to, batches) - toolExtraGold(from, batches);
+export function toolGainLine(from: StackAcresToolTier, to: StackAcresToolTier, price: number, batches: readonly Batch[], skills: SkillXp = NO_SKILL_XP): string {
+  const gain = toolExtraGold(to, batches, skills) - toolExtraGold(from, batches, skills);
   if (Math.round(gain) < 1) return "Your farm has nothing growing that it would add to right now.";
   const round = (n: number) => Math.round(n).toLocaleString("en-US");
   return `If you picked everything on your farm once, it would add about ${round(gain)} Gold over the ${STACKACRES_TOOL_TIER_DEFS[from].label}. It pays for itself in about ${round(price / gain)} rounds like that.`;

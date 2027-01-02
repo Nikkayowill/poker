@@ -2,7 +2,7 @@
 
 import { hashString, mulberry32 } from "@/lib/seeded-random";
 import { STACKACRES_CROPS, type StackAcresStock } from "./catalogue";
-import { STARTER_CARROT_COUNT, STARTER_SEED_CROP } from "./starter-seeds";
+import { STARTER_SEED_COUNT, STARTER_SEED_CROP } from "./starter-seeds";
 import {
   MACHINE_PROCESSED_ITEMS,
   machineItemSellPrice,
@@ -113,7 +113,7 @@ export function drawManifest(profileId: string, cycle: number, facts: BusFacts, 
   const random = mulberry32(hashString(`${profileId}:bus:${cycle}`));
   const available = CANDIDATES.filter((candidate) => candidate.can(facts));
   if (available.length === 2 && available.every((candidate) => candidate.kind === "material")) {
-    return [{ item: STARTER_SEED_CROP, quantity: STARTER_CARROT_COUNT }];
+    return [{ item: STARTER_SEED_CROP, quantity: STARTER_SEED_COUNT }];
   }
   const chosen: Candidate[] = [];
   const choose = (candidates: readonly Candidate[]): Candidate | undefined => {

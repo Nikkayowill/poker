@@ -87,6 +87,7 @@ export interface StackAcresResponse {
   cutters?: StackAcresCutter[];
   boughtCutter?: StackAcresBuyableCutter;
   equipment?: StackAcresEquipment[];
+  lunch?: import("@/lib/stackacres/lunch").LunchItem[];
   boughtEquipment?: StackAcresBuyableEquipment;
   hand?: HiredHandView | null;
   skills?: SkillXp;
@@ -171,6 +172,7 @@ export interface StackAcresResponse {
     grantedKeepsake: KeepsakeId | null;
   };
   farmBoard?: FarmBoardView;
+  marketProgress?: import("@/lib/stackacres/town-trade").MarketProgress;
   supplyBus?: StackAcresSupplyBusView | null;
 }
 

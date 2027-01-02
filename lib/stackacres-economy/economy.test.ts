@@ -25,6 +25,7 @@ import {
   createStackAcresMachine,
   createStackAcresUnit,
   recordStackAcresCropFieldsUnlocked,
+  recordStackAcresFlag,
 } from "@/lib/server/stackacres-store";
 import { __giveStackAcresBatchesForTest, __resetStackAcresHerdsForTest } from "@/lib/server/stackacres-herd-book-store";
 import { LIVES, lifeBatches } from "@/lib/stackacres/bloodlines";
@@ -109,7 +110,8 @@ describe("the model against the real farm actions", () => {
     expect(quantity).toBe(row.yieldHandWatered);
 
     const before = (await ensureProfile(token)).goldBalance;
-    const sale = await sellStackAcresItem(token, { item: "carrot", quantity, buyer: "general-store", key: randomUUID() }, day(unit.growDays!));
+    await recordStackAcresFlag(harvested.profile.id, "market-booth");
+    const sale = await sellStackAcresItem(token, { item: "carrot", quantity, buyer: "market-booth", key: randomUUID() }, day(unit.growDays!));
     expect(sale.sold.gold).toBe(quantity * row.sell);
     // An open crop field costs nothing to keep, so the whole sale is the player's.
     expect((await ensureProfile(token)).goldBalance - before).toBe(quantity * row.sell);

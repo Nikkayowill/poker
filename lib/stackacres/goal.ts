@@ -3,6 +3,7 @@
  * Worked out from the farm each time, never saved. The list itself stays in first-days.ts.
  */
 
+import { marketDirections, type MarketProgress } from "./town-trade";
 import { canSleepAt } from "./clock";
 import { earlyNight } from "./early-night";
 import { STACKACRES_CATALOGUE, STACKACRES_CROPS, isLivestock, type SeedStock, type StackAcresCrop, type StackAcresStock } from "./catalogue";
@@ -36,6 +37,8 @@ export interface FarmGoal {
 export const GOAL_NOTE_ID = "sa-goal-note";
 
 export interface FarmGoalInput {
+  marketProgress?: MarketProgress;
+  readonly gold?: number;
   readonly state: FirstDaysState | null;
   readonly units: readonly Pick<StackAcresUnitSnapshot, "stock" | "state" | "isWatered" | "growDays" | "daysGrown">[];
   readonly inventory: StackAcresInventory;
@@ -86,8 +89,13 @@ const LOAF_PLACES: Readonly<Record<string, FarmGoal["place"]>> = { Workshop: WOR
 /** Later than this and it is bed first, seed tomorrow. */
 const SOW_BY_HOUR = 22;
 const SEED_PLACE = { name: "Farmers’ Market", tag: "stall:2" };
-/** The town's doors, by who buys behind them. The Sale Barn only takes animals, which this never sends anyone to sell. */
-const BUYER_DOORS: Readonly<Record<TownBuyerId, string>> = { "grain-elevator": "elevator", "general-store": "generalstore", "sale-barn": "salebarn" };
+// Cora sells seeds at the same market. The booth has its own sign.
+const BOOTH_PLACE = { name: SEED_PLACE.name, tag: "market-booth" };
+function buyerPlace(buyer: TownBuyerId) {
+  if (buyer === "market-booth") return BOOTH_PLACE;
+  const doors = { "grain-elevator": "elevator", "general-store": "generalstore", "sale-barn": "salebarn" };
+  return { name: TOWN_BUYERS[buyer].title, tag: doors[buyer] };
+}
 
 /** Jobs any farm can finish the same day. Beds are tended before jobs come up, and food and animals come later. */
 const SAME_DAY_JOBS: ReadonlySet<string> = new Set(["chop", "mine", "fish", "reach-place"]);
@@ -232,8 +240,8 @@ function sellInTown(produce: StackAcresCrop): FarmGoal {
   return {
     id: "sell",
     label: `Sell your ${machineItemNoun(produce, 2)} in town`,
-    hint: `Take the west road. The ${buyer.title} is marked on your Map. Tap the counter inside.`,
-    place: { name: buyer.title, tag: BUYER_DOORS[id] },
+    hint: id === "market-booth" ? marketDirections("built") : `Take the west road. The ${buyer.title} is marked on your Map. Tap the counter inside.`,
+    place: buyerPlace(id),
   };
 }
 
@@ -245,17 +253,17 @@ function fishingOver({ hour, canFish }: FarmGoalInput): boolean {
   return !canFish || hour < 12;
 }
 
-function sellFish(input: FarmGoalInput): FarmGoal | null {
+function sellFish(input: FarmGoalInput, forSeed = false): FarmGoal | null {
   const { inventory, hour } = input;
-  if (!timeForTown(hour) || !fishingOver(input)) return null;
+  if (!forSeed && (!timeForTown(hour) || !fishingOver(input))) return null;
   const worth = FISH_SPECIES.reduce((sum, fish) => sum + machineItemSellPrice(fish) * inventoryQuantity(inventory, fish), 0);
-  if (worth < FISH_TRIP_GOLD) return null;
-  const { title } = TOWN_BUYERS["general-store"];
+  if (worth < (forSeed ? 1 : FISH_TRIP_GOLD)) return null;
+  const { title } = TOWN_BUYERS["market-booth"];
   return {
     id: "sell-fish",
     label: "Sell your fish in town",
-    hint: `They're worth ${worth.toLocaleString("en-US")} Gold at the ${title}. Take the west road and tap the counter inside.`,
-    place: { name: title, tag: BUYER_DOORS["general-store"] },
+    hint: `They're worth ${worth.toLocaleString("en-US")} Gold at the ${title}. ${marketDirections("built")}`,
+    place: BOOTH_PLACE,
   };
 }
 
@@ -285,7 +293,7 @@ function loafGoal(input: FarmGoalInput, crops: FarmGoalInput["units"], noSeed: b
 /** What has to be in the pantry for a Hearty Stew, by crop. */
 const STEW_NEEDS: ReadonlyMap<MachineItemId, number> = new Map(RECIPE_CATALOGUE.stew.inputs.map((input) => [input.item, input.quantity]));
 /** Grown for the counter; the catch goes with it. Radishes are bait, and bread is worth more eaten. */
-const STORE_LOAD: readonly MachineItemId[] = STACKACRES_CROPS.filter((crop) => crop !== FISHING_BAIT_ITEM && townBuyerFor(crop) === "general-store");
+const STORE_LOAD: readonly MachineItemId[] = STACKACRES_CROPS.filter((crop) => crop !== FISHING_BAIT_ITEM && townBuyerFor(crop) === "market-booth");
 const GRAIN_LOAD: readonly MachineItemId[] = ["flour", "wheat"];
 const LOAD_TRIP_GOLD = 15;
 
@@ -296,20 +304,20 @@ function sellLoad(input: FarmGoalInput, keepForStew: boolean): FarmGoal | null {
   const worth = (item: MachineItemId) => spare(item) * machineItemSellPrice(item);
   const store = fishingOver(input) ? [...STORE_LOAD, ...FISH_SPECIES] : STORE_LOAD;
   const total = (items: readonly MachineItemId[]) => items.reduce((sum, item) => sum + worth(item), 0);
-  const [best] = ([["general-store", store], ["grain-elevator", GRAIN_LOAD]] as const)
+  const [best] = ([["market-booth", store], ["grain-elevator", GRAIN_LOAD]] as const)
     .map(([buyer, items]) => ({ buyer, gold: total(items), fish: total(items.filter(isFishSpecies)), item: [...items].sort((a, b) => worth(b) - worth(a))[0] }))
     .sort((a, b) => b.gold - a.gold);
   if (best.gold < LOAD_TRIP_GOLD) return null;
   const { title } = TOWN_BUYERS[best.buyer];
-  const kept = keepForStew && best.buyer === "general-store"
+  const kept = keepForStew && best.buyer === "market-booth"
     ? [...STEW_NEEDS].flatMap(([item, need]) => { const held = Math.min(need, inventoryQuantity(input.inventory, item)); return held > 0 ? [machineItemLabel(item, held)] : []; })
     : [];
   const keep = kept.length > 0 ? ` Keep ${andList(kept)} for your stew.` : "";
   return {
     id: `sell:${best.buyer}`,
     label: `Sell your ${best.fish > best.gold / 2 ? "fish" : machineItemNoun(best.item, 2)} in town`,
-    hint: `Your load is worth ${best.gold.toLocaleString("en-US")} Gold at the ${title}.${keep || " Take the west road and tap the counter inside."}`,
-    place: { name: title, tag: BUYER_DOORS[best.buyer] },
+    hint: `Your load is worth ${best.gold.toLocaleString("en-US")} Gold at the ${title}.${keep || (best.buyer === "market-booth" ? " " + marketDirections("built") : " Take the west road and tap the counter inside.")}`,
+    place: buyerPlace(best.buyer),
   };
 }
 
@@ -369,10 +377,38 @@ function stewGoal(input: FarmGoalInput, crops: FarmGoalInput["units"], noSeed: b
 }
 
 export function farmGoal(input: FarmGoalInput): FarmGoal | null {
+  const goal = nextGoal(input);
+  if (goal?.place?.tag !== BOOTH_PLACE.tag || input.marketProgress === "built") return goal;
+  return boothSetup(input);
+}
+
+function boothSetup(input: FarmGoalInput): FarmGoal {
+  const licensed = input.marketProgress === "licensed";
+  return {
+    id: licensed ? "build-booth" : "selling-license",
+    label: licensed ? "Build your market booth" : "Get a selling license",
+    hint: marketDirections(input.marketProgress),
+    place: licensed ? BOOTH_PLACE : { name: "Post Office", tag: "postoffice" },
+  };
+}
+
+function nextGoal(input: FarmGoalInput): FarmGoal | null {
   if (!input.state || input.state.hidden) return null;
   const state = firstDaysChecklist(input.state, input.units);
   const crops = input.units.filter((unit) => !isLivestock(unit.stock));
   const noSeed = !Object.values(input.seedStock).some((held) => held && held > 0);
+  if (input.gold === 0 && noSeed && !crops.length) {
+    const produce = STACKACRES_CROPS.find((crop) => inventoryQuantity(input.inventory, crop) > 0 && townBuyerFor(crop));
+    if (produce) return sellInTown(produce);
+    const fish = sellFish(input, true);
+    if (fish) return fish;
+    if (input.canFish) {
+      return {
+        id: "fish-for-seed", label: "Fish for seed money", place: { name: "Home", tag: DOCK_GOAL },
+        hint: "Cast without bait at the dock. Sell your catch at the market booth.",
+      };
+    }
+  }
   if (firstDaysComplete(state)) return loafGoal(input, crops, noSeed) ?? (input.stewAhead ? stewGoal(input, crops, noSeed) : null);
 
   // Someone who planted without pulling a weed has moved past the weeds.
@@ -392,11 +428,18 @@ export function farmGoal(input: FarmGoalInput): FarmGoal | null {
   }
   const produce = sellBeforeNight(state, input.inventory, input.hour);
   if (produce) return sellInTown(produce);
+  if (!firstDaysDone(state, "sell")) {
+    const catchToSell = sellFish(input);
+    if (catchToSell) return catchToSell;
+    if (!picked && noSeed && crops.length && timeForTown(input.hour) && input.marketProgress !== "built") {
+      return boothSetup(input);
+    }
+  }
   if (picked) return listed;
   if (!noSeed && canSowAt(input.hour)) return sowSeed(input);
   if (canSleepAt(input.hour)) return { id: "sleep", label: "Sleep until morning", hint: "Your bed is in the house. Crops grow at 6 AM.", place: HOUSE };
   // Seed bought today grows tonight, so the shop comes before an early bed.
-  if (noSeed && crops.length <= STARTER_SEED_COUNT) {
+  if (input.gold !== 0 && noSeed && crops.length <= STARTER_SEED_COUNT) {
     return { id: "seed", label: "Buy more seed", hint: `Your pouch is empty. Cora sells seed at ${SEED_SELLER_WHERE}.`, place: SEED_PLACE };
   }
   if (!picked && earlyNight(input.hour, crops)) {

@@ -4,9 +4,9 @@
 
 import type { MachineItemId } from "./machine-items";
 
-export const GENERAL_STORE_LOCATION = "on the south side of Town Square, just left of the Grain Elevator";
+export const MARKET_BOOTH_LOCATION = "at the Farmers’ Market in Town Square";
 
-export const TOWN_BUYER_IDS = ["grain-elevator", "general-store", "sale-barn"] as const;
+export const TOWN_BUYER_IDS = ["grain-elevator", "general-store", "market-booth", "sale-barn"] as const;
 export type TownBuyerId = (typeof TOWN_BUYER_IDS)[number];
 
 interface TownBuyerDef {
@@ -32,7 +32,15 @@ export const TOWN_BUYERS: Readonly<Record<TownBuyerId, TownBuyerDef>> = {
     name: "Iris",
     place: "the general store",
     title: "General Store",
-    greeting: "Vegetables, eggs, milk, wool, fish, game and wood are bought here, and so is what you cook and make.",
+    greeting: "Farm supplies, tools and hunting gear.",
+    buys: "",
+  },
+  "market-booth": {
+    npc: "iris",
+    name: "Market shoppers",
+    place: "your market booth",
+    title: "Market Booth",
+    greeting: "Sell produce, fish, animal goods and crafted goods to shoppers.",
     buys: "eggs, milk and garden goods",
   },
   "sale-barn": {
@@ -46,7 +54,7 @@ export const TOWN_BUYERS: Readonly<Record<TownBuyerId, TownBuyerDef>> = {
 };
 
 const GRAIN: TownBuyerId = "grain-elevator";
-const STORE: TownBuyerId = "general-store";
+const STORE: TownBuyerId = "market-booth";
 
 const ITEM_BUYER: Readonly<Record<MachineItemId, TownBuyerId | null>> = {
   wheat: GRAIN,
@@ -139,5 +147,6 @@ export function whoBuysLine(item: MachineItemId): string {
     if (item === "hunting_tag") return "A licence. Nobody in town buys it.";
     return `Nobody in town buys this. Keep it for ${item === "straw" ? "bedding" : "building"}.`;
   }
+  if (buyer === "market-booth") return "Sell this from your market booth in Town Square.";
   return `${cap(TOWN_BUYERS[buyer].place)} in town buys this.`;
 }

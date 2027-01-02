@@ -1,3 +1,4 @@
+import { MACHINE_CATALOGUE } from "@/lib/stackacres/machines";
 import { expect, test, type BrowserContext } from "./fixtures";
 import { farmFixture, grantAccess, setGold, unlockAdmin } from "./farm";
 import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "../../lib/stackacres/hoeable";
@@ -48,7 +49,7 @@ test("the Mill takes 15 Wood once, survives a refresh, and a double tap builds o
   const built = await read(context);
   expect(built.inventory.wood ?? 0, "15 Wood left once").toBe(0);
   expect(built.machines.filter((machine) => machine.kind === "mill")).toHaveLength(1);
-  expect(goldBefore - built.profile.goldBalance, "the Mill's Gold left once").toBe(200);
+  expect(goldBefore - built.profile.goldBalance, "the Mill's Gold left once").toBe(MACHINE_CATALOGUE.mill.placeCost);
 
   const refreshed = await read(context);
   expect(refreshed.machines.filter((machine) => machine.kind === "mill")).toHaveLength(1);
@@ -59,7 +60,7 @@ test("refused actions spend nothing", async ({ context }) => {
   const before = await read(context);
 
   expect((await act(context, { action: "sell", buyer: "grain-elevator", item: "flour", quantity: 1, key: crypto.randomUUID() })).ok(), "selling what you do not hold").toBe(false);
-  expect((await act(context, { action: "sell", buyer: "general-store", item: "wood", quantity: 5, key: crypto.randomUUID() })).ok(), "selling Wood you do not hold").toBe(false);
+  expect((await act(context, { action: "sell", buyer: "market-booth", item: "wood", quantity: 5, key: crypto.randomUUID() })).ok(), "selling Wood you do not hold").toBe(false);
   expect((await act(context, { action: "place-machine", kind: "mill" })).ok(), "a Mill with no Wood").toBe(false);
   expect((await act(context, { action: "place-machine", kind: "loom" })).ok(), "a Loom with no Wood").toBe(false);
 
@@ -72,11 +73,13 @@ test("refused actions spend nothing", async ({ context }) => {
 test("a double-tapped sale pays once and never goes negative", async ({ context }) => {
   const id = await admit(context);
 
-  await grant(context, id, "wood", 2);
+  await grant(context, id, "wood", 7);
+  await must(context, { action: "selling-license" });
+  await must(context, { action: "build-market-booth" });
   const start = (await read(context)).profile.goldBalance;
   const taps = await Promise.all([
-    act(context, { action: "sell", buyer: "general-store", item: "wood", quantity: 2, key: crypto.randomUUID() }),
-    act(context, { action: "sell", buyer: "general-store", item: "wood", quantity: 2, key: crypto.randomUUID() }),
+    act(context, { action: "sell", buyer: "market-booth", item: "wood", quantity: 2, key: crypto.randomUUID() }),
+    act(context, { action: "sell", buyer: "market-booth", item: "wood", quantity: 2, key: crypto.randomUUID() }),
   ]);
   expect(taps.filter((tap) => tap.ok()), "exactly one of two simultaneous sales lands").toHaveLength(1);
   const doubled = await read(context);
@@ -85,11 +88,11 @@ test("a double-tapped sale pays once and never goes negative", async ({ context 
   expect(doubled.inventory.wood ?? 0).toBe(0);
 
   await grant(context, id, "wood", 2);
-  await must(context, { action: "sell", buyer: "general-store", item: "wood", quantity: 2, key: crypto.randomUUID() });
+  await must(context, { action: "sell", buyer: "market-booth", item: "wood", quantity: 2, key: crypto.randomUUID() });
   expect((await read(context)).profile.goldBalance - doubled.profile.goldBalance).toBe(paid);
 });
 
-test("crops ripen and the Mill finishes while the player is away, and a contract pays once", async ({ context }) => {
+test("crops ripen while away, grinding is immediate and a contract pays once", async ({ context }) => {
   const id = await admit(context);
   await enableClock(context);
 
@@ -117,8 +120,6 @@ test("crops ripen and the Mill finishes while the player is away, and a contract
   let milled = harvested;
   for (let batch = 1; batch <= order!.quantity; batch += 1) {
     await must(context, { action: "process", recipe: "flour" });
-    expect((await advance(context, 60 * 1000)).ok()).toBe(true);
-    await must(context, { action: "work" });
     milled = await read(context);
     expect(milled.inventory.wheat ?? 0).toBe(harvested.inventory.wheat - 3 * batch);
     expect(milled.inventory.flour, "each completed batch adds one Flour").toBe(batch);
@@ -206,20 +207,17 @@ test("double taps on sowing, harvesting and milling each land once", async ({ co
   expect(wheat).toBeGreaterThanOrEqual(6);
   expect(onlyMill(harvested).status).toBe("idle");
 
+  // Both requests claim the entire harvest. Only one can spend that grain.
+  const load = Math.floor(wheat / 3);
   const batches = await Promise.all([
-    act(context, { action: "process", recipe: "flour" }),
-    act(context, { action: "process", recipe: "flour" }),
+    act(context, { action: "process", recipe: "flour", batches: load }),
+    act(context, { action: "process", recipe: "flour", batches: load }),
   ]);
-  expect(batches.map((batch) => batch.status()).sort(), "one start and one conflict").toEqual([200, 409]);
-  const running = await read(context);
-  expect(running.inventory.wheat ?? 0).toBe(wheat - 3);
-  expect(running.inventory.flour ?? 0).toBe(0);
-  expect(onlyMill(running)).toMatchObject({ status: "working", recipeId: "flour", unitsProcessing: 1 });
-
-  expect((await advance(context, 60 * 1000)).ok()).toBe(true);
-  await must(context, { action: "work" });
+  expect(batches.map((batch) => batch.status()).sort(), "one grind and one conflict").toEqual([200, 409]);
   const milled = await read(context);
-  expect(milled.inventory.wheat ?? 0).toBe(wheat - 3);
-  expect(milled.inventory.flour).toBe(1);
+  expect(milled.inventory.wheat ?? 0).toBe(wheat - 3 * load);
+  expect(milled.inventory.flour).toBe(load);
   expect(onlyMill(milled).status).toBe("idle");
+  await must(context, { action: "work" });
+  expect((await read(context)).inventory.flour).toBe(load);
 });

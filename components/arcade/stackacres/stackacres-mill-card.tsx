@@ -2,17 +2,18 @@
 
 import { X } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
-import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
+import { type StackAcresInventory } from "@/lib/stackacres/inventory";
 import { machineItemLabel, machineItemSellPrice } from "@/lib/stackacres/machine-items";
 import { MACHINE_CATALOGUE, isMachineDone, machineProgress } from "@/lib/stackacres/machines";
 import type { MachineView } from "@/lib/stackacres/optimistic-actions";
-import { RECIPE_CATALOGUE, batchesAvailable, type RecipeId } from "@/lib/stackacres/recipes";
+import { RECIPE_CATALOGUE } from "@/lib/stackacres/recipes";
 import type { FlourChoices } from "@/lib/stackacres/flour-choice";
 import { FlourDestinations } from "./flour-choices";
 import { formatCountdown } from "./sheet-scrim";
 import { useServerNow } from "./use-server-now";
 
-const FLOUR: RecipeId = "flour";
+import { FeedGrinder } from "./feed-grinder";
+import type { ComponentProps } from "react";
 
 export function StackAcresMillCard({
   mill,
@@ -28,7 +29,7 @@ export function StackAcresMillCard({
   flour: FlourChoices;
   inventory: StackAcresInventory;
   isPending: (intent: string) => boolean;
-  onMill: (batches: number) => void;
+  onMill: ComponentProps<typeof FeedGrinder>["onGrind"];
   onCollect: () => void;
   onOpenWorkshop: () => void;
   onClose: () => void;
@@ -36,10 +37,6 @@ export function StackAcresMillCard({
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
   const now = useServerNow();
 
-  const def = RECIPE_CATALOGUE[FLOUR];
-  const perBatch = def.inputs[0].quantity;
-  const wheat = inventoryQuantity(inventory, "wheat");
-  const batches = batchesAvailable(FLOUR, (item) => inventoryQuantity(inventory, item));
   const nowDate = new Date(now);
   const done = isMachineDone(mill, nowDate);
   const running = mill.status === "working" && !done;
@@ -55,36 +52,26 @@ export function StackAcresMillCard({
           </button>
         </header>
         <div className="sa-store-panel">
-          <p className="sa-sheet-note">
-            {perBatch} Wheat → {machineItemLabel("flour", def.output.quantity)} · {Math.round(def.processingMs / 1000)}s per batch · {machineItemLabel("wheat", wheat)} in barn
-          </p>
-
           {done && mill.recipeId ? (
             <button type="button" className="sa-cta" disabled={isPending("work")} onClick={onCollect}>
               Collect {machineItemLabel(RECIPE_CATALOGUE[mill.recipeId].output.item, mill.unitsProcessing)}
             </button>
           ) : running && mill.readyAt ? (
             <>
-              <p className="sa-stock-yield">Grinding · {formatCountdown(Date.parse(mill.readyAt) - now)}</p>
+              <p className="sa-stock-yield">Previous batch · {formatCountdown(Date.parse(mill.readyAt) - now)}</p>
               <span className="sa-contract-bar" aria-hidden="true">
                 <span style={{ transform: `scaleX(${progress ?? 0})` }} />
               </span>
             </>
-          ) : batches > 0 ? (
-            <button type="button" className="sa-cta" disabled={isPending(`process:${FLOUR}`)} onClick={() => onMill(batches)}>
-              Grind {machineItemLabel("flour", def.output.quantity * batches)}
-            </button>
           ) : (
-            <p className="sa-stock-terms">
-              Need {perBatch - wheat} more Wheat. Grow it on the beds by the house.
-            </p>
+            <FeedGrinder inventory={inventory} isPending={isPending} onGrind={onMill} />
           )}
 
           {flour.held > 0 && (
             <>
               <FlourDestinations choices={flour} />
               <p className="sa-stock-terms">
-                The Grain Elevator pays {machineItemSellPrice("flour")} Gold per Flour. The General Store pays {machineItemSellPrice("bread")} Gold per Bread.
+                The Grain Elevator pays {machineItemSellPrice("flour")} Gold per Flour. Your booth earns {machineItemSellPrice("bread")} Gold per Bread.
               </p>
             </>
           )}

@@ -23,6 +23,7 @@ async function openFarm(context: BrowserContext, page: Page, query = "") {
   expect((await context.request.post("/api/profile/onboarding")).ok()).toBe(true);
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = () => Promise.resolve();
+    window.localStorage.setItem("sa-ray-welcomed", "1");
   });
   await page.goto(`/games/stackacres${query}`);
   await pickSaveOne(page);
@@ -51,9 +52,19 @@ test("the looking-glass changes his look, and it is still his look after a reloa
   const sheet = page.getByRole("dialog", { name: "Wardrobe" });
   await expect(sheet).toBeVisible({ timeout: 10_000 });
 
+  const preview = () => sheet.locator(".sa-wardrobe-figure").evaluate((canvas: HTMLCanvasElement) => {
+    const pixels = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+    return pixels.some(value => value !== 0) ? canvas.toDataURL() : "";
+  });
+  await expect.poll(preview).not.toBe("");
+  const original = await preview();
+  await sheet.getByRole("tab", { name: "Tops" }).click();
+  await sheet.getByRole("radio", { name: "T-shirt", exact: true }).click();
+  await expect.poll(preview).not.toBe(original);
+  await sheet.getByRole("tab", { name: "Appearance" }).click();
   await sheet.getByRole("tab", { name: "Hair" }).click();
   await sheet.getByRole("radio", { name: "Cowlick" }).click();
-  await sheet.getByRole("button", { name: "Wear this" }).click();
+  await sheet.getByRole("button", { name: "Apply changes" }).click();
   await expect(sheet).toBeHidden({ timeout: 10_000 });
   await expect.poll(() => wearingBaked(page), { timeout: 15_000 }).toBe(true);
 
@@ -67,6 +78,19 @@ test("the looking-glass changes his look, and it is still his look after a reloa
   await pickSaveOne(page);
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
   await expect.poll(() => wearingBaked(page), { timeout: 20_000 }).toBe(true);
+
+  await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("farmhouse", { x: 284, y: 150 }));
+  await page.waitForTimeout(400);
+  await tapMap(page, MIRROR.x, MIRROR.y);
+  await expect(sheet.getByText(/wearing separates/)).toBeVisible();
+  await sheet.getByRole("tab", { name: "Tops" }).click();
+  await expect(sheet.getByRole("radio", { name: "T-shirt", exact: true })).toBeChecked();
+  await sheet.getByRole("tab", { name: "Sets" }).click();
+  await sheet.getByRole("radio", { name: "Overalls" }).click();
+  await expect(sheet.getByRole("button", { name: "Red", exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await expect(sheet).toBeHidden();
+  expect(await wearingBaked(page)).toBe(true);
 });
 
 test("a colour picked from the swatches is saved and drawn", async ({ context, page }) => {
@@ -78,11 +102,12 @@ test("a colour picked from the swatches is saved and drawn", async ({ context, p
   const sheet = page.getByRole("dialog", { name: "Wardrobe" });
   await expect(sheet).toBeVisible({ timeout: 10_000 });
 
-  await sheet.getByRole("tab", { name: "Sets" }).click();
+  await sheet.getByRole("tab", { name: "Clothing" }).click();
   await sheet.getByRole("button", { name: "Red", exact: true }).click();
+  await sheet.getByRole("tab", { name: "Appearance" }).click();
   await sheet.getByRole("tab", { name: "Hair" }).click();
   await sheet.getByRole("button", { name: "Blue", exact: true }).click();
-  await sheet.getByRole("button", { name: "Wear this" }).click();
+  await sheet.getByRole("button", { name: "Apply changes" }).click();
   await expect(sheet).toBeHidden({ timeout: 10_000 });
   await expect.poll(() => wearingBaked(page), { timeout: 15_000 }).toBe(true);
 
@@ -102,10 +127,11 @@ test("a paid hat can be tried on free but not worn without buying it", async ({ 
   await tapMap(page, MIRROR.x, MIRROR.y);
   const sheet = page.getByRole("dialog", { name: "Wardrobe" });
   await expect(sheet).toBeVisible({ timeout: 10_000 });
+  await sheet.getByRole("tab", { name: "Accessories" }).click();
   await sheet.getByRole("tab", { name: "Hat" }).click();
   await sheet.getByRole("radio", { name: /Cavalier hat/ }).click();
   await expect(sheet.getByText(/Trying it on is free/)).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Wear this" })).toBeDisabled();
+  await expect(sheet.getByRole("button", { name: "Apply changes" })).toBeDisabled();
 
   const lookWith = (hat: { item: string; colour: string }) => ({
     body: "male",
@@ -164,9 +190,10 @@ test("saving an outfit leaves his sprite alone", async ({ context, page }) => {
   await tapMap(page, MIRROR.x, MIRROR.y);
   const sheet = page.getByRole("dialog", { name: "Wardrobe" });
   await expect(sheet).toBeVisible({ timeout: 10_000 });
+  await sheet.getByRole("tab", { name: "Appearance" }).click();
   await sheet.getByRole("tab", { name: "Hair" }).click();
   await sheet.getByRole("radio", { name: "Cowlick" }).click();
-  await sheet.getByRole("button", { name: "Wear this" }).click();
+  await sheet.getByRole("button", { name: "Apply changes" }).click();
   await expect.poll(() => wearingBaked(page), { timeout: 15_000 }).toBe(true);
 
   await tapMap(page, MIRROR.x, MIRROR.y);

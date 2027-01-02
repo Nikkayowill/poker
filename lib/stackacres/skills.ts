@@ -1,6 +1,5 @@
 /**
- * The farmer's own skills. The server writes XP inside the action that did the work, and a level never changes
- * what anything pays.
+ * The farmer's own skills. The server writes XP inside the action that did the work, and levels never change unit prices.
  */
 
 export const SKILL_IDS = ["farming", "forestry", "fishing", "husbandry", "hunting", "fitness"] as const;
@@ -16,10 +15,10 @@ const SKILL_LABELS: Readonly<Record<SkillId, string>> = {
 };
 
 const SKILL_BLURBS: Readonly<Record<SkillId, string>> = {
-  farming: "Learned by watering and bringing in crops. It keeps count of your work and changes nothing else.",
+  farming: "Learned by watering and bringing in crops. Each level adds 0.5 percentage points to your chance of extra crops.",
   forestry: "Learned with the axe and the pick. From level 3, trees take one swing less.",
   fishing: "Learned by landing fish from a bank, dock or pier. Each level makes your bar a little longer.",
-  husbandry: "Learned by feeding and collecting from animals. It keeps count of your work and changes nothing else.",
+  husbandry: "Learned by feeding and collecting from animals. Each level adds 0.5 percentage points to your chance of extra animal goods.",
   hunting: "Learned in the Deep Woods, one clean shot at a time. Each level steadies your aim, and level 4 lets you buy the rifle.",
   fitness: "Trained at the Community Gym. Each level takes 5% off the energy hard work costs.",
 };
@@ -126,7 +125,10 @@ export function levelUpsBetween(before: SkillXp, after: SkillXp): SkillLevelUp[]
 }
 
 export function levelUpLine(up: SkillLevelUp): string {
-  return `${SKILL_LABELS[up.skill]} is now level ${up.level}.`;
+  const reward = up.skill === "farming" ? "Better odds of extra crops."
+    : up.skill === "husbandry" ? "Better odds of extra animal goods."
+    : up.skill === "fishing" ? "Your fishing bar is wider." : "";
+  return `${SKILL_LABELS[up.skill]} is now level ${up.level}.${reward ? " " + reward : ""}`;
 }
 
 const FORESTRY_SHAVE_LEVEL = 3;
@@ -135,9 +137,10 @@ export function forestrySwingsShaved(level: number): 0 | 1 {
   return level >= FORESTRY_SHAVE_LEVEL ? 1 : 0;
 }
 
-const FISHING_BAR_PER_LEVEL = 0.006;
+// Make the first improvement visible at three fish. The top bar still gains 6% of the track.
+const FISHING_BAR_PER_LEVEL = 0.005;
 
 export function fishingBarBonus(level: number): number {
   const clamped = Math.max(0, Math.min(MAX_SKILL_LEVEL, Math.trunc(level)));
-  return Math.round(clamped * FISHING_BAR_PER_LEVEL * 1000) / 1000;
+  return clamped ? Math.round((0.01 + clamped * FISHING_BAR_PER_LEVEL) * 1000) / 1000 : 0;
 }

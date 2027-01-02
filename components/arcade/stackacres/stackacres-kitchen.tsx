@@ -1,5 +1,7 @@
 "use client";
 
+import { Lunch, type LunchProps } from "./lunch";
+
 import { isDish, type DishId } from "@/lib/stackacres/restaurant-menu";
 import { Fragment, useState } from "react";
 import { COOKING_ENERGY_PER_BATCH, TOO_TIRED_TO_COOK, ENERGY_MAX, FOOD_ENERGY, FOOD_ITEMS, isFoodItem, type FoodItem } from "@/lib/stackacres/energy";
@@ -50,6 +52,7 @@ const DONE_NOTE: Partial<Record<RecipeId, string>> = {
 };
 
 export interface StackAcresKitchenProps {
+  lunch?: LunchProps;
   tab: KitchenTab;
   flour: FlourChoices;
   /** The house keeps the message, so it lives through a round of cooking by hand and there is only ever one. */
@@ -99,6 +102,7 @@ export function StackAcresKitchen({
   onBuild,
   onMake,
   onCollect,
+  lunch,
   onEat,
 }: StackAcresKitchenProps) {
   const clock = useServerNow();
@@ -176,6 +180,7 @@ export function StackAcresKitchen({
         : <p className="sa-sheet-note">Cook here, then eat when your energy runs low.</p>)}
       {tab === "cook" && (
         <div className="sa-kitchen-grid">
+          {lunch && <div className="sa-stock-card sa-kitchen-card"><Lunch {...lunch} stove /></div>}
           {stations.map((kind) => {
             const machine = machines.find((candidate) => candidate.kind === kind);
             if (!machine) return buildCard(kind, KITCHEN_PITCH[kind]);

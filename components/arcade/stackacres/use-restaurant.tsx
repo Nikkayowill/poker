@@ -429,7 +429,7 @@ export function useRestaurant({
           />
         </div>
       )}
-      {selling && view && !view.owned && <RestaurantSaleSheet venue={venue} state={live} onEnter={() => {
+      {selling && (venue !== "bakery" || here) && view && !view.owned && <RestaurantSaleSheet venue={venue} state={live} onEnter={() => {
         setSelling(false);
         if (!here) onEnter();
       }} price={view.price} gold={gold} unlimitedGold={unlimitedGold} act={act} onClose={closeSale} />}

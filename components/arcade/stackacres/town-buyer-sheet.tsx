@@ -55,6 +55,7 @@ interface SaleBarnProps {
 
 export function TownBuyerSheet({
   market,
+  boothSetup,
   buyer,
   soldVegetable,
   firstSale,
@@ -69,6 +70,7 @@ export function TownBuyerSheet({
   cropSales,
   nowMs,
 }: {
+  boothSetup?: ReactNode;
   renderStock: (tab: StoreTab) => ReactNode;
   market: { profile: string; day: number };
   /** Crops sold at the counters today, on all of the player's farms. */
@@ -90,7 +92,7 @@ export function TownBuyerSheet({
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
   const [note, setNote] = useState<ActionNoteText | null>(null);
   const [welcome, setWelcome] = useState<{ line: string; gold: number } | null>(null);
-  const [shelf, setShelf] = useState<StoreTab | null>(null);
+  const [shelf, setShelf] = useState<StoreTab | null>(buyer === "general-store" ? "feed" : null);
   const tabs = STORE_TABS.filter(tab => buyer === "sale-barn" ? tab.id === "livestock" : buyer === "general-store" && tab.id !== "livestock");
   const def = TOWN_BUYERS[buyer];
   const takes = itemsBoughtBy(buyer);
@@ -114,7 +116,7 @@ export function TownBuyerSheet({
     if (lastOfIt) guard.moved();
     const result = await onSell(buyer, item, quantity);
     if (lastOfIt) guard.moved();
-    if (result.ok && result.sold && firstSale && buyer === "general-store") {
+    if (result.ok && result.sold && firstSale && buyer === "market-booth") {
       setWelcome({ line: irisFirstSale(machineItemNoun(result.sold.item, 2)), gold: result.sold.net });
       goldSound();
     }
@@ -127,7 +129,7 @@ export function TownBuyerSheet({
           (result.sold.net < result.sold.gold
             ? ` ${(result.sold.gold - result.sold.net).toLocaleString()} went to land upkeep.`
             : "") +
-          (!soldVegetable && buyer === "general-store" && isStackAcresCrop(result.sold.item)
+          (!soldVegetable && buyer === "market-booth" && isStackAcresCrop(result.sold.item)
             ? " Want to supply the town? Ask for an order at the Post Office counter."
             : ""),
       });
@@ -144,11 +146,11 @@ export function TownBuyerSheet({
         </header>
         {tabs.length > 0 && (
           <div className="sa-store-tabs" role="tablist" aria-label={def.title}>
-            <button type="button" role="tab" aria-selected={shelf === null}
+            {saleBarn && <button type="button" role="tab" aria-selected={shelf === null}
               className={shelf === null ? "sa-store-tab sa-store-tab-active" : "sa-store-tab"}
               onClick={() => setShelf(null)}>
-              {saleBarn ? "Feeders" : "Sell"}
-            </button>
+              Feeders
+            </button>}
             {tabs.map(tab => (
               <button key={tab.id} type="button" role="tab" aria-selected={shelf === tab.id}
                 className={shelf === tab.id ? "sa-store-tab sa-store-tab-active" : "sa-store-tab"}
@@ -159,7 +161,7 @@ export function TownBuyerSheet({
             ))}
           </div>
         )}
-        {shelf ? (
+        {boothSetup ? <div className="sa-store-panel">{boothSetup}</div> : shelf ? (
           <div key={shelf} className="sa-store-panel" role="tabpanel">{renderStock(shelf)}</div>
         ) : (
           <div className="sa-store-panel" role={tabs.length ? "tabpanel" : undefined}>

@@ -59,6 +59,7 @@ export {
   biteStackAcresFish,
   catchStackAcresFish,
   eatStackAcresFoodAction,
+  lunchAction,
 } from "./stackacres/fishing-and-food";
 export {
   buyStackAcresLoungeRefreshment,
@@ -161,6 +162,9 @@ export {
   settleStackAcresSupplyBuses,
   claimStackAcresFarmBoard,
   sellStackAcresItem,
+  issueStackAcresSellingLicense,
+  buildStackAcresBooth,
+  buyStackAcresBakeryBread,
 } from "./stackacres/town-orders";
 export {
   placeStackAcresSprinklerPiece,

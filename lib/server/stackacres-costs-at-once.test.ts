@@ -61,38 +61,30 @@ beforeEach(() => {
 });
 
 describe("starting a machine", () => {
-  async function mill() {
+  async function oven() {
     const who = await player();
     await adjustStackAcresInventory(who.id, "wood", 100);
-    await farm.placeStackAcresMachine(who.token, "mill", NOON);
-    await adjustStackAcresInventory(who.id, "corn", 3);
+    await farm.placeStackAcresMachine(who.token, "oven", NOON);
+    await adjustStackAcresInventory(who.id, "flour", 3);
     return who;
   }
-  const start = (token: string) => farm.processStackAcresRecipeAction(token, "cattle_feed", NOON);
+  const start = (token: string) => farm.processStackAcresRecipeAction(token, "bread", NOON);
   const status = async (id: string) => (await listStackAcresMachines(id))[0].status;
 
-  it("takes the corn once", async () => {
-    const { token, id } = await mill();
+  it("takes the flour once", async () => {
+    const { token, id } = await oven();
     losesAnAnswer();
     await start(token);
-    expect([await pack(id, "corn"), await status(id)]).toEqual([2, "working"]);
+    expect([await pack(id, "flour"), await status(id)]).toEqual([2, "working"]);
   });
 
-  it("keeps the corn when it can't be started", async () => {
-    const { token, id } = await mill();
+  it("keeps the flour when it can't be started", async () => {
+    const { token, id } = await oven();
     cannotSave();
     await expect(start(token)).rejects.toMatchObject({ status: 503 });
-    expect([await pack(id, "corn"), await status(id)]).toEqual([3, "idle"]);
+    expect([await pack(id, "flour"), await status(id)]).toEqual([3, "idle"]);
   });
 
-  it("does not fail the farm's own round when it can't be started, and starts on the next", async () => {
-    const { token } = await mill();
-    cannotSave();
-    const first = await farm.workStackAcres(token, NOON);
-    const second = await farm.workStackAcres(token, NOON);
-    expect(first.work.machinesStarted).toBe(0);
-    expect(second.work.machinesStarted).toBeGreaterThanOrEqual(first.work.machinesStarted);
-  });
 });
 
 describe("picking a bush", () => {

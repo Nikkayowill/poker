@@ -4,7 +4,6 @@ import type { SeedStock, StackAcresCrop } from "./catalogue";
 
 export const STARTER_SEED_CROP: StackAcresCrop = "radish";
 export const STARTER_SEED_COUNT = 3;
-export const STARTER_CARROT_COUNT = 3;
 
 /** Only a confirmed drop in the starter crop should interrupt play with a pouch hint. */
 export function starterSeedHint(before: SeedStock, after: SeedStock): string | null {

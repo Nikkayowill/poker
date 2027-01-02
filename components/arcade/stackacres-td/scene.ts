@@ -222,7 +222,7 @@ import { SPEAKER_DUCK, roomMusicGain, roomOf } from "@/lib/stackacres/ambience-p
 import { duckStackAcresMusic, setStackAcresMusicRoomGain } from "@/lib/audio/stackacres-music";
 import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
 import { GREENHOUSE_TILES_DEEP, GREENHOUSE_TILES_WIDE, greenhouseDoor, greenhouseFront, greenhouseSquares, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
-import { EMPIRE_BUILDINGS, buildingTiles, doorTile, yardCounterAt, isPlaced, isWalkedOver, type EmpireBuildingKind, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
+import { EMPIRE_BUILDINGS, buildingTiles, doorTile, fireAt, yardCounterAt, isPlaced, isWalkedOver, type EmpireBuildingKind, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
 import { isYardDecor, YARD_DECOR, yardDecorFrames } from "@/lib/stackacres/yard-decor";
 import type { Acre } from "@/lib/stackacres/acres";
 import { composeHouse, houseFingerprint, houseFootprint, houseFrameName, HOUSE_ITEMS, housePieces, houseSpot, houseStandingSquare, isPlacedInHouse, STARTING_HOUSE_LAYOUT, withHousePiece, type HousePlacement } from "@/lib/stackacres/house-layout";
@@ -592,6 +592,13 @@ export class TopdownScene extends Phaser.Scene {
       return;
     }
     for (const area of AREAS) this.specs.set(area, this.cache.json.get(`area:${area}`) as AreaSpec);
+    // Reserve the pitch beside Cora in both states so building never traps a walker.
+    const city = this.specs.get("city")!;
+    const pitch: PropSpec = {
+      ...city.props.find(p => p.tag === "stall:5")!, x: 824, y: 704,
+      tag: "market-booth", blocks: [[50, 43], [51, 43], [52, 43]],
+    };
+    this.specs.set("city", { ...city, props: [...city.props, pitch], blocked: [...city.blocked, ...pitch.blocks] });
     this.composeGrocery();
     this.composeRestaurant();
     this.composeHouse();
@@ -716,7 +723,7 @@ export class TopdownScene extends Phaser.Scene {
       // Nothing to walk: the farmer is between two places.
     } else if (this.stick) this.walkByStick(delta);
     else if (this.path.length > 0) this.walk(delta);
-    if (this.areaName === "homestead") this.hand.update(time, delta, this.grid, this.pos, this.reducedMotion);
+    if (this.areaName === "homestead") this.hand.update(time, delta, this.grid, this.pos, this.reducedMotion, this.soil);
     if (this.charging !== null) this.updateCharge(time);
     if (this.sprinklerKind !== null) this.updateSprinklerPreview();
     if (this.placement) this.updatePlacement();
@@ -794,7 +801,7 @@ export class TopdownScene extends Phaser.Scene {
     if (cityView) this.citySigns.update(
       p => this.mapToCss(p), this.hostSize?.width ?? this.host.clientWidth,
       this.hostSize?.height ?? this.host.clientHeight, this.canEnter("gym"), this.canEnter("restaurant"),
-      this.ownedHomes, this.revival.shelter >= 1,
+      this.ownedHomes, this.revival.shelter >= 1, this.boothBuilt,
     );
     this.updateTownChoices(time);
     this.drawArrivals(time);
@@ -1498,6 +1505,7 @@ export class TopdownScene extends Phaser.Scene {
         });
       }
     }
+    if (name === "city") this.drawBooth();
     this.buildLandObstacles();
     this.placeGreenhouse();
     this.drawGreenhouseGhost();
@@ -2409,7 +2417,7 @@ export class TopdownScene extends Phaser.Scene {
   private landmarkAt(map: Point): string | null {
     if (this.hand.drawn) {
       const earl = this.hand.position;
-      if (Math.abs(map.x - earl.x) <= 9 && map.y >= earl.y - 30 && map.y <= earl.y + 2) return nameOfPerson("earl");
+      if (Math.abs(map.x - earl.x) <= 9 && map.y >= earl.y - 30 && map.y <= earl.y + 2) return this.hand.label;
     }
     if (this.areaName === "city" && this.citySigns.hit(this.mapToCss(map))) return null;
     return this.nameOfTarget(this.targetAt(map));
@@ -3037,6 +3045,7 @@ export class TopdownScene extends Phaser.Scene {
   private stallFront(tag: string): Extract<Target, { kind: "tag" }> | null {
     const front = this.propImages.find(({ spec }) => spec.tag === tag);
     if (!front) return null;
+    if (tag === "market-booth") return { kind: "tag", tag, ...this.propApproach(front.spec) };
     const keeper = this.npcSprites.get(SEED_SELLER)?.sprite;
     if (!keeper?.visible) return { kind: "tag", tag, ...this.propApproach(front.spec) };
     const at = { x: keeper.x, y: keeper.y };
@@ -3161,6 +3170,13 @@ export class TopdownScene extends Phaser.Scene {
       Math.floor(spec.x / SOIL_TILE) === Math.floor(map.x / SOIL_TILE) && Math.floor((spec.y - 1) / SOIL_TILE) === Math.floor(map.y / SOIL_TILE);
     if (this.areaName === "homestead") {
       const { tile } = this.area;
+      const fire = fireAt(this.empireBuildings, Math.floor(map.x / tile), Math.floor(map.y / tile));
+      if (fire) {
+        const blocks = buildingTiles(fire.kind, fire.tx, fire.ty).map(({ tx, ty }) => [tx, ty] as const);
+        const reach = footprintOf(tile, blocks)!;
+        const at = { x: (reach.x0 + reach.x1) / 2, y: (reach.y0 + reach.y1) / 2 };
+        return { kind: "tag", tag: "campfire", buildingId: fire.id, reach, ...approachFootprint(this.grid, this.pos, at, reach) };
+      }
       const counter = yardCounterAt(this.empireBuildings, Math.floor(map.x / tile), Math.floor(map.y / tile));
       if (counter) {
         const anchor = { x: (counter.door.tx + 0.5) * tile, y: (counter.door.ty + 0.5) * tile };
@@ -3864,8 +3880,11 @@ export class TopdownScene extends Phaser.Scene {
       case "lounge-card-table":
         return cb.onLoungeCardTableTap();
       case "signpost":
-      case "postoffice-counter":
         return cb.onSignpostTap();
+      case "postoffice-counter":
+        return cb.onSignpostTap(true);
+      case "market-booth":
+        return cb.onTownBuyerTap("market-booth");
       case "elevator-counter":
         return cb.onTownBuyerTap("grain-elevator");
       case "generalstore-counter":
@@ -3910,6 +3929,9 @@ export class TopdownScene extends Phaser.Scene {
         return cb.onSeedSellerTap();
       case "greenhouse":
         return cb.onGreenhouseTap();
+      case "campfire":
+        if (target.buildingId && !target.buildingId.startsWith("pending-")) cb.onFireTap(target.buildingId);
+        return;
       case "farmhouse":
         return cb.onHouseTap(at);
       case "bed":
@@ -4474,13 +4496,12 @@ export class TopdownScene extends Phaser.Scene {
     this.hand.setHired(hired, this.areaName);
   }
 
-  handChores(jobs: { unitId: string; kind: HandJobKind }[]): void {
+  handChores(jobs: { unitId: string; slot?: number; kind: HandJobKind }[]): void {
     if (!this.booted || this.areaName !== "homestead") return;
-    const spots = jobs.flatMap(({ unitId, kind }) => {
-      const node = this.unitNodes.get(unitId);
-      return node ? [{ at: { x: node.sprite.x, y: node.sprite.y }, kind }] : [];
-    });
-    this.hand.queue(spots);
+    this.hand.queue(jobs.flatMap(({ unitId, slot, kind }) => {
+      const order = slot ?? this.units.find(unit => unit.id === unitId)?.soilSlot;
+      return order == null ? [] : [{ slot: order, kind }];
+    }));
   }
 
   setStick(push: Point | null): void {
@@ -6481,6 +6502,22 @@ export class TopdownScene extends Phaser.Scene {
     if (area === "other") return;
     const animals = this.units.flatMap((unit) => (isHerdStock(unit.stock) ? (this.unitNodes.get(unit.id)?.sprite ?? []) : []));
     this.busRig.veil([this.pos, ...animals], this.game.loop.delta, this.reducedMotion);
+  }
+
+  private boothBuilt = false;
+
+  setBoothBuilt(built: boolean): void {
+    this.boothBuilt = built;
+    if (this.booted && this.areaName === "city") this.drawBooth();
+  }
+
+  private drawBooth(): void {
+    const pitch = this.propImages.find(p => p.spec.tag === "market-booth");
+    const board = this.area.props.find(p => p.tag === "noticeboard");
+    if (!pitch || !board) return;
+    const { image, spec } = pitch;
+    const art = this.boothBuilt ? spec : board;
+    image.setFrame(art.frame).setPosition(spec.x - art.ax, spec.y - art.ay);
   }
 
   setShelvesBare(bare: boolean): void {

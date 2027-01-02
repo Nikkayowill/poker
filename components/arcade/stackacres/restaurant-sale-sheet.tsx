@@ -1,5 +1,6 @@
 "use client";
 
+import { BAKERY_BREAD_PRICE } from "@/lib/stackacres/town-trade";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { nextPaidOrder, type RestaurantState } from "@/lib/stackacres/restaurant";
@@ -38,17 +39,19 @@ export function RestaurantSaleSheet({
   const [refused, setRefused] = useState<string | null>(null);
   const short = unlimitedGold ? 0 : Math.max(0, price - gold);
 
+  const [loaves, setLoaves] = useState(0);
   const bakery = venue === "bakery";
   const wages = state?.till.takings ?? 0;
   const order = state?.shift.tickets.find(t => bakery || t.step !== "eat");
   const done = state?.shift.employee && !order && !nextPaidOrder(state, state.shift.at);
-  const choose = async (action: "restaurant-work" | "restaurant-buy" | "restaurant-collect") => {
+  const choose = async (action: "buy-bakery-bread" | "restaurant-work" | "restaurant-buy" | "restaurant-collect") => {
     if (busy) return;
     setBusy(true);
     setRefused(null);
     const result = await act({ action });
     setBusy(false);
     if (!result.ok) setRefused(result.message);
+    else if (action === "buy-bakery-bread") setLoaves(n => n + 1);
     else if (action !== "restaurant-collect") onEnter();
   };
 
@@ -63,6 +66,12 @@ export function RestaurantSaleSheet({
         </header>
         <div className="sa-store-panel sa-sale-ways">
           <div>
+            {bakery && <>
+              <button type="button" className="sa-cta" disabled={busy || (!unlimitedGold && gold < BAKERY_BREAD_PRICE)} onClick={() => void choose("buy-bakery-bread")}>
+                Buy Bread · {BAKERY_BREAD_PRICE} Gold
+              </button>
+              {loaves > 0 && <p role="status">Added {loaves} Bread to your Items.</p>}
+            </>}
             <p className="sa-grocery-intro">
               Cook and serve up to {MAX_PAID_ORDERS} orders a farm day, which is 15 real minutes, with ingredients supplied. Each has {EMPLOYEE_PATIENCE / 60_000} minutes.
               Earn {ORDER_WAGE} Gold per delivery and up to {QUALITY_TIP} more for quality.

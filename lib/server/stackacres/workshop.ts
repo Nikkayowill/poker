@@ -5,7 +5,6 @@ import "server-only";
  */
 
 import {
-  AUTO_START_MACHINES,
   isMachineDone,
   isMachineKind,
   MACHINE_CAP,
@@ -35,7 +34,6 @@ import {
   maxBatchesFor,
   RECIPE_CATALOGUE,
   type RecipeId,
-  recipesForMachine,
   scaledInputs,
 } from "@/lib/stackacres/recipes";
 import type { FarmEvent } from "@/lib/stackacres/farm-events";
@@ -180,8 +178,7 @@ async function startRecipeRun(
 }
 
 /**
- * Settles everything that became possible since the last call: ripe wheat plots, finished machines, idle queued
- * machines with enough input, the Feed Silo. Polled by the client, idempotent, and moves no Gold.
+ * Collects finished machines, including saved grinder runs, and feeds animals from the silo.
  */
 export async function workStackAcres(
   token: string,
@@ -190,21 +187,12 @@ export async function workStackAcres(
   const profile = await ensureProfile(token);
   const siloServings = await runFeedSilo(profile.id, now);
 
-  let machinesStarted = 0;
   let machinesCollected = 0;
   let goal: ChapterGoal | undefined;
   const processedEvents: FarmEvent[] = [];
   const machines = await listStackAcresMachines(profile.id);
   for (const machine of machines) {
-    if (machine.status === "idle") {
-      // Instant recipes are the player's choice; auto-starting one would silently spend their goods.
-      if (!(AUTO_START_MACHINES as readonly string[]).includes(machine.kind)) continue;
-      const recipe = recipesForMachine(machine.kind).find((id) => !isInstantRecipe(id));
-      if (!recipe) continue;
-      const run = await startRecipeRun(profile.id, machine, recipe, 1, now);
-      if (typeof run === "string") continue;
-      machinesStarted += 1;
-    } else if (isMachineDone(machine, now)) {
+    if (isMachineDone(machine, now)) {
       // Pays what the row snapshotted at the start, so a retune mid-run changes nothing.
       const runs = machine.recipeId && machine.unitsProcessing > 0 ? RECIPE_CATALOGUE[machine.recipeId].output.item : null;
       // With the database function the machine empties and its goods are shelved together. A failed try has
@@ -241,7 +229,7 @@ export async function workStackAcres(
   return {
     ...(await view(profile, now)),
     work: {
-      machinesStarted,
+      machinesStarted: 0,
       machinesCollected,
       siloServings,
       goal,

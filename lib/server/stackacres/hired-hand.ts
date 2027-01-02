@@ -28,13 +28,16 @@ import {
 import { listStackAcresSoilTiles } from "../stackacres-soil-store";
 import { listStackAcresUnits, type StoredStackAcresUnit, waterStackAcresUnit } from "../stackacres-store";
 import { isStackAcresCrop, type StackAcresCrop } from "@/lib/stackacres/catalogue";
+import { listStackAcresSprinklers } from "../stackacres-sprinkler-store";
+import { accessibleHandBeds } from "./hand-ground";
+import { soilTileArea } from "@/lib/stackacres/hoeable";
 import { soilSlotTile } from "@/lib/stackacres/soil";
 import { readStackAcresSeedStock } from "../stackacres-seed-store";
 import { isUnwateredSeedRow } from "@/lib/stackacres/units";
 import {
   farmGameDay,
   farmGrowDay,
-  irrigatedUnitIdsFor,
+  irrigatedUnitIdsOf,
   recordFarmEvents,
   refusal,
   soilMapFor,
@@ -190,10 +193,27 @@ export async function runStackAcresHiredHand(
   if (!hiredHandChoresDue(Date.parse(hand.choresAt), now.getTime())) return idle();
   if (!(await updateStackAcresHiredHand(hand, { choresAt: now }))) return idle();
 
-  const rows = await listStackAcresUnits(profile.id);
-  const irrigated = await irrigatedUnitIdsFor(profile.id, rows);
-  const day = await farmGrowDay(profile.id, now);
-  const picked = pickHiredHandChores(rows, day, irrigated);
+  const [rows, beds, sprinklers, day] = await Promise.all([
+    listStackAcresUnits(profile.id), listStackAcresSoilTiles(profile.id),
+    listStackAcresSprinklers(profile.id), farmGrowDay(profile.id, now),
+  ]);
+  const irrigated = irrigatedUnitIdsOf(rows, sprinklers, soilMapFor(beds));
+  const due = pickHiredHandChores(rows, day, irrigated, rows.length);
+  const candidates = new Set([...due.water, ...due.harvest]);
+  if (!candidates.size) return idle();
+
+  // Filter before the pass limit so a sealed row never starves the rest of the farm.
+  // Greenhouse and Far Field chores take place off the Homestead map.
+  const spots = await accessibleHandBeds(profile.id, beds, sprinklers);
+  const far = new Set(beds.filter(b => soilTileArea(b.tx, b.ty) === "empire").map(b => b.order));
+  const reachable = rows.filter(row => candidates.has(row.id) && (row.housedIn === "greenhouse" ||
+    (row.soilSlot !== null && (far.has(row.soilSlot) || spots.has(row.soilSlot)))));
+  const picked = pickHiredHandChores(reachable, day, irrigated);
+  const selected = new Set([...picked.water, ...picked.harvest]);
+  const slots = Object.fromEntries(reachable.flatMap(row =>
+    selected.has(row.id) && row.soilSlot !== null ? [[row.id, row.soilSlot]] : [],
+  ));
+  const blocked = reachable.length < candidates.size;
 
   const thirsty = new Set(picked.water);
   const waterings = await sideBySide(
@@ -216,11 +236,11 @@ export async function runStackAcresHiredHand(
     if (done) {
       const { sown, outOfSeed } = await resowHarvestedBeds(token, profile.id, rows, picked.harvest, now);
       const final = sown > 0 ? { ...done, ...(await viewAfresh(token, now)) } : done;
-      return { ...final, handChores: { watered, harvested: picked.harvest, wagePaid, quit: false, outOfSeed } };
+      return { ...final, handChores: { slots, blocked, watered, harvested: picked.harvest, wagePaid, quit: false, outOfSeed } };
     }
   }
   return {
     ...(await viewAfresh(token, now)),
-    handChores: { watered, harvested: [], wagePaid, quit: false, outOfSeed: [] },
+    handChores: { slots, blocked, watered, harvested: [], wagePaid, quit: false, outOfSeed: [] },
   };
 }

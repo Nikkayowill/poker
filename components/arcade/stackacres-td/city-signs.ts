@@ -2,7 +2,7 @@ import { nameOfTag } from "@/lib/stackacres-td/landmark-names";
 import type { Point } from "@/lib/stackacres-td/movement";
 
 const services: Record<string, string> = {
-  mall: "Shop", bakery: "Shop", chapel: "Shelter", policestation: "Safety", firestation: "Safety",
+  "market-booth": "Booth", mall: "Shop", bakery: "Shop", chapel: "Shelter", policestation: "Safety", firestation: "Safety",
 };
 
 interface Front extends Point { tag?: string; h: number }
@@ -18,7 +18,7 @@ export class CitySigns<T extends Front> {
 
   add(host: HTMLElement, front: T, exits: readonly Door[], shown: () => boolean) {
     const tag = front.tag;
-    if (!tag || front.h < 128) return;
+    if (!tag || (front.h < 128 && tag !== "market-booth")) return;
     const door = exits.find(e => e.to === tag);
     const name = tag === "inn" ? "Lantern Lounge" : tag === "home:manager" ? "Manager’s House" : nameOfTag(tag);
     if (!name) return;
@@ -39,7 +39,7 @@ export class CitySigns<T extends Front> {
   }
 
   update(toCss: (p: Point) => Point, width: number, height: number, gym: boolean, restaurant: boolean,
-    owned: ReadonlySet<string>, unlocked: boolean) {
+    owned: ReadonlySet<string>, unlocked: boolean, boothBuilt = false) {
     for (const s of this.signs) {
       const { x, y } = toCss(s.at);
       const hide = x < -48 || x > width + 48 || y < -18 || y > height + 18 || !s.shown();
@@ -51,6 +51,7 @@ export class CitySigns<T extends Front> {
         s.element.style.transform = `translate(${Math.round(x) - 48}px,${Math.round(y) - 17}px)`;
       }
       let label = s.door ? "Enter" : services[s.tag] ?? "Closed";
+      if (s.tag === "market-booth") label = boothBuilt ? "Sell" : "Build";
       if (s.tag === "gym" && !gym) label = "Repair";
       if (s.tag === "restaurant" && !restaurant) label = "For sale";
       if (s.tag.startsWith("home:")) {

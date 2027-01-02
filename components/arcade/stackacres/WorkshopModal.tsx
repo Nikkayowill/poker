@@ -52,6 +52,8 @@ import { SheetScrim, contain, formatCountdown } from "./sheet-scrim";
 import { type WorkshopActionResult } from "./workshop-action-result";
 import { useServerNow } from "./use-server-now";
 import { HeaderActionNote, type ActionNoteText } from "./action-note";
+import { FeedGrinder } from "./feed-grinder";
+import styles from "./feed-grinder.module.css";
 import { PayKey } from "./shop-parts";
 
 export interface WorkSummary {
@@ -215,7 +217,7 @@ function icon(item: MachineItemId): PainterName {
 const SILO_LINE = `Feeds your hens, sheep and cows from your stores while you're away, up to ${FEED_SILO_DAILY_FEEDS} meals a real day. Not hogs or steers.`;
 
 const MACHINE_JOB: Partial<Record<MachineKind, string>> = {
-  mill: `Grinds Corn into Cattle Feed for your animals, and Wheat into Flour for bread and cakes. When it is idle it starts ${RECIPE_CATALOGUE.flour.inputs[0].quantity} Wheat by itself.`,
+  mill: "Turn the handle to grind grain for the kitchen or your animals.",
   dairy: "Skims your Milk to make Cheese.",
   loom: "Weaves Fleeces into Cloth, and Cloth into a Wool Blanket.",
   feed_silo: SILO_LINE,
@@ -242,7 +244,7 @@ function shortfalls(recipe: RecipeId, inventory: StackAcresInventory) {
 /** With no inventory it only says what the recipe does: a machine that is not built is short of nothing but its price. */
 function RecipeLine({ recipe, inventory }: { recipe: RecipeId; inventory?: StackAcresInventory }) {
   const def = RECIPE_CATALOGUE[recipe];
-  const pace = isInstantRecipe(recipe) ? "instant" : `takes ${Math.round(def.processingMs / 1000)}s`;
+  const pace = def.machine === "mill" ? "hand ground" : isInstantRecipe(recipe) ? "instant" : `takes ${Math.round(def.processingMs / 1000)}s`;
   return (
     <p className="sa-workshop-recipe">
       <span className="sa-workshop-recipe-in">
@@ -272,7 +274,6 @@ function RecipeLine({ recipe, inventory }: { recipe: RecipeId; inventory?: Stack
 function workNote(work: NonNullable<Extract<WorkshopActionResult, { ok: true }>["work"]>): string | null {
   const parts: string[] = [];
   if (work.machinesCollected > 0) parts.push("took what the machines made");
-  if (work.machinesStarted > 0) parts.push(`started the ${MACHINE_CATALOGUE.mill.label}`);
   if (work.siloServings > 0) parts.push(`the Feed Silo fed ${work.siloServings} time${work.siloServings === 1 ? "" : "s"}`);
   if (parts.length === 0) return null;
   const sentence = parts.join(", ");
@@ -302,6 +303,7 @@ export function WorkshopModal({
   // Always ticking: a clock left at the moment the sheet opened makes the next batch's first countdown too long.
   const now = useServerNow();
   const [note, setNote] = useState<ActionNoteText | null>(null);
+  const [tools, setTools] = useState(false);
   const [showMoreMachines, setShowMoreMachines] = useState(false);
   const workshopKinds = MACHINE_KINDS.filter(
     (kind) =>
@@ -402,13 +404,17 @@ export function WorkshopModal({
           </button>
         </header>
 
-        <p className="sa-sheet-note">
-          Turn what your farm grows into other goods. Everything here sells in town, to the person who
-          buys it.
-        </p>
+        <div className={styles.tabs} role="group" aria-label="Workshop sections">
+          <button type="button" className={tools ? "sa-cta is-ghost" : "sa-cta"} aria-pressed={!tools} onClick={() => setTools(false)}>
+            Machines{due ? " · Ready" : ""}
+          </button>
+          <button type="button" className={tools ? "sa-cta" : "sa-cta is-ghost"} aria-pressed={tools} onClick={() => setTools(true)}>
+            Goods &amp; tools
+          </button>
+        </div>
 
-        <div className="sa-workshop-body">
-          <div className="sa-workshop-col">
+        <div className={styles.body}>
+          <div className="sa-workshop-col" hidden={!tools}>
             <p className="sa-group-label">Your goods</p>
             {shelfItems.length === 0 ? (
               <p className="sa-workshop-empty">
@@ -445,9 +451,8 @@ export function WorkshopModal({
             {spadeUpgrade}
           </div>
 
-          <div className="sa-workshop-col">
-            <p className="sa-group-label">Machines</p>
-            <div className="sa-stock-cards sa-workshop-machines">
+          <div className="sa-workshop-col" hidden={tools}>
+            <div className={clsx("sa-stock-cards sa-workshop-machines", styles.machines)}>
               {visibleMachineKinds.map((kind) => {
                 const def = MACHINE_CATALOGUE[kind];
                 const machine = machineOfKind(machines, kind);
@@ -484,6 +489,15 @@ export function WorkshopModal({
                         swipe={`Swipe to build for ${def.placeCost.toLocaleString()}`}
                         onPay={() => void handlePlace(kind)}
                       />
+                    </article>
+                  );
+                }
+
+                if (kind === "mill" && machine.status === "idle") {
+                  return (
+                    <article key={kind} className={clsx("sa-stock-card sa-workshop-machine", styles.station)}>
+                      <h3>{def.label}</h3>
+                      <FeedGrinder inventory={inventory} isPending={isPending} onGrind={onProcess} />
                     </article>
                   );
                 }

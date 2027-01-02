@@ -204,6 +204,7 @@ import { StackAcresToolbelt } from "./stackacres-toolbelt";
 import { StackAcresKitButton } from "./stackacres-kit-button";
 import { nextSeed } from "@/lib/stackacres/smart-action";
 import { StackAcresSeedWheel, type SeedWheelItem } from "./stackacres-seed-wheel";
+import { Campfire } from "./lunch";
 import { StackAcresBag } from "./stackacres-bag";
 import {
   type BeltTool,
@@ -244,6 +245,9 @@ import { isActiveStock } from "@/lib/stackacres/scope";
 import { isSeedUnlocked, seedLockLine } from "@/lib/stackacres/seed-unlocks";
 import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
 import type { TownBuyerId } from "@/lib/stackacres/town-buyers";
+import { MarketSetup } from "./market-setup";
+import type { MarketProgress } from "@/lib/stackacres/town-trade";
+import { newRestaurant } from "@/lib/stackacres/restaurant";
 import { TownBuyerSheet } from "./town-buyer-sheet";
 import { SupplyBusSheet } from "./supply-bus-sheet";
 import { busHasLeft, busPhaseAt, type StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
@@ -497,6 +501,7 @@ function StackAcresFarmScreen({
     fallback: null,
     parse: (raw) => (isStackAcresCutter(raw) ? raw : null),
   });
+  const [meals, setMeals] = useState<import("@/lib/stackacres/lunch").LunchItem[]>([]);
   const [equipment, setEquipment] = useState<StackAcresEquipment[]>([]);
   const canCapacity = useMemo(() => waterCapacity(equipment), [equipment]);
   const [hand, setHand] = useState<HiredHandView | null>(null);
@@ -611,6 +616,8 @@ function StackAcresFarmScreen({
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [chapterCard, setChapterCard] = useState<Chapter | null>(null);
   const [showSeedSeller, setShowSeedSeller] = useState(false);
+  const [marketProgress, setMarketProgress] = useState<MarketProgress>("unlicensed");
+  const [postOffice, setPostOffice] = useState(false);
   const [townBuyer, setTownBuyer] = useState<TownBuyerId | null>(null);
   const [lastSold, setLastSold] = useState<Sold | null>(null);
   const [showMill, setShowMill] = useState(false);
@@ -626,6 +633,7 @@ function StackAcresFarmScreen({
   const [showContracts, setShowContracts] = useState(false);
   const [showWorkshop, setShowWorkshop] = useState(false);
   const [showGreenhouse, setShowGreenhouse] = useState(false);
+  const [fireId, setFireId] = useState<string | null>(null);
   const [showHouse, setShowHouse] = useState(false);
   const [greenhouse, setGreenhouse] = useState<GreenhouseSite | null>(null);
   const [cropFieldsUnlocked, setCropFieldsUnlocked] = useState(false);
@@ -730,6 +738,7 @@ function StackAcresFarmScreen({
   const [wardrobe, setWardrobe] = useState<{ state: FarmerWardrobeState; owned: string[]; chosen: boolean; revision: number } | null>(null);
   const wardrobeRevisionRef = useRef(1);
   const [wardrobeSettled, setWardrobeSettled] = useState(false);
+  const [wardrobeAttempt, setWardrobeAttempt] = useState(0);
   const [mirrorOpen, setMirrorOpen] = useState(false);
   useEffect(() => {
     if (!hasStarted) return;
@@ -750,7 +759,7 @@ function StackAcresFarmScreen({
     return () => {
       live = false;
     };
-  }, [farmFetch, hasStarted]);
+  }, [farmFetch, hasStarted, wardrobeAttempt]);
   const wornLook: FarmerLook | null = wardrobe?.state.look ?? null;
   const drawnLook = useRef<string | null>(null);
   useEffect(() => {
@@ -969,7 +978,10 @@ function StackAcresFarmScreen({
     if (data.friendship) setFriendship(data.friendship);
     if (data.empire) setEmpire(data.empire);
     if (data.acres) setAcres(data.acres);
-    if (data.equipment) setEquipment(data.equipment);
+    if (data.equipment) {
+      setEquipment(data.equipment);
+      setMeals(data.lunch ?? []);
+    }
     if (data.hand !== undefined) setHand(data.hand);
     if (data.hunt) setHunt(data.hunt);
     if (data.skills) {
@@ -1025,6 +1037,7 @@ function StackAcresFarmScreen({
       };
     }
     if (data.farmBoard) setFarmBoard(data.farmBoard);
+    if (data.marketProgress) setMarketProgress(data.marketProgress);
     if (data.supplyBus !== undefined) setSupplyBus(data.supplyBus);
     return true;
   }, [acceptRevision, layFarm, loadBook, loadTalk, syncClock]);
@@ -1581,17 +1594,20 @@ function StackAcresFarmScreen({
   const onJobBoardTap = useCallback(() => setDesk({ tab: "hiring", focus: null }), []);
   const onStoreDeskTap = useCallback((tab: "till" | "stock") => setDesk({ tab, focus: null }), []);
   const selectedKitchen = venue === "bakery" ? bakeryView : restaurantView;
+  // The public room is scenery only. A visitor has no saved shift until accepting work.
+  const [publicBakery] = useState(() => ({ ...newRestaurant("visitor", nowMs, "bakery"), version: 0 }));
+  const kitchenRoom = selectedKitchen?.state ?? (venue === "bakery" ? publicBakery : null);
   useEffect(() => {
-    if (!enteringKitchen || !selectedKitchen?.state) return;
+    if (!enteringKitchen || !kitchenRoom) return;
     const timer = window.setTimeout(() => {
-      world.current?.enterKitchen(selectedKitchen.state!);
+      world.current?.enterKitchen(kitchenRoom);
     }, 0);
     const failed = window.setTimeout(() => setEnteringKitchen(false), 15_000);
     return () => {
       window.clearTimeout(timer);
       window.clearTimeout(failed);
     };
-  }, [enteringKitchen, selectedKitchen]);
+  }, [enteringKitchen, kitchenRoom]);
 
   const flour = useMemo(
     () => flourChoices(processing.inventory, processing.contract, processing.machines, bakeryView),
@@ -1961,7 +1977,8 @@ function StackAcresFarmScreen({
     setBusOpen(area);
   }, [loadsBus]);
 
-  const onWorldSignpostTap = useCallback(() => {
+  const onWorldSignpostTap = useCallback((counter = false) => {
+    setPostOffice(counter);
     panelSound();
     setShowContracts(true);
   }, []);
@@ -2288,6 +2305,7 @@ function StackAcresFarmScreen({
       nowMs,
       acrePrice: acres.price,
       newFarm: newFarmVisit,
+      marketProgress,
       firstDays: firstDays.state ? { state: firstDays.state, hour: clockHour } : undefined,
       skills,
       bus: supplyBus ? { view: supplyBus, phase: busPhaseAt(clockDay, clockHour), hour: clockHour } : null,
@@ -2323,6 +2341,7 @@ function StackAcresFarmScreen({
       acres.price,
       skills,
       supplyBus,
+      marketProgress,
       grocery,
       clockDay,
       clockHour,
@@ -2342,8 +2361,8 @@ function StackAcresFarmScreen({
   const canFish = energyAt(energy, new Date(nowMs)) >= 3 * FISHING_CAST_ENERGY;
   const bareBeds = Math.max(0, soilTiles.length - liveUnits.filter((unit) => unit.soilSlot !== null).length);
   const goal = useMemo(
-    () => farmGoal({ state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking, loafGrowing, loafBusy: journal.milestoneBusy, jobs: farmBoard?.lines, kitchen, stewAhead, openSeeds, bareBeds, canFish, day: growDay }),
-    [firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt, loafMaking, loafGrowing, journal.milestoneBusy, farmBoard, kitchen, stewAhead, openSeeds, bareBeds, canFish, growDay],
+    () => farmGoal({ gold, marketProgress, state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking, loafGrowing, loafBusy: journal.milestoneBusy, jobs: farmBoard?.lines, kitchen, stewAhead, openSeeds, bareBeds, canFish, day: growDay }),
+    [gold, marketProgress, firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt, loafMaking, loafGrowing, journal.milestoneBusy, farmBoard, kitchen, stewAhead, openSeeds, bareBeds, canFish, growDay],
   );
   const previousList = useRef(firstDays.state);
   useEffect(() => {
@@ -2577,6 +2596,13 @@ function StackAcresFarmScreen({
   }
 
   const hasAnimals = liveUnits.some((unit) => isLivestock(unit.stock));
+  const lunch = {
+    meals: equipment.includes("lunch_bag") ? meals : null,
+    busy: isPending("lunch"),
+    inventory: processing.inventory,
+    energy: energyAt(energy, new Date(nowMs)),
+    ask,
+  };
   const showFeedPill = feed > 0 || hasAnimals;
   const menuTools = (
     <>
@@ -2741,7 +2767,18 @@ function StackAcresFarmScreen({
             <p>Cool soil keeps potatoes, cabbage, celery and broccoli damp for an extra day. Greenhouses protect against extremes.</p>
             <p>One day lasts 15 minutes. Sleep from 6 PM to refill energy.</p>
           </section>
-          <FarmHudResources energy={energyAt(energy, new Date(nowMs))} profile={profile} />
+          <FarmHudResources
+            energy={lunch.energy}
+            profile={profile}
+            onOpenLunch={lunch.meals?.length && farmFree && !bagOpen && !arranging && !fighting && !huntGame.active
+              ? () => {
+                  panelSound();
+                  setSeedWheelOpen(false);
+                  setKitOpen(true);
+                  setBagOpen(true);
+                }
+              : undefined}
+          />
           <StackAcresFullscreenKey />
           <button type="button" className="sa-music-toggle" aria-label="More" title={withKey("Farm menu", menuKey)}
             aria-haspopup="dialog" aria-expanded={showFarmMenu !== false} onClick={() => { journalSound(); setShowFarmMenu("today"); }}>
@@ -2805,16 +2842,17 @@ function StackAcresFarmScreen({
               onJobBoardTap={onJobBoardTap}
               onStoreDeskTap={onStoreDeskTap}
               onStaffTap={onStaffTap}
-              restaurant={onRestaurantMap || enteringKitchen ? restaurant.scene : restaurantView?.owned ? restaurantView.state : null}
+              restaurant={onRestaurantMap || enteringKitchen ? restaurant.scene ?? kitchenRoom : restaurantView?.owned ? restaurantView.state : null}
               restaurantGhost={restaurant.ghost}
               house={houseArrange.layout}
               houseGhost={houseArrange.ghost}
               onRestaurantTap={(what) => {
                 if (what === "bakery") {
                   setVenue("bakery");
-                  if (bakeryView?.owned) setEnteringKitchen(true);
-                  else restaurant.onTap("bakery");
-                } else restaurant.onTap(what);
+                  setEnteringKitchen(true);
+                  if (!bakeryView?.owned) restaurant.onTap("bakery");
+                } else if (venue === "bakery" && !bakeryView?.state) restaurant.onTap("bakery");
+                else restaurant.onTap(what);
               }}
               farmNow={farmNow}
               onLoungeDoorTap={onLoungeDoorTap}
@@ -2863,6 +2901,7 @@ function StackAcresFarmScreen({
               onGymTap={onWorldGymTap}
               onSupplyBusTap={onWorldSupplyBusTap}
               marketForSale={grocery !== null && !grocery.owned}
+              boothBuilt={marketProgress === "built"}
               shelvesBare={supplyBus?.bareShelves ?? false}
               millRunning={millMachine?.status === "working" && millMachine.readyAt !== null}
               rainy={rainy}
@@ -2887,6 +2926,7 @@ function StackAcresFarmScreen({
               onLandTap={onWorldLandTap}
               onGreenhouseTap={onWorldGreenhouseTap}
               onRayTap={onWorldRayTap}
+              onFireTap={id => { panelSound(); setFireId(id); }}
               onHouseTap={onWorldHouseTap}
               onBedTap={onWorldBedTap}
               clockHour={gameHourNow}
@@ -2936,11 +2976,11 @@ function StackAcresFarmScreen({
 
           <StackAcresKitButton
             seedLabel={seed ? STACKACRES_CATALOGUE[seed].label : null}
-            seedsHeld={seed ? seedStock[seed] ?? 0 : starterClaimed ? 0 : null}
+            seedsHeld={!hasSquareAhead ? null : seed ? seedStock[seed] ?? 0 : starterClaimed ? 0 : null}
             seedIcon={seed ? STOCK_ICON[seed] : null}
-            canCycle={nextSeed(STACKACRES_CROPS, seedStock, seed) !== null}
-            open={kitOpen && hasSquareAhead && !arranging}
-            away={!hasSquareAhead || arranging}
+            canCycle={hasSquareAhead && nextSeed(STACKACRES_CROPS, seedStock, seed) !== null}
+            open={kitOpen && (hasSquareAhead || bagOpen) && !arranging}
+            away={(!hasSquareAhead && !building) || arranging}
             onCycle={() => {
               const next = nextSeed(STACKACRES_CROPS, seedStock, seed);
               if (!next) return;
@@ -2950,7 +2990,8 @@ function StackAcresFarmScreen({
             onToggle={() => {
               panelSound();
               setSeedWheelOpen(false);
-              if (kitOpen) setBagOpen(false);
+              if (!hasSquareAhead) setBagOpen(!kitOpen);
+              else if (kitOpen) setBagOpen(false);
               setKitOpen((open) => !open);
             }}
           />
@@ -2997,6 +3038,13 @@ function StackAcresFarmScreen({
 
             {bagOpen && kitOpen && (
               <StackAcresBag
+                lunch={lunch}
+                onSetUpFire={() => {
+                  panelSound();
+                  setBagOpen(false);
+                  setKitOpen(false);
+                  build.setUpFire();
+                }}
                 held={pinned}
                 sprinklerKind={sprinklerKind}
                 nearWater={nearWater}
@@ -3018,7 +3066,7 @@ function StackAcresFarmScreen({
                 onPickPath={() => pickBeltTool("path")}
                 onPickGear={pickBeltTool}
                 onToggleBait={toggleBait}
-                onClose={() => setBagOpen(false)}
+                onClose={() => { setBagOpen(false); if (!hasSquareAhead) setKitOpen(false); }}
               />
             )}
 
@@ -3122,6 +3170,8 @@ function StackAcresFarmScreen({
       {townBuyer && (
         <TownBuyerSheet
           key={townBuyer}
+          boothSetup={townBuyer === "market-booth" && marketProgress !== "built" &&
+            <MarketSetup progress={marketProgress} wood={processing.inventory.wood ?? 0} act={act} />}
           orderFor={orderFor}
           renderStock={storeTab => (
             <TownStock
@@ -3195,6 +3245,21 @@ function StackAcresFarmScreen({
       )}
 
       {moviePending && loaded && step === "loading" && <div className="sa-opening-wait" />}
+      {mirrorOpen && !wardrobe && (
+        <div className="sa-store-scrim" role="dialog" aria-modal="true" aria-label="Wardrobe">
+          <div className="sa-store-card">
+            <p role="alert">{wardrobeSettled ? "Couldn’t load your wardrobe. Your look is unchanged." : "Loading your wardrobe…"}</p>
+            <footer className="sa-wardrobe-foot">
+              <button type="button" className="sa-wardrobe-link" onClick={() => setMirrorOpen(false)}>Cancel</button>
+              <button type="button" className="sa-cta" disabled={!wardrobeSettled} onClick={() => {
+                setFirstLookClosed(true);
+                setWardrobeSettled(false);
+                setWardrobeAttempt(n => n + 1);
+              }}>Retry</button>
+            </footer>
+          </div>
+        </div>
+      )}
       {(step === "creator" || mirrorOpen) && wardrobe && (
         <WardrobeSheet
           catalogue={WARDROBE_CATALOGUE}
@@ -3216,8 +3281,10 @@ function StackAcresFarmScreen({
           }}
         />
       )}
+      {fireId && <Campfire {...lunch} fireId={fireId} onClose={() => setFireId(null)} />}
       {showHouse && (
         <StackAcresHouse
+          lunch={lunch}
           orderFor={orderFor}
           flour={flour}
           angler={angler}
@@ -3323,6 +3390,7 @@ function StackAcresFarmScreen({
       )}
       {showContracts && (
         <TownContractsModal
+          license={postOffice && <MarketSetup counter progress={marketProgress} wood={processing.inventory.wood ?? 0} act={act} />}
           inventory={processing.inventory}
           revival={revival}
           contract={processing.contract}
@@ -3341,7 +3409,7 @@ function StackAcresFarmScreen({
           mill={millMachine}
           inventory={processing.inventory}
           isPending={isPending}
-          onMill={(batches) => void onProcessRecipe("flour", batches)}
+          onMill={onProcessRecipe}
           onCollect={() => void onWork()}
           onOpenWorkshop={() => {
             panelSound();
@@ -3357,7 +3425,7 @@ function StackAcresFarmScreen({
       {showWorkshop && (
         <WorkshopModal
           spadeUpgrade={
-            <SpadeUpgrade toolTier={toolTier} units={units} influence={influence} shopProgress={shopProgress}
+            <SpadeUpgrade skills={skills} toolTier={toolTier} units={units} influence={influence} shopProgress={shopProgress}
               gold={gold} isPending={isPending} ask={ask} needGold={needGold} />
           }
           inventory={processing.inventory}

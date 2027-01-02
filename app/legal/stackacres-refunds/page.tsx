@@ -3,7 +3,7 @@ import { LegalPage } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "StackAcres Refund Policy · StackChips",
-  description: "When you can get a StackAcres purchase refunded.",
+  description: "How to request a refund within 14 days with under 2 hours of play, and what happens to your farm saves.",
 };
 
 export default function StackAcresRefundsPage() {

@@ -10,6 +10,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Public policies and player help · `docs/onsite-refresh-jan`
+
+- Explain farm access, browser storage, cross-site sign-in, playtime, refunds, save removal and account deletion across Help and Legal. Link Help from the farm site. Keep live prices at checkout.
+- Version the six legal documents. The same four documents still require checkout acceptance. Show all four links when buying the farm and keep Manage membership available while updates are pending.
+- Checked public links, the purchase and refund routes, `pnpm test:acres`, and focused Chromium tests for the legal pages, membership controls and farm cookie notice. Production deletion timing and the source of the isometric plant pack remain unconfirmed.
+
 ## Playtest review · `codex/acres-playtest`
 
 - Below 15% energy, Open Lunch Bag appears under the energy meter when food is packed. It opens the Bag with the first serving focused. In Chromium, a player at zero energy in town used the shortcut, ate Bread for 20 energy, then reopened the Bag normally and ate Seared Meat for another 12.

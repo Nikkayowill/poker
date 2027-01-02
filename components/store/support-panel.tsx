@@ -63,6 +63,32 @@ export function SupportPanel({ gameId }: { gameId?: string }) {
       {error && <p className="support-panel-error">{error}</p>}
       {notice && <p className="support-panel-notice">{notice}</p>}
 
+      {/* Existing supporters can cancel without accepting new purchase terms. */}
+      {!loading && activeMembership && (
+        <div className="support-panel-membership">
+          <div className={`support-panel-membership-body${activeMembership.status === "past_due" ? " is-past-due" : ""}`}>
+            <strong>{membershipTier?.label ?? activeMembership.tierKey} member</strong>
+            <span>
+              {activeMembership.status === "past_due"
+                ? "Payment failed — update your card to keep your membership."
+                : activeMembership.cancelAtPeriodEnd && activeMembership.currentPeriodEnd
+                  ? `Ends ${new Date(activeMembership.currentPeriodEnd).toLocaleDateString()}`
+                  : activeMembership.currentPeriodEnd
+                    ? `Renews ${new Date(activeMembership.currentPeriodEnd).toLocaleDateString()}`
+                    : "Active"}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="support-panel-membership-manage"
+            disabled={portalPending}
+            onClick={() => { selectSound(); void manageMembership(); }}
+          >
+            {portalPending ? "Opening…" : "Manage membership"}
+          </button>
+        </div>
+      )}
+
       {!loading && gate.documents.length > 0 && (
         <LegalGate
           heading="Before you continue"
@@ -73,31 +99,6 @@ export function SupportPanel({ gameId }: { gameId?: string }) {
 
       {!loading && gate.documents.length === 0 && (
         <>
-          {activeMembership && (
-            <div className="support-panel-membership">
-              <div className={`support-panel-membership-body${activeMembership.status === "past_due" ? " is-past-due" : ""}`}>
-                <strong>{membershipTier?.label ?? activeMembership.tierKey} member</strong>
-                <span>
-                  {activeMembership.status === "past_due"
-                    ? "Payment failed — update your card to keep your membership."
-                    : activeMembership.cancelAtPeriodEnd && activeMembership.currentPeriodEnd
-                      ? `Ends ${new Date(activeMembership.currentPeriodEnd).toLocaleDateString()}`
-                      : activeMembership.currentPeriodEnd
-                        ? `Renews ${new Date(activeMembership.currentPeriodEnd).toLocaleDateString()}`
-                        : "Active"}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="support-panel-membership-manage"
-                disabled={portalPending}
-                onClick={() => { selectSound(); void manageMembership(); }}
-              >
-                {portalPending ? "Opening…" : "Manage membership"}
-              </button>
-            </div>
-          )}
-
           <div className="support-panel-tiers">
             {options.map((tier) => (
               <div className="support-panel-tier" key={tier.key}>

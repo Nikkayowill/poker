@@ -269,8 +269,17 @@ export function scaledInputs(recipe: RecipeId, batches: number): readonly Recipe
   return RECIPE_CATALOGUE[recipe].inputs.map((input) => ({ item: input.item, quantity: input.quantity * batches }));
 }
 
+const RECIPES_BY_MACHINE = new Map<MachineKind, RecipeId[]>();
+for (const id of RECIPE_IDS) {
+  const { machine } = RECIPE_CATALOGUE[id];
+  const made = RECIPES_BY_MACHINE.get(machine);
+  if (made) made.push(id);
+  else RECIPES_BY_MACHINE.set(machine, [id]);
+}
+const NO_RECIPES: readonly RecipeId[] = [];
+
 export function recipesForMachine(kind: MachineKind): readonly RecipeId[] {
-  return RECIPE_IDS.filter((id) => RECIPE_CATALOGUE[id].machine === kind);
+  return RECIPES_BY_MACHINE.get(kind) ?? NO_RECIPES;
 }
 
 export function canStartRecipe(inventory: StackAcresInventory, recipe: RecipeId): boolean {

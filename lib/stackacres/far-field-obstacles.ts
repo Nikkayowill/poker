@@ -50,8 +50,10 @@ export function farFieldObstaclePlacements(): readonly LandObstaclePlacement[] {
   return FAR_FIELD_OBSTACLE_PLACEMENTS;
 }
 
+const FAR_FIELD_BY_TILE = new Map([...FAR_FIELD_OBSTACLE_PLACEMENTS].reverse().map((placement) => [tileKey(placement.tx, placement.ty), placement]));
+
 export function farFieldObstacleOnMapTile(tx: number, ty: number): LandObstaclePlacement | null {
-  return FAR_FIELD_OBSTACLE_PLACEMENTS.find((placement) => placement.tx === tx && placement.ty === ty) ?? null;
+  return FAR_FIELD_BY_TILE.get(tileKey(tx, ty)) ?? null;
 }
 
 export function farFieldObstacleKeys(cleared: ReadonlySet<string>): Set<string> {

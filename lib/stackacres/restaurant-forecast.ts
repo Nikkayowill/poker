@@ -29,7 +29,8 @@ export function awayForecast(state: RestaurantState): AwayForecast | null {
   for (const step of [STACKACRES_DAY_MS, STACKACRES_HOUR_MS]) {
     for (;;) {
       const next = settleRestaurant(last, Math.min(full, last.shift.at + step));
-      if (next.shift.served === end.shift.served) break;
+      // The second test ends the walk at the till's last day even if the two counts ever disagreed.
+      if (next.shift.served === end.shift.served || next.shift.at >= full) break;
       last = next;
     }
   }

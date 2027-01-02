@@ -236,7 +236,6 @@ export function intentOf(body: Action): string {
   if (body.action === "grocery-buy") return `${body.action}:${body.kind}:${body.tx},${body.ty}`;
   if (body.action === "grocery-place" || body.action === "grocery-store") return `grocery-item:${body.id}`;
   if (body.action === "grocery-hire" || body.action === "grocery-fire") return `grocery-staff:${body.name}`;
-  if ("sector" in body) return `${body.action}:${body.sector}`;
   // Before the generic "item" branch: a gift carries `item` but no `quantity`.
   if (body.action === "hear-story") return `${body.action}:${body.npc}:${body.chapter}`;
   if ("npc" in body) return `${body.action}:${body.npc}:${body.item}`;
@@ -250,6 +249,10 @@ export function intentOf(body: Action): string {
   if ("kind" in body) return `${body.action}:${body.kind}`;
   if ("nodeId" in body) return `${body.action}:${body.nodeId}`;
   if ("obstacleId" in body) return `${body.action}:${body.obstacleId}`;
+  // Two finished jobs, two acres or two places are two asks: on the bare action name the second press was dropped.
+  if (body.action === "claim-farm-board") return `${body.action}:${body.code}`;
+  if (body.action === "buy-acre") return `${body.action}:${body.acreId}`;
+  if (body.action === "reach-quest-place") return `${body.action}:${body.placeId}`;
   return body.action;
 }
 

@@ -63,12 +63,13 @@ function searchTiles(grid: Grid, sx: number, sy: number, gx: number, gy: number)
   cameFrom[start] = start + 1;
   const queue = [start];
   let best = start;
-  let bestDist = Math.hypot(gx - sx, gy - sy);
+  // Squared: the distances are only ever compared.
+  let bestDist = (gx - sx) ** 2 + (gy - sy) ** 2;
   for (let head = 0; head < queue.length; head++) {
     const at = queue[head];
     const x = (at % width) - 1;
     const y = Math.floor(at / width) - 1;
-    const dist = Math.hypot(gx - x, gy - y);
+    const dist = (gx - x) ** 2 + (gy - y) ** 2;
     if (dist < bestDist) {
       best = at;
       bestDist = dist;
@@ -255,12 +256,16 @@ export function stickVector(dx: number, dy: number, radius: number): Point | nul
 }
 
 export function footClear(grid: Grid, p: Point): boolean {
-  const { halfWidth: w, halfHeight: h } = FOOT;
-  for (const [x, y] of [[p.x - w, p.y - h], [p.x + w, p.y - h], [p.x - w, p.y + h], [p.x + w, p.y + h]]) {
-    const [tx, ty] = tileOf({ x, y }, grid.tile);
-    if (!open(grid, tx, ty)) return false;
-  }
-  return true;
+  // The four corners of the feet, with nothing built to ask: this runs for every step of every walker, every frame.
+  const { tile } = grid;
+  const tx0 = Math.floor((p.x - FOOT.halfWidth) / tile);
+  const tx1 = Math.floor((p.x + FOOT.halfWidth) / tile);
+  const ty0 = Math.floor((p.y - FOOT.halfHeight) / tile);
+  const ty1 = Math.floor((p.y + FOOT.halfHeight) / tile);
+  if (!open(grid, tx0, ty0)) return false;
+  if (tx1 !== tx0 && !open(grid, tx1, ty0)) return false;
+  if (ty1 === ty0) return true;
+  return open(grid, tx0, ty1) && (tx1 === tx0 || open(grid, tx1, ty1));
 }
 
 const CLEAR_RINGS = 8;

@@ -55,8 +55,13 @@ export const yardObstaclePlacements: readonly LandObstaclePlacement[] = [
 
 const yardByTile = new Map(yardObstaclePlacements.map(p => [tileKey(p.tx, p.ty), p]));
 
+let dealtByTile: Map<string, LandObstaclePlacement> | null = null;
+
 export function cropFieldObstacleOnMapTile(mx: number, my: number): LandObstaclePlacement | null {
-  return yardByTile.get(tileKey(mx, my)) ?? cropFieldObstaclePlacements().find(p => p.tx === mx && p.ty === my) ?? null;
+  // Reversed, so the first placement on a square wins as a scan from the front would.
+  dealtByTile ??= new Map([...cropFieldObstaclePlacements()].reverse().map(p => [tileKey(p.tx, p.ty), p]));
+  const key = tileKey(mx, my);
+  return yardByTile.get(key) ?? dealtByTile.get(key) ?? null;
 }
 
 export function cropFieldObstacleKeys(cleared: ReadonlySet<string>): Set<string> {

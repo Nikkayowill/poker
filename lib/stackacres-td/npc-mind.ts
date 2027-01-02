@@ -570,7 +570,8 @@ export class Mind {
     else if (!f.open(here)) {
       // Their path has taken them past a corner: straight back onto it, at a quick step and never in one jump.
       const off = Math.hypot(this.offset.x, this.offset.y);
-      const keep = this.prev === null ? 0 : Math.max(0, 1 - (CORNER_PACE * f.dt) / 1000 / off);
+      // No offset is nothing to walk back: dividing by it on a frame of no time made every later position NaN.
+      const keep = this.prev === null || off === 0 ? 0 : Math.max(0, 1 - (CORNER_PACE * f.dt) / 1000 / off);
       this.offset = { x: this.offset.x * keep, y: this.offset.y * keep };
     }
   }

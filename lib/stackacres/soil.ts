@@ -124,6 +124,14 @@ export function soilSlotSpot(soil: SoilMap, slot: number): WorldPoint | null {
   return tile === null ? null : soilSlotPoint(tile);
 }
 
+/** Every bed by its slot, built once for a loop over many crops. `soilSlotTile` scans the beds on each call. */
+export function soilTilesBySlot(soil: SoilMap): Map<number, SoilTile> {
+  const bySlot = new Map<number, SoilTile>();
+  // The first bed wins a shared slot, as the scan below does.
+  for (const tile of soil.values()) if (!bySlot.has(tile.order)) bySlot.set(tile.order, tile);
+  return bySlot;
+}
+
 export function soilSlotTile(soil: SoilMap, slot: number): SoilTile | null {
   for (const tile of soil.values()) {
     if (tile.order === slot) return tile;

@@ -220,9 +220,9 @@ export function finishedBeforeHungry(stock: StackAcresStock, readyAt: string, hu
  * still owed, so it starts hungry, but not for longer than it has been running.
  */
 export function restartedFedAt(stock: StackAcresStock, lastFedAt: string | null, now: Date, comfort = 1): string | null {
-  const { hungerMs } = STACKACRES_CATALOGUE[stock];
-  if (hungerMs === null || lastFedAt === null) return lastFedAt;
-  const earliest = now.getTime() - hungerWindowMs(stock, comfort)!;
+  const window = hungerWindowMs(stock, comfort);
+  if (window === null || lastFedAt === null) return lastFedAt;
+  const earliest = now.getTime() - window;
   return Date.parse(lastFedAt) < earliest ? new Date(earliest).toISOString() : lastFedAt;
 }
 
@@ -381,7 +381,8 @@ function cropOfSnapshot(unit: StackAcresUnitSnapshot, growDays: number, day: num
  */
 function withSpoiledBatches(unit: StackAcresUnitSnapshot, nowMs: number, comfort: number): StackAcresUnitSnapshot {
   if (!STACKACRES_CATALOGUE[unit.stock].spoils || unit.hungryAt === null || nowMs < Date.parse(unit.readyAt)) return unit;
-  const window = Date.parse(hungryAtFor({ stock: unit.stock, lastFedAt: new Date(0).toISOString() }, comfort) ?? "");
+  const window = hungerWindowMs(unit.stock, comfort);
+  if (window === null) return unit;
   const lastFedAt = new Date(Date.parse(unit.hungryAt) - window).toISOString();
   const { startedAt, readyAt, lastFedAt: fedAt } = effectiveStackAcresCycle({ ...unit, lastFedAt }, new Date(nowMs), comfort);
   if (startedAt === unit.startedAt) return unit;

@@ -506,7 +506,8 @@ export class Livestock {
       }
       if (reducedMotion) {
         if (a.sprite.anims.isPlaying) a.sprite.anims.stop();
-        a.sprite.setFrame(`${a.breed}_idle_${a.dir}_0`);
+        const still = `${a.breed}_idle_${a.dir}_0`;
+        if (a.sprite.frame.name !== still) a.sprite.setFrame(still);
         continue;
       }
       const dx = farmer.x - a.x;
@@ -620,7 +621,8 @@ export class Livestock {
     if (kneeling && (dir === "up" || dir === "down")) dir = r.dir;
     if (reducedMotion || kneeling) {
       if (sprite.anims.isPlaying) sprite.anims.stop();
-      sprite.setFrame(kneeling && (dir === "left" || dir === "right") ? `${r.breed}_kneel_${dir}_0` : `${r.breed}_idle_${dir}_0`);
+      const still = kneeling && (dir === "left" || dir === "right") ? `${r.breed}_kneel_${dir}_0` : `${r.breed}_idle_${dir}_0`;
+      if (sprite.frame.name !== still) sprite.setFrame(still);
     } else if (anim !== r.anim || dir !== r.dir || !sprite.anims.isPlaying) {
       sprite.play({ key: animKey(r.breed, anim, dir), repeat: -1 }, true);
     }

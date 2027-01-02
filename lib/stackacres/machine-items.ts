@@ -44,27 +44,21 @@ export type MachineProcessedItem = (typeof MACHINE_PROCESSED_ITEMS)[number];
 
 export type MachineItemId = StackAcresItem | MachineRawItem | MachineProcessedItem;
 
-const MACHINE_ITEM_IDS: readonly MachineItemId[] = [
-  "wheat",
+/** Each item once. Wheat is a crop, so it is already among `STACKACRES_ITEMS`. */
+export const ALL_MACHINE_ITEM_IDS: readonly MachineItemId[] = [
+  ...STACKACRES_ITEMS,
   ...MACHINE_RAW_ITEMS,
   ...MACHINE_PROCESSED_ITEMS,
 ];
 
-export const ALL_MACHINE_ITEM_IDS: readonly MachineItemId[] = [
-  ...STACKACRES_ITEMS,
-  ...MACHINE_ITEM_IDS,
-];
-
-function isMachineRawItem(value: string): value is MachineRawItem {
-  return (MACHINE_RAW_ITEMS as readonly string[]).includes(value);
-}
+const MACHINE_ITEM_SET: ReadonlySet<string> = new Set(ALL_MACHINE_ITEM_IDS);
 
 export function isMachineProcessedItem(value: string): value is MachineProcessedItem {
   return (MACHINE_PROCESSED_ITEMS as readonly string[]).includes(value);
 }
 
 export function isMachineItem(value: string): value is MachineItemId {
-  return isStackAcresItem(value) || isMachineRawItem(value) || isMachineProcessedItem(value);
+  return MACHINE_ITEM_SET.has(value);
 }
 
 interface MachineItemDef {

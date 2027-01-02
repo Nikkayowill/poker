@@ -39,6 +39,7 @@ import {
   type SoilMap,
   soilSlotForTile,
   soilSlotTile,
+  soilTilesBySlot,
   type SoilTile,
   type SoilTileCoord,
 } from "@/lib/stackacres/soil";
@@ -273,9 +274,10 @@ function sprinklableCrops(
   soil: SoilMap,
 ): { unitId: string; tx: number; ty: number }[] {
   const crops: { unitId: string; tx: number; ty: number }[] = [];
+  const beds = soilTilesBySlot(soil);
   for (const row of rows) {
     if (row.status !== "working" || !STACKACRES_CATALOGUE[row.stock].needsWater || row.soilSlot === null) continue;
-    const bed = soilSlotTile(soil, row.soilSlot);
+    const bed = beds.get(row.soilSlot);
     if (bed) crops.push({ unitId: row.id, tx: bed.tx, ty: bed.ty });
   }
   return crops;

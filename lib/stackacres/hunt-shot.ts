@@ -448,14 +448,6 @@ export function resolveArrow(p: ShotParams, beats: readonly Beat[], arrow: Arrow
 /* The whole shot, as the server replays it                            */
 /* ------------------------------------------------------------------ */
 
-export interface ShotResult {
-  readonly zone: ShotZone;
-  /** 0 to 100. Nothing for a miss or a foul. */
-  readonly score: number;
-  readonly miss: Miss | null;
-  readonly foul: ShotFoul | null;
-}
-
 const SECOND_ARROW_COST = 20;
 /** The clearing is this wide and tall, so the crosshair stops here and an aim past it is refused. */
 export const AIM_REACH = 340;

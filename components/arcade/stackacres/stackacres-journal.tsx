@@ -3,9 +3,10 @@
 import { INSTITUTION_IDS, INSTITUTION_LABELS, type CommunitySupply } from "@/lib/stackacres/institutions";
 import { REVIVAL_MAX_STAGE, type RevivalStages } from "@/lib/stackacres/revival";
 import { BookOpen, Check, MapPin, X } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
+import type { RayLead } from "@/lib/stackacres/ray-guide";
 import type { FarmGoal } from "@/lib/stackacres/goal";
 import type { FarmBoardLine } from "@/lib/stackacres/farm-board";
 import type { JournalBus, JournalCue, JournalMarket, JournalStep, JournalView } from "@/lib/stackacres/journal";
@@ -296,9 +297,15 @@ export function StackAcresJournalSheet({
   onClaimBoard,
   firstDays,
   goal,
+  lead,
+  onReadLead,
+  opensAt,
   onClose,
 }: {
   goal: FarmGoal | null;
+  lead: RayLead | null;
+  onReadLead: () => void;
+  opensAt: "today" | "people";
   view: JournalView;
   angler: Angler;
   people: readonly PersonRow[];
@@ -311,8 +318,11 @@ export function StackAcresJournalSheet({
   onClose: () => void;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
-  const [section, setSection] = useState<JournalTab | "flour">("today");
+  const [section, setSection] = useState<JournalTab | "flour">(opensAt);
   const tab = section === "flour" ? "items" : section;
+  useEffect(() => {
+    if (tab === "people" && lead && !firstDays.state.rayNews?.heard.includes(lead.id)) onReadLead();
+  }, [tab, lead, firstDays.state.rayNews, onReadLead]);
   const itemsTab = useRef<HTMLButtonElement>(null);
   const boardTab = useRef<HTMLButtonElement>(null);
   const progressTab = useRef<HTMLButtonElement>(null);
@@ -472,6 +482,12 @@ export function StackAcresJournalSheet({
 
           {tab === "people" && (
             <div role="tabpanel" id="sa-journal-panel-people" aria-labelledby="sa-journal-tab-people" className="sa-journal-panel">
+              {lead && (
+                <section className="sa-journal-card sa-ray-guide" aria-label="Word from Ray">
+                  <h3>Ray on {lead.name}</h3>
+                  <p>{lead.line}</p>
+                </section>
+              )}
               <StackAcresPeople rows={people} readNeighbours={readNeighbours} />
             </div>
           )}

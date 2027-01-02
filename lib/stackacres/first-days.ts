@@ -36,10 +36,10 @@ interface FirstDaysItem {
 export const FIRST_DAYS_ITEMS: readonly FirstDaysItem[] = [
   { id: "letter", label: "Read Ray's letter", hint: "It's on the step by the front door.", why: "Ray explains how this farm used to feed the town and how you can get it growing again." },
   { id: "clear", label: "Pull the weeds", hint: "They're the green tufts in the grass west of the house. Tap one.", why: "Clearing weeds gives you room for beds." },
-  { id: "dig", label: "Dig a bed", hint: "Find clear soil or grass in the yard, then tap the square in front of you.", why: "Each bed holds one seed and can be planted again after harvest." },
-  { id: "plant", label: "Plant some seed", hint: "Tap a bed to use one seed. Check the pouch for how many are left.", why: "Ray's radishes are a quick crop you can sell or use as fishing bait." },
-  { id: "water", label: "Water it", hint: "Tap the bed. The can comes out on its own. The well fills it.", why: "Watered crops grow at 6 AM. Rain can do the watering for you." },
-  { id: "pick", label: "Pick a crop", hint: "Crops grow overnight. Sleep from 6 PM, then tap what's ripe.", why: "Harvesting puts the crop in your Bag and frees the bed for another seed." },
+  { id: "dig", label: "Dig a bed", hint: "Use the Hoe on a clear square of soil or grass in the yard.", why: "Each bed holds one seed and can be planted again after harvest." },
+  { id: "plant", label: "Plant some seed", hint: "Use Seeds on a bed. The pouch shows how many seeds are left.", why: "Ray's radishes are a quick crop you can sell or use as fishing bait." },
+  { id: "water", label: "Water it", hint: "Use the watering can on the planted bed. Refill it at the well.", why: "Watered crops grow at 6 AM. Rain can do the watering for you." },
+  { id: "pick", label: "Pick a crop", hint: "Crops grow overnight. Sleep from 6 PM, then use Hand or Smart on ripe crops.", why: "Harvesting puts the crop in your Bag and frees the bed for another seed." },
   { id: "sell", label: "Sell something in town", hint: `Take the west road. Get licensed at the Post Office, then build your booth left of Cora with ${MARKET_BOOTH_WOOD} Wood.`, why: "Selling crops or fish earns Gold for more seed and equipment like the Feed Grinder and Oven for your first loaf." },
 ];
 
@@ -47,6 +47,7 @@ export interface FirstDaysState {
   readonly done: readonly FirstDaysTask[];
   readonly hidden: boolean;
   readonly soldVegetable?: true;
+  readonly rayNews?: { day: number; heard: readonly string[] };
   readonly spokenHints?: readonly FirstDaysTask[];
   /** Ray has spoken about the first loaf. */
   readonly loafPraised?: true;
@@ -189,9 +190,13 @@ export function parseFirstDays(raw: string | null): FirstDaysState | null {
     if (typeof value !== "object" || value === null) return null;
     const { done, hidden } = value as Record<string, unknown>;
     if (!Array.isArray(done) || typeof hidden !== "boolean") return null;
-    const { spokenHints } = value as Record<string, unknown>;
+    const { spokenHints, rayNews } = value as Record<string, unknown>;
+    const news = rayNews as Partial<NonNullable<FirstDaysState["rayNews"]>> | undefined;
     return {
       done: knownTasks(done),
+      ...(typeof news?.day === "number" && Array.isArray(news.heard) && {
+        rayNews: { day: news.day, heard: news.heard.filter(id => typeof id === "string") },
+      }),
       hidden,
       ...(Array.isArray(spokenHints) && { spokenHints: knownTasks(spokenHints) }),
       ...("soldVegetable" in value && value.soldVegetable === true && { soldVegetable: true }),

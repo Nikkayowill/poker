@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { joinTalkRecords, parseTalkRecord, readTalkRecord, talkChanges, writeTalkRecord, type TalkRecord } from "@/lib/stackacres/talk/memory";
 
 type FarmFetch = (path: string, init?: RequestInit) => Promise<Response>;
@@ -9,18 +9,23 @@ const SAVE_AFTER_MS = 4_000;
 
 /**
  * Keeps what the townspeople remember in step with the farm's own copy. `load` when a farm opens, `talked` whenever
- * someone has said something. Nothing on screen depends on it: every failure leaves this device's memory as it was.
+ * someone has said something. Ray uses the same memory for introductions.
  */
 export function useTalkMemory(farmFetch: FarmFetch, currentSave: () => string | null) {
   /** The farm in play and what its own copy is known to hold. `theirs` is null until that has been read. */
   const open = useRef<{ save: string; theirs: TalkRecord | null } | null>(null);
+  const [record, setRecord] = useState<TalkRecord>({});
   const timer = useRef<number | null>(null);
 
   const takeIn = useCallback((save: string, answer: unknown): boolean => {
     const theirs = parseTalkRecord((answer as { talk?: unknown } | null)?.talk);
     if (open.current?.save !== save) return false;
     open.current.theirs = theirs ?? {};
-    if (theirs) writeTalkRecord(save, joinTalkRecords(theirs, readTalkRecord(save)));
+    if (theirs) {
+      const merged = joinTalkRecords(theirs, readTalkRecord(save));
+      writeTalkRecord(save, merged);
+      setRecord(merged);
+    }
     return theirs !== null;
   }, []);
 
@@ -47,6 +52,7 @@ export function useTalkMemory(farmFetch: FarmFetch, currentSave: () => string | 
     if (timer.current !== null) window.clearTimeout(timer.current);
     timer.current = null;
     open.current = { save, theirs: null };
+    setRecord(readTalkRecord(save));
     void farmFetch(PATH, { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) return;
@@ -58,6 +64,7 @@ export function useTalkMemory(farmFetch: FarmFetch, currentSave: () => string | 
   }, [farmFetch, send, takeIn]);
 
   const talked = useCallback(() => {
+    if (open.current) setRecord(readTalkRecord(open.current.save));
     if (timer.current !== null) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => send(), SAVE_AFTER_MS);
   }, [send]);
@@ -74,5 +81,5 @@ export function useTalkMemory(farmFetch: FarmFetch, currentSave: () => string | 
     };
   }, [send]);
 
-  return { load, talked };
+  return { load, talked, record };
 }

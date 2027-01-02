@@ -214,7 +214,8 @@ found, what was fixed and what is still unknown.
 | supply bus | The town truck that leaves every third day with what the player loaded |
 | contracts | Supply Board orders (`contracts.ts`) |
 | chapters, journal, first-days, farm-board | Four different guides: building milestones; a "what now" list that stores nothing; the new-farm checklist; three daily jobs that pay Gold. The Farm Board counts `FarmEvent`s (`farm-events.ts`, `farm-objectives.ts`) that the server records as actions land |
-| goal | The suggested next step under Ray’s guide in the Farm menu (`goal.ts`, `stackacres-journal.tsx`). Derived from the first-days list, the journal and the farm. Its place drives the gate signs (`gate-pointers.ts`) and the mark on the map sheet |
+| goal | The Farm menu’s next step (`goal.ts`, `stackacres-journal.tsx`) drives gate signs and the map. `ray-guide.ts` and `stackacres-goal-tag.tsx` take the farmer through the first watered bed, then offer optional hints and eventually introductions based on the People page and talk history. |
+| tool belt | `stackacres-toolbelt.tsx` keeps a row of tools available on desktop. `use-field-work.ts` and `smart-action.ts` use the selected tool for field work or choose one in Smart mode. Touch and controllers use the kit drawer. |
 | early-night | The one bedtime from noon on a new farm (`early-night.ts`). `day.ts` on the server decides, and keeps the "once" in the secret ledger |
 | exchange | Only a helper for the UTC day key now. The Gold exchange it was named for is gone |
 | mill | The machine's stored kind. On screen it is the Feed Grinder. "The Mill" in the city is a building |

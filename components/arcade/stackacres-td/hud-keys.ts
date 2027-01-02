@@ -1,7 +1,7 @@
 import type { HudKey } from "@/lib/stackacres-td/keyboard-controls";
 import { topModal } from "./focus-moves";
 
-const SELECTORS: Readonly<Record<HudKey, string>> = { kit: ".sa-kit-key", map: ".htp-trigger", menu: ".sa-music-toggle" };
+const SELECTORS: Readonly<Record<HudKey, string>> = { kit: ".sa-kit-key, .sa-toolbelt.is-desktop .sa-belt-bag", map: ".htp-trigger", menu: ".sa-music-toggle" };
 
 /**
  * Presses one of the keys round the map for a keyboard or a controller. It goes through the key itself, so whatever

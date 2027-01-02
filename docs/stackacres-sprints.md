@@ -10,12 +10,13 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
-## Ray’s guide in the Farm menu · `codex/acres-ray-guide`
+## Ray’s walkthrough, community clues and desktop tools · `codex/acres-ray-guide`
 
-- Ray gives up to three distinct starter hints when spoken to, then opens his regular conversation. The farm remembers which hints he gave on this device.
-- The Farm menu holds the suggested next step, the starter checklist and a link to Progress. The checklist explains how beds lead to a harvest, how sales pay for equipment and how the first kitchen pieces lead to bread.
-- Use Ray’s name in the game description and opening notes.
-- Checked the starter hint limit and save history with focused unit tests. In Chromium, read Ray’s letter and followed a weed sign to the next step and Progress. TypeScript, targeted lint and `pnpm test:acres` passed.
+- Ray’s notes beside Map teach the first crop. After watering, the player opens hints when wanted. After harvest, Ray offers up to one new clue per farm day about a neighbour, an open order or a shared interest. The People page keeps that day’s clue while it still applies.
+- Speaking to Ray gives up to three distinct starter hints. The farm remembers which hints and clues he gave on this device. Use Ray’s name in the game description and opening notes.
+- The Farm menu keeps the next step and a checklist that explains how crops and sales lead to kitchen equipment and bread.
+- On desktop, choose a tool in the bottom row or press its shortcut. Hand starts selected. Smart lets the game choose a tool. Touch and controller players still have the compact kit.
+- 246 focused unit tests and nine Chromium checks passed. TypeScript and targeted lint passed. `pnpm test:acres` had 529 passes and 3 skips. Check the five-minute learning target with new players and try the touch controls on a physical phone.
 
 ## Live Homestead opening · `feat/acres-live-homecoming`
 

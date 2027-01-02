@@ -530,3 +530,54 @@
   max-height: 90dvh;
 }
 .sa-shell .sa-lunch select { width: 100%; }
+
+/* The mouse belt stays in reach while the bag and seed picker open above it. */
+[data-sa-input="mouse"] .sa-shell .sa-kit-stack:has(.sa-toolbelt.is-desktop) {
+  bottom: var(--hud-bottom);
+}
+.sa-shell .sa-toolbelt.is-desktop {
+  --kit-slot: clamp(42px, 5.1vw, 58px);
+  max-width: 100%;
+  gap: 4px;
+  padding: 0;
+}
+.sa-shell .sa-toolbelt.is-desktop .sa-belt-slot {
+  min-width: 0;
+  height: 68px;
+  padding-top: 4px;
+}
+.sa-shell .sa-toolbelt.is-desktop kbd {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  padding: 1px 3px;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #513926;
+  color: #fff6d4;
+  font: 700 11px/1.05 var(--sa-font);
+  white-space: nowrap;
+}
+.sa-shell .sa-toolbelt.is-desktop .sa-belt-count { top: -4px; right: -4px; }
+.sa-shell .sa-toolbelt.is-desktop .sa-belt-slot.is-held {
+  outline: 3px solid #486528;
+  outline-offset: -3px;
+  filter: brightness(1.1);
+}
+.sa-shell .sa-toolbelt.is-desktop .sa-belt-slot.is-held::after { display: none; }
+.sa-shell .sa-toolbelt.is-desktop [data-tool="sprinkler"] .sa-belt-word { font-size: 8px; letter-spacing: 0; }
+.sa-shell .sa-toolbelt.is-desktop .sa-belt-slot:focus-visible { outline: 3px solid #317444; }
+.sa-shell .sa-field:has(.sa-toolbelt.is-desktop) :is(.sa-placing, .sa-dock) {
+  --talk-room: calc(100dvh - var(--hud-below-top) - var(--hud-bottom) - 104px);
+  bottom: calc(var(--hud-bottom) + 96px);
+}
+[data-sa-input="mouse"] .sa-shell .sa-kit-stack:has(.is-desktop) :is(.sa-bag.sa-bag-tools, .sa-seed-wheel) {
+  max-height: calc(100dvh - var(--hud-below-top) - var(--hud-bottom) - 104px);
+  overflow-y: auto;
+}
+@media (max-height: 500px), (max-width: 660px) {
+  .sa-shell .sa-toolbelt.is-desktop .sa-belt-slot { height: 54px; }
+  .sa-shell .sa-toolbelt.is-desktop .sa-belt-word { display: none; }
+  .sa-shell .sa-toolbelt.is-desktop .sa-kit-bar { position: absolute; bottom: -10px; width: 100%; }
+}

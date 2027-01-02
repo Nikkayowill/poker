@@ -20,7 +20,6 @@ test("cook the first catch at zero energy at a free campfire and use the starter
   await openSave(page);
   await expect(page.getByRole("button", { name: "Open Lunch Bag" })).toHaveCount(0);
   await standAt(page, "homestead", { x: 52 * 16 + 8, y: 14 * 16 + 8 });
-  await page.locator(".sa-kit-key").click({ delay: 600 });
   await page.getByRole("button", { name: "Bag", exact: true }).click();
   await page.getByRole("button", { name: /Set up campfire/ }).click();
   const fire = { x: 49 * 16 + 8, y: 12 * 16 + 8 };

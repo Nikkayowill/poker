@@ -56,8 +56,10 @@ test("Ray's letter turns its pages before it can be put away", async ({ context,
   await page.setViewportSize({ width: 667, height: 375 });
   await farmAt(context, page, []);
   await openSave(page, { hour: 7 });
-  await expect(goal(page)).toHaveCount(0);
-  await openGuide(page);
+  const hud = page.getByTestId("ray-hud");
+  await expect(hud).toHaveAttribute("data-goal", "letter");
+  await expect(hud.getByRole("status")).toContainText("front door");
+  await hud.getByRole("button", { name: "Farm guide" }).click();
   await expect(goal(page)).toHaveAttribute("data-goal", "letter");
   await page.getByRole("button", { name: "Read it now" }).click();
 
@@ -77,16 +79,87 @@ test("Ray's letter turns its pages before it can be put away", async ({ context,
 test("the sign leads to the first weed and the menu explains the next step", async ({ context, page }) => {
   await farmAt(context, page, ["letter"]);
   await openSave(page, { hour: 7 });
-  await expect(goal(page)).toHaveCount(0);
+  await expect(page.getByTestId("ray-hud")).toHaveAttribute("data-goal", "clear");
   await sign(page, "garden-weed").click();
   await expect(sign(page, "garden-weed")).toHaveCount(0, { timeout: 15_000 });
 
+  await expect(page.getByTestId("ray-hud").getByRole("status")).toContainText("Hoe");
   await openGuide(page);
   await expect(goal(page)).toHaveAttribute("data-goal", "dig", { timeout: 15_000 });
   await expect(goal(page)).toContainText("Each bed holds one seed");
   await goal(page).getByRole("button", { name: "See what this leads to" }).click();
   await expect(menu(page).getByRole("tab", { name: "Progress" })).toBeFocused();
   await expect(menu(page).getByRole("heading", { name: "Bread" })).toBeVisible();
+});
+
+test("Ray walks a desktop farmer through digging, sowing and watering with the bottom row", async ({ context, page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await farmAt(context, page, ["letter", "clear"]);
+  await openSave(page, { hour: 9 });
+  const at = await page.evaluate((squares) => {
+    const { scene } = (window as unknown as { __stackacres: { scene: { targetAt(p: { x: number; y: number }): { kind: string } } } }).__stackacres;
+    const clear = squares.map(({ tx, ty }) => ({ x: tx * 16 + 8, y: ty * 16 + 8 })).find(point => scene.targetAt(point).kind === "field");
+    if (!clear) throw new Error("No bare ground in reach.");
+    return clear;
+  }, grassRun(6));
+  await standAt(page, "homestead", { x: at.x, y: at.y - 16 });
+  const hud = page.getByTestId("ray-hud");
+  const use = async (tool: string) => {
+    await page.locator(`.sa-toolbelt [data-tool="${tool}"]`).click();
+    await tapSettledWorld(page, at);
+  };
+  await expect(hud).toHaveAttribute("data-goal", "dig");
+  await page.screenshot({ path: testInfo.outputPath("homestead-tools.png") });
+  await use("hoe");
+  await expect(hud).toHaveAttribute("data-goal", "plant");
+  await use("seeds");
+  await expect.poll(() => hud.getAttribute("data-goal")).toMatch(/^(water|rest)$/);
+  // Rain can water the first bed before the farmer gets there.
+  if (await hud.getAttribute("data-goal") === "water") {
+    await expect(hud).toContainText("Water your seeds");
+    await use("can");
+  }
+  await expect(hud.getByRole("button", { name: "Ray’s hint" })).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(async () => (await farm(context)).units.map(unit => unit.stock)).toContain("radish");
+});
+
+test("after watering Ray waits for a tap", async ({ context, page }) => {
+  await farmAt(context, page, PLANTED);
+  await openSave(page, { hour: 9 });
+  const hud = page.getByTestId("ray-hud");
+  await expect(hud.getByRole("button", { name: "Ray’s hint" })).toHaveAttribute("aria-expanded", "false");
+  await hud.getByRole("button").click();
+  await expect(hud.getByRole("status")).toContainText("seed");
+});
+
+test("reading a community lead directly in People clears the HUD", async ({ context, page }) => {
+  await farmAt(context, page, [...PLANTED, "pick"]);
+  await openSave(page, { hour: 9 });
+  const hud = page.getByTestId("ray-hud");
+  await expect(hud).toBeVisible();
+  await openGuide(page);
+  await menu(page).getByRole("tab", { name: "People" }).click();
+  await expect(menu(page).getByRole("region", { name: "Word from Ray" })).toBeVisible();
+  await closeGuide(page);
+  await expect(hud).toHaveCount(0);
+});
+
+test("a community lead opens People and stays quiet after reloading the same farm", async ({ context, page }) => {
+  await farmAt(context, page, [...PLANTED, "pick"]);
+  await openSave(page, { hour: 9 });
+  const hud = page.getByTestId("ray-hud");
+  await expect(hud.getByRole("button", { name: /^About / })).toHaveAttribute("aria-expanded", "false");
+  await hud.getByRole("button").click();
+  const clue = await hud.getByRole("status").innerText();
+  await hud.getByRole("button", { name: "People" }).click();
+  await expect(menu(page).getByRole("region", { name: "Word from Ray" })).toContainText(clue);
+  await expect(menu(page).getByRole("tab", { name: "People" })).toHaveAttribute("aria-selected", "true");
+  await closeGuide(page);
+  await expect(hud).toHaveCount(0);
+  await openSave(page, { hour: 9 });
+  await openGuide(page);
+  await expect(goal(page)).toBeVisible();
+  await expect(hud).toHaveCount(0);
 });
 
 test("the guide and signs lead to the first sale, and a double tap sells only what was tapped", async ({ context, page }) => {

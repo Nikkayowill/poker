@@ -2,27 +2,40 @@
 
 import clsx from "clsx";
 import type { CSSProperties } from "react";
-import { BELT_TOOL_DEFS, QUICK_TOOLS, isBagTool, type BeltTool } from "@/lib/stackacres/toolbelt";
+import { BELT_TOOL_DEFS, BELT_TOOLS, QUICK_TOOLS, WATER_TOOLS, isBagTool, isHomesteadTool, type BeltTool } from "@/lib/stackacres/toolbelt";
 import type { StackAcresCrop } from "@/lib/stackacres/catalogue";
 import { SPRINKLER_DEFS, type SprinklerKind } from "@/lib/stackacres/sprinklers";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresMuiIcon } from "./stackacres-mui-icon";
+import { useKeyLabel } from "../stackacres-td/use-key-label";
+import type { ControlAction } from "@/lib/stackacres-td/keyboard-controls";
 import type { SmartIcon } from "@/lib/stackacres/smart-action";
 
-const SLOT_ICON: Readonly<Record<(typeof QUICK_TOOLS)[number], SmartIcon>> = {
-  hand: "hand",
-  hoe: "hoe",
-  can: "can",
-  seeds: "pouch",
+const SLOT_ICON: Record<BeltTool, SmartIcon> = {
+  hand: "hand", hoe: "hoe", can: "can", seeds: "pouch", fence: "fence",
+  sprinkler: "sprinkler", path: "cobble", rod: "rod", net: "net",
+};
+const SLOT_WORD: Record<BeltTool, string> = {
+  hand: "Hand", hoe: "Hoe", can: "Can", seeds: "Seeds", fence: "Fence",
+  sprinkler: "Sprinkler", path: "Path", rod: "Rod", net: "Net",
 };
 
-const SLOT_WORD: Readonly<Record<(typeof QUICK_TOOLS)[number], string>> = { hand: "Hand", hoe: "Hoe", can: "Can", seeds: "Seeds" };
-const BAG_WORD: Readonly<Record<string, string>> = { fence: "Fence", sprinkler: "Sprinkler", path: "Path", rod: "Rod", net: "Net" };
+const TOOL_KEYS: Record<BeltTool, ControlAction> = {
+  hand: "tool1", hoe: "tool2", can: "tool3", seeds: "tool4",
+  fence: "tool5", sprinkler: "tool6", path: "tool7", rod: "tool8", net: "tool9",
+};
 
-const BAG_ICON: Readonly<Record<string, SmartIcon>> = { fence: "fence", sprinkler: "sprinkler", path: "cobble", rod: "rod", net: "net" };
+function Shortcut({ action }: { action: ControlAction }) {
+  const key = useKeyLabel(action);
+  return key ? <kbd aria-hidden="true">{key}</kbd> : null;
+}
 
 interface StackAcresToolbeltProps {
+  desktop: boolean;
+  homestead: boolean;
+  automatic: boolean;
+  onSmart: () => void;
   held: BeltTool;
   onPick: (tool: BeltTool) => void;
   hoeLifts: boolean;
@@ -40,6 +53,10 @@ interface StackAcresToolbeltProps {
 }
 
 export function StackAcresToolbelt({
+  desktop,
+  homestead,
+  automatic,
+  onSmart,
   held,
   onPick,
   hoeLifts,
@@ -56,12 +73,15 @@ export function StackAcresToolbelt({
   live,
 }: StackAcresToolbeltProps) {
   const heldName = held === "sprinkler" ? SPRINKLER_DEFS[sprinklerKind].label : BELT_TOOL_DEFS[held].label;
-  const bagHeld = isBagTool(held);
+  const bagHeld = !desktop && isBagTool(held);
+  const tools: readonly BeltTool[] = desktop
+    ? [...BELT_TOOLS.filter(tool => homestead || !isHomesteadTool(tool)), ...WATER_TOOLS.filter(tool => live.has(tool))]
+    : QUICK_TOOLS.filter(tool => live.has(tool) || held === tool || tool === "hand" || tool === "seeds");
   return (
-    <div className="sa-toolbelt" role="radiogroup" aria-label="Tool belt">
-      {QUICK_TOOLS.filter((tool) => live.has(tool) || held === tool || tool === "hand" || tool === "seeds").map((tool) => {
+    <div className={clsx("sa-toolbelt", desktop && "is-desktop")} data-tour={desktop ? "sa-kit-key" : undefined} role="radiogroup" aria-label="Tool belt">
+      {tools.map((tool) => {
         const def = BELT_TOOL_DEFS[tool];
-        const isHeld = held === tool;
+        const isHeld = held === tool && !automatic;
         const pouch = tool === "seeds";
         const lifting = tool === "hoe" && isHeld && hoeLifts;
         const cropIcon = pouch && seedIcon ? seedIcon : null;
@@ -77,7 +97,7 @@ export function StackAcresToolbelt({
             className={clsx("sa-belt-slot", { "is-held": isHeld, "is-spent": count === 0, "is-lifting": lifting, "is-mouse-only": !pouch && !isHeld && !live.has(tool) })}
             data-tool={tool}
             aria-label={label}
-            title={def.hint}
+            title={`${def.label} · ${def.hint}`}
             onClick={() => {
               if (pouch && isHeld) {
                 onOpenSeeds();
@@ -87,10 +107,15 @@ export function StackAcresToolbelt({
                 onToggleHoeLift();
                 return;
               }
+              if (tool === "sprinkler" && isHeld) {
+                onToggleBag();
+                return;
+              }
               onPick(tool);
               if (pouch && !seed) onOpenSeeds();
             }}
           >
+            {desktop && <Shortcut action={TOOL_KEYS[tool]} />}
             <StackAcresMuiIcon name={SLOT_ICON[tool]} />
             {cropIcon && <StackAcresIcon name={cropIcon} size={14} className="sa-belt-crop" />}
             {bar && (
@@ -106,6 +131,14 @@ export function StackAcresToolbelt({
           </button>
         );
       })}
+      {desktop && (
+        <button type="button" role="radio" aria-checked={automatic} aria-label="Smart tools"
+          className={clsx("sa-belt-slot", automatic && "is-held")} data-tool="smart"
+          title="Automatically dig, plant, water or harvest on the square you use." onClick={onSmart}>
+          <StackAcresMuiIcon name="build" />
+          <span className="sa-belt-word">Smart</span>
+        </button>
+      )}
       <button
         type="button"
         className={clsx("sa-belt-slot sa-belt-bag", { "is-held": bagHeld || bagOpen })}
@@ -115,8 +148,9 @@ export function StackAcresToolbelt({
         title="Fence, sprinklers, paths and the rest."
         onClick={onToggleBag}
       >
-        <StackAcresMuiIcon name={BAG_ICON[held] ?? "bag"} />
-        <span className="sa-belt-word">{BAG_WORD[held] ?? "Bag"}</span>
+        {desktop && <Shortcut action="kit" />}
+        <StackAcresMuiIcon name={bagHeld ? SLOT_ICON[held] : "bag"} />
+        <span className="sa-belt-word">{bagHeld ? SLOT_WORD[held] : "Bag"}</span>
       </button>
     </div>
   );

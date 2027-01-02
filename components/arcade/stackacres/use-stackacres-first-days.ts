@@ -105,6 +105,13 @@ export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimS
     return hint;
   }, [state]);
 
+  const rememberNews = useCallback((id: string, day: number) => {
+    setState((now) => {
+      if (!now || now.rayNews?.heard.includes(id)) return now;
+      return { ...now, rayNews: { day, heard: [...(now.rayNews?.heard ?? []), id] } };
+    });
+  }, []);
+
   const openLetter = useCallback(() => {
     setLetterOpen(true);
     setState((now) => (now ? firstDaysMark(now, "letter") : now));
@@ -123,6 +130,7 @@ export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimS
     closeLetter,
     noteAction,
     takeRayHint,
+    rememberNews,
     hide,
     show,
     praise,

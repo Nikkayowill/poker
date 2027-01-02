@@ -25,7 +25,6 @@ async function openTray(page: Page, tab: string) {
 }
 
 async function startArranging(page: Page) {
-  await page.locator(".sa-kit-key").click({ delay: 600 });
   await page.getByRole("button", { name: "Bag", exact: true }).click();
   await page.getByRole("button", { name: /Build & arrange/ }).click();
 }

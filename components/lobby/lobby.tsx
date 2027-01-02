@@ -4,7 +4,7 @@ import { BrowserOnly } from "@/components/shell/browser-only";
 
 import { FormEvent, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { Users, X } from "lucide-react";
+import { LockKeyhole, Users, X } from "lucide-react";
 import { CHEAPEST_TIER, TIER_CONFIG, type StakesTier } from "@/lib/game/tiers";
 import type { BetAnimationStyle } from "@/lib/scene/bet-style";
 import type { PlayerProfile } from "@/lib/profile/types";
@@ -15,7 +15,6 @@ import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import { usePhoneViewport } from "@/components/use-media-query";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { StackDeadLogo } from "@/components/brand/stackdead-logo";
-import { STACKACRES_TILE_ADVERTISED } from "@/lib/stackacres/tile-advertised";
 import { AccountEntryCard } from "@/components/auth/account-entry-card";
 import { useEntryOrb } from "@/components/loading/use-entry-orb";
 import { startOrb } from "@/lib/loading/orb-transition";
@@ -301,35 +300,23 @@ export function Lobby({
             </span>
           </button>
 
-          {profile.stackacresAccess ? (
-            <Link
-              className="hub-tile hub-tile-stackacres"
-              href="/games/stackacres"
-              style={tileIndexStyle(1)}
-              onClick={tapSound}
-              prefetch={false}
-            >
-              <span className="hub-tile-body">
-                <StackAcresLogo variant="title" className="hub-tile-stackacres-logo" />
+          <Link
+            className="hub-tile hub-tile-stackacres"
+            data-locked={!profile.stackacresAccess}
+            href="/games/stackacres"
+            style={tileIndexStyle(1)}
+            onClick={tapSound}
+            prefetch={false}
+          >
+            <span className="hub-tile-body">
+              <StackAcresLogo variant="title" className="hub-tile-stackacres-logo" />
+              {profile.stackacresAccess ? (
                 <small>Raise crops and livestock, sell what they make</small>
-              </span>
-            </Link>
-          ) : (
-            STACKACRES_TILE_ADVERTISED && (
-              <Link
-                className="hub-tile hub-tile-stackacres"
-                href="/games/stackacres"
-                style={tileIndexStyle(1)}
-                onClick={tapSound}
-                prefetch={false}
-              >
-                <span className="hub-tile-body">
-                  <StackAcresLogo variant="title" className="hub-tile-stackacres-logo" />
-                  <small className="hub-tile-soon">Paid game</small>
-                </span>
-              </Link>
-            )
-          )}
+              ) : (
+                <small className="hub-tile-locked"><LockKeyhole size={14} aria-hidden="true" /> Beta testers only</small>
+              )}
+            </span>
+          </Link>
 
           <Link
             className="hub-tile hub-tile-stackdead"

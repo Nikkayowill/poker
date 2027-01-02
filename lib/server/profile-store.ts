@@ -1,5 +1,5 @@
 import "server-only";
-import { displayFreeAccess, stackAcresFree } from "./stackacres-launch";
+import type { BetaAccess, BetaDecision } from "@/lib/stackacres/beta";
 import { cleanDisplayName, isReservedDisplayName } from "@/lib/profile/display-name";
 import { randomUUID } from "crypto";
 import { avatarPresets, profileAccents } from "@/lib/profile/types";
@@ -32,6 +32,8 @@ interface StoredProfile extends Omit<PlayerProfile, "isRegistered"> {
   lastSeenIp: string | null;
   stackacresAccess: boolean;
   /** Seconds the farm has been open, for the refund rule. Admin-only. */
+  betaDecision: BetaDecision;
+  betaRequestedAt: string | null;
   stackacresPlaySeconds: number;
   stackacresLastPingAt: string | null;
   adminBadge: boolean;
@@ -40,6 +42,8 @@ interface StoredProfile extends Omit<PlayerProfile, "isRegistered"> {
 export type AdminProfileSummary = PlayerProfile & {
   banned: boolean;
   lastSeenIp: string | null;
+  betaDecision: BetaDecision;
+  betaRequestedAt: string | null;
   stackacresPlaySeconds: number;
 };
 
@@ -49,6 +53,8 @@ function adminProfileView(profile: StoredProfile): AdminProfileSummary {
     stackacresAccess: profile.stackacresAccess,
     banned: profile.banned,
     lastSeenIp: profile.lastSeenIp,
+    betaDecision: profile.betaDecision,
+    betaRequestedAt: profile.betaRequestedAt,
     stackacresPlaySeconds: profile.stackacresPlaySeconds,
   };
 }
@@ -93,9 +99,7 @@ const SIGNUP_GOLD_TARGET = 10000;
 export const DAILY_GOLD_GRANT = 1000;
 
 async function publicProfile(profile: StoredProfile): Promise<PlayerProfile> {
-  const fields = profileFields(profile);
-  if (fields.stackacresAccess || !(await displayFreeAccess())) return fields;
-  return { ...fields, stackacresAccess: true, stackacresFree: true };
+  return profileFields(profile);
 }
 
 function profileFields(profile: StoredProfile): PlayerProfile {
@@ -152,6 +156,8 @@ function defaultProfile(displayName = "Player"): StoredProfile {
     banned: false,
     lastSeenIp: null,
     stackacresAccess: false,
+    betaDecision: "eligible",
+    betaRequestedAt: null,
     stackacresPlaySeconds: 0,
     stackacresLastPingAt: null,
     adminBadge: false,
@@ -178,7 +184,9 @@ function fromRow(row: Record<string, unknown>): StoredProfile {
     userId: row.user_id ? String(row.user_id) : null,
     banned: Boolean(row.banned),
     lastSeenIp: row.last_seen_ip ? String(row.last_seen_ip) : null,
-    stackacresAccess: Boolean(row.homestead_access),
+    stackacresAccess: Boolean(row.user_id) && !row.banned && row.stackacres_beta === "approved",
+    betaDecision: (row.stackacres_beta ?? "eligible") as BetaDecision,
+    betaRequestedAt: row.stackacres_requested_at ? String(row.stackacres_requested_at) : null,
     stackacresPlaySeconds: Number(row.homestead_play_seconds ?? 0),
     stackacresLastPingAt: row.homestead_last_ping_at ? String(row.homestead_last_ping_at) : null,
     adminBadge: Boolean(row.admin_badge),
@@ -681,20 +689,29 @@ export async function listProfiles(): Promise<AdminProfileSummary[]> {
   return all;
 }
 
-export async function stackAcresActionGate(
-  token: string,
-): Promise<{ access: boolean; banned: boolean }> {
-  const supabase = adminClient();
-  if (!supabase) {
-    const stored = memoryProfiles.get(token);
-    return { access: await stackAcresFree() || (stored?.stackacresAccess ?? false), banned: stored?.banned ?? false };
+/** Resolve the caller from the server session only. The database checks the
+ * current Auth user and decision together, even for an already-open game. */
+export async function stackAcresBetaAccess(token: string | null, requestAccess = false): Promise<BetaAccess> {
+  if (!token) return { status: "signin" };
+  const db = adminClient();
+  if (db) {
+    const { data, error } = await db.rpc("stackacres_beta_gate", { p_token: token, p_request: requestAccess });
+    if (error || !data?.status) throw new Error("Could not verify StackAcres access.");
+    return data as BetaAccess;
   }
-  const [free, { data, error }] = await Promise.all([
-    stackAcresFree(),
-    supabase.from("profiles").select("homestead_access, banned").eq("session_token", token).maybeSingle(),
-  ]);
-  if (error) throw new Error(`Could not check StackAcres access: ${error.message}`);
-  return { access: free || Boolean(data?.homestead_access), banned: Boolean(data?.banned) };
+  const player = memoryProfiles.get(token);
+  if (!player?.userId) return { status: "signin" };
+  if (player.banned) return { status: "blocked" };
+  if (requestAccess && player.betaDecision === "eligible") {
+    player.betaDecision = "pending";
+    player.betaRequestedAt = new Date().toISOString();
+  }
+  return { status: player.betaDecision, playerId: player.id };
+}
+
+export async function stackAcresActionGate(token: string): Promise<{ access: boolean; banned: boolean }> {
+  const { status } = await stackAcresBetaAccess(token);
+  return { access: status === "approved", banned: status === "blocked" };
 }
 
 export async function isBanned(token: string): Promise<boolean> {
@@ -739,22 +756,13 @@ export async function banProfile(profileId: string, banned: boolean): Promise<vo
 }
 
 export async function hasStackAcresAccess(token: string): Promise<boolean> {
-  if (await stackAcresFree()) return true;
-  const supabase = adminClient();
-  if (!supabase) return memoryProfiles.get(token)?.stackacresAccess ?? false;
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("homestead_access")
-    .eq("session_token", token)
-    .maybeSingle();
-  if (error) throw new Error(`Could not check StackAcres access: ${error.message}`);
-  return Boolean(data?.homestead_access);
+  return (await stackAcresBetaAccess(token)).status === "approved";
 }
 
 /** Memory-mode twin of the add_stackacres_playtime function. Null when the token has no farm access. */
 export async function addMemoryPlaytime(token: string, nowMs: number, maxGapSeconds: number): Promise<number | null> {
   const profile = memoryProfiles.get(token);
-  if (!profile || !(await stackAcresFree() || profile.stackacresAccess)) return null;
+  if (!profile || !(await hasStackAcresAccess(token))) return null;
   if (profile.stackacresLastPingAt) {
     const gap = (nowMs - Date.parse(profile.stackacresLastPingAt)) / 1000;
     if (gap >= 0 && gap <= maxGapSeconds) profile.stackacresPlaySeconds += Math.floor(gap);
@@ -763,8 +771,35 @@ export async function addMemoryPlaytime(token: string, nowMs: number, maxGapSeco
   return profile.stackacresPlaySeconds;
 }
 
-export async function setStackAcresAccess(profileId: string, allowed: boolean): Promise<void> {
-  return setProfileFlag(profileId, "stackacresAccess", allowed, "homestead_access", "StackAcres access");
+/** Paid entitlement is independent of the invitation decision. */
+export async function restorePaidStackAcresAccess(profileId: string): Promise<void> {
+  const db = adminClient();
+  if (!db) throw new Error("Purchases require database storage.");
+  const { error } = await db.from("profiles").update({ homestead_access: true }).eq("id", profileId);
+  if (error) throw new Error("Could not restore the purchase.");
+}
+
+export async function setStackAcresAccess(profileId: string, allowed: boolean, expected?: BetaDecision): Promise<boolean> {
+  const db = adminClient();
+  if (db) {
+    if (!expected) return false;
+    const { data, error } = await db.rpc("decide_stackacres_beta", {
+      p_profile: profileId, p_expected: expected, p_allow: allowed,
+    });
+    if (error) throw new Error("Could not update StackAcres access.");
+    return data === true;
+  }
+  const player = [...memoryProfiles.values()].find((entry) => entry.id === profileId);
+  if (!player) throw new Error("Profile not found.");
+  // The isolated Playwright server has no Auth provider. Its admin fixture
+  // provisions a test identity only in development and only without a database.
+  if (!expected && process.env.NODE_ENV === "development" && process.env.STACKACRES_E2E === "1") {
+    player.userId ??= randomUUID();
+  }
+  if (!player.userId || (allowed && player.banned) || (expected && expected !== player.betaDecision)) return false;
+  player.betaDecision = allowed ? "approved" : "declined";
+  player.stackacresAccess = allowed;
+  return true;
 }
 
 export async function setAdminBadge(profileId: string, shown: boolean): Promise<void> {

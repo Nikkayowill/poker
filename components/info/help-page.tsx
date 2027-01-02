@@ -29,6 +29,18 @@ const FAQ: Array<{ q: string; a: React.ReactNode }> = [
     ),
   },
   {
+    q: "How do I join the StackAcres private beta?",
+    a: (
+      <>
+        Open <Link href="/games/stackacres">StackAcres</Link> and select Play. Sign in or create
+        an account, confirm your email if prompted, then select Request access. Send the Player ID
+        on the waiting screen privately to the game owner so they can match your request.
+        Once approved, the waiting screen opens your saves automatically. You can also come back
+        later and select Play with the same account. Sharing the link doesn’t give anyone access.
+      </>
+    ),
+  },
+  {
     q: "Where is my StackAcres farm?",
     a: (
       <>

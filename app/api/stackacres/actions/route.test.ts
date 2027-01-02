@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
-import { afterEach, describe, expect, it } from "vitest";
-import { banProfile, ensureProfile, setStackAcresAccess } from "@/lib/server/profile-store";
-import { setStackAcresFree } from "@/lib/server/stackacres-launch";
+import { describe, expect, it } from "vitest";
+import { banProfile, ensureProfile, linkProfileToUser, setStackAcresAccess } from "@/lib/server/profile-store";
 import { POST } from "./route";
 
 const send = (token: string, body: unknown) =>
@@ -14,7 +13,8 @@ const send = (token: string, body: unknown) =>
 
 async function farmer() {
   const token = randomUUID();
-  const { id, goldBalance } = await ensureProfile(token);
+  await ensureProfile(token);
+  const { id, goldBalance } = await linkProfileToUser(token, randomUUID());
   await setStackAcresAccess(id, true);
   return { token, id, goldBalance };
 }
@@ -22,7 +22,6 @@ async function farmer() {
 const buyHen = (key: string) => ({ action: "stock", stock: "hen", key });
 
 describe("POST /api/stackacres/actions", () => {
-  afterEach(() => setStackAcresFree(true));
 
   it("runs an action once however many times the same key is sent", async () => {
     const { token } = await farmer();
@@ -40,10 +39,9 @@ describe("POST /api/stackacres/actions", () => {
     expect((await ensureProfile(token)).goldBalance).toBe(goldBalance);
   });
 
-  it("is shut to a player without access once the farm is not free", async () => {
+  it("is shut to a player without access during beta", async () => {
     const token = randomUUID();
     await ensureProfile(token);
-    await setStackAcresFree(false);
     expect((await send(token, { action: "claim-starter-seeds" })).status).toBe(401);
   });
 

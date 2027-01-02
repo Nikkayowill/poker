@@ -7,7 +7,7 @@ import { layoutFingerprint } from "@/lib/stackacres/empire-buildings";
 import { calendar } from "@/lib/stackacres/regional";
 import { SECTOR_LADDER } from "@/lib/stackacres/sectors";
 import { listEmpireBuildings, placeEmpireBuilding } from "./stackacres-empire-building-store";
-import { adjustGold, completeOnboardingTour, ensureProfile } from "./profile-store";
+import { adjustGold, completeOnboardingTour, ensureProfile, linkProfileToUser, setStackAcresAccess } from "./profile-store";
 import {
   StackAcresRequestError, buyStackAcresHuntingTag, buyStackAcresStock, placeStackAcresAnimal, readStackAcres,
 } from "./stackacres-service";
@@ -67,6 +67,8 @@ export async function makePracticeFarm(now: Date): Promise<string> {
   if (!practiceFarmAllowed()) throw new Error("Practice farms are for a development server with no database.");
   const token = randomUUID();
   const profile = await ensureProfile(token);
+  await linkProfileToUser(token, randomUUID());
+  await setStackAcresAccess(profile.id, true);
   await completeOnboardingTour(token);
   await adjustGold(profile.id, GOLD - profile.goldBalance);
   for (const sector of SECTOR_LADDER) await recordStackAcresSectorCleared(profile.id, sector, now);

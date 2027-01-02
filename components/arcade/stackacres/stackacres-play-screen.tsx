@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { startAmbience, stopAmbience } from "@/lib/audio/stackacres-ambience";
@@ -16,6 +16,7 @@ import { HomeScreenButton } from "@/components/pwa/stackacres-home-screen";
 import { StackAcresBuzzSetting, StackAcresKeyboardSettings, StackAcresStickSideSetting } from "../stackacres-td/controls-settings";
 import { StackAcresFullscreenRow } from "./fullscreen-controls";
 import { STACKCHIPS_ORIGIN } from "@/lib/stackacres/site";
+import { StackAcresBetaPanel } from "./stackacres-beta-panel";
 import { StackAcresAccount } from "./stackacres-account";
 import { StackAcresLake } from "./stackacres-lake";
 import { neverPlayed } from "@/lib/stackacres/intro";
@@ -35,7 +36,7 @@ interface StackAcresPlayScreenProps {
   onProfileSaved: (profile: PlayerProfile) => void;
 }
 
-type MenuView = "root" | "settings" | "profile" | "credits" | "saves";
+type MenuView = "access" | "root" | "settings" | "profile" | "credits" | "saves";
 type FarmSaveSlot = { generation: string; slot: number; exists: boolean; name: string | null; lastPlayedAt: string | null; farmRevision: number };
 
 const PLAY_TO_BLACK_MS = 520;
@@ -75,24 +76,31 @@ export function StackAcresPlayScreen({ notice, musicEnabled, toggleMenuMusic, on
     }, opening ? PLAY_TO_BLACK_MS : 300);
   };
 
-  const handlePlay = () => {
-    if (isStarting) return;
+  const openSaves = useCallback(() => {
     setSaveSlotsLoading(true);
     setSaveSlotsError(null);
     setMenu("saves");
-  };
+  }, []);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("beta") && !url.searchParams.has("entered")) return;
+    const timer = window.setTimeout(() => {
+      url.searchParams.delete("beta");
+      url.searchParams.delete("entered");
+      window.history.replaceState(window.history.state, "", url);
+      setMenu("access");
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (menu !== "saves") return;
     let active = true;
-    // A first visit has no player yet. Make the guest one before asking for its saves.
-    void fetch("/api/profile", { method: "POST", cache: "no-store" })
-      .then((created) => {
-        if (!created.ok) throw new Error("Could not set up your farm. Check your connection and try again.");
-        return fetch("/api/stackacres/save-slots", { cache: "no-store" });
-      })
+    void fetch("/api/stackacres/save-slots", { cache: "no-store" })
       .then(async (response) => {
         const data = (await response.json().catch(() => null)) as { slots?: FarmSaveSlot[]; error?: string } | null;
+        if (active && response.status === 401) return setMenu("access");
         if (!response.ok || !data?.slots) throw new Error(data?.error ?? "Could not load farm saves.");
         if (active) setSaveSlots(data.slots);
       })
@@ -181,7 +189,7 @@ export function StackAcresPlayScreen({ notice, musicEnabled, toggleMenuMusic, on
             aria-label={isStarting ? "Loading" : "Play"}
             disabled={isStarting}
             aria-busy={isStarting}
-            onClick={() => void handlePlay()}
+            onClick={() => open("access")}
           >
             {isStarting ? "LOADING…" : "PLAY"}
           </button>
@@ -247,6 +255,8 @@ export function StackAcresPlayScreen({ notice, musicEnabled, toggleMenuMusic, on
       )}
 
       {menu === "credits" && <StackAcresCreditsPanel onClose={() => setMenu("settings")} />}
+
+      {menu === "access" && <StackAcresBetaPanel onApproved={openSaves} onClose={() => setMenu("root")} />}
 
       {menu === "saves" && (
         <StackAcresSaveSlotsPanel

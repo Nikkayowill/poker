@@ -1,14 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
-import { ensureProfile, setStackAcresAccess } from "./profile-store";
+import { describe, expect, it } from "vitest";
+import { ensureProfile, linkProfileToUser, setStackAcresAccess } from "./profile-store";
 import { MAX_GAP_SECONDS, recordStackAcresPlaytime } from "./stackacres-playtime";
-
-// These cover the locked gate, which is what runs once STACKACRES_FREE is switched off.
-vi.mock("@/lib/stackacres/free-access", () => ({ STACKACRES_FREE: false }));
 
 const T0 = Date.UTC(2026, 11, 12, 12, 0, 0);
 
 async function farmer(token: string) {
   const profile = await ensureProfile(token);
+  await linkProfileToUser(token, token);
   await setStackAcresAccess(profile.id, true);
 }
 

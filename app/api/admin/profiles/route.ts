@@ -1,4 +1,3 @@
-import { stackAcresFree } from "@/lib/server/stackacres-launch";
 import { NextResponse } from "next/server";
 import { listProfiles } from "@/lib/server/profile-store";
 import { adminRoute } from "@/lib/server/admin-route";
@@ -10,6 +9,5 @@ export const GET = adminRoute({
   perMinute: 20,
   failure: "Could not list profiles.",
 }, async () => {
-  const [profiles, free] = await Promise.all([listProfiles(), stackAcresFree().catch(() => null)]);
-  return NextResponse.json({ profiles, stackacresFree: free });
+  return NextResponse.json({ profiles: await listProfiles() });
 });

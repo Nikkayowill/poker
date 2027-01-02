@@ -1468,9 +1468,9 @@ button:disabled { cursor: wait; opacity: .62; }
 }
 .hub-tile-stackacres-logo { width: 200px; max-width: 100%; height: auto; margin-bottom: 1px; }
 .hub-tile-stackdead-logo { width: 150px; max-width: 100%; height: auto; margin-bottom: 1px; }
-/* Same 10px kicker voice the hero's category line uses (.hub-tile-kicker),
-   standing in for the blurb on a tile nobody can open yet. */
-.hub-tile-soon { color: #9d93b8 !important; font-weight: 650; letter-spacing: .2em; text-transform: uppercase; }
+.hub-tile-stackacres[data-locked="true"] { filter: grayscale(1); }
+.hub-tile-stackacres[data-locked="true"] .hub-tile-stackacres-logo { opacity: .65; }
+.hub-tile-locked { display: flex; align-items: center; gap: 6px; }
 
 /* The room-code tile is a form, so it stacks rather than bottom-aligning. */
 .hub-tile-code {

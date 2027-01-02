@@ -247,7 +247,9 @@ export function HowToPlayPage() {
           <h2>StackAcres</h2>
           <p>
             Open <Link href="/games/stackacres">StackAcres</Link> with your phone sideways or on a
-            computer. Choose Play, then pick an empty slot for a new farm or a named farm to continue.
+            computer. Select Play and sign in with a verified account. During the private beta, select
+            Request access and wait for the game owner to approve you. Once approved, pick an empty
+            slot for a new farm or a named farm to continue.
             Sign in to the same account when switching devices.
           </p>
           <p>

@@ -713,23 +713,23 @@ export async function POST(request: NextRequest) {
   // a database read.
   const token = readSessionToken(request);
   if (!token) return stackacresLocked();
-  const gate = await stackAcresActionGate(token);
-  if (!gate.access) return stackacresLocked();
-
   try {
+    const gate = await stackAcresActionGate(token);
+    if (gate.banned) {
+      return withRequestSessionCookie(
+        request,
+        NextResponse.json({ error: "Your account has been suspended." }, { status: 403 }),
+        token,
+      );
+    }
+
+    if (!gate.access) return stackacresLocked();
+
     const parsed = requestSchema.safeParse(await request.json().catch(() => ({})));
     if (!parsed.success) {
       return withRequestSessionCookie(
         request,
         NextResponse.json({ error: "Send a valid action." }, { status: 400 }),
-        token,
-      );
-    }
-
-    if (gate.banned) {
-      return withRequestSessionCookie(
-        request,
-        NextResponse.json({ error: "Your account has been suspended." }, { status: 403 }),
         token,
       );
     }

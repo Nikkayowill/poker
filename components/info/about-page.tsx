@@ -34,8 +34,8 @@ export function AboutPage() {
           <h2>On the farm and after dark</h2>
           <p>
             In <Link href="/games/stackacres">StackAcres</Link>, grow crops, raise animals and supply
-            a town. The farm has its own site and uses your StackChips profile. We sometimes offer free access.
-            When a purchase is offered, one payment unlocks the game for that account.
+            a town. During the private beta, you need a verified StackChips account and approval from
+            the game owner. Select Play on the title screen to request access.
           </p>
           <p>
             In <Link href="/stackdead">StackDead</Link>, defend a farmhouse against waves of zombies

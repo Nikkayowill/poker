@@ -75,7 +75,7 @@ echo "Applied $(grep -cE '^[0-9]+_.*\.sql$' "$work/applied.log") migrations in o
 cd "$repo"
 # These use the migrated schema. Every other SQL test rebuilds `public` from a few migrations, so each gets an empty
 # database. A new *.sql.test.ts is picked up without being listed here.
-migrated=" payout save-lifecycle "
+migrated=" payout save-lifecycle beta "
 names=()
 pids=()
 for path in lib/server/stackacres-*.sql.test.ts; do

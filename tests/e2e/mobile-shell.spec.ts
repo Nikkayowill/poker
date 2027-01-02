@@ -45,8 +45,8 @@ test.describe("phone lobby", () => {
     await expect(covers).toHaveCount(3);
     await expect(page.locator(".mshell-play-row > *")).toHaveCount(3);
     const acres = page.locator(".mshell-play-acres");
-    await expect(acres).toHaveAttribute("data-locked", "false");
-    await expect(acres).toContainText("Free at launch");
+    await expect(acres).toHaveAttribute("data-locked", "true");
+    await expect(acres).toContainText("Beta testers only");
     await expect(page.locator(".mshell-play-dead")).toContainText("Free");
     const anteUp = pane(page, "Texas Hold'em").locator('[aria-labelledby="mshell-anteup-heading"]');
     await expect(anteUp.locator(".mshell-rail").getByText("Chess", { exact: true })).toHaveCount(1);

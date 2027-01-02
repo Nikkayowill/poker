@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import homestead from "@/public/stackacres-td/areas/homestead/area.json";
 import farmer from "@/public/stackacres-td/characters/farmer.json";
 import ray from "@/public/stackacres-td/characters/ray.json";
-import { ARRIVAL_FPS, ARRIVAL_SECONDS, LANDINGS, arrivalCamera, arrivalLine, arrivalPoses } from "./arrival-timing";
+import { ARRIVAL_FPS, ARRIVAL_SECONDS, LANDINGS, arrivalCamera, arrivalLine, arrivalPoses, homesteadShot } from "./arrival-timing";
 
 describe("Homecoming contact sheet", () => {
   it("matches the 16 measured impacts in the 59-second mix", () => {
@@ -40,18 +41,24 @@ describe("Homecoming contact sheet", () => {
     expect(tag(ray, "idle_up")).toContain(arrivalPoses(1180).ray);
   });
 
-  it("moves the road camera without a cut and never past the painting", () => {
-    let last = arrivalCamera(0);
+  it("keeps every frame on the Homestead and the coach aligned with the lane", () => {
+    let last = homesteadShot(0);
     for (let f = 0; f < ARRIVAL_SECONDS * ARRIVAL_FPS; f++) {
-      const now = arrivalCamera(f / ARRIVAL_FPS);
-      expect(now.zoom).toBeLessThanOrEqual(1.2);
-      expect(now.x - 320 / now.zoom).toBeGreaterThanOrEqual(-0.001);
-      expect(now.x + 320 / now.zoom).toBeLessThanOrEqual(640.001);
-      expect(now.y - 180 / now.zoom).toBeGreaterThanOrEqual(-0.001);
-      expect(now.y + 180 / now.zoom).toBeLessThanOrEqual(360.001);
-      expect(Math.abs(now.x - last.x)).toBeLessThan(6);
-      expect(Math.abs(Math.log(now.zoom / last.zoom))).toBeLessThan(0.05);
-      last = now;
+      const t = f / ARRIVAL_FPS;
+      const shot = homesteadShot(t);
+      expect(shot.x - 320 / shot.zoom).toBeGreaterThanOrEqual(0);
+      expect(shot.x + 320 / shot.zoom).toBeLessThanOrEqual(homestead.width * homestead.tile);
+      expect(shot.y - 180 / shot.zoom).toBeGreaterThanOrEqual(0);
+      expect(shot.y + 180 / shot.zoom).toBeLessThanOrEqual(homestead.height * homestead.tile);
+      expect(Math.hypot(shot.x - last.x, shot.y - last.y)).toBeLessThan(3);
+      expect(Math.abs(shot.zoom - last.zoom)).toBeLessThan(0.006);
+      const stage = arrivalCamera(t);
+      expect(stage.zoom).toBeLessThanOrEqual(1.2);
+      const ground = (y: number) => shot.y + (y - stage.y) * stage.zoom / shot.zoom;
+      // Both the tyres and the feet stay on the same dirt even as the camera rises.
+      expect(ground(278)).toBeCloseTo(418.4);
+      expect(ground(294)).toBeCloseTo(431.2);
+      last = shot;
     }
   });
 

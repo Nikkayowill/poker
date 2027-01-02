@@ -2622,7 +2622,7 @@ function StackAcresFarmScreen({
   );
 
   return (
-    <main className={clsx("duel-shell ante-shell sa-shell", fighting && "is-fishing", huntGame.active && "is-hunting")}>
+    <main className={clsx("duel-shell ante-shell sa-shell", step === "movie" && worldReady && "is-homecoming", fighting && "is-fishing", huntGame.active && "is-hunting")}>
       {placeTag && (
         <div key={placeTag.n} className="sa-place-tag" role="status">
           {placeTag.name}
@@ -3340,7 +3340,7 @@ function StackAcresFarmScreen({
         />
       )}
 
-      {step === "movie" && <StackAcresIntro look={wornLook} muted={farmSound.muted} onDone={() => setMoviePending(false)} />}
+      {step === "movie" && worldReady && <StackAcresIntro world={world} look={wornLook} muted={farmSound.muted} onDone={() => setMoviePending(false)} />}
       {firstDays.letterOpen && <StackAcresRayLetter onClose={() => {
         panelSound();
         firstDays.closeLetter();

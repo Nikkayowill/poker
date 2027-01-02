@@ -5,53 +5,21 @@ import { clamp01, smoothstep } from "@/lib/stackacres/maths";
 
 type Context = CanvasRenderingContext2D;
 interface ArrivalCast {
-  valley: HTMLImageElement;
   farmer: HTMLImageElement;
   ray: HTMLImageElement;
-  porch: HTMLImageElement;
   title: HTMLImageElement;
 }
 
 const smooth = (u: number) => smoothstep(clamp01(u));
 
-/** Seen through the window. Nearby posts move much faster than the ridgeline. */
-function ride(c: Context, cast: ArrivalCast, t: number) {
-  // Lean toward the glass until the window frame slides out of view.
-  const lean = 1 + 0.6 * clamp01((t - 4.4) / 1.8) ** 2;
+/** The stop cord sways against the live view through the bus window. */
+function ride(c: Context, t: number) {
+  const lean = 1 + 0.65 * smooth((t - 4) / 1.6);
   c.translate(320, 165);
   c.scale(lean, lean);
   c.translate(-320, -165);
-  c.drawImage(cast.valley, 24 + Math.round(58 * t), 69, 845, 363, 0, 20, 640, 310);
-  // A pair of swallows cross the distant fields just before the stop.
-  c.strokeStyle = "#452c3b";
-  c.lineWidth = 1.5;
-  for (let i = 0; i < 2; i++) {
-    const x = 674 - 104 * t + i * 28;
-    const y = 126 - t * 9 + 16 * i + 6 * Math.sin(t * 2);
-    const flap = 4 * Math.sin(17 * t + i);
-    c.beginPath();
-    c.moveTo(x - 6, y + flap);
-    c.lineTo(x, y);
-    c.lineTo(x + 6, y + flap);
-    c.stroke();
-  }
-  c.fillStyle = "#ffc16318";
-  c.fillRect(0, 0, 640, 360);
-  for (let i = 0; i < 6; i++) {
-    const x = 680 - (i * 155 + t * 300) % 930;
-    c.fillStyle = "#37233a";
-    c.fillRect(x, 223, 18, 128);
-    c.fillStyle = "#aa6450";
-    c.fillRect(x, 220, 18, 4);
-  }
   const bump = Math.sin(5 * t) + 0.45 * Math.cos(13 * t);
   c.translate(0, Math.round(bump));
-  for (const y of [245, 276]) {
-    c.fillStyle = "#42263c";
-    c.fillRect(0, y, 640, 19);
-    c.fillStyle = "#ad674d";
-    c.fillRect(0, y, 640, 3);
-  }
   // Window gasket, reflected light and the stop-request cord.
   c.fillStyle = "#211b30";
   c.lineWidth = 18;
@@ -86,91 +54,45 @@ function ride(c: Context, cast: ArrivalCast, t: number) {
   c.strokeRect(-11, 28, 22, 25);
 }
 
-function porch(c: Context, cast: ArrivalCast, t: number) {
-  c.drawImage(cast.porch, 0, 0, 640, 360);
-  // Brass tubes and a wooden wind sail on separate pendulums.
-  c.translate(165, 20);
-  c.rotate(0.035 * Math.sin(2.5 * t));
-  c.fillStyle = "#422130";
-  c.fillRect(-1, 0, 2, 37);
-  c.fillRect(-32, 34, 65, 8);
-  c.fillStyle = "#dd8c47";
-  c.fillRect(-31, 34, 62, 3);
-  for (let i = -2; i <= 2; i++) {
-    c.save();
-    c.translate(i * 13, 42);
-    c.rotate(0.055 * Math.sin(t * (3 + i / 4) + i));
-    const length = 57 + (i + 3) * 11 % 37;
-    c.fillStyle = "#462331";
-    c.fillRect(-1, 0, 2, 17);
-    c.fillRect(-4, 16, 9, length);
-    c.fillStyle = "#c67d40";
-    c.fillRect(-3, 17, 5, length - 2);
-    c.fillStyle = "#ffe69b";
-    c.fillRect(-3, 18, 2, length - 4);
-    c.restore();
-  }
-  c.rotate(0.09 * Math.sin(3 * t));
-  c.fillStyle = "#422130";
-  c.fillRect(-1, 128, 2, 39);
-  c.translate(0, 170);
-  c.rotate(Math.PI / 4);
-  c.fillRect(-9, -9, 18, 18);
-  c.fillStyle = "#df6d35";
-  c.fillRect(-7, -7, 14, 14);
-}
-
-/** The three places. Each one melts into the next, and the camera never cuts while it is on the road. */
-const ROAD = { from: 5, to: 6.2 };
-const PORCH = { from: 36.9 + TALK_SECONDS, to: 38.6 + TALK_SECONDS };
-
-// Only the two dissolves need a second canvas.
-let incoming: HTMLCanvasElement | undefined;
-
-function place(c: Context, draw: () => void) {
-  c.save();
-  c.imageSmoothingEnabled = true;
-  draw();
-  c.restore();
-}
-
-/** Render one independent frame. Seeking and replay never accumulate simulation time. */
-function drawArrivalPlate(c: Context, cast: ArrivalCast, frame: number) {
-  const t = frame / ARRIVAL_FPS;
-  const window = (on: Context) => place(on, () => ride(on, cast, t));
-  const road = (on: Context) => place(on, () => roadside(on, cast, frame));
-  const home = (on: Context) => place(on, () => porch(on, cast, t));
-  const arriving = t < ROAD.to;
-  const [now, next, melt] = arriving ? [window, road, ROAD] : [t < PORCH.to ? road : home, home, PORCH];
-  now(c);
-  const mixed = smooth((t - melt.from) / (melt.to - melt.from));
-  if (mixed > 0 && mixed < 1) {
-    if (!incoming) {
-      incoming = document.createElement("canvas");
-      incoming.width = c.canvas.width;
-      incoming.height = c.canvas.height;
-    }
-    next(incoming.getContext("2d")!);
-    c.save();
-    c.globalAlpha = mixed;
-    c.drawImage(incoming, 0, 0);
-    c.restore();
-  }
-}
-
+/** Only the foreground is drawn here. The running map supplies the scenery. */
 export function drawArrival(c: Context, cast: ArrivalCast, frame: number) {
-  drawArrivalPlate(c, cast, frame);
   const t = frame / ARRIVAL_FPS;
   const ease = (from: number, to: number) => smooth((t - from) / (to - from));
-
+  c.clearRect(0, 0, 640, 360);
   c.save();
+  const light = c.createRadialGradient(520, 0, 0, 420, 110, 475);
+  light.addColorStop(0, "#ffe29870");
+  light.addColorStop(0.55, "#ffae5310");
+  light.addColorStop(1, "#23163259");
+  c.fillStyle = light;
+  c.fillRect(0, 0, 640, 360);
+  // Soft bands of light through the canopy, drifting across the yard.
+  const drift = 12 * Math.sin(t * 0.36);
+  const sun = c.createLinearGradient(180 + drift, 0, 490 + drift, 200);
+  for (const [position, alpha] of [[0, 0], [0.36, 0], [0.42, 0.08], [0.49, 0], [0.53, 0.12], [0.68, 0], [0.73, 0.065], [0.77, 0]]) {
+    sun.addColorStop(position, `rgba(255, 231, 165, ${alpha})`);
+  }
+  c.fillStyle = sun;
+  c.fillRect(0, 0, 640, 360);
+  if (t < 5.6) {
+    c.save();
+    c.globalAlpha = 1 - ease(4.4, 5.6);
+    ride(c, t);
+    c.restore();
+  }
+  if (t > 4.4 && t < 39 + TALK_SECONDS) {
+    c.save();
+    c.globalAlpha = ease(4.4, 5.6) * (1 - ease(37 + TALK_SECONDS, 39 + TALK_SECONDS));
+    roadside(c, cast, frame);
+    c.restore();
+  }
   c.fillStyle = "#100e17";
   c.fillRect(0, 0, 640, 20);
   c.fillRect(0, 340, 640, 20);
-  // The game's own wordmark at twice its size, clear of the chimes.
+  // The wordmark settles over the pond.
   c.imageSmoothingEnabled = false;
   c.globalAlpha = Math.round(16 * ease(39 + TALK_SECONDS, 40 + TALK_SECONDS)) / 16;
-  c.drawImage(cast.title, 228, 56, 372, 72);
+  c.drawImage(cast.title, 134, 56, 372, 72);
   c.globalAlpha = Math.round(16 * (1 - ease(0, 1) + ease(43.4 + TALK_SECONDS, ARRIVAL_SECONDS - 0.1))) / 16;
   c.fillStyle = "#000";
   c.fillRect(0, 0, 640, 360);
@@ -187,7 +109,6 @@ function roadside(c: Context, cast: ArrivalCast, frame: number) {
   const dx = 320 - x * zoom;
   const dy = 180 - y * zoom;
   c.setTransform(zoom, 0, 0, zoom, dx, dy);
-  c.drawImage(cast.valley, 0, 0, 640, 360);
 
   const shadow = (x: number, y: number, rx: number, ry: number) => {
     c.fillStyle = "#341a3366";

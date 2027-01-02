@@ -1,3 +1,4 @@
+import type { HomesteadShot } from "@/lib/stackacres/arrival-timing";
 import type { HouseItemKind, HousePlacement } from "@/lib/stackacres/house-layout";
 import type { CastSide } from "@/lib/stackacres-td/fishing-cast";
 import type { Angler, FeedingSpot, FishingBank } from "@/lib/stackacres/fishing-trips";
@@ -193,6 +194,7 @@ export type EmoteTarget = "farmer" | "ray" | NpcId;
 export type EmoteKind = "heart" | "exclaim" | "question" | "note" | "sleep" | "sweat" | "sparkle";
 
 export interface StackAcresWorldApi {
+  setHomecoming: (shot: HomesteadShot | null) => void;
   mapPin: () => MapPin | null;
   farmerTile: () => Tile | null;
   /** Walks him out of a building into the yard. Where he will stand, or null if he cannot go. */

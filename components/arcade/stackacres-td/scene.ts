@@ -1,3 +1,5 @@
+import { homecomingLane } from "./homecoming-lane";
+import type { HomesteadShot } from "@/lib/stackacres/arrival-timing";
 import { FLED_WORDS } from "@/lib/stackacres/hunt-words";
 import { serverNow } from "@/lib/stackacres/server-clock";
 import { BANKS, LEGENDS, feedingSpot, legendSpot, onFeedingSpot } from "@/lib/stackacres/fishing-trips";
@@ -1242,10 +1244,49 @@ export class TopdownScene extends Phaser.Scene {
     this.playerShadow.setPosition(x + 1, y + 1);
   }
 
+  private arrivalLane: Phaser.GameObjects.Container | null = null;
+  private homecoming: HomesteadShot | null = null;
+
+  /** Borrow only the view. Leave the save, NPC routines, follow target and player zoom alone. */
+  setHomecoming(shot: HomesteadShot | null): void {
+    if (!this.booted) return;
+    if ((this.homecoming === null) !== (shot === null)) {
+      const cam = this.cameras.main;
+      const mask = (object: Phaser.GameObjects.GameObject | null) => {
+        if (!object) return;
+        if (shot) object.cameraFilter |= cam.id;
+        else object.cameraFilter &= ~cam.id;
+      };
+      mask(this.player);
+      mask(this.playerShadow);
+      mask(this.rayLetterArrow);
+      for (const { sprite, shadow } of this.npcSprites.values()) {
+        mask(sprite);
+        mask(shadow);
+      }
+      if (shot) this.arrivalLane = homecomingLane(this);
+      else {
+        this.arrivalLane?.destroy();
+        this.arrivalLane = null;
+        cam.setZoom(this.zoom);
+      }
+    }
+    this.homecoming = shot;
+    this.placeCamera();
+  }
+
   /** Centres the camera on the farmer, snapped to device pixels. Phaser's `startFollow` rounds camera and sprite apart
    *  in art pixels, so he jittered. */
   private placeCamera(): void {
     const cam = this.cameras.main;
+    if (this.homecoming) {
+      const { x, y, zoom } = this.homecoming;
+      const scale = zoom * Math.min(cam.width / 640, cam.height / 360);
+      cam.setZoom(scale).setScroll(x - cam.width / 2, y - cam.height / 2);
+      this.cityView.setTo(x - 320 / zoom, y - 180 / zoom, 640 / zoom, 360 / zoom);
+      this.scenery.update(this.cityView);
+      return;
+    }
     const viewW = cam.width / this.zoom;
     const viewH = cam.height / this.zoom;
     const mapW = this.area.width * this.area.tile;

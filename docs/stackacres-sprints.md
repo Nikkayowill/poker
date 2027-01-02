@@ -10,6 +10,13 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Live Homestead opening · `feat/acres-live-homecoming`
+
+- Follow the live Homestead from the pond to the farmhouse and back over the dock for the title. Keep the existing soundtrack, coach and wardrobe animation. The map supplies water, weather, chimney smoke and window light.
+- Stage a temporary dirt road, fence, flower boxes and cart with the game’s own scenery. Hide the regular actors, HUD and speech bubbles while Ray welcomes the farmer. Leave the save, collision tiles and clock alone.
+- Replay with `?intro=1`. Checked four landscape sizes, Restart, Escape, Skip, music changes and a recorded run through the natural end in Chromium. The lane and camera masks cleared and gameplay zoom returned. Physical phones still need checking.
+- 260 focused tests passed. TypeScript and targeted ESLint passed. `pnpm test:acres` had 529 passes and 3 skips.
+
 ## Ray’s roadside welcome · `fix/acres-ray-opening`
 
 - Keep the coach stop in a wide shot. The new pixel coach has turning hubs, folding doors and a step that comes out when the doors open. Ray and the farmer stay at twice their original sprite size, down from the old 5× close-up.
@@ -368,7 +375,7 @@ The playback check is to-do item 1.
 
 ### Picture and title passes
 
-The scene renders at 640 × 360. The window dissolves into the road and the road into the porch. The camera holds wide for the bus, then moves towards the gate as the farmer and Ray meet. Both sprites stay on a 2× pixel grid. `arrival-coach.ts` draws the coach, `arrival-film.ts` composites the scene and `stackacres-intro.tsx` displays Ray’s speech over the canvas.
+The 640 × 360 film canvas sits over the running Homestead. `homesteadShot` moves from the water to the house, holds for the bus, follows the two walkers and pulls back for the title. `arrival-coach.ts` draws the coach and `arrival-film.ts` draws the cast at 2×. `stackacres-intro.tsx` displays Ray’s speech and releases the camera when the movie closes.
 
 ### Sound and picture checks
 

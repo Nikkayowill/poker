@@ -4648,9 +4648,22 @@
 
 /* ---- the intro slot (stackacres-intro.tsx, lib/stackacres/intro.ts): opening movie ---- */
 .sa-opening-wait { position: fixed; inset: 0; z-index: 70; background: #000; }
-.sa-intro[open] { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; display: grid; place-items: center; background: #000; color: #f4ead2; }
-.sa-intro::backdrop { background: #000; }
-.sa-intro-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.sa-intro[open] { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; display: grid; place-items: center; background: transparent; color: #f4ead2; }
+/* Keep the running Phaser canvas beneath the transparent film. The shadow
+   masks the margins on screens wider or taller than the 16:9 stage. */
+.sa-shell.is-homecoming { visibility: hidden; }
+.sa-shell.is-homecoming .sa-world > :not(canvas) { display: none; }
+.sa-shell.is-homecoming .sa-world canvas,
+.sa-shell.is-homecoming .sa-intro[open] { visibility: visible; }
+.sa-intro::backdrop { background: transparent; }
+.sa-intro-image {
+  position: absolute;
+  width: min(100vw, 177.77778vh);
+  width: min(100%, 177.77778dvh);
+  height: auto;
+  box-shadow: 0 0 0 100vmax #000;
+  image-rendering: pixelated;
+}
 .sa-intro-play {
   position: relative; padding: 12px 20px; border: 2px solid currentColor; border-radius: 8px;
   background: #231b18; color: #f4ead2; font: 700 17px var(--sa-font); cursor: pointer;
@@ -4866,8 +4879,8 @@
 .sa-speech.sa-intro-speech {
   --sa-px: 1px;
   position: absolute;
-  /* Keep the barn to the right of Ray's words in the letterboxed 16:9 shot. */
-  top: max(16%, calc(62px + env(safe-area-inset-top, 0px)));
+  /* Leave room below Ray's words for the farmhouse door in the letterboxed 16:9 shot. */
+  top: max(10%, calc(40px + env(safe-area-inset-top, 0px)));
   left: max(5vw, calc(50% - 80vh));
   width: min(390px, 54vw, 96vh);
   margin: 0;

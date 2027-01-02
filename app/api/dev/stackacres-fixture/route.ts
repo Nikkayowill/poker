@@ -15,7 +15,7 @@ export const runtime = "nodejs";
 /** Deterministic acceptance fixtures. Never available to a deployed app or a real database. */
 export async function POST(request: NextRequest) {
   if (process.env.NODE_ENV !== "development" || process.env.STACKACRES_E2E !== "1" ||
-      adminClient() || !isAdminAuthorized(request)) {
+      adminClient() || !await isAdminAuthorized(request)) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
   const token = readSessionToken(request);

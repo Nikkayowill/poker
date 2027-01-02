@@ -15,6 +15,7 @@ const bodySchema = z.object({
 
 export const POST = adminPost({
   bucket: "admin:stackacres-access",
+  access: "admin",
   perMinute: 20,
   schema: bodySchema,
   invalid: "Provide a valid profileId and allowed flag.",

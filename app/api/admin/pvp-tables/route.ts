@@ -8,6 +8,7 @@ export const runtime = "nodejs";
 
 export const GET = adminRoute({
   bucket: "admin:pvp-tables",
+  access: "moderator",
   perMinute: 20,
   failure: "Could not load waiting PvP tables.",
 }, async () => {
@@ -22,6 +23,7 @@ const bodySchema = z.object({
 
 export const POST = adminPost({
   bucket: "admin:pvp-tables:cancel",
+  access: "admin",
   perMinute: 20,
   schema: bodySchema,
   invalid: "Provide a valid kind and tableId.",

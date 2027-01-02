@@ -1,54 +1,88 @@
 import "server-only";
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
+import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import type { NextRequest } from "next/server";
-import { secondStepRequired } from "./admin-second-step";
+import { ADMIN_IDLE_SECONDS, type AdminRole } from "@/lib/admin-access";
+import { adminAccount, adminOrigin, digest, enrollmentReady, passkeyRequired } from "./admin-accounts";
+import { putAdminRecord, readAdminRecord, takeAdminRecord } from "./admin-store";
 
 export const ADMIN_SESSION_COOKIE = "river_room_admin_session";
 export const ADMIN_SESSION_TTL_SECONDS = 4 * 60 * 60;
+const GENERATION_KEY = "admin:v2:generation";
 
-function safeTextEqual(first: string, second: string): boolean {
-  const firstHash = createHash("sha256").update(first).digest();
-  const secondHash = createHash("sha256").update(second).digest();
-  return timingSafeEqual(firstHash, secondHash);
+export function randomToken() {
+  return randomBytes(32).toString("base64url");
 }
 
-export function isAdminSecretValid(provided: string): boolean {
-  const configured = process.env.ADMIN_SECRET;
-  return Boolean(configured) && safeTextEqual(provided, configured!);
+interface Session {
+  name: string;
+  version: string;
+  generation: string;
+  expiresAt: number;
+  passkey: boolean;
 }
 
-/** Turning two-step sign-in on ends every session that was opened with the key alone. */
-function sessionSignature(payload: string, secret: string): string {
-  return createHmac("sha256", secret)
-    .update(`river-room-admin${secondStepRequired() ? "-two-step" : ""}:${payload}`)
-    .digest("base64url");
+export interface AdminIdentity {
+  name: string;
+  role: AdminRole;
+  sessionId: string;
+}
+const identities = new WeakMap<NextRequest, AdminIdentity>();
+export function adminIdentity(request: NextRequest) {
+  return identities.get(request);
 }
 
-/** The cookie holds an expiry, a nonce and an HMAC, never the ADMIN_SECRET itself. */
-export function createAdminSessionToken(now = Date.now()): string {
-  const secret = process.env.ADMIN_SECRET;
-  if (!secret) throw new Error("Admin access is not configured.");
-  const expiresAt = Math.floor(now / 1000) + ADMIN_SESSION_TTL_SECONDS;
-  const payload = `${expiresAt}.${randomBytes(18).toString("base64url")}`;
-  return `${payload}.${sessionSignature(payload, secret)}`;
+function sessionKey(token: string) {
+  return "admin:v2:session:" + digest(token);
 }
 
-export function verifyAdminSessionToken(token: string, now = Date.now()): boolean {
-  const secret = process.env.ADMIN_SECRET;
-  if (!secret) return false;
-  const [expiresRaw, nonce, providedSignature, ...extra] = token.split(".");
-  if (!expiresRaw || !nonce || !providedSignature || extra.length > 0) return false;
-  const expiresAt = Number(expiresRaw);
-  if (!Number.isSafeInteger(expiresAt) || expiresAt <= Math.floor(now / 1000)) return false;
-  if (expiresAt > Math.floor(now / 1000) + ADMIN_SESSION_TTL_SECONDS) return false;
-  const payload = `${expiresRaw}.${nonce}`;
-  return safeTextEqual(providedSignature, sessionSignature(payload, secret));
+export async function sessionGeneration() {
+  let value = await readAdminRecord<string>(GENERATION_KEY);
+  if (!value) {
+    await putAdminRecord(GENERATION_KEY, randomToken(), undefined, true);
+    value = await readAdminRecord<string>(GENERATION_KEY);
+  }
+  if (!value) throw new Error("Admin session store unavailable.");
+  return value;
 }
 
-/** The raw ADMIN_SECRET is accepted only by /api/admin/session, which swaps it for this short-lived cookie. */
-export function isAdminAuthorized(request: NextRequest): boolean {
-  const session = request.cookies.get(ADMIN_SESSION_COOKIE)?.value ?? "";
-  return verifyAdminSessionToken(session);
+// Opaque bearer token. No password or signing key can mint a valid session
+// without a server record. The no-argument form is for local practice only.
+export async function createAdminSessionToken(verified?: { name: string; generation: string }) {
+  const account = adminAccount(verified?.name);
+  if (!account || (!verified && process.env.NODE_ENV === "production")) throw new Error("Admin sign-in required.");
+  const token = randomToken();
+  const session: Session = {
+    name: account.name, version: account.version, passkey: Boolean(verified),
+    generation: verified?.generation ?? await sessionGeneration(),
+    expiresAt: Date.now() + ADMIN_SESSION_TTL_SECONDS * 1000,
+  };
+  await putAdminRecord(sessionKey(token), session, ADMIN_IDLE_SECONDS);
+  return token;
+}
+
+export async function isAdminAuthorized(request: NextRequest): Promise<boolean> {
+  const token = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
+  if (!token || !/^[\w-]{43}$/.test(token) || !adminOrigin(request)) return false;
+  const sessionId = sessionKey(token);
+  const [session, generation] = await Promise.all([
+    readAdminRecord<Session>(sessionId, ADMIN_IDLE_SECONDS), readAdminRecord<string>(GENERATION_KEY),
+  ]);
+  if (!session || !generation || session.generation !== generation || session.expiresAt <= Date.now()) return false;
+  const account = adminAccount(session.name);
+  if (!account || account.version !== session.version) return false;
+  if (process.env.NODE_ENV === "production" && (!session.passkey || !enrollmentReady(account))) return false;
+  if (passkeyRequired() && request.nextUrl.pathname.startsWith("/api/admin/") && !session.passkey) return false;
+  identities.set(request, { name: session.name, role: account.role, sessionId });
+  return true;
+}
+
+export async function revokeAdminSession(request: NextRequest) {
+  const token = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
+  if (token) await takeAdminRecord(sessionKey(token));
+}
+
+export async function revokeAllAdminSessions() {
+  await putAdminRecord(GENERATION_KEY, randomToken());
 }
 
 export function isCronAuthorized(request: NextRequest): boolean {

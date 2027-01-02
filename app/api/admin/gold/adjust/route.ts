@@ -13,6 +13,7 @@ const bodySchema = z.object({
 
 export const POST = adminPost({
   bucket: "admin:gold:adjust",
+  confirm: true,
   perMinute: 30,
   schema: bodySchema,
   invalid: "Provide a valid profileId and non-zero delta.",

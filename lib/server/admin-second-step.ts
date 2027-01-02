@@ -1,103 +1,104 @@
 import "server-only";
-import { createHmac, randomBytes, timingSafeEqual } from "crypto";
-
-/**
- * The second step of admin sign-in: a code texted to ADMIN_PHONE by Twilio Verify, which makes the code, sends it and
- * checks it. Nothing here ever sees or stores one.
- */
+import {
+  generateAuthenticationOptions, generateRegistrationOptions,
+  verifyAuthenticationResponse, verifyRegistrationResponse,
+  type AuthenticationResponseJSON, type RegistrationResponseJSON,
+} from "@simplewebauthn/server";
+import type { NextRequest } from "next/server";
+import { adminAccount, digest, type AdminAccount } from "./admin-accounts";
+import { adminIdentity, randomToken, sessionGeneration } from "./admin-auth";
+import { advanceCounter, putAdminRecord, readAdminRecord, takeAdminRecord } from "./admin-store";
 
 export const ADMIN_CHALLENGE_COOKIE = "stackchips_admin_challenge";
-/** As long as a Twilio Verify code lasts. */
-export const ADMIN_CHALLENGE_TTL_SECONDS = 10 * 60;
+export const ADMIN_CHALLENGE_TTL_SECONDS = 120;
 
-const TIMEOUT_MS = 10_000;
-
-interface SecondStepConfig {
-  accountSid: string;
-  authToken: string;
-  serviceSid: string;
-  phone: string;
+interface Credential {
+  id: string;
+  publicKey: string;
+  counter: number;
+}
+interface Challenge {
+  name: string;
+  version: string;
+  generation: string;
+  challenge: string;
+  purpose: "register" | "login" | "confirm";
+  binding?: string;
 }
 
-function settings(): SecondStepConfig {
-  const read = (name: string) => process.env[name]?.trim() ?? "";
-  return {
-    accountSid: read("TWILIO_ACCOUNT_SID"),
-    authToken: read("TWILIO_AUTH_TOKEN"),
-    serviceSid: read("TWILIO_VERIFY_SERVICE_SID"),
-    phone: read("ADMIN_PHONE").replace(/[\s().-]/g, ""),
+export function actionBinding(sessionId: string, path: string, body: string) {
+  return digest(JSON.stringify([sessionId, path, body]));
+}
+
+export async function consumeConfirmation(request: NextRequest) {
+  const identity = adminIdentity(request);
+  const token = request.headers.get("x-admin-confirmation");
+  if (!identity || !token) return false;
+  const binding = await takeAdminRecord<string>("admin:v2:confirmed:" + digest(token));
+  return binding === actionBinding(identity.sessionId, request.nextUrl.pathname, await request.clone().text());
+}
+
+export async function beginPasskey(account: AdminAccount, origin: URL, purpose: Challenge["purpose"], binding?: string) {
+  const credential = await readAdminRecord<Credential>(account.credentialKey);
+  if (purpose === "register" ? credential : !credential) return null;
+  const rpID = origin.hostname;
+  const options = credential
+    ? await generateAuthenticationOptions({
+      rpID, userVerification: "required", allowCredentials: [{ id: credential.id }],
+    })
+    : await generateRegistrationOptions({
+      rpID, rpName: "StackChips Admin", userName: account.name,
+      authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
+    });
+  const token = randomToken();
+  const state: Challenge = {
+    name: account.name, version: account.version, generation: await sessionGeneration(),
+    challenge: options.challenge, purpose, binding,
   };
+  await putAdminRecord("admin:v2:challenge:" + digest(token), state, ADMIN_CHALLENGE_TTL_SECONDS);
+  return { token, purpose, options };
 }
 
-/** Off only when none of the four settings exist. A typo or a missing one must lock the door, not open it. */
-export function secondStepRequired(): boolean {
-  return Object.values(settings()).some(Boolean);
-}
-
-function config(): SecondStepConfig | null {
-  const found = settings();
-  const valid = /^AC[0-9a-f]{32}$/i.test(found.accountSid)
-    && /^VA[0-9a-f]{32}$/i.test(found.serviceSid)
-    && /^\+[1-9]\d{7,14}$/.test(found.phone)
-    && found.authToken !== "";
-  return valid ? found : null;
-}
-
-export function adminPhoneEnding(): string {
-  return settings().phone.slice(-2);
-}
-
-async function twilio(path: "Verifications" | "VerificationCheck", body: Record<string, string>): Promise<{ status: number; result: string }> {
-  const found = config();
-  if (!found) throw new Error("Admin two-step sign-in is not set up correctly.");
-  const response = await fetch(`https://verify.twilio.com/v2/Services/${found.serviceSid}/${path}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${Buffer.from(`${found.accountSid}:${found.authToken}`).toString("base64")}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: new URLSearchParams({ To: found.phone, ...body }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    cache: "no-store",
-  });
-  const answer = (await response.json().catch(() => null)) as { status?: unknown } | null;
-  return { status: response.status, result: typeof answer?.status === "string" ? answer.status : "" };
-}
-
-/** Throws when the text could not be sent. */
-export async function sendAdminCode(): Promise<void> {
-  const { status, result } = await twilio("Verifications", { Channel: "sms" });
-  if (status !== 201 || result !== "pending") throw new Error(`Twilio did not send the admin code (${status}).`);
-}
-
-/** False for a wrong, used or expired code. Throws when Twilio could not say. */
-export async function checkAdminCode(code: string): Promise<boolean> {
-  const { status, result } = await twilio("VerificationCheck", { Code: code });
-  // Twilio forgets a code once it is used or expired, and answers 404. 429 is too many wrong tries.
-  if (status === 404 || status === 429) return false;
-  if (status < 200 || status >= 300) throw new Error(`Twilio did not check the admin code (${status}).`);
-  return result === "approved";
-}
-
-function sign(payload: string, secret: string): Buffer {
-  return createHmac("sha256", secret).update(`stackchips-admin-challenge:${payload}`).digest();
-}
-
-/** Proof that this browser gave the admin key. It opens nothing but the code step. */
-export function createAdminChallenge(now = Date.now()): string {
-  const secret = process.env.ADMIN_SECRET;
-  if (!secret) throw new Error("Admin access is not configured.");
-  const payload = `${Math.floor(now / 1000) + ADMIN_CHALLENGE_TTL_SECONDS}.${randomBytes(18).toString("base64url")}`;
-  return `${payload}.${sign(payload, secret).toString("base64url")}`;
-}
-
-export function verifyAdminChallenge(token: string, now = Date.now()): boolean {
-  const secret = process.env.ADMIN_SECRET;
-  const [expiresRaw, nonce, signature, ...extra] = token.split(".");
-  if (!secret || !expiresRaw || !nonce || !signature || extra.length > 0) return false;
-  const left = Number(expiresRaw) - Math.floor(now / 1000);
-  if (!Number.isSafeInteger(left) || left <= 0 || left > ADMIN_CHALLENGE_TTL_SECONDS) return false;
-  const given = Buffer.from(signature, "base64url");
-  const expected = sign(`${expiresRaw}.${nonce}`, secret);
-  return given.length === expected.length && timingSafeEqual(given, expected);
+export async function finishPasskey(request: NextRequest, origin: URL, response: Record<string, unknown>) {
+  const token = request.cookies.get(ADMIN_CHALLENGE_COOKIE)?.value;
+  if (!token) return null;
+  const state = await takeAdminRecord<Challenge>("admin:v2:challenge:" + digest(token));
+  if (!state || state.generation !== await sessionGeneration()) return null;
+  const account = adminAccount(state.name);
+  if (!account || state.version !== account.version) return null;
+  const expected = {
+    expectedOrigin: origin.origin, expectedRPID: origin.hostname,
+    expectedChallenge: state.challenge, requireUserVerification: true,
+  };
+  if (state.purpose === "register") {
+    const result = await verifyRegistrationResponse({
+      ...expected, response: response as unknown as RegistrationResponseJSON,
+    }).catch(() => null);
+    if (!result?.verified || !result.registrationInfo.userVerified) return null;
+    const { id, publicKey, counter } = result.registrationInfo.credential;
+    // SET NX makes enrollment single-use even with concurrent setup attempts.
+    const stored = await putAdminRecord(account.credentialKey, {
+      id, publicKey: Buffer.from(publicKey).toString("base64url"), counter,
+    }, undefined, true);
+    // Require proof of possession in a separate sign-in before issuing any session.
+    return stored ? { kind: "registered" as const, name: account.name } : null;
+  }
+  const credential = await readAdminRecord<Credential>(account.credentialKey);
+  if (!credential || credential.id !== response.id) return null;
+  const counterKey = account.credentialKey + ":counter:" + digest(credential.id);
+  const counter = await readAdminRecord<number>(counterKey) ?? credential.counter;
+  const result = await verifyAuthenticationResponse({
+    ...expected, response: response as unknown as AuthenticationResponseJSON,
+    credential: { id: credential.id, counter, publicKey: Buffer.from(credential.publicKey, "base64url") },
+  }).catch(() => null);
+  if (!result?.verified || !result.authenticationInfo.userVerified) return null;
+  const { newCounter } = result.authenticationInfo;
+  if (newCounter && !await advanceCounter(counterKey, newCounter)) return null;
+  if (state.purpose === "confirm") {
+    if (!state.binding) return null;
+    const confirmation = randomToken();
+    await putAdminRecord("admin:v2:confirmed:" + digest(confirmation), state.binding, 60);
+    return { kind: "confirmed" as const, confirmation };
+  }
+  return { kind: "login" as const, name: account.name, generation: state.generation };
 }

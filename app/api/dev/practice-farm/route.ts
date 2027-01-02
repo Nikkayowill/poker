@@ -19,7 +19,7 @@ export async function GET() {
   // The time buttons ask for an admin session, and its usual cookie is not sent to /api/dev.
   if (process.env.ADMIN_SECRET) {
     response.cookies.set({
-      name: ADMIN_SESSION_COOKIE, value: createAdminSessionToken(), httpOnly: true, sameSite: "strict",
+      name: ADMIN_SESSION_COOKIE, value: await createAdminSessionToken(), httpOnly: true, sameSite: "strict",
       path: "/api/dev", maxAge: ADMIN_SESSION_TTL_SECONDS,
     });
   }

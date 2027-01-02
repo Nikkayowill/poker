@@ -37,7 +37,8 @@ has already been billed. Only these dashboard settings put a ceiling on spend.
   edge so abusive traffic is rejected before a function starts and normal
   gameplay gets no database-limiter latency. Start with:
 
-  - `/api/admin/session`: 8 requests per IP per 15 minutes
+  - `/api/admin/session`: allow for multiple requests per passkey ceremony and
+    active-session checks. The app limits password submissions to 8 per IP per 15 minutes.
   - `/api/stripe/checkout-session`: 5 requests per IP per minute
   - Gold claims, friend requests, and table invites: 10 requests per IP per
     minute
@@ -48,20 +49,14 @@ has already been billed. Only these dashboard settings put a ceiling on spend.
   IP/rate-limit fields rather than defining a rule around a custom header.
   Verify one limit from two simultaneous regions/instances.
 
-- [ ] **Rotate `ADMIN_SECRET` in Vercel immediately after deployment.** Use at
-  least 32 random bytes, redeploy, and sign in again through the admin session
-  screen. Ordinary admin routes no longer accept the raw secret; rotation also
-  invalidates every previously issued signed admin cookie.
-
-- [ ] **Turn on two-step admin sign-in.** In Twilio, create a Verify service
-  with SMS on and code length 6, and limit its SMS countries to your own. Add
-  `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` and
-  `ADMIN_PHONE` to Vercel's production environment in one go, then redeploy.
-  Existing admin sessions end. Check that `/admin` asks for a code. If you lose
-  the phone, change `ADMIN_PHONE` in Vercel and redeploy.
+- [ ] **Set up [admin passkeys](docs/admin-access.md) before releasing.**
+  Set a separate enrollment key, rotate the admin password, verify Redis and
+  protect earlier deployments. Enroll the owner on www.stackchips.app and
+  check both a new sign-in and Lock all devices. Keep Vercel recovery access.
 
 - [ ] **Verify production secrets and webhook configuration.** Ensure
   `SUPABASE_SERVICE_ROLE_KEY`, Stripe secret/webhook keys, `ADMIN_SECRET`,
+  `ADMIN_ENROLLMENT_KEY`, `ADMIN_STAFF`,
   and `CRON_SECRET` exist only in encrypted production
   environment settings—not preview builds, client-visible variables, logs, or
   team chat. In Stripe, confirm the live webhook points to
@@ -77,10 +72,10 @@ has already been billed. Only these dashboard settings put a ceiling on spend.
     friends, or invites
   - anonymous Data API clients cannot invoke Gold/game/admin RPCs
   - foreign-origin POST requests receive `403`
-  - admin routes reject `x-admin-secret` and accept only the signed admin
-    session cookie
+  - admin routes reject `x-admin-secret` and require an active server session
+    with a Secure, HttpOnly, SameSite=Strict cookie scoped to /api/admin
   - gameplay/auth/admin responses are `private, no-store`
-  - production session cookies use the `__Host-` prefix with `Secure`,
+  - production player session cookies use the `__Host-` prefix with `Secure`,
     `HttpOnly`, `SameSite=Lax`, `Path=/`, and no `Domain`
   - CSP, HSTS, frame denial, MIME-sniffing denial, COOP, and Permissions Policy
     headers are present

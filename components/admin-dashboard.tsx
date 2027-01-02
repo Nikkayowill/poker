@@ -1,6 +1,8 @@
 "use client";
 
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { confirmedPost, verifyAdmin } from "./admin-passkey";
+import { ADMIN_IDLE_SECONDS, type AdminRole } from "@/lib/admin-access";
 import Link from "next/link";
 import { BETA_SPOTS } from "@/lib/stackacres/beta";
 import type { AdminProfileSummary } from "@/lib/server/profile-store";
@@ -85,8 +87,11 @@ export function AdminDashboard() {
   const [profiles, setProfiles] = useState<AdminProfileSummary[] | null>(null);
   const [tableStats, setTableStats] = useState<TableStats | null>(null);
   const [waitingTables, setWaitingTables] = useState<WaitingPvpTable[] | null>(null);
-  /** The last digits of the phone a code went to, while we wait for it. */
-  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+  const [enroll, setEnroll] = useState(false);
+  const [registered, setRegistered] = useState(false);
+  const [role, setRole] = useState<AdminRole | null>(null);
+  const owner = role === "owner";
+  const manage = owner || role === "admin";
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -98,15 +103,44 @@ export function AdminDashboard() {
   const { copiedValue: copiedId, copy: copyId } = useClipboardCopy(1500);
   const [testPushResult, setTestPushResult] = useState<{ profileId: string; sentTo: number } | null>(null);
 
-  const lock = async () => {
-    await fetch("/api/admin/session", { method: "DELETE" }).catch(() => null);
+  const lock = useCallback(async (all = false) => {
     setUnlocked(false);
+    setRole(null);
     setProfiles(null);
     setTableStats(null);
     setWaitingTables(null);
     setSelectedIds(new Set());
     setError(null);
-  };
+    const result = await fetch("/api/admin/session" + (all ? "?all=1" : ""), { method: "DELETE" }).catch(() => null);
+    if (!result?.ok) setError("This screen is locked. Server logout failed. Reconnect and lock again.");
+  }, []);
+
+  useEffect(() => {
+    if (!unlocked) return;
+    let last = Date.now();
+    let checked = last;
+    let timer = window.setTimeout(() => void lock(), ADMIN_IDLE_SECONDS * 1000);
+    const active = () => {
+      const now = Date.now();
+      if (now - last >= ADMIN_IDLE_SECONDS * 1000) return void lock();
+      last = now;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void lock(), ADMIN_IDLE_SECONDS * 1000);
+      // No background refresh. Only user activity may extend the idle window.
+      if (now - checked >= 60_000) {
+        checked = now;
+        void fetch("/api/admin/session").then((response) => {
+          if (!response.ok) setUnlocked(false);
+        }).catch(() => setUnlocked(false));
+      }
+    };
+    const events = ["keydown", "pointerdown", "scroll", "focus"];
+    for (const event of events) window.addEventListener(event, active, true);
+    return () => {
+      window.clearTimeout(timer);
+      for (const event of events) window.removeEventListener(event, active, true);
+    };
+  }, [unlocked, lock]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -139,7 +173,6 @@ export function AdminDashboard() {
         const pvpTablesData = await pvpTablesResponse.json();
         setWaitingTables(pvpTablesData.tables);
       }
-      setUnlocked(true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not load signups.");
       setProfiles(null);
@@ -153,6 +186,7 @@ export function AdminDashboard() {
       try {
         const response = await fetch("/api/admin/session");
         if (response.ok) {
+          setRole((await response.json()).role);
           setUnlocked(true);
           await load();
         }
@@ -167,28 +201,32 @@ export function AdminDashboard() {
     event.preventDefault();
     const form = event.currentTarget;
     const fields = new FormData(form);
-    const typed = String(fields.get(codeSentTo === null ? "secret" : "code") ?? "").trim();
-    if (!typed) return;
+    const secret = String(fields.get("secret") ?? "").trim();
+    if (!secret) return;
     setLoading(true);
     setError(null);
+    setRegistered(false);
     try {
-      const response = await fetch("/api/admin/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(codeSentTo === null ? { secret: typed } : { code: typed.replace(/\s/g, "") }),
+      const data = await verifyAdmin({
+        name: String(fields.get("name") || "owner").trim(),
+        secret, enrollmentKey: fields.get("enrollmentKey") ?? undefined,
       });
-      const data = await response.json();
-      form.reset();
-      if (data.restart) setCodeSentTo(null);
-      if (!response.ok) throw new Error(data.error ?? "Could not unlock admin.");
-      if (data.codeSent) {
-        setCodeSentTo(String(data.phoneEnding ?? ""));
+      if (data.needsEnrollment) {
+        setEnroll(true);
         return;
       }
-      setCodeSentTo(null);
+      form.querySelectorAll<HTMLInputElement>("input[type=password]").forEach((input) => { input.value = ""; });
+      setEnroll(false);
+      if (data.kind === "registered") {
+        setRegistered(true);
+        return;
+      }
+      if (!data.authenticated) throw new Error("Sign in again.");
+      setRole(data.role);
       setUnlocked(true);
       await load();
     } catch (caught) {
+      form.reset();
       setError(caught instanceof Error ? caught.message : "Could not unlock admin.");
       setUnlocked(false);
     } finally {
@@ -200,11 +238,7 @@ export function AdminDashboard() {
     setPendingId(profile.id);
     setError(null);
     try {
-      const response = await fetch("/api/admin/gold/unlimited", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profileId: profile.id, unlimited: !profile.unlimitedGold }),
-      });
+      const response = await confirmedPost("/api/admin/gold/unlimited", { profileId: profile.id, unlimited: !profile.unlimitedGold });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not update that profile.");
       setProfiles((current) => current?.map((entry) => (
@@ -308,11 +342,7 @@ export function AdminDashboard() {
     setPendingId(profile.id);
     setError(null);
     try {
-      const response = await fetch("/api/admin/gold/adjust", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profileId: profile.id, delta }),
-      });
+      const response = await confirmedPost("/api/admin/gold/adjust", { profileId: profile.id, delta });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not adjust that profile's Gold.");
       setProfiles((current) => current?.map((entry) => (
@@ -335,11 +365,7 @@ export function AdminDashboard() {
     else setBulkPending(true);
     setError(null);
     try {
-      const response = await fetch("/api/admin/delete-profile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profileIds: targets.map((profile) => profile.id) }),
-      });
+      const response = await confirmedPost("/api/admin/delete-profile", { profileIds: targets.map((profile) => profile.id) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not delete the selected profiles.");
       const deleted = new Set<string>(data.deletedIds ?? []);
@@ -469,48 +495,25 @@ export function AdminDashboard() {
           <p className="admin-eyebrow">StackChips / Operations</p>
           <h1>Admin console</h1>
           <p className="admin-subtitle">Private tools for player support, moderation, and the Gold economy.</p>
-          {codeSentTo === null ? (
+          <label htmlFor="admin-name">Admin account</label>
+          <input id="admin-name" name="name" autoComplete="username" defaultValue="owner" required />
+          <label htmlFor="admin-secret">Admin key</label>
+          <input id="admin-secret" name="secret" type="password" autoComplete="current-password" required />
+          {enroll && (
             <>
-              <label htmlFor="admin-secret">Admin key</label>
-              <input
-                key="secret"
-                id="admin-secret"
-                name="secret"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Paste ADMIN_SECRET"
-              />
-              <small className="admin-security-note">
-                Exchanged once for a four-hour HttpOnly session, then cleared from this page.
-              </small>
-            </>
-          ) : (
-            <>
-              <label htmlFor="admin-code">Code from your phone</label>
-              <input
-                key="code"
-                id="admin-code"
-                name="code"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9 ]*"
-                maxLength={10}
-                autoFocus
-              />
-              <small className="admin-security-note">
-                We texted a code to the number ending in {codeSentTo}. It lasts 10 minutes.
-              </small>
+              <label htmlFor="admin-enrollment">Enrollment key</label>
+              <input id="admin-enrollment" name="enrollmentKey" type="password" autoComplete="off" required />
+              <small className="admin-security-note">Enter your separate setup key to register a passkey on this device.</small>
             </>
           )}
+          {registered && <p role="status">Passkey saved. Enter your admin key again to sign in.</p>}
           <button type="submit" disabled={loading}>
-            {loading ? "Checking…" : "Unlock"}
+            {loading ? "Checking…" : enroll ? "Create passkey" : "Unlock"}
           </button>
-          {codeSentTo !== null && (
-            <button type="button" className="admin-lock" disabled={loading} onClick={() => { setCodeSentTo(null); setError(null); }}>
-              Start again
-            </button>
-          )}
+          {enroll && <button type="button" disabled={loading} onClick={() => setEnroll(false)}>Cancel</button>}
+          <small className="admin-security-note">
+            Use your passkey to confirm your identity. The console locks after 15 minutes of inactivity.
+          </small>
           {error && <p className="admin-error">{error}</p>}
         </form>
       </main>
@@ -539,7 +542,7 @@ export function AdminDashboard() {
         <div>
           <p className="admin-eyebrow">StackChips / Operations</p>
           <h1>Admin console</h1>
-          <p className="admin-subtitle">Player support, moderation, and table health.</p>
+          <p className="admin-subtitle">Signed in as {role}. Sessions lock after 15 minutes of inactivity.</p>
         </div>
         <div className="admin-header-actions">
           <Link className="admin-back" href="/">← Back to the table</Link>
@@ -552,6 +555,9 @@ export function AdminDashboard() {
             {loading ? "Refreshing…" : "Refresh"}
           </button>
           <button type="button" className="admin-lock" onClick={() => void lock()}>Lock</button>
+          {owner && <button type="button" className="admin-lock" onClick={() => {
+            if (window.confirm("Sign out every admin on every device?")) void lock(true);
+          }}>Lock all devices</button>}
         </div>
       </header>
       {error && <p className="admin-error">{error}</p>}
@@ -573,9 +579,9 @@ export function AdminDashboard() {
               <code>{profile.id}</code>
               {profile.betaRequestedAt && <small>Requested {formatDate(profile.betaRequestedAt)}</small>}
             </div>
-            <button className="admin-refresh" type="button" disabled={loading || !!pendingId || bulkPending || profile.banned || betaFull}
+            <button className="admin-refresh" type="button" disabled={!manage || loading || !!pendingId || bulkPending || profile.banned || betaFull}
               onClick={() => void decideBeta(profile, true)}>Approve</button>
-            <button className="admin-toggle" type="button" disabled={loading || !!pendingId || bulkPending}
+            <button className="admin-toggle" type="button" disabled={!manage || loading || !!pendingId || bulkPending}
               onClick={() => void decideBeta(profile, false)}>Decline</button>
           </div>
         ))}
@@ -663,7 +669,7 @@ export function AdminDashboard() {
                     <button
                       type="button"
                       className="admin-delete"
-                      disabled={pendingTableId === table.id}
+                      disabled={!manage || pendingTableId === table.id}
                       onClick={() => void cancelWaitingTable(table)}
                     >
                       {pendingTableId === table.id ? "Cancelling…" : "Cancel & refund"}
@@ -714,11 +720,11 @@ export function AdminDashboard() {
             />
           </div>
         </div>
-        <div className="admin-bulk-bar" aria-live="polite">
+        {owner && <div className="admin-bulk-bar" aria-live="polite">
           <strong>{selectedProfiles.length.toLocaleString()} selected</strong>
           <span>Selection follows your search, so you can delete a filtered group in one operation.</span>
           <div>
-            <button type="button" onClick={toggleAllFiltered} disabled={filtered.length === 0 || bulkPending}>
+            <button type="button" onClick={toggleAllFiltered} disabled={!owner || filtered.length === 0 || bulkPending}>
               {allFilteredSelected
                 ? "Clear visible"
                 : `Select all ${filtered.length.toLocaleString()} visible`}
@@ -742,7 +748,7 @@ export function AdminDashboard() {
               {bulkPending ? "Deleting…" : `Delete ${selectedProfiles.length.toLocaleString()}`}
             </button>
           </div>
-        </div>
+        </div>}
         <div className="admin-table-wrap">
         <table className="admin-table">
           <thead>
@@ -752,7 +758,7 @@ export function AdminDashboard() {
                   type="checkbox"
                   checked={allFilteredSelected}
                   onChange={toggleAllFiltered}
-                  disabled={filtered.length === 0 || bulkPending}
+                  disabled={!owner || filtered.length === 0 || bulkPending}
                   aria-label={allFilteredSelected ? "Clear all visible profiles" : "Select all visible profiles"}
                 />
               </th>
@@ -782,7 +788,7 @@ export function AdminDashboard() {
                       type="checkbox"
                       checked={selectedIds.has(profile.id)}
                       onChange={() => toggleSelected(profile.id)}
-                      disabled={bulkPending || pendingId === profile.id}
+                      disabled={!owner || bulkPending || pendingId === profile.id}
                       aria-label={`Select ${profile.displayName}`}
                     />
                   </td>
@@ -812,7 +818,7 @@ export function AdminDashboard() {
                   <td>
                     <AdjustGoldForm
                       profile={profile}
-                      pending={bulkPending || pendingId === profile.id}
+                      pending={!owner || bulkPending || pendingId === profile.id}
                       onAdjust={(delta) => void adjustGold(profile, delta)}
                     />
                   </td>
@@ -824,14 +830,14 @@ export function AdminDashboard() {
                     <button
                       type="button"
                       className="admin-toggle"
-                      disabled={bulkPending || pendingId === profile.id}
+                      disabled={!owner || bulkPending || pendingId === profile.id}
                       onClick={() => void toggleUnlimited(profile)}
                     >
                       {profile.unlimitedGold ? "Revoke" : "Grant unlimited"}
                     </button>
                     {(profile.betaDecision === "approved" || profile.betaDecision === "declined") && (
                       <button type="button" className="admin-toggle"
-                        disabled={loading || bulkPending || !!pendingId || ((profile.banned || betaFull) && profile.betaDecision === "declined")}
+                        disabled={!manage || loading || bulkPending || !!pendingId || ((profile.banned || betaFull) && profile.betaDecision === "declined")}
                         onClick={() => void decideBeta(profile, profile.betaDecision === "declined")}>
                         {profile.betaDecision === "approved" ? "Revoke beta access" : "Approve beta access"}
                       </button>
@@ -839,7 +845,7 @@ export function AdminDashboard() {
                     <button
                       type="button"
                       className="admin-toggle"
-                      disabled={bulkPending || pendingId === profile.id}
+                      disabled={!owner || bulkPending || pendingId === profile.id}
                       onClick={() => void toggleAdminBadge(profile)}
                       title="Shows an Admin tag above this player's seat at the poker table, styled like the dealer's label. Cosmetic only."
                     >
@@ -858,7 +864,7 @@ export function AdminDashboard() {
                     <button
                       type="button"
                       className="admin-toggle"
-                      disabled={bulkPending || pendingId === profile.id}
+                      disabled={!manage || bulkPending || pendingId === profile.id}
                       onClick={() => void sendTestPush(profile)}
                       title="Sends a real push to every device this profile has subscribed on -- delivery only, no notifications-table row."
                     >
@@ -876,7 +882,7 @@ export function AdminDashboard() {
                     <button
                       type="button"
                       className="admin-delete"
-                      disabled={bulkPending || pendingId === profile.id}
+                      disabled={!owner || bulkPending || pendingId === profile.id}
                       onClick={() => void removeProfiles([profile])}
                     >
                       {pendingId === profile.id ? "Deleting…" : "Delete"}

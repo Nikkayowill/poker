@@ -23,9 +23,9 @@ const bodySchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("reset") }),
 ]);
 
-function guard(request: NextRequest): NextResponse | null {
+async function guard(request: NextRequest): Promise<NextResponse | null> {
   if (!CHRONO_DELOREAN_ENABLED) return NextResponse.json({ error: "Not found." }, { status: 404 });
-  if (!isAdminAuthorized(request)) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  if (!await isAdminAuthorized(request)) return NextResponse.json({ error: "Not found." }, { status: 404 });
   return null;
 }
 
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
   const limited = await enforceRateLimit(request, "dev:chrono-delorean:read", 60, 60 * 1000);
   if (limited) return limited;
 
-  const blocked = guard(request);
+  const blocked = await guard(request);
   if (blocked) return blocked;
 
   const token = readSessionToken(request);
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "dev:chrono-delorean:write", 30, 60 * 1000);
   if (limited) return limited;
 
-  const blocked = guard(request);
+  const blocked = await guard(request);
   if (blocked) return blocked;
 
   const token = readSessionToken(request);

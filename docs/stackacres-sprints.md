@@ -10,6 +10,14 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Code review and fixes · `claude/festive-shannon-3c5hwk`
+
+- Every StackAcres TypeScript file was read for logic flaws, dead fallbacks, slow structure and TypeScript practice, alongside the stricter compiler options and type-aware lint. [The review](stackacres-code-review.md) lists what changed, what was found and left, and why.
+- Fixed twelve flaws. The ones a player could meet: a second quick Farm Board claim or acre purchase was dropped, a farm answer that failed while being shown was called a lost connection, a refused refund was not retried or logged, and a shop with one delivery hour got its truck once.
+- Cut repeated work in the feet test, the map's unit redraw, the action-key sweep, sprinkler cover, obstacle lookups and the water check. None of it is measured in a browser.
+- Sixteen findings are left for a decision or a play-through; the Lounge snack cap and the farm screen's one-second clock come first.
+- TypeScript, lint on the changed files, 3,765 StackAcres unit tests and `pnpm test:acres` pass. Not played by hand. No migration.
+
 ## Live Homestead opening · `feat/acres-live-homecoming`
 
 - Follow the live Homestead from the pond to the farmhouse and back over the dock for the title. Keep the existing soundtrack, coach and wardrobe animation. The map supplies water, weather, chimney smoke and window light.

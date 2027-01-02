@@ -174,7 +174,7 @@ found, what was fixed and what is still unknown.
   the graphics card drawing. The square ahead of the farmer is kept out of React's state
   (`square-ahead.ts`): walking re-renders the farm screen only when the Use key's plan changes. Put nothing the map
   reports on every step or frame into the screen's state.
-- **Scenery off screen is not drawn** (`scenery-grid.ts`). Still scenery is sorted into squares when a map is
+- **Scenery off screen is not drawn** (`components/arcade/stackacres-td/scenery-grid.ts`). Still scenery is sorted into squares when a map is
   built, and switched on and off as the screen crosses them, in every outdoor place. A new prop gets this for
   free by being in `propImages`. Anything that travels must not be added to the grid: give it `cullScenery` in
   `city-view.ts`, which asks every frame. The probe's `wrongly-skipped-*` list should stay empty.
@@ -255,4 +255,4 @@ These were left alone on purpose.
 | What is being done | [sprints](stackacres-sprints.md) · [depth plan](stackacres-depth.md) · [choice test](stackacres-choice-test.md) · [living world roadmap](stackacres-living-world-roadmap.md) |
 | Why a shipped feature is the way it is | [livestock](stackacres-livestock-design.md) · [bloodlines](stackacres-bloodlines-design.md) · [hunting](stackacres-hunting-design.md) · [fishing design](stackacres-fishing-design.md) · [barn routine](stackacres-barn-routine.md) · [interiors and sleep](stackacres-interiors-and-sleep.md) · [sprinklers](stackacres-sprinklers.md) · [premium life](stackacres-premium-life.md) |
 | Plans that shipped differently; read the note at the top of each | [second map](stackacres-second-map-direction.md) |
-| Records from one date; not kept up | [balance, 26 Dec](stackacres-balance-2026-12-26.md) |
+| Records from one date; not kept up | [balance, 26 Dec](stackacres-balance-2026-12-26.md) · [code review, 2 Jan](stackacres-code-review.md) |

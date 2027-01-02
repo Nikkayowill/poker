@@ -4,19 +4,22 @@
 body:has(.sa-own-site) .app-loading-screen { display: none; }
 
 .sa-site-legal {
-  position: absolute;
-  left: max(3.4vw, env(safe-area-inset-left, 0px) + 8px);
-  bottom: max(5dvh, env(safe-area-inset-bottom, 0px) + 6px);
-  width: min(44%, 380px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: #211124d9;
   color: #fff5d6;
-  text-shadow: 0 1px 1px #301b30, 0 0 6px #301b30;
+  text-align: center;
 }
 
 .sa-site-legal-links {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   gap: 4px;
-  margin: 4px 0 0;
+  margin: 0;
 }
 
 .sa-site-legal-links a {

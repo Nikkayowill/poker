@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import clsx from "clsx";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
-import { StackAcresLake } from "./stackacres-lake";
 
 export function StackAcresLoading({
   fullscreen = false,
@@ -14,8 +13,7 @@ export function StackAcresLoading({
 }) {
   return (
     <div className={clsx("sa-loading", { "sa-loading-full": fullscreen, "sa-loading-hiding": hiding })}>
-      <StackAcresLake paused={Boolean(children)} />
-      <StackAcresLogo variant="wordmark" className="sa-play-logo" />
+      <StackAcresLogo variant="harvest" fetchPriority="high" className="sa-play-logo" />
       {children ? (
         <div className="sa-loading-error" role="alert">{children}</div>
       ) : (

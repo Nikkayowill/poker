@@ -399,13 +399,7 @@ function RotateScreen() {
     <div className="sa-rotate">
       <div className="sa-rotate-ground" aria-hidden="true" />
       <div className="sa-rotate-card" role="status" aria-live="polite">
-        <StackAcresLogo variant={farmSite ? "site" : "stacked"} className="sa-rotate-logo" alt="" aria-hidden="true" />
-        <div className="sa-rotate-stage" aria-hidden="true">
-          <span className="sa-rotate-phone">
-            <span className="sa-rotate-screen" />
-          </span>
-          <span className="sa-rotate-farmer" />
-        </div>
+        <StackAcresLogo variant="harvest" className="sa-rotate-logo" alt="" aria-hidden="true" />
         <h1>{prompt.title}</h1>
         <p>{prompt.line}</p>
         {prompt.turn && <StackAcresTurnButton label={prompt.turn} />}

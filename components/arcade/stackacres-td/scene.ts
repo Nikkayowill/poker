@@ -181,7 +181,7 @@ import { FAR_FIELD_TIMBER } from "@/lib/stackacres/far-field-timber";
 import type { HuntPick } from "@/lib/stackacres/hunt-shot";
 import { approachOf, huntingPace } from "@/lib/stackacres/hunt-band";
 import type { HuntingWeapon } from "@/lib/stackacres/hunting";
-import { DeepWoods, type WoodsPick } from "./deep-woods";
+import { DeepWoods, type WoodsMarkStatus, type WoodsPick } from "./deep-woods";
 import { HuntGround, type HuntGroundOptions } from "./hunt-ground";
 import { preloadQuarry } from "./quarry-frames";
 import { farFieldBedKeys } from "@/lib/stackacres/hoeable";
@@ -449,6 +449,8 @@ export class TopdownScene extends Phaser.Scene {
   /** A stalk going on across this map, or null. */
   private hunt: HuntGround | null = null;
   private readonly woods: DeepWoods;
+  private binocularCentre: Point | null = null;
+  private binocularLook: Point | null = null;
   /** Today is a rainy one: rain falls outdoors. */
   private rainy = false;
   private castWater = fishingWater("", 16, []);
@@ -749,6 +751,10 @@ export class TopdownScene extends Phaser.Scene {
       && !this.zoomedByPlayer && this.touches.size === 0 && this.cityBudget.shouldReduce(this.game.loop.rawDelta)) {
       this.setZoom(this.callbacks.onCityScale(this.fitZoom - 1));
     }
+    if (this.binocularCentre && this.binocularLook) {
+      const step = Math.min(delta, 50) * 0.19;
+      this.panBinoculars(this.binocularLook.x * step, this.binocularLook.y * step);
+    }
     this.easeCamera(delta);
     this.easeHeadroom(delta);
     this.placeCamera();
@@ -777,7 +783,7 @@ export class TopdownScene extends Phaser.Scene {
     this.updateLivestock(time, delta, speed);
     this.hunt?.update(time, delta, this.pos, speed, this.daylight.hour(), this.reducedMotion);
     if (this.areaName === "thicket" && !this.hunt && !this.travelling) {
-      this.woods.update(this.grid, this.pos, time, delta, speed, this.farmNow(), this.daylight.hour(), this.rainy, this.reducedMotion, this.callbacks.woodsWeapon());
+      this.woods.update(this.grid, this.pos, time, delta, speed, this.farmNow(), this.daylight.hour(), this.rainy, this.reducedMotion, this.callbacks.woodsWeapon(), this.binocularCentre !== null);
     }
     // Only one thing lies at a time. Yesterday's snow outlasts everything; otherwise a frosty morning shows its frost,
     // and failing that whatever yesterday's rain left.
@@ -1295,6 +1301,19 @@ export class TopdownScene extends Phaser.Scene {
       this.scenery.update(this.cityView);
       return;
     }
+    if (this.binocularCentre) {
+      const zoom = this.zoom * 1.4;
+      const width = cam.width / zoom;
+      const height = cam.height / zoom;
+      const at = clampCentre(this.binocularCentre, width, height, this.area.width * this.area.tile, this.area.height * this.area.tile);
+      this.binocularCentre = at;
+      this.cityView.setTo(at.x - width / 2, at.y - height / 2, width, height);
+      this.scenery.update(this.cityView);
+      if (cam.zoom !== zoom) cam.setZoom(zoom);
+      cam.setScroll(at.x - cam.width / 2, at.y - cam.height / 2);
+      return;
+    }
+    if (cam.zoom !== this.zoom) cam.setZoom(this.zoom);
     const viewW = cam.width / this.zoom;
     const viewH = cam.height / this.zoom;
     const mapW = this.area.width * this.area.tile;
@@ -1418,6 +1437,8 @@ export class TopdownScene extends Phaser.Scene {
       this.callbacks.onHuntLeft();
     }
     this.woods.leave();
+    this.binocularCentre = null;
+    this.binocularLook = null;
     this.waterTiles = new Set();
     this.npcSprites.clear();
     this.arrivalsPending.length = 0;
@@ -6207,13 +6228,59 @@ export class TopdownScene extends Phaser.Scene {
     return this.woods.pick(this.pos, client && this.clientToMap(client), weapon, this.farmNow());
   }
 
-  beginWoodsAim({ encounter }: WoodsPick): boolean {
-    if (this.areaName !== "thicket" || this.travelling || !this.woods.has(encounter)) return false;
-    this.woods.active = encounter;
+  setBinoculars(up: boolean): boolean {
+    if (!this.booted || this.areaName !== "thicket" || this.travelling || this.hunt || this.cast) return false;
+    if (up) {
+      this.setStick(null);
+      this.path = [];
+      this.pending = null;
+      this.awaiting = null;
+      this.stand();
+      this.binocularCentre = { x: this.cityView.centerX, y: this.cityView.centerY };
+    } else {
+      this.binocularCentre = null;
+      this.binocularLook = null;
+    }
+    this.placeCamera();
+    return true;
+  }
+
+  panBinoculars(dxCss: number, dyCss: number): void {
+    if (!this.binocularCentre) return;
+    this.binocularCentre = {
+      x: this.binocularCentre.x + dxCss * this.scaleX(),
+      y: this.binocularCentre.y + dyCss * this.scaleY(),
+    };
+  }
+
+  setBinocularLook(push: Point | null): void {
+    this.binocularLook = push;
+  }
+
+  markWoodsAnimal(client: Point | null): void {
+    if (!this.binocularCentre) return;
+    const at = client ? this.clientToMap(client) : { x: this.cityView.centerX, y: this.cityView.centerY };
+    this.woods.mark(at, this.pos, this.time.now);
+  }
+
+  woodsMarkStatus(): WoodsMarkStatus | null {
+    if (this.areaName !== "thicket" || this.travelling) return null;
+    return this.woods.markStatus(this.pos, this.farmNow(), !!this.binocularCentre, this.callbacks.woodsWeapon());
+  }
+
+  clearWoodsMark(): void {
+    this.woods.clearMark();
+  }
+
+  beginWoodsAim(target: WoodsPick, weapon: HuntingWeapon): WoodsPick | null {
+    if (this.areaName !== "thicket" || this.travelling) return null;
+    const current = this.woods.pickAnimal(target, this.pos, weapon, this.farmNow());
+    if (!current) return null;
+    this.woods.active = current.encounter;
     this.path = [];
     this.pending = null;
     this.awaiting = null;
-    return true;
+    return current;
   }
 
   /** His share of a full walk: a creep near game, 1 with no hunt on. */

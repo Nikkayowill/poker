@@ -69,6 +69,17 @@ the shot against the opened attempt. Approaches that lose the animal before it i
 no energy. Prompts are limited to the existing weapon control when there is a target in range and the shot controls
 once it is raised.
 
+### Spotting with binoculars
+
+Any farmer can raise binoculars in Deep Woods. Press the left stick in to open them on a controller. Drag the view or
+pan with the movement keys or stick. Tap a visible
+animal to mark it, or centre the dot and press **Mark animal** or Use. Lowering the binoculars brings back the
+ordinary view. One animal stays marked, and if it goes behind cover, the marker fades at its last visible position.
+
+The equipped bow or rifle becomes available when the marked animal is in range and clear of cover. The **Too far**
+cue follows the selected weapon. Raise the weapon to take a closer look at that same animal, or clear the mark to
+use the ordinary nearest-animal shortcut. You can still tap an animal directly without using binoculars.
+
 ### Playtest and next work
 
 - Walk from the Homestead gate with empty hands. Find small-game tracks and spot movement in the warren without

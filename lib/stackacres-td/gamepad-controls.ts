@@ -9,7 +9,7 @@ export interface PadState {
 /** What a button asks for the moment it goes down. Holding one asks once. */
 export type PadPress =
   | "use" | "cancel" | "kit" | "map" | "menu"
-  | "toolPrev" | "toolNext" | "zoomOut" | "zoomIn" | "resetView"
+  | "toolPrev" | "toolNext" | "zoomOut" | "zoomIn" | "resetView" | "binoculars"
   | "up" | "down" | "left" | "right";
 
 export interface PadRead {
@@ -39,6 +39,7 @@ const BUTTONS: Readonly<Record<number, PadPress>> = {
   6: "zoomOut", // left trigger
   7: "zoomIn", // right trigger
   9: "menu", // Start
+  10: "binoculars", // pressing the left stick in
   11: "resetView", // pressing the right stick in
   12: "up",
   13: "down",

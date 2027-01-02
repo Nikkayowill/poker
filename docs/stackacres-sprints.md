@@ -111,6 +111,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - Let wildlife and trails appear on the farm clock. The player can explore, spot animals and leave through the gate. Energy is spent when the player raises a weapon on a band and the farm accepts the attempt.
 - Move the Far Field's Hunt menu to a Field guide with gear, journal and practice. See the [research and playtest plan](stackacres-hunting-design.md#deep-woods--january-map-pass).
 - Checked unarmed exploration and gate travel, bow harvest and save, delayed shot settlement, and phone rotation in Chromium. A physical-phone playtest is pending.
+- Add binoculars for a closer look in Deep Woods, one animal mark and a handoff to the equipped weapon when the same animal is visible and in range. Checked the aim handoff in Chromium and the buttons at 568 × 320 with emulated touch.
 
 ## LPC farmer and Market motion · `codex/acres-lpc-motion`
 

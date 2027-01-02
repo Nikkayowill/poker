@@ -48,6 +48,8 @@ export interface HuntGroundOptions {
   readonly onReach: (inReach: boolean) => void;
 }
 
+export const BINOCULAR_REACH = 320;
+
 const OVER = 9_990;
 const LEAVES = 9;
 /** Long enough to be a walk through the woods, short enough to be one go. In map px, along the path. */
@@ -191,7 +193,7 @@ export class HuntGround {
 
   private hidden = (from: Point, to: Point): boolean => !lineClear(this.grid, from, to);
 
-  update(time: number, delta: number, farmer: Point, speed: number, hour: number, reducedMotion: boolean, wind = true): void {
+  update(time: number, delta: number, farmer: Point, speed: number, hour: number, reducedMotion: boolean, wind = true, binoculars = false): void {
     const around: BandSurroundings = {
       now: time,
       farmer,
@@ -228,7 +230,7 @@ export class HuntGround {
       this.reached = reached;
       this.options.onReach(reached);
     }
-    this.drawAnimals(time, delta, farmer);
+    this.drawAnimals(time, delta, farmer, binoculars);
     this.drawTrail();
     if (wind) this.drawWind(delta, farmer, reducedMotion);
     else for (const { image } of this.leaves) image.setVisible(false);
@@ -270,7 +272,23 @@ export class HuntGround {
     return best;
   }
 
-  private drawAnimals(time: number, delta: number, farmer: Point): void {
+  canSee(animal: BandAnimal, farmer: Point, reach: number): boolean {
+    return animal.act !== "gone" && Math.hypot(animal.x - farmer.x, animal.y - farmer.y) <= reach && !this.hidden(animal, farmer);
+  }
+
+  spot(at: Point, farmer: Point): BandAnimal | null {
+    let nearest = 22;
+    let found: BandAnimal | null = null;
+    for (const { animal, shown } of this.drawn) {
+      const distance = Math.hypot(at.x - animal.x, at.y - (animal.y - 12));
+      if (shown <= 0.5 || distance >= nearest || !this.canSee(animal, farmer, BINOCULAR_REACH)) continue;
+      nearest = distance;
+      found = animal;
+    }
+    return found;
+  }
+
+  private drawAnimals(time: number, delta: number, farmer: Point, binoculars: boolean): void {
     for (const d of this.drawn) {
       const { animal: a, sprite } = d;
       const moved = Math.hypot(a.x - d.wasX, a.y - d.wasY);
@@ -284,9 +302,9 @@ export class HuntGround {
       d.shadow.setVisible(!gone);
       if (gone) continue;
       // It comes out of the trees as he nears it. One he has made out, or one running, stays plain a good way further.
-      const reach = PICKED_OUT + (d.shown > 0.5 || a.act === "run" ? 70 : 0);
+      const reach = binoculars ? BINOCULAR_REACH : PICKED_OUT + (d.shown > 0.5 || a.act === "run" ? 70 : 0);
       const nearby = Math.hypot(a.x - farmer.x, a.y - farmer.y) < reach;
-      const visible = this.options.weapon || a.act === "run" || !this.hidden(farmer, a);
+      const visible = (!binoculars && (this.options.weapon || a.act === "run")) || !this.hidden(farmer, a);
       const want = nearby && visible ? 1 : 0;
       d.shown = Math.max(0, Math.min(1, d.shown + (want ? delta : -delta) / 420));
       sprite.setAlpha(d.shown);

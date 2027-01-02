@@ -1,10 +1,11 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 import { admitGuest, doorOf, exitOf, grassRun, openSave, setGold, standAt, tapCounter, tapSettledWorld, unlockAdmin } from "./farm";
-import { advance, enableClock } from "./stackacres-api";
+import { advance, enableClock, WHEAT_RIPENS_MS } from "./stackacres-api";
 import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import { FIRST_DAYS_ITEMS, firstDaysStorageKey } from "@/lib/stackacres/first-days";
 import { buildingTiles, doorTile, placementProblemForArea } from "@/lib/stackacres/empire-buildings";
 import { isWildMapTile, mapToSoilTile } from "@/lib/stackacres/hoeable";
+import { isFenceableMapTile } from "@/lib/stackacres/fences";
 import { isHomesteadGrass } from "@/lib/stackacres/homestead-grass";
 
 test.use({ viewport: { width: 844, height: 390 } });
@@ -20,13 +21,13 @@ const act = async (context: BrowserContext, data: Record<string, unknown>) => {
 };
 
 /** A farm whose list is ticked as far as `done`, with Ray's seeds in the pouch. */
-async function farmAt(context: BrowserContext, page: Page, done: readonly string[]) {
+async function farmAt(context: BrowserContext, page: Page, done: readonly string[], rayRest = false) {
   const id = await admitGuest(context);
   await act(context, { action: "claim-starter-seeds" });
   const { slots } = await (await context.request.get("/api/stackacres/save-slots")).json();
   const save = `1:${slots.find((slot: { slot: number }) => slot.slot === 1).generation}`;
   await page.addInitScript(({ key, value }) => window.localStorage.getItem(key) ?? window.localStorage.setItem(key, value), {
-    key: firstDaysStorageKey(id), value: JSON.stringify({ save, hidden: false, done }),
+    key: firstDaysStorageKey(id), value: JSON.stringify({ save, hidden: false, done, rayRest }),
   });
   return id;
 }
@@ -113,18 +114,98 @@ test("Ray walks a desktop farmer through digging, sowing and watering with the b
   await use("hoe");
   await expect(hud).toHaveAttribute("data-goal", "plant");
   await use("seeds");
-  await expect.poll(() => hud.getAttribute("data-goal")).toMatch(/^(water|rest)$/);
+  await expect.poll(() => hud.getAttribute("data-goal")).toMatch(/^(water|ray-fish)$/);
   // Rain can water the first bed before the farmer gets there.
   if (await hud.getAttribute("data-goal") === "water") {
     await expect(hud).toContainText("Water your seeds");
     await use("can");
   }
-  await expect(hud.getByRole("button", { name: "Ray’s hint" })).toHaveAttribute("aria-expanded", "false");
+  await expect(hud).toHaveAttribute("data-goal", "ray-fish");
   await expect.poll(async () => (await farm(context)).units.map(unit => unit.stock)).toContain("radish");
 });
 
-test("after watering Ray waits for a tap", async ({ context, page }) => {
+test("Ray walks from the first crop to the dock, and the farmer can pause and resume", async ({ context, page }) => {
   await farmAt(context, page, PLANTED);
+  await openSave(page, { hour: 9 });
+  const hud = page.getByTestId("ray-hud");
+  await expect(hud).toHaveAttribute("data-goal", "ray-fish");
+  await expect(hud.getByRole("status")).toContainText("Rod");
+  await hud.getByRole("button", { name: "Fish later" }).click();
+  await expect(hud.getByRole("status")).toContainText("trunk");
+  await hud.getByRole("button", { name: "Farm guide" }).click();
+  await menu(page).getByRole("button", { name: /explore on my own/ }).click();
+  await closeGuide(page);
+  await expect(hud).not.toHaveAttribute("data-goal", "ray-timber");
+  await openGuide(page);
+  await menu(page).getByRole("button", { name: "Walk with Ray again" }).click();
+  await closeGuide(page);
+  await expect(hud).toHaveAttribute("data-goal", "ray-timber");
+  const timber = hud.getByRole("button", { name: "The first post" });
+  if (await timber.getAttribute("aria-expanded") === "false") await timber.click();
+  await hud.getByRole("button", { name: "I know the axe" }).click();
+  await hud.getByRole("button", { name: "Practice free" }).click();
+  await page.locator(".sa-hunt-bar.is-shot").getByRole("button", { name: "Done" }).click();
+  await expect(hud).toHaveAttribute("data-goal", "ray-barn");
+  await expect(hud.getByRole("status")).toContainText("Livestock");
+  await hud.getByRole("button", { name: "What about feed?" }).click();
+  await expect(hud.getByRole("status")).toContainText("Cora");
+});
+
+test("Ray gives his hen in person after the coop, the favour and a handful of wheat", async ({ context, page, playwright, baseURL }) => {
+  const id = await farmAt(context, page, [...PLANTED, "pick"]);
+  const admin = await playwright.request.newContext({ baseURL });
+  await unlockAdmin(admin);
+  await setGold(admin, (await farm(context)).profile, 5_000);
+  await admin.dispose();
+  await give(context, id, "wood", 50);
+  await enableClock(context);
+  await act(context, { action: "begin-day" });
+  await act(context, { action: "buy-seed", crop: "wheat", quantity: 4 });
+  const beds = new Map(grassRun(10).map(t => mapToSoilTile(t.tx, t.ty)).map(t => [`${t.tx}:${t.ty}`, t]));
+  for (const bed of [...beds.values()].slice(0, 4)) {
+    await act(context, { action: "place-soil-tile", ...bed });
+    await act(context, { action: "stock", stock: "wheat", ...bed });
+  }
+  expect((await advance(context, WHEAT_RIPENS_MS)).ok()).toBe(true);
+  await act(context, { action: "collect" });
+  const wheat = (await farm(context)).inventory.wheat;
+  expect(wheat).toBeGreaterThan(1);
+  const spot = () => {
+    for (let ty = 25; ty < 55; ty++) for (let tx = 8; tx < 39; tx++) {
+      const sides = [0, 1, 2, 3].map(dx => ({ tx: tx + dx, ty: ty - 1 }));
+      const tiles = [...sides, ...buildingTiles("coop", tx, ty), doorTile("coop", tx, ty)!];
+      if (tiles.every(t => isFenceableMapTile(t.tx, t.ty) && !isWildMapTile(t.tx, t.ty))
+          && !placementProblemForArea("homestead", "coop", tx, ty, [])) return { tx, ty, sides };
+    }
+    throw new Error("No spot for the coop");
+  };
+  const { tx, ty, sides } = spot();
+  await act(context, { action: "buy-building", area: "homestead", kind: "coop", tx, ty });
+  for (const at of sides) await act(context, { action: "place-fence", ...at });
+  const gold = (await farm(context)).profile.goldBalance;
+  await openSave(page, { hour: 9 });
+  const hud = page.getByTestId("ray-hud");
+  const talk = async (name: RegExp) => {
+    await expect(async () => {
+      const at = await page.evaluate(() => (window as unknown as { __stackacres: { scene: {
+        npcPoint(name: string): { x: number; y: number };
+      } } }).__stackacres.scene.npcPoint("ray"));
+      await tapSettledWorld(page, { x: at.x, y: at.y - 11 });
+      await page.getByRole("button", { name }).click({ timeout: 2500 });
+    }).toPass({ timeout: 15_000 });
+  };
+  await expect(hud).toHaveAttribute("data-goal", "ray-favour");
+  await talk(/What do you need/);
+  await expect(hud).toHaveAttribute("data-goal", "ray-offer");
+  await talk(/Feed her 1 Wheat/);
+  await expect.poll(async () => (await farm(context)).units.filter(u => u.stock === "hen")).toHaveLength(1);
+  await openSave(page, { hour: 9 });
+  await expect(hud.getByRole("button", { name: /^About / })).toBeVisible();
+  expect(await farm(context)).toMatchObject({ profile: { goldBalance: gold }, inventory: { wheat: wheat - 1 }, rayHen: "given" });
+});
+
+test("after pausing the walk Ray waits for a tap", async ({ context, page }) => {
+  await farmAt(context, page, PLANTED, true);
   await openSave(page, { hour: 9 });
   const hud = page.getByTestId("ray-hud");
   await expect(hud.getByRole("button", { name: "Ray’s hint" })).toHaveAttribute("aria-expanded", "false");
@@ -133,7 +214,7 @@ test("after watering Ray waits for a tap", async ({ context, page }) => {
 });
 
 test("reading a community lead directly in People clears the HUD", async ({ context, page }) => {
-  await farmAt(context, page, [...PLANTED, "pick"]);
+  await farmAt(context, page, [...PLANTED, "pick"], true);
   await openSave(page, { hour: 9 });
   const hud = page.getByTestId("ray-hud");
   await expect(hud).toBeVisible();
@@ -145,7 +226,7 @@ test("reading a community lead directly in People clears the HUD", async ({ cont
 });
 
 test("a community lead opens People and stays quiet after reloading the same farm", async ({ context, page }) => {
-  await farmAt(context, page, [...PLANTED, "pick"]);
+  await farmAt(context, page, [...PLANTED, "pick"], true);
   await openSave(page, { hour: 9 });
   const hud = page.getByTestId("ray-hud");
   await expect(hud.getByRole("button", { name: /^About / })).toHaveAttribute("aria-expanded", "false");
@@ -163,7 +244,7 @@ test("a community lead opens People and stays quiet after reloading the same far
 });
 
 test("the guide and signs lead to the first sale, and a double tap sells only what was tapped", async ({ context, page }) => {
-  const id = await farmAt(context, page, PLANTED);
+  const id = await farmAt(context, page, PLANTED, true);
   await enableClock(context);
   await act(context, { action: "begin-day" });
   for (const square of grassRun(3)) {
@@ -218,7 +299,7 @@ test("the guide and signs lead to the first sale, and a double tap sells only wh
 });
 
 test("the sign leads into the Workshop wherever the player built it", async ({ context, page, playwright, baseURL }) => {
-  const id = await farmAt(context, page, FIRST_DAYS_ITEMS.map((item) => item.id));
+  const id = await farmAt(context, page, FIRST_DAYS_ITEMS.map((item) => item.id), true);
   const admin = await playwright.request.newContext({ baseURL });
   await unlockAdmin(admin);
   await setGold(admin, (await farm(context)).profile, 5_000);
@@ -237,7 +318,7 @@ test("the sign leads into the Workshop wherever the player built it", async ({ c
 });
 
 test("with the Oven next to build, the sign leads to the front door", async ({ context, page, playwright, baseURL }) => {
-  const id = await farmAt(context, page, FIRST_DAYS_ITEMS.map((item) => item.id));
+  const id = await farmAt(context, page, FIRST_DAYS_ITEMS.map((item) => item.id), true);
   const admin = await playwright.request.newContext({ baseURL });
   await unlockAdmin(admin);
   await setGold(admin, (await farm(context)).profile, 5_000);
@@ -255,7 +336,7 @@ test("with the Oven next to build, the sign leads to the front door", async ({ c
 });
 
 test("while the wheat grows, the guide offers a paid job and counts the mornings", async ({ context, page, playwright, baseURL }) => {
-  const id = await farmAt(context, page, FIRST_DAYS_ITEMS.map((item) => item.id));
+  const id = await farmAt(context, page, FIRST_DAYS_ITEMS.map((item) => item.id), true);
   const admin = await playwright.request.newContext({ baseURL });
   await unlockAdmin(admin);
   await setGold(admin, (await farm(context)).profile, 5_000);

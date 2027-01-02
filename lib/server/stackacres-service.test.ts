@@ -20,6 +20,7 @@ import {
   StackAcresRequestError,
   buyStackAcresFeed,
   buyStackAcresStock,
+  visitRayForHen,
   placeStackAcresAnimal,
   settleStackAcresHerd,
   buyStackAcresCat,
@@ -575,6 +576,38 @@ describe("claimStackAcresStarterSeeds, Ray's first pouch", () => {
     const claimed = await claimStackAcresStarterSeeds(token, T0);
     expect(claimed.openingSeen).toBeUndefined();
     expect((await readStackAcres(token, T0)).openingSeen).toBe(true);
+  });
+});
+
+describe("a home for Ray’s hen", () => {
+  it("checks the coop, the conversation and her supper before a one-time, free gift", async () => {
+    const empty = randomUUID();
+    await ensureProfile(empty);
+    await expect(visitRayForHen(empty, "ask", T0)).rejects.toThrow(/Chicken Coop/);
+    const { token, id } = await funded(0);
+    const accept = () => visitRayForHen(token, "welcome", T0);
+    await expect(accept()).rejects.toThrow(/Talk to Ray/);
+    expect((await visitRayForHen(token, "ask", T0)).rayHen).toBe("asked");
+    await expect(accept()).rejects.toThrow(/one Wheat/);
+    expect((await readStackAcres(token, T0)).rayHen).toBe("asked");
+    await adjustStackAcresInventory(id, "wheat", 3);
+    await Promise.all([accept(), accept()]);
+    const result = await accept();
+    expect(result.rayHen).toBe("given");
+    expect(result.units.filter(unit => unit.stock === "hen")).toHaveLength(1);
+    expect(unitOf(result, "hen")).toMatchObject({ permanent: true, state: "working" });
+    expect(result.inventory.wheat).toBe(2);
+    expect(await balance(token)).toBe(0);
+    expect((await readStackAcres(token, T0)).rayHen).toBe("given");
+  });
+
+  it("leaves the wheat and the offer alone when there is no room", async () => {
+    const { token, id } = await funded();
+    await visitRayForHen(token, "ask", T0);
+    await adjustStackAcresInventory(id, "wheat", 1);
+    for (let i = 0; i < 3; i++) await stockStackAcres(token, { stock: "hen" }, T0);
+    await expect(visitRayForHen(token, "welcome", T0)).rejects.toThrow(/room/);
+    expect(await readStackAcres(token, T0)).toMatchObject({ rayHen: "asked", inventory: { wheat: 1 } });
   });
 });
 
@@ -2044,6 +2077,7 @@ describe("the currency wall", () => {
       "place-soil-tile",
       "place-sprinkler",
       "process",
+      "ray-supper", // Ray asks a favour.
       "reach-quest-place",
       "remove-fence",
       "remove-path",
@@ -2092,6 +2126,7 @@ describe("the currency wall", () => {
       "visit-stud", // takes the sire's fee, refunded if the pairing does not land
       "water",
       // Moves no Gold either way: the pairing already paid for the young one.
+      "welcome-ray-hen", // One Wheat feeds her. Ray charges no Gold.
       "welcome-young",
       "work",
       "work-land",

@@ -1,3 +1,4 @@
+import { RayWalk } from "@/lib/stackacres-td/ray-walk";
 import { gatheringNow } from "@/lib/stackacres/gatherings";
 import { gatheringHeart } from "@/lib/stackacres-td/gathering-dressing";
 import Phaser from "phaser4";
@@ -113,6 +114,14 @@ export class NpcWalkers {
   private lastHour = 12;
   private fishing: Fisher[] = [];
   private lastShown: { name: string; x: number; y: number; doing: string }[] = [];
+
+  private rayWalk: RayWalk | null = null;
+
+  setRayWalking(active: boolean) {
+    if (active === Boolean(this.rayWalk)) return;
+    this.rayWalk = active ? new RayWalk() : null;
+    this.minds.get("ray")?.reset();
+  }
 
   private setDay(day: number): void {
     if (this.mindDay === day) return;
@@ -265,6 +274,7 @@ export class NpcWalkers {
   }
 
   private scheduled(name: string, gameHours: number, reducedMotion: boolean): Pose {
+    if (name === "ray" && this.rayWalk) return this.rayWalk.pose;
     return poseOn((day) => this.plan(name, day), gameHours, reducedMotion);
   }
 
@@ -362,6 +372,9 @@ export class NpcWalkers {
       this.talk = null;
     }
 
+    if (this.rayWalk && area === "homestead" && this.live?.area === area) {
+      this.rayWalk.step(this.live.grid, farmer, now, dt, this.talk?.name === "ray" || waitingFor === "ray");
+    }
     const shown: { name: string; x: number; y: number; mind: Mind; doing: string }[] = [];
     const fishing: Fisher[] = [];
     const carrying = new Set<string>();

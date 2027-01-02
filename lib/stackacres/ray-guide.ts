@@ -77,7 +77,7 @@ export interface RayNote {
   automatic: boolean;
 }
 
-/** Teaching ends with the first watered bed. After the first harvest Ray only brings local news. */
+/** Crop guidance and later news. The walk with Ray takes priority while it is active. */
 export function rayNote(state: FirstDaysState | null, goal: FarmGoal | null, lead: RayLead | null, day: number, controls: "manual" | "smart" | "touch"): RayNote | null {
   if (!state || state.hidden) return null;
   if (state.done.includes("pick")) {

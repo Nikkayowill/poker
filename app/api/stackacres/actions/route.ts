@@ -100,6 +100,7 @@ import {
   waterStackAcres,
   waterStackAcresGroup,
   claimStackAcresStarterSeeds,
+  visitRayForHen,
   payStackAcresUpkeep,
   drawStackAcresWater,
   buyStackAcresHuntingTag,
@@ -242,6 +243,8 @@ const bodySchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("draw-water") }),
   z.object({ action: z.literal("claim-starter-seeds") }),
+  z.object({ action: z.literal("ray-supper") }),
+  z.object({ action: z.literal("welcome-ray-hen") }),
   z.object({ action: z.literal("pay-upkeep") }),
   // `water` and `night` have defaults for a page opened before there were two waters.
   z.object({
@@ -497,6 +500,10 @@ function run(token: string, action: StackAcresAction, now: Date) {
         : waterStackAcres(token, action.unitId, now);
     case "draw-water":
       return drawStackAcresWater(token, now);
+    case "ray-supper":
+      return visitRayForHen(token, "ask", now);
+    case "welcome-ray-hen":
+      return visitRayForHen(token, "welcome", now);
     case "claim-starter-seeds":
       return claimStackAcresStarterSeeds(token, now);
     case "pay-upkeep":

@@ -19,6 +19,8 @@ import {
 import { isHerdStock } from "@/lib/stackacres/herd";
 import {
   adjustStackAcresSecretLedger,
+  readStackAcresSecretLedgerQty,
+  recordStackAcresFlag,
   countGreenhouseStackAcresUnits,
   countOccupiedStackAcresUnits,
   createStackAcresUnit,
@@ -68,6 +70,8 @@ import {
   rowsWithLives,
 } from "./core";
 import { payForChange } from "./payments";
+import { RAY_HEN, RAY_SUPPER } from "@/lib/stackacres/ray-hen";
+import { welcomeRaysHen } from "../stackacres-tables/ray-hen";
 import { requireLivestockBuilding } from "./placement";
 
 /**
@@ -529,6 +533,29 @@ export async function claimStackAcresStarterSeeds(token: string, now = new Date(
     } catch (error) {
       await adjustStackAcresSecretLedger(profile.id, STARTER_SEEDS_LEDGER_KEY, -1).catch(lost("starter seed claim"));
       throw error;
+    }
+  }
+  return view(profile, now);
+}
+
+/** The favour is a conversation first. Only accepting Ray's offer feeds and keeps the hen. */
+export async function visitRayForHen(token: string, visit: "ask" | "welcome", now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  if (await readStackAcresSecretLedgerQty(profile.id, RAY_HEN)) return view(profile, now);
+  await requireLivestockBuilding(profile.id, "hen");
+  if (visit === "ask") {
+    await recordStackAcresFlag(profile.id, RAY_SUPPER);
+  } else {
+    const [rows, capacity] = await Promise.all([rowsWithLives(profile.id), capacityFor(profile.id, "hen")]);
+    const outcome = await welcomeRaysHen(profile.id, newAnimalId("hen", rows, randomUUID), capacity, now);
+    if (outcome !== "given") {
+      const messages = {
+        ask: "Talk to Ray about the coop first.",
+        home: "Your coop needs four fence pieces against its sides.",
+        full: "Make room for one more hen first. Ray will keep her for you.",
+        short: "Bring Ray one Wheat for her first meal.",
+      };
+      throw new StackAcresRequestError(messages[outcome], 409);
     }
   }
   return view(profile, now);

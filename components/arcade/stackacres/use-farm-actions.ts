@@ -69,7 +69,7 @@ interface UseFarmActionsInput {
   confirmedFarmRef: RefObject<Partial<Required<FarmStatePatch>>>;
   slotRef: RefObject<string | null>;
   dayTally: () => DayTally;
-  noteFirstDaysActionRef: RefObject<(action: Action, harvest: readonly { item: string; quantity: number }[]) => void>;
+  noteFirstDaysActionRef: RefObject<(action: Action, harvest: readonly { item: string; quantity: number }[], felled?: boolean) => void>;
   daySummaryOpenRef: RefObject<boolean>;
   setDaySummary: Dispatch<SetStateAction<DayTallyData | null>>;
   lastHarvestsRef: RefObject<Map<string, { crit: boolean; units: StackAcresUnitSnapshot[]; }>>;
@@ -412,7 +412,7 @@ export function useFarmActions({
             else if (moved < 0) dayTally().add({ spent: -moved });
           }
         }
-        noteFirstDaysActionRef.current(body, data.harvest?.tally ?? []);
+        noteFirstDaysActionRef.current(body, data.harvest?.tally ?? [], data.woodChopped?.felled);
         if (body.action === "water") {
           const beforeById = new Map(confirmedBefore.map((unit) => [unit.id, unit]));
           const actuallyWatered = (data.units ?? []).filter(

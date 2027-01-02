@@ -664,6 +664,7 @@ export class TopdownScene extends Phaser.Scene {
     // Frost lies on open grass: where somebody could stand, and not a bed, a path or a roof.
     this.life.setGrass((x, y) => x >= 0 && y >= 0 && x < this.area.width * this.area.tile && y < this.area.height * this.area.tile && footClear(this.grid, { x, y }) && this.surfaceAt(x, y) === "grass");
     this.walkers = new NpcWalkers(new Map<string, AreaSpecForRoutines>(this.specs), STANDING);
+    this.walkers.setRayWalking(this.rayWalking);
     this.walkers.setHourLength(STACKACRES_HOUR_MS);
     this.walkers.shelvesBare = this.shelvesBare;
     this.walkers.setGreenhouse(this.greenhouse);
@@ -6665,6 +6666,13 @@ export class TopdownScene extends Phaser.Scene {
   private rayLetterShown = false;
   private rayLetter: Phaser.GameObjects.Image | null = null;
   private rayLetterArrow: Phaser.GameObjects.Graphics | null = null;
+
+  private rayWalking = false;
+
+  setRayWalking(active: boolean): void {
+    this.rayWalking = active;
+    this.walkers?.setRayWalking(active);
+  }
 
   setRayLetter(shown: boolean): void {
     this.rayLetterShown = shown;

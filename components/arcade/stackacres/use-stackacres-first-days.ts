@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { RayLesson } from "@/lib/stackacres/ray-story";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { isStackAcresCrop } from "@/lib/stackacres/catalogue";
 import {
@@ -84,7 +85,16 @@ export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimS
     }
   }, [state, profileId]);
 
-  const noteAction = useCallback((action: Action, harvest: readonly { item: string; quantity: number }[]) => {
+  const learn = useCallback((lesson: RayLesson) => {
+    setState(now => !now || now.rayLessons?.includes(lesson) ? now : { ...now, rayLessons: [...(now.rayLessons ?? []), lesson] });
+  }, []);
+  const sawNote = useCallback((id: string) => {
+    setState(now => !now || now.raySeen?.includes(id) ? now : { ...now, raySeen: [...(now.raySeen ?? []), id] });
+  }, []);
+  const rest = useCallback((rayRest: boolean) => setState(now => now && { ...now, rayRest }), []);
+
+  const noteAction = useCallback((action: Action, harvest: readonly { item: string; quantity: number }[], felled?: boolean) => {
+    if (felled) learn("timber");
     const task = firstDaysTaskFor(action, harvest);
     if (!task) return;
     setState((now) => {
@@ -94,7 +104,7 @@ export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimS
         ? { ...next, soldVegetable: true }
         : next;
     });
-  }, []);
+  }, [learn]);
 
   const takeRayHint = useCallback(() => {
     const hint = state && nextRayStarterHint(state, spoken.current);
@@ -130,6 +140,7 @@ export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimS
     closeLetter,
     noteAction,
     takeRayHint,
+    learn, sawNote, rest,
     rememberNews,
     hide,
     show,

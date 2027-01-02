@@ -194,6 +194,8 @@ import { firstDaysChecklist, rayGreeting, RAY_ON_BREAD, RAY_ON_STEW } from "@/li
 import { earlyNight } from "@/lib/stackacres/early-night";
 import { DayTally, type DayTallyData } from "@/lib/stackacres/day-tally";
 import { StackAcresGoalTag } from "./stackacres-goal-tag";
+import { rayStory } from "@/lib/stackacres/ray-story";
+import type { RayHenStage } from "@/lib/stackacres/ray-hen";
 import { rayLead, rayNote } from "@/lib/stackacres/ray-guide";
 import { useDesktopBelt } from "../stackacres-td/use-input-mode";
 import { farmGoal } from "@/lib/stackacres/goal";
@@ -615,6 +617,8 @@ function StackAcresFarmScreen({
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [chapterCard, setChapterCard] = useState<Chapter | null>(null);
   const [showSeedSeller, setShowSeedSeller] = useState(false);
+  const [rayHen, setRayHen] = useState<RayHenStage>("home");
+  const [talkingCoop, setTalkingCoop] = useState(false);
   const [marketProgress, setMarketProgress] = useState<MarketProgress>("unlicensed");
   const [postOffice, setPostOffice] = useState(false);
   const [townBuyer, setTownBuyer] = useState<TownBuyerId | null>(null);
@@ -1041,6 +1045,7 @@ function StackAcresFarmScreen({
       };
     }
     if (data.farmBoard) setFarmBoard(data.farmBoard);
+    if (data.rayHen) setRayHen(data.rayHen);
     if (data.marketProgress) setMarketProgress(data.marketProgress);
     if (data.supplyBus !== undefined) setSupplyBus(data.supplyBus);
     return true;
@@ -1283,23 +1288,6 @@ function StackAcresFarmScreen({
   }, [drainFarm, onBackToTitle]);
 
 
-  const { takeRayHint } = firstDays;
-  const rayJob = farmBoard?.lines.some((line) => line.code === "easy_visit_ray" && !line.complete) ?? false;
-  const onWorldRayTap = useCallback(() => {
-    if (rayJob && !inFlight.current.has("reach-quest-place")) void act({ action: "reach-quest-place", placeId: "ray_porch" });
-    const hint = takeRayHint();
-    if (hint) {
-      const text = hint.id === "letter"
-        ? "I left you a letter on the front step. You can find my guide in the Farm menu."
-        : `${hint.label}. ${hint.hint}`;
-      setRayLine({ text, mood: "happy", nonce: Date.now() });
-      return;
-    }
-    setRayLine(null);
-    if (world.current?.startTalk("ray")) return;
-    setRayLine({ ...rayGreeting(gameHourNow()), nonce: Date.now() });
-  }, [takeRayHint, gameHourNow, rayJob, act]);
-
   const onWorldMirrorTap = useCallback(() => {
     panelSound();
     setMirrorOpen(true);
@@ -1478,6 +1466,7 @@ function StackAcresFarmScreen({
   const [onHomesteadMap, setOnHomesteadMap] = useState(true);
   const [atHome, setAtHome] = useState(false);
   const settleIn = useCallback((name: string) => {
+    setTalkingCoop(false);
     setOnHomesteadMap(name === "The Homestead");
     if (name !== "The Homestead") setBelt((held) => (isHomesteadTool(held) ? "hand" : held));
     setOnEmpireMap(name === "The Far Field");
@@ -1818,10 +1807,12 @@ function StackAcresFarmScreen({
     setShowSeedSeller(true);
   }, []);
 
+  const { learn } = firstDays;
   const onWorldTownBuyerTap = useCallback((buyer: TownBuyerId) => {
     panelSound();
+    if (buyer === "sale-barn") learn("barn");
     setTownBuyer(buyer);
-  }, []);
+  }, [learn]);
 
   const onWorldMarketOwnerTap = useCallback(() => {
     panelSound();
@@ -2380,7 +2371,21 @@ function StackAcresFarmScreen({
   );
   const checklist = firstDays.state && firstDaysChecklist(firstDays.state, liveUnits);
   const controls = !desktop ? "touch" : automatic ? "smart" : "manual";
-  const note = rayNote(checklist, goal, lead, clockDay, controls);
+  const storyFarm = {
+    stage: rayHen, coop, inventory: processing.inventory, gold, wheatSeed: seedStock.wheat ?? 0,
+    growing: liveUnits.filter(unit => unit.stock === "wheat").length, fish: farmHeardOf.fishKinds > 0,
+    hunted: skills.hunting > 0, baked: made.has("bread"), hens: liveUnits.filter(unit => unit.stock === "hen").length,
+    extra: capacity.hen ?? 0, hasBarn,
+  };
+  const story = rayStory(checklist, storyFarm);
+  // A player can turn off the walkthrough and still speak to Ray about a finished coop.
+  const conversation = story ?? (coop.state === "placed" && !coop.missing
+    ? rayStory({ done: [], hidden: false }, storyFarm) : null);
+  const teaching = checklist && !checklist.hidden && !checklist.rayRest && rayHen !== "given";
+  const news = teaching ? null : lead;
+  const current = story ? { ...story, automatic: true } : rayNote(checklist, rayHen === "given" ? null : goal, news, clockDay, controls);
+  const note = current && { ...current, automatic: current.automatic && !checklist?.raySeen?.includes(current.id) };
+  const destination = story?.place ?? goal?.place;
   const livestockBuyOptions: BuyOption[] = useMemo(
     () =>
       Array.from(new Set(STACKACRES_LIVESTOCK.map(stockZone)))
@@ -2499,6 +2504,67 @@ function StackAcresFarmScreen({
     beginHunt.current = huntGame.begin;
     settleHunt.current = huntGame.settle;
   });
+
+  const { takeRayHint } = firstDays;
+  const rayJob = farmBoard?.lines.some((line) => line.code === "easy_visit_ray" && !line.complete) ?? false;
+  const onWorldRayTap = () => {
+    if (rayJob && !inFlight.current.has("reach-quest-place")) void act({ action: "reach-quest-place", placeId: "ray_porch" });
+    if (conversation) {
+      setRayLine(null);
+      setTalkingCoop(true);
+      return;
+    }
+    const hint = rayHen === "given" ? null : takeRayHint();
+    if (hint) {
+      const text = hint.id === "letter"
+        ? "I left you a letter on the front step. You can find my guide in the Farm menu."
+        : `${hint.label}. ${hint.hint}`;
+      setRayLine({ text, mood: "happy", nonce: Date.now() });
+      return;
+    }
+    setRayLine(null);
+    if (world.current?.startTalk("ray")) return;
+    setRayLine({ ...rayGreeting(gameHourNow()), nonce: Date.now() });
+  };
+
+  const nextLesson = story?.lesson;
+  const advanceLesson = nextLesson ? () => {
+    setTalkingCoop(false);
+    firstDays.learn(nextLesson);
+  } : undefined;
+  const practice = nextLesson === "hunt" && !savingFarm && !huntGame.settling && !pendingByPrefix("start-hunt") ? () => {
+    advanceLesson?.();
+    huntGame.practice();
+  } : undefined;
+
+  const visitRay = async (action: "ray-supper" | "welcome-ray-hen") => {
+    setTalkingCoop(false);
+    const result = await act({ action });
+    if (!result.ok) return;
+    const text = action === "ray-supper"
+      ? "Bring me one Wheat, whole. Remember that hen at my kitchen step? I want to see if she’ll eat from your hand."
+      : "Look at that. She’s never taken grain from anyone else. She’s yours. Feed her when she’s hungry and collect the eggs when they’re ready.";
+    setRayLine({ text, mood: "happy", nonce: Date.now() });
+  };
+  const coopCards: DockCard[] = [];
+  if (talkingCoop && conversation) {
+    const favour = conversation.id === "ray-favour";
+    const offer = conversation.id === "ray-offer";
+    coopCards.push({
+      key: conversation.id, who: "ray", name: "Ray",
+      line: favour ? "You made that roof yourself. I’d sleep under it. Mind doing me one last favour before I head home?" :
+        offer ? "Here’s the little hen from my kitchen step. See how she’s watching your hand? If you’ll give her that Wheat, I’d like you to keep her. No charge." :
+        conversation.text,
+      choices: [
+        ...(favour ? [{ label: "What do you need?", pick: () => void visitRay("ray-supper") }] : []),
+        ...(offer ? [{ label: "Feed her 1 Wheat and keep her", pick: () => void visitRay("welcome-ray-hen") }] : []),
+        ...(practice ? [{ label: "Practice free", pick: practice }] : []),
+        ...(advanceLesson && conversation.reply ? [{ label: conversation.reply, pick: advanceLesson }] : []),
+        { label: "Just chat", pick: () => { setTalkingCoop(false); world.current?.startTalk("ray"); } },
+      ],
+      onClose: () => setTalkingCoop(false),
+    });
+  }
 
   // Between resends nothing is on its way, but the shot is still owed an answer.
   const savingShot = pendingByPrefix("take-shot") || huntGame.settling;
@@ -2723,8 +2789,12 @@ function StackAcresFarmScreen({
             <StackAcresGoalTag
               key={note.id}
               note={note}
-              onRead={lead ? readLead : undefined}
-              onGuide={() => { journalSound(); setShowFarmMenu(lead ? "people" : "today"); }}
+              onRead={news && !story ? readLead : undefined}
+              onSeen={firstDays.sawNote}
+              onNext={advanceLesson}
+              reply={story?.reply}
+              onPractice={practice}
+              onGuide={() => { journalSound(); setShowFarmMenu(news && !story ? "people" : "today"); }}
             />
           )}
         </div>
@@ -2904,7 +2974,8 @@ function StackAcresFarmScreen({
               revival={revival}
               onSignpostTap={onWorldSignpostTap}
               rayLetter={firstDays.letterOnStep}
-              townGoal={goal?.place?.tag ?? null}
+              rayWalking={Boolean(teaching && (!checklist.done.includes("water") || story?.lesson || (coop.state === "placed" && !coop.missing)))}
+              townGoal={destination?.tag ?? null}
               onRayLetterTap={() => { panelSound(); firstDays.openLetter(); }}
               onWorkshopTap={onWorldWorkshopTap}
               onWellTap={onWorldWellTap}
@@ -3110,7 +3181,7 @@ function StackAcresFarmScreen({
           )}
 
           <StackAcresDialogDock
-            cards={dockCards}
+            cards={coopCards.length ? coopCards : dockCards}
             rayChoice={handAvailable && !handBusy ? {
               label: hand ? `Let ${HIRED_HAND_NAME} go` : `Hire ${HIRED_HAND_NAME} · ${HIRED_HAND_WAGE_LABEL}`,
               pick: hand ? dismissHand : hireHand,
@@ -3312,6 +3383,11 @@ function StackAcresFarmScreen({
       {showFarmMenu && (
         <StackAcresJournalSheet
           goal={goal}
+          story={story}
+          canWalk={rayHen !== "given"}
+          onRest={firstDays.rest}
+          onNextLesson={advanceLesson}
+          onPractice={practice}
           opensAt={showFarmMenu}
           lead={lead}
           onReadLead={readLead}
@@ -3344,7 +3420,7 @@ function StackAcresFarmScreen({
           gymOpen={revival.gym >= GYM_STATIONS.bag.stage}
           owned={cityHomes}
           readPin={readMapPin}
-          goalPlace={goal?.place?.name}
+          goalPlace={destination?.name}
           onClose={() => { mapSound(); setShowMap(false); }}
         />
       )}

@@ -41,7 +41,7 @@ export const FENCE_NOT_HERE = "Fences go on clear ground.";
 export function henHomeMissing(buildings: readonly EmpireBuilding[], beltFences: readonly { tx: number; ty: number }[]): string | null {
   const left = coopFencesLeft(buildings.filter(isPlaced), beltFences);
   if (left === null) {
-    return "Hens need a Chicken Coop. On the farm, hold the button in the corner, tap Bag, then Build & arrange.";
+    return "Hens need a Chicken Coop. On the farm, open Bag, then Build & arrange.";
   }
   if (left === 0) return null;
   return `Your Chicken Coop needs ${left} ${left === 1 ? "piece" : "pieces"} of fence right against its sides. Fence is in your Bag, ${FENCE_WOOD_COST} Wood a piece.`;

@@ -5,10 +5,14 @@ import { GOAL_NOTE_ID, type RayNote } from "@/lib/stackacres/ray-guide";
 import { rayPortrait } from "@/lib/stackacres/ray-portrait";
 import styles from "./goal-tag.module.css";
 
-export function StackAcresGoalTag({ note, onGuide, onRead }: {
+export function StackAcresGoalTag({ note, onGuide, onRead, onSeen, onNext, reply, onPractice }: {
   note: RayNote;
   onGuide: () => void;
   onRead?: () => void;
+  onSeen: (id: string) => void;
+  onNext?: () => void;
+  reply?: string;
+  onPractice?: () => void;
 }) {
   const [open, setOpen] = useState(note.automatic);
   const panel = useRef<HTMLDivElement>(null);
@@ -21,6 +25,7 @@ export function StackAcresGoalTag({ note, onGuide, onRead }: {
       if (!element || document.hidden || element.contains(document.activeElement)) return;
       const box = element.getBoundingClientRect();
       if (!element.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))) return;
+      if (left === 8000 && note.automatic) onSeen(note.id);
       left -= 250;
       if (left <= 0) {
         setOpen(false);
@@ -28,10 +33,11 @@ export function StackAcresGoalTag({ note, onGuide, onRead }: {
       }
     }, 250);
     return () => window.clearInterval(timer);
-  }, [open, onRead]);
+  }, [open, onRead, onSeen, note.id, note.automatic]);
 
   function close() {
     setOpen(false);
+    if (note.automatic) onSeen(note.id);
     onRead?.();
   }
 
@@ -45,6 +51,8 @@ export function StackAcresGoalTag({ note, onGuide, onRead }: {
       {open && (
         <div ref={panel} id={GOAL_NOTE_ID} className={styles.note}>
           <span role="status" onClick={close}>{note.text}</span>{" "}
+          {onPractice && <button type="button" onClick={onPractice}>Practice free</button>}
+          {onNext && <button type="button" onClick={onNext}>{reply}</button>}
           <button type="button" onClick={() => { close(); onGuide(); }}>{onRead ? "People" : "Farm guide"}</button>
         </div>
       )}

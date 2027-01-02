@@ -1,4 +1,4 @@
-/** A new farm's first days: no cutscene and no guided walk. */
+import type { RayLesson } from "./ray-story";
 
 import type { Point } from "@/lib/stackacres-td/movement";
 import type { Action } from "./farm-actions";
@@ -17,8 +17,8 @@ export const RAY_LETTER_AT: Point = { x: 310, y: 358 };
 export const RAY_LETTER: readonly string[] = [
   "This farm used to feed the whole town. I had good people working it with me. Most of them have passed now, and I'm too old to run it on my own. That's why I'm glad you volunteered.",
   "Some folks in town have no home and not much to eat. They get by on food sent in from other places. I'd like it to come from here again.",
-  "Take the west gate to town. The Sale Barn rents and sells animals. The General Store has feed, tools and hunting supplies.",
-  "Chop trees for Wood and break boulders for Stone. Open your bag and choose Build & arrange to put up a Workshop or Barn. You pick the spot and can move it for free.",
+  "One little hen at my place gets pushed off the feed every morning. She waits by the kitchen step till I come out. I’ve been thinking about that old coop of ours.",
+  "Let’s get a crop in. While it grows I’ll walk with you. There’s fish off the dock, and I reckon we can find enough good timber to put up a new coop.",
   `I left you ${STARTER_SEED_COUNT} radish seeds. The number on your pouch shows how many are left. Pull the weeds beside the house, dig beds with the hoe and plant one seed in each. Water them from the well and they'll be up tomorrow.`,
   `Sell your harvest or fish in town, or keep the radishes for bait. Get a free selling license at the Post Office. Bring ${MARKET_BOOTH_WOOD} Wood to the sign left of Cora to build your booth.`,
   "Most mornings I'm by the well. Come say hello.",
@@ -47,6 +47,9 @@ export interface FirstDaysState {
   readonly done: readonly FirstDaysTask[];
   readonly hidden: boolean;
   readonly soldVegetable?: true;
+  readonly rayLessons?: readonly RayLesson[];
+  readonly rayRest?: boolean;
+  readonly raySeen?: readonly string[];
   readonly rayNews?: { day: number; heard: readonly string[] };
   readonly spokenHints?: readonly FirstDaysTask[];
   /** Ray has spoken about the first loaf. */
@@ -190,10 +193,14 @@ export function parseFirstDays(raw: string | null): FirstDaysState | null {
     if (typeof value !== "object" || value === null) return null;
     const { done, hidden } = value as Record<string, unknown>;
     if (!Array.isArray(done) || typeof hidden !== "boolean") return null;
-    const { spokenHints, rayNews } = value as Record<string, unknown>;
+    const { spokenHints, rayNews, rayLessons, rayRest, raySeen } = value as Record<string, unknown>;
     const news = rayNews as Partial<NonNullable<FirstDaysState["rayNews"]>> | undefined;
     return {
       done: knownTasks(done),
+      ...(rayRest === true && { rayRest: true }),
+      ...(Array.isArray(raySeen) && { raySeen: raySeen.filter(id => typeof id === "string") }),
+      ...(Array.isArray(rayLessons) && { rayLessons: rayLessons.filter((id): id is RayLesson =>
+        ["fish", "timber", "hunt", "barn", "bread"].includes(id)) }),
       ...(typeof news?.day === "number" && Array.isArray(news.heard) && {
         rayNews: { day: news.day, heard: news.heard.filter(id => typeof id === "string") },
       }),

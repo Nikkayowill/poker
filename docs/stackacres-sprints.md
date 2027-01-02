@@ -12,11 +12,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Ray’s walkthrough, community clues and desktop tools · `codex/acres-ray-guide`
 
-- Ray’s notes beside Map teach the first crop. After watering, the player opens hints when wanted. After harvest, Ray offers up to one new clue per farm day about a neighbour, an open order or a shared interest. The People page keeps that day’s clue while it still applies.
-- Speaking to Ray gives up to three distinct starter hints. The farm remembers which hints and clues he gave on this device. Use Ray’s name in the game description and opening notes.
+- Ray’s letter introduces a hen who gets pushed away from her feed. He walks beside the farmer on the Homestead. After the first watered bed he introduces fishing, forestry, free hunting practice, the Sale Barn, wheat, bread and building a coop. The player can leave a lesson for later, pause the walk and look back in the Farm menu.
+- A placed coop with four adjoining fence pieces opens a favour in conversation. Ray asks for one Wheat. Speak to him again to feed and keep his hen for free. The server saves the favour and gift per farm. Apply `20270102175755_stackacres_ray_hen.sql` before releasing the new actions.
+- After the walk, Ray offers up to one fresh clue per farm day about a neighbour, an open order or a shared interest. People keeps the clue while it applies. The device remembers which notes and clues have been read. Use Ray’s name consistently.
 - The Farm menu keeps the next step and a checklist that explains how crops and sales lead to kitchen equipment and bread.
 - On desktop, choose a tool in the bottom row or press its shortcut. Hand starts selected. Smart lets the game choose a tool. Touch and controller players still have the compact kit.
-- 246 focused unit tests and nine Chromium checks passed. TypeScript and targeted lint passed. `pnpm test:acres` had 529 passes and 3 skips. Check the five-minute learning target with new players and try the touch controls on a physical phone.
+- 273 focused unit tests, ten Chromium checks and 118 disposable Postgres tests passed. TypeScript and targeted lint passed. `pnpm test:acres` had 531 passes and 3 skips. The browser test grew wheat, built and fenced the coop, accepted the hen in person and reloaded. Check the opening pace with new players and try the touch controls on a physical phone.
 
 ## Live Homestead opening · `feat/acres-live-homecoming`
 

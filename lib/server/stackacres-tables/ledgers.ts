@@ -51,7 +51,7 @@ export async function recordStackAcresHarvests(entries: readonly StackAcresHarve
 }
 
 /** A different table from `memoryInventory`: `homestead_secret_ledger`, not `homestead_processing_inventory`. */
-const memoryStackAcresSecretLedger = farmMemory("SecretLedger", () => new Map<string, number>());
+export const memoryStackAcresSecretLedger = farmMemory("SecretLedger", () => new Map<string, number>());
 
 export function stackAcresSecretLedgerQtyFromBatchRows(
   rows: { item_id: string; quantity: number | string }[],

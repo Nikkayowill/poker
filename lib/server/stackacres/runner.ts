@@ -113,6 +113,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     machines: true,
     inventory: true,
     marketProgress: true,
+    rayHen: true,
     contract: true,
     community: true,
     revival: true,

@@ -200,7 +200,7 @@ import type { NextResponse } from "next/server";
  */
 
 export class StackAcresRequestError extends ArcadeRequestError<StackAcresRoundSnapshot> {
-  readonly name = "StackAcresRequestError";
+  override readonly name = "StackAcresRequestError";
 }
 
 export interface StackAcresView {

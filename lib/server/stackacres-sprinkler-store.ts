@@ -37,7 +37,7 @@ export async function listStackAcresSprinklers(profileId: string): Promise<Sprin
   if (!supabase) return [...(memorySprinklers.get(profileId)?.values() ?? [])];
   const { data, error } = await supabase.from("homestead_sprinklers").select("tx, ty, kind").eq("profile_id", profileId);
   if (error) throw new Error(`Could not read your sprinklers: ${error.message}`);
-  return (data ?? []).flatMap((row) => stackAcresSprinklerFromRow(row) ?? []);
+  return data.flatMap((row) => stackAcresSprinklerFromRow(row) ?? []);
 }
 
 /** `memoryTaken` is only read in memory mode; the database checks it itself. */

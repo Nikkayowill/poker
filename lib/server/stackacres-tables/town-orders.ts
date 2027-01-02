@@ -100,7 +100,7 @@ export async function listStackAcresFilledSupply(profileId: string): Promise<{ i
       .order("id")
       .range(from, from + PAGE - 1);
     if (error) throw new Error(`Could not read filled supply orders: ${error.message}`);
-    const page = (data ?? []) as { item: string; quantity: number | string }[];
+    const page = data as { item: string; quantity: number | string }[];
     rows.push(...page);
     if (page.length < PAGE) break;
   }

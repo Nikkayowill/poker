@@ -54,5 +54,5 @@ export async function writeStackAcresTalkMemory(profileId: string, expectedVersi
     : table.update(row).eq("profile_id", profileId).eq("version", expectedVersion)
   ).select("profile_id");
   if (error) throw new Error(`Could not save what the town remembers: ${error.message}`);
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }

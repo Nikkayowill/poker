@@ -17,7 +17,7 @@ export async function readStackAcresSkillXp(profileId: string): Promise<SkillXp>
   if (!supabase) return { ...NO_SKILL_XP, ...(memorySkills.get(profileId) ?? {}) };
   const { data, error } = await supabase.from("homestead_skills").select("skill, xp").eq("profile_id", profileId);
   if (error) throw new Error(`Could not read your skills: ${error.message}`);
-  return parseSkillXp((data ?? []) as { skill: unknown; xp: unknown }[]);
+  return parseSkillXp(data as { skill: unknown; xp: unknown }[]);
 }
 
 export async function addStackAcresSkillXp(profileId: string, skill: SkillId, amount: number): Promise<number> {

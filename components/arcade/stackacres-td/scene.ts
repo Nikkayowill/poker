@@ -715,7 +715,7 @@ export class TopdownScene extends Phaser.Scene {
     this.callbacks.onReady();
   }
 
-  update(time: number, delta: number): void {
+  override update(time: number, delta: number): void {
     // Still false when the map's files never came: the page is offering to try again.
     if (!this.booted) return;
     this.marketOwnerClock += delta;

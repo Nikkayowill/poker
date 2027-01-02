@@ -135,7 +135,7 @@ export async function settlePendingStackAcresSales(farmProfileId?: string): Prom
       if (farmProfileId) query = query.eq("profile_id", farmProfileId);
       const { data, error } = await query;
       if (error) throw new Error(`Could not load waiting sales: ${error.message}`);
-      return (data ?? []) as SaleReceipt[];
+      return data as SaleReceipt[];
     },
     async (receipt) => payStackAcresSale(receipt, await stackAcresWalletOf(receipt.profile_id)),
     (receipt, error) => console.error("stackacres.sale_payment_failed", { receipt: receipt.id, error }),

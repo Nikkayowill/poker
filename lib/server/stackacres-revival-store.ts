@@ -12,7 +12,7 @@ export async function readStackAcresRevival(profileId: string): Promise<RevivalS
   if (!supabase) return { ...(memoryRevival.get(profileId) ?? FRESH_REVIVAL) };
   const { data, error } = await supabase.from("homestead_revival").select("institution, stage").eq("profile_id", profileId);
   if (error) throw new Error(`Could not read Town Revival: ${error.message}`);
-  return revivalFromRows(((data ?? []) as { institution: string; stage: number | string }[]).map((row) => ({ institution: row.institution, stage: Number(row.stage) })));
+  return revivalFromRows((data as { institution: string; stage: number | string }[]).map((row) => ({ institution: row.institution, stage: Number(row.stage) })));
 }
 
 /** The stages, and when each was last moved. The table has kept that time from the start, so no farm is without it. */
@@ -21,7 +21,7 @@ export async function readStackAcresRevivalTimes(profileId: string): Promise<{ s
   if (!supabase) return { stages: { ...(memoryRevival.get(profileId) ?? FRESH_REVIVAL) }, repairedAt: { ...memoryRepairedAt.get(profileId) } };
   const { data, error } = await supabase.from("homestead_revival").select("institution, stage, updated_at").eq("profile_id", profileId);
   if (error) throw new Error(`Could not read Town Revival: ${error.message}`);
-  const rows = (data ?? []) as { institution: string; stage: number | string; updated_at: string | null }[];
+  const rows = data as { institution: string; stage: number | string; updated_at: string | null }[];
   const repairedAt: Partial<Record<InstitutionId, string>> = {};
   for (const row of rows) if (row.updated_at) repairedAt[row.institution as InstitutionId] = row.updated_at;
   return { stages: revivalFromRows(rows.map((row) => ({ institution: row.institution, stage: Number(row.stage) }))), repairedAt };

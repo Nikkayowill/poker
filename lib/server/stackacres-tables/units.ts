@@ -103,10 +103,10 @@ function fromRow(row: UnitDbRow): StoredStackAcresUnit {
     version: Number(row.version),
     createdAt: String(row.created_at),
     housedIn: row.housed_in === "greenhouse" ? "greenhouse" : null,
-    soilSlot: row.soil_slot === null || row.soil_slot === undefined ? null : Number(row.soil_slot),
+    soilSlot: nullableInt(row.soil_slot),
     feedBonus: Number(row.feed_bonus),
-    mapTx: row.map_tx === null || row.map_tx === undefined ? null : Number(row.map_tx),
-    mapTy: row.map_ty === null || row.map_ty === undefined ? null : Number(row.map_ty),
+    mapTx: nullableInt(row.map_tx),
+    mapTy: nullableInt(row.map_ty),
     movedOn: row.moved_on ? String(row.moved_on).slice(0, 10) : null,
     movedLost: row.moved_lost === true,
     // Sliced so a driver that returns a full timestamp cannot make every day comparison false.

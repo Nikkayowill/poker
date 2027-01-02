@@ -25,7 +25,7 @@ export async function listStackAcresGuardDogs(profileId: string): Promise<GuardD
     .eq("profile_id", profileId)
     .order("created_at", { ascending: true });
   if (error) throw new Error(`Could not read your dogs: ${error.message}`);
-  return (data ?? []).map(stackAcresGuardDogFromBatchRow);
+  return data.map(stackAcresGuardDogFromBatchRow);
 }
 
 export async function addStackAcresGuardDog(profileId: string, tx: number, ty: number): Promise<DogAddition> {

@@ -13,7 +13,7 @@ import type { OrderIntent, Reorder } from "@/lib/stackacres/grocery-orders";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { hasOrders, hireEffect, noPostFor, type GroceryView } from "@/lib/stackacres/grocery";
 import { JOB_LABELS, hiringFee, hourlyWage, ratings, traitNotes } from "@/lib/stackacres/grocery-crew";
-import { GROCERY_ECONOMY, HOLD_UP_ADVICE, groceryStockQuantity, groceryStockRetailValue, hourEstimate, type GroceryStockBin, readTill, settleTill, type HoldUp } from "@/lib/stackacres/grocery-economy";
+import { GROCERY_ECONOMY, HOLD_UP_ADVICE, groceryStockQuantity, groceryStockRetailValue, hourEstimate, readTill, settleTill, type HoldUp } from "@/lib/stackacres/grocery-economy";
 import { groceryStockBin, GROCERY_STOCK_BINS } from "@/lib/stackacres/grocery-economy";
 import { aboutHours, produceWanted, stockHours } from "@/lib/stackacres/grocery-forecast";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";

@@ -17,7 +17,7 @@ export async function readStackAcresFishLog(profileId: string): Promise<FishLog>
   if (!supabase) return memoryLogs.get(profileId) ?? EMPTY_FISH_LOG;
   const { data, error } = await supabase.from("homestead_fish_log").select("species, caught, best_mm").eq("profile_id", profileId);
   if (error) throw new Error(`Could not read your fish log: ${error.message}`);
-  return parseFishLog((data ?? []) as { species: unknown; caught: unknown; best_mm: unknown }[]);
+  return parseFishLog(data as { species: unknown; caught: unknown; best_mm: unknown }[]);
 }
 
 export async function recordStackAcresCatch(profileId: string, species: FishSpecies, length: number): Promise<void> {

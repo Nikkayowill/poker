@@ -94,7 +94,7 @@ export async function insertStackAcresHiredHand(
     )
     .select(COLUMNS);
   if (error) throw new Error(`Could not hire ${name}: ${error.message}`);
-  const rows = (data ?? []) as HiredHandDbRow[];
+  const rows = data as HiredHandDbRow[];
   return rows.length > 0 ? fromRow(rows[0]) : null;
 }
 
@@ -144,5 +144,5 @@ export async function deleteStackAcresHiredHand(profileId: string, version?: num
   if (version !== undefined) query = query.eq("version", version);
   const { data, error } = await query.select("profile_id");
   if (error) throw new Error(`Could not let your hired hand go: ${error.message}`);
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }

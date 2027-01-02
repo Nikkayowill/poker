@@ -112,7 +112,6 @@ export class NpcWalkers {
   private lastDay = 0;
   private lastHour = 12;
   private fishing: Fisher[] = [];
-  private lastShown: { name: string; x: number; y: number; doing: string }[] = [];
 
   private setDay(day: number): void {
     if (this.mindDay === day) return;
@@ -496,7 +495,6 @@ export class NpcWalkers {
 
     for (const [name, image] of this.carried) if (!carrying.has(name) && image.active) image.setVisible(false);
     this.fishing = fishing;
-    this.lastShown = shown.map(({ name, x, y, doing }) => ({ name, x, y, doing }));
     if (!reducedMotion && !night && now >= this.nextChatCheck) {
       this.nextChatCheck = now + CHAT_CHECK_MS;
       const chat = pickChat(shown, now, this.lastTalked, this.socialRandom, (p) => this.open(area, p));

@@ -52,7 +52,7 @@ export async function listEmpireBuildings(profileId: string): Promise<EmpireBuil
     .eq("profile_id", profileId)
     .order("created_at", { ascending: true });
   if (error) throw new Error(`Could not read your buildings: ${error.message}`);
-  return (data ?? []).flatMap((row) => {
+  return data.flatMap((row) => {
     const building = stackAcresEmpireBuildingFromBatchRow(row);
     return building ? [building] : [];
   });
@@ -145,5 +145,5 @@ export async function pickUpEmpireBuilding(profileId: string, id: string): Promi
     .not("tx", "is", null)
     .select("id");
   if (error) throw new Error(`Could not pick the building up: ${error.message}`);
-  return (data ?? []).length > 0;
+  return data.length > 0;
 }

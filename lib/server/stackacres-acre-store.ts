@@ -32,7 +32,7 @@ export async function listStackAcresAcres(profileId: string): Promise<OwnedAcre[
   if (!supabase) return [...(memoryAcres.get(profileId) ?? [])].map(([id, source]) => ({ id, source }));
   const { data, error } = await supabase.from("homestead_acres").select("acre_id, source").eq("profile_id", profileId);
   if (error) throw new Error(`Could not read your acres: ${error.message}`);
-  return stackAcresAcresFromBatchRows((data ?? []) as { acre_id: string; source: string }[]);
+  return stackAcresAcresFromBatchRows(data as { acre_id: string; source: string }[]);
 }
 
 export type AcreAddition = "added" | "owned" | "stale";

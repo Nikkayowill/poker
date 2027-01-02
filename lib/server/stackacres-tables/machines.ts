@@ -39,7 +39,7 @@ export function machineFromRow(row: MachineDbRow): StoredMachine {
   return {
     id: String(row.id),
     profileId: String(row.profile_id),
-    kind: (isMachineKind(row.kind) ? row.kind : "mill") as MachineKind,
+    kind: isMachineKind(row.kind) ? row.kind : "mill",
     status: row.status === "working" ? "working" : "idle",
     startedAt: row.started_at ? String(row.started_at) : null,
     readyAt: row.ready_at ? String(row.ready_at) : null,

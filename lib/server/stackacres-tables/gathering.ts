@@ -6,7 +6,7 @@ import "server-only";
 
 import { farmMemory } from "../stackacres-memory";
 import { freshWoodNodeState, type WoodNodeState } from "@/lib/stackacres/wood";
-import { isWoodNodeId, type WoodNodeId } from "@/lib/stackacres/tree-nodes";
+import { type WoodNodeId } from "@/lib/stackacres/tree-nodes";
 import { adminClient } from "../supabase-admin";
 import type { StackAcresEnergyAnchor } from "@/lib/stackacres/energy";
 import { addStackAcresSkillXp } from "../stackacres-skill-store";
@@ -39,7 +39,8 @@ export interface WoodNodeDbRow {
 function woodNodeFromRow(row: WoodNodeDbRow): StoredWoodNode {
   return {
     profileId: String(row.profile_id),
-    nodeId: (isWoodNodeId(row.node_id) ? row.node_id : row.node_id) as WoodNodeId,
+    // Cast rather than refuse, as for a forage node below: an unknown id is a newer deploy's row.
+    nodeId: row.node_id as WoodNodeId,
     hitsRemaining: Number(row.hits_remaining),
     felledAt: row.felled_at ? String(row.felled_at) : null,
     version: Number(row.version),
@@ -233,7 +234,7 @@ export async function listStackAcresWoodNodeStates(
     .select(WOOD_NODE_COLUMNS)
     .eq("profile_id", profileId);
   if (error) throw new Error(`Could not load your trees: ${error.message}`);
-  return stackAcresWoodNodeStatesFromBatchRows((data ?? []) as WoodNodeDbRow[]);
+  return stackAcresWoodNodeStatesFromBatchRows(data as WoodNodeDbRow[]);
 }
 
 const memoryLandObstacles = farmMemory("LandObstacles", () => new Map<string, StoredLandObstacle>());
@@ -378,7 +379,7 @@ export async function listStackAcresLandObstacleStates(
     .select(LAND_OBSTACLE_COLUMNS)
     .eq("profile_id", profileId);
   if (error) throw new Error(`Could not load your land: ${error.message}`);
-  return stackAcresLandObstacleStatesFromBatchRows((data ?? []) as LandObstacleDbRow[]);
+  return stackAcresLandObstacleStatesFromBatchRows(data as LandObstacleDbRow[]);
 }
 
 const memoryForageNodes = farmMemory("ForageNodes", () => new Map<string, StoredForageNode>());
@@ -522,5 +523,5 @@ export async function listStackAcresForageNodeStates(
     .select(FORAGE_NODE_COLUMNS)
     .eq("profile_id", profileId);
   if (error) throw new Error(`Could not load your bushes: ${error.message}`);
-  return stackAcresForageNodeStatesFromBatchRows((data ?? []) as ForageNodeDbRow[]);
+  return stackAcresForageNodeStatesFromBatchRows(data as ForageNodeDbRow[]);
 }

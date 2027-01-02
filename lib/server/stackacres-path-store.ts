@@ -29,7 +29,7 @@ export async function listStackAcresPaths(profileId: string): Promise<PathPiece[
   if (!supabase) return [...(memoryPaths.get(profileId)?.values() ?? [])];
   const { data, error } = await supabase.from("homestead_paths").select("tx, ty, kind").eq("profile_id", profileId);
   if (error) throw new Error(`Could not read your paths: ${error.message}`);
-  return withPathKinds((data ?? []).map((row) => ({ tx: Number(row.tx), ty: Number(row.ty), kind: row.kind })));
+  return withPathKinds(data.map((row) => ({ tx: Number(row.tx), ty: Number(row.ty), kind: row.kind })));
 }
 
 /** `memoryTaken` is only read in memory mode; the database checks it itself. */

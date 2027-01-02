@@ -51,7 +51,7 @@ export async function readRecentBuses(profileId: string, limit = 4): Promise<Bus
     .order("cycle", { ascending: false })
     .limit(limit);
   if (error) throw new Error(`Could not read your supply bus: ${error.message}`);
-  return ((data ?? []) as DbRow[]).map(fromDb);
+  return (data as DbRow[]).map(fromDb);
 }
 
 /** Stores a bus's manifest, or hands back the one already drawn. Never overwrites. */

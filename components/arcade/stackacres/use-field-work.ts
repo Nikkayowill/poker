@@ -184,11 +184,12 @@ export function useFieldWork({
       if (sowTimer.current === null) {
         sowTimer.current = window.setTimeout(() => {
           sowTimer.current = null;
-          flushSowRun();
+          // The newest one: this render's copy would guess from the farm as it was when the stroke began.
+          flushSowRef.current();
         }, ACTION_BATCH_WINDOW_MS);
       }
     },
-    [flushSowRun],
+    [flushSowRef, flushSowRun],
   );
 
   const onPlaceSoilRow = useCallback(
@@ -411,7 +412,7 @@ export function useFieldWork({
           if (picked) collectSound(picked.stock);
           worldRef.current?.pullCrop(action.unitId);
           void act({ action: "replant", unitId: action.unitId }).then((result) => {
-            if (!result.ok) setError(result.message ?? "That crop could not be replanted.");
+            if (!result.ok) setError(result.message);
           });
           return;
         }

@@ -164,7 +164,6 @@ export async function placeStackAcresAnimal(
   const { units, fences, dogs, problemAt } = await herdGroundFor(profile.id, area);
   const unit = units.find((candidate) => candidate.id === input.unitId);
   if (!unit || !isHerdStock(unit.stock)) throw new StackAcresRequestError("That isn't one of your animals.", 404);
-  await requireLivestockBuilding(profile.id, unit.stock);
 
   // A dog's square counts as an animal's: nothing stands on the dog.
   const problem = problemAt(mapTx, input.ty, new Set([...herdSquares(units, unit.id), ...dogSquares(dogs)]));
@@ -258,7 +257,6 @@ export async function settleStackAcresHerd(
     const unit = byId.get(move.unitId);
     if (unit && isHerdStock(unit.stock) && !moving.has(unit.id)) moving.set(unit.id, { unit, tx: offset + move.tx, ty: move.ty });
   }
-  for (const stock of new Set([...moving.values()].map(({ unit }) => unit.stock))) await requireLivestockBuilding(profile.id, stock);
 
   // Everyone who is staying put holds their square; everyone being settled has let go of theirs.
   const standing = new Set([

@@ -222,7 +222,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save, or
           return;
         }
         if (fired) return;
-        if (attemptId !== null) void act({ action: "abandon-hunt", attemptId });
+        if (attemptId !== null) void send.current({ action: "abandon-hunt", attemptId });
         if (why === "gone" && watching) {
           stalkSound("fled");
           setEscape({ params: paramsFor(watching), called });

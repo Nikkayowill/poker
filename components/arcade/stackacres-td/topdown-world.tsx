@@ -128,7 +128,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     townGoal,
     boothBuilt,
     shelvesBare,
-    millRunning,
     rainy,
     rainyDays,
     sky = "fair:0",
@@ -415,7 +414,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setTownGoal(now.townGoal);
       scene.setBoothBuilt(now.boothBuilt);
       scene.setShelvesBare(now.shelvesBare);
-      scene.setMillRunning(now.millRunning);
       scene.setRainy(now.rainy);
       scene.setSky(now.sky ?? "fair:0");
       scene.setRainyDays(now.rainyDays);
@@ -729,7 +727,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useScenePush(sceneRef, "setTownGoal", townGoal);
   useScenePush(sceneRef, "setBoothBuilt", boothBuilt);
   useScenePush(sceneRef, "setShelvesBare", shelvesBare);
-  useScenePush(sceneRef, "setMillRunning", millRunning);
   useScenePush(sceneRef, "setRainy", rainy);
   useScenePush(sceneRef, "setSky", sky);
   useScenePush(sceneRef, "setRevival", revival);

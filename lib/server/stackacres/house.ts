@@ -11,12 +11,11 @@ import {
   houseLayoutProblem,
   type HouseItemKind,
   type HousePlacement,
-  isHouseItemKind,
   withHousePiece,
 } from "@/lib/stackacres/house-layout";
 import { ensureProfile } from "../profile-store";
 import { readStackAcresHouse, writeStackAcresHouse } from "../stackacres-house-store";
-import { refusal, StackAcresRequestError, type StackAcresView, view, withRound } from "./core";
+import { StackAcresRequestError, type StackAcresView, view, withRound } from "./core";
 
 async function changeHouse(
   token: string,
@@ -40,7 +39,6 @@ async function changeHouse(
 
 export async function addStackAcresHouseItem(token: string, input: { kind: HouseItemKind; tx: number; ty: number }, now = new Date()): Promise<StackAcresView> {
   const { kind, tx, ty } = input;
-  if (!isHouseItemKind(kind)) throw await refusal((await ensureProfile(token)).id, now, "That doesn't go in the house.", 400);
   const piece: HousePlacement = { id: `${kind}-${randomUUID().slice(0, 8)}`, kind, tx: Math.trunc(tx), ty: Math.trunc(ty) };
   return changeHouse(token, now, (layout) => withHousePiece(layout, piece));
 }

@@ -2897,7 +2897,6 @@ function StackAcresFarmScreen({
               marketForSale={grocery !== null && !grocery.owned}
               boothBuilt={marketProgress === "built"}
               shelvesBare={supplyBus?.bareShelves ?? false}
-              millRunning={millMachine?.status === "working" && millMachine.readyAt !== null}
               rainy={rainy}
               rainyDays={rainyDays}
               sky={skyKey(todaySky, calendar(growDay).season, skyOf(rainyDays.includes(growDay - 1), forecast(profile?.id ?? "", growDay - 1)))}

@@ -941,14 +941,20 @@ export function predictStackAcresAction(
       return processingPatch(ctx, { inventory });
     }
     case "fulfill-contract": {
-      if (!ctx.contract || ctx.contract.status !== "open") return null;
+      const open = ctx.contract;
+      if (!open || open.status !== "open") return null;
+      if (body.contractId !== undefined && body.contractId !== open.id) return null;
       if (!ctx.profile) return null;
+      // The server takes the goods and refuses without them. A guess that kept them showed the goods and the pay.
+      const inventory = removeFromInventory(ctx.inventory, open.item, open.quantity);
+      if (!inventory) return null;
       const profile = ctx.profile.unlimitedGold
         ? ctx.profile
-        : { ...ctx.profile, goldBalance: ctx.profile.goldBalance + ctx.contract.goldReward };
+        : { ...ctx.profile, goldBalance: ctx.profile.goldBalance + open.goldReward };
       return {
         profile,
-        influence: ctx.influence + ctx.contract.influenceReward,
+        influence: ctx.influence + open.influenceReward,
+        ...processingPatch(ctx, { inventory }),
         contract: null,
       };
     }

@@ -266,7 +266,11 @@ export async function refundGoldLedgered(profileId: string, gold: number, spent:
   if (gold <= 0) return;
   // Safe to repeat: the ledger pays one refund per purchase. If all three fail, the nightly sweep pays it.
   await threeTries(
-    () => creditGoldByProfileLedgered(profileId, gold, spent, "stackacres_refund"),
+    async () => {
+      // A refusal comes back as an answer, not a throw: without this it was neither tried again nor logged.
+      const credit = await creditGoldByProfileLedgered(profileId, gold, spent, "stackacres_refund");
+      if (!credit.success) throw new Error("The refund was refused.");
+    },
     (attempt, error) => console.error("stackacres.refund_failed", { profileId, gold, spent, attempt, error }),
   );
 }

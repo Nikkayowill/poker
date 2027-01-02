@@ -29,6 +29,7 @@ test.describe("small phone", () => {
     await expect(titleNotice).toContainText(DISCLOSURE);
     await expect(titleNotice).toBeInViewport({ ratio: 1 });
     const title = page.getByRole("navigation", { name: "StackAcres", exact: true });
+    await expect(title.locator(".sa-beta-spots")).toBeInViewport({ ratio: 1 });
     await title.getByRole("button", { name: "Play", exact: true }).click();
     await expect(page.getByRole("button", { name: /Open farm save 1|Start a new farm in save slot 1/ })).toBeVisible();
   });

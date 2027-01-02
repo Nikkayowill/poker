@@ -2,6 +2,7 @@
 
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { BETA_SPOTS } from "@/lib/stackacres/beta";
 import type { AdminProfileSummary } from "@/lib/server/profile-store";
 import { useClipboardCopy } from "@/components/use-clipboard-copy";
 
@@ -383,6 +384,8 @@ export function AdminDashboard() {
     }
   };
 
+  const betaFilled = profiles?.filter((profile) => profile.betaDecision === "approved").length;
+  const betaFull = betaFilled !== undefined && betaFilled >= BETA_SPOTS;
   const betaRequests = (profiles ?? []).filter((profile) => profile.betaDecision === "pending")
     .sort((a, b) => (a.betaRequestedAt ?? "").localeCompare(b.betaRequestedAt ?? ""));
 
@@ -555,7 +558,11 @@ export function AdminDashboard() {
       <section className="admin-section" aria-labelledby="launch-heading">
         <div className="admin-section-heading">
           <div>
-            <h2 id="launch-heading">StackAcres private beta · {betaRequests.length} pending</h2>
+            <h2 id="launch-heading">
+              StackAcres private beta
+              {betaFilled !== undefined && <> · {betaFilled}/{BETA_SPOTS} spots filled · {betaRequests.length} pending</>}
+            </h2>
+            {betaFull && <p>Beta full. Revoke a tester’s access to free a spot.</p>}
             <p>Only verified, approved accounts can play. Match the Player ID before approving a request.</p>
           </div>
         </div>
@@ -566,7 +573,7 @@ export function AdminDashboard() {
               <code>{profile.id}</code>
               {profile.betaRequestedAt && <small>Requested {formatDate(profile.betaRequestedAt)}</small>}
             </div>
-            <button className="admin-refresh" type="button" disabled={loading || !!pendingId || bulkPending || profile.banned}
+            <button className="admin-refresh" type="button" disabled={loading || !!pendingId || bulkPending || profile.banned || betaFull}
               onClick={() => void decideBeta(profile, true)}>Approve</button>
             <button className="admin-toggle" type="button" disabled={loading || !!pendingId || bulkPending}
               onClick={() => void decideBeta(profile, false)}>Decline</button>
@@ -824,7 +831,7 @@ export function AdminDashboard() {
                     </button>
                     {(profile.betaDecision === "approved" || profile.betaDecision === "declined") && (
                       <button type="button" className="admin-toggle"
-                        disabled={loading || bulkPending || !!pendingId || (profile.banned && profile.betaDecision === "declined")}
+                        disabled={loading || bulkPending || !!pendingId || ((profile.banned || betaFull) && profile.betaDecision === "declined")}
                         onClick={() => void decideBeta(profile, profile.betaDecision === "declined")}>
                         {profile.betaDecision === "approved" ? "Revoke beta access" : "Approve beta access"}
                       </button>

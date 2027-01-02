@@ -69,3 +69,36 @@ describe.skipIf(!CONTAINER)("private beta on the migrated schema", () => {
       has_column_privilege('${role}', 'public.profiles', 'stackacres_beta', 'update');`)).toBe("f|f|f|f");
   });
 });
+
+describe.skipIf(!CONTAINER)("beta capacity", () => {
+  it("fills the last spot once and returns it on revocation", async () => {
+    const ids = Array.from({ length: 16 }, () => randomUUID());
+    await psql(`
+      begin;
+      ${ids.map((id, index) => `
+        insert into auth.users (id, is_anonymous, email_confirmed_at) values ('${id}', false, now());
+        insert into player_sessions (token, display_name) values ('${id}', 'Tester');
+        insert into profiles (id, session_token, user_id, display_name, initials, stackacres_beta)
+          values ('${id}', '${id}', '${id}', 'Tester', 'T', '${index < 14 ? "approved" : "pending"}');
+      `).join("")}
+      commit;
+    `);
+    const decide = (id: string, allow = true) => psql(`
+      begin;
+      set local role service_role;
+      select public.decide_stackacres_beta('${id}', '${allow ? "pending" : "approved"}', ${allow});
+      select pg_sleep(0.08);
+      commit;
+    `);
+    const count = () => psql("select count(*) from profiles where stackacres_beta = 'approved';");
+    const attempts = await Promise.allSettled(ids.slice(14).map((id) => decide(id)));
+    expect(attempts.filter((item) => item.status === "fulfilled")).toEqual([{ status: "fulfilled", value: "t" }]);
+    const denied = attempts.findIndex((item) => item.status === "rejected");
+    expect(attempts[denied]).toMatchObject({ reason: { stderr: expect.stringContaining("StackAcres beta is full") } });
+    expect(await count()).toBe("15");
+    expect(await decide(ids[0], false)).toBe("t");
+    expect(await count()).toBe("14");
+    expect(await decide(ids[14 + denied])).toBe("t");
+    expect(await count()).toBe("15");
+  });
+});

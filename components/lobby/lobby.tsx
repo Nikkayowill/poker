@@ -13,6 +13,7 @@ import { backstopState } from "@/lib/profile/backstop";
 import { accountsEnabled } from "@/lib/auth/client";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import { usePhoneViewport } from "@/components/use-media-query";
+import { BetaSpots } from "@/components/stackacres-beta-spots";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { StackDeadLogo } from "@/components/brand/stackdead-logo";
 import { AccountEntryCard } from "@/components/auth/account-entry-card";
@@ -311,9 +312,9 @@ export function Lobby({
             <span className="hub-tile-body">
               <StackAcresLogo variant="title" className="hub-tile-stackacres-logo" />
               {profile.stackacresAccess ? (
-                <small>Raise crops and livestock, sell what they make</small>
+                <small>Beta tester <BetaSpots compact /></small>
               ) : (
-                <small className="hub-tile-locked"><LockKeyhole size={14} aria-hidden="true" /> Beta testers only</small>
+                <small className="hub-tile-locked"><LockKeyhole size={14} aria-hidden="true" /> Beta testers only <BetaSpots compact /></small>
               )}
             </span>
           </Link>

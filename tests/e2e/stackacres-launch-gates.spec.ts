@@ -135,12 +135,15 @@ test("a Farm Board line pays only when it is done, and only once", async ({ brow
 });
 
 test("the title is public, Play requires sign-in, and the lobby tile is locked", async ({ page }) => {
+  await page.route("**/api/stackacres-beta-spots", (route) => route.fulfill({ json: { filled: 1 } }));
   await page.goto("/");
   await page.getByRole("button", { name: "Play as guest" }).click();
   const tile = page.locator(".hub-tile-stackacres:visible, .mshell-play-acres:visible");
   await expect(tile).toHaveAttribute("data-locked", "true");
   await expect(tile).toContainText("Beta testers only");
+  await expect(tile).toContainText("1/15");
   await page.goto("/games/stackacres");
+  await expect(page.locator(".sa-beta-spots")).toContainText("1/15");
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sign up or sign in" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Choose a farm" })).toHaveCount(0);
@@ -168,6 +171,9 @@ test("a request needs admin approval and can be declined, approved and revoked",
     const dashboard = await admin.newPage();
     await dashboard.goto("/admin");
     const row = dashboard.locator(".admin-beta-request").filter({ hasText: profile.id });
+    const headline = dashboard.locator("#launch-heading");
+    const startCount = (await page.request.get("/api/stackacres-beta-spots").then(res => res.json())).filled;
+    await expect(headline).toContainText(`${startCount}/15 spots filled`);
     await row.getByRole("button", { name: "Decline" }).click();
     await expect(row).toHaveCount(0);
     await page.getByRole("button", { name: "Check again" }).click();
@@ -175,11 +181,13 @@ test("a request needs admin approval and can be declined, approved and revoked",
     await dashboard.getByRole("searchbox").fill(profile.id);
     await dashboard.getByRole("button", { name: "Approve beta access" }).click();
     await expect(dashboard.getByRole("button", { name: "Revoke beta access" })).toBeVisible();
+    await expect(headline).toContainText(`${startCount + 1}/15 spots filled`);
     await page.reload();
     await page.getByRole("button", { name: "Play", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Choose a farm" })).toBeVisible();
     await dashboard.getByRole("button", { name: "Revoke beta access" }).click();
     await expect(dashboard.getByRole("button", { name: "Approve beta access" })).toBeVisible();
+    await expect(headline).toContainText(`${startCount}/15 spots filled`);
     expect((await page.request.get("/api/stackacres/save-slots")).status()).toBe(401);
   } finally {
     await admin.close();

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, LockKeyhole } from "lucide-react";
+import { BetaSpots } from "@/components/stackacres-beta-spots";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { StackDeadLogo } from "@/components/brand/stackdead-logo";
 import { seatArtSrc } from "@/lib/scene/seat-art";
@@ -60,6 +61,7 @@ export function PlayRail({
                 Beta testers only
               </>
             )}
+            <BetaSpots compact />
           </span>
           <StackAcresLogo variant="title" className="mshell-play-wordmark" alt="StackAcres" />
           <small>Raise crops and livestock</small>

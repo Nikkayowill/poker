@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 import { GET, POST } from "@/app/api/account/stackacres-beta/route";
-import { ensureProfile, linkProfileToUser, setStackAcresAccess, stackAcresActionGate } from "./profile-store";
+import { GET as spots } from "@/app/api/stackacres-beta-spots/route";
+import { ensureProfile, linkProfileToUser, setStackAcresAccess, stackAcresActionGate, stackAcresBetaAccess } from "./profile-store";
 import { tokenHasStackAcresAccess } from "./stackacres-access";
 
 describe("private beta", () => {
@@ -37,5 +38,26 @@ describe("private beta", () => {
     expect(await setStackAcresAccess(profile.id, false, "approved")).toBe(true);
     expect(await (await POST(request())).json()).toEqual({ playerId: profile.id, status: "declined" });
     expect(await tokenHasStackAcresAccess(token)).toBe(false);
+  });
+
+  it("shows only the approved count, caps admissions and returns a revoked spot", async () => {
+    const count = async () => (await spots(new NextRequest("https://stackchips.test/api/stackacres-beta-spots"))).json();
+    const waiting = await Promise.all(Array.from({ length: 16 }, async () => {
+      const token = randomUUID();
+      const player = await ensureProfile(token);
+      await linkProfileToUser(token, randomUUID());
+      await stackAcresBetaAccess(token, true);
+      return player.id;
+    }));
+    expect(await count()).toEqual({ filled: 0 });
+    const first = waiting[0];
+    expect(await setStackAcresAccess(first, true, "pending")).toBe(true);
+    expect(await count()).toEqual({ filled: 1 });
+    for (const id of waiting.slice(1, 15)) expect(await setStackAcresAccess(id, true, "pending")).toBe(true);
+    expect(await setStackAcresAccess(waiting[15], true, "pending")).toBe(false);
+    expect(await count()).toEqual({ filled: 15 });
+    await setStackAcresAccess(first, false, "approved");
+    expect(await count()).toEqual({ filled: 14 });
+    expect(await setStackAcresAccess(waiting[15], true, "pending")).toBe(true);
   });
 });

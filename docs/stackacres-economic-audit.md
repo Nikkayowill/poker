@@ -68,7 +68,7 @@ contract. The balance is not: see the [recommendations](stackacres-balance-recom
 | 5 | A farm with an open crop field was charged land maintenance for the hen pen even with no hens, 130 a day | `upkeep.ts` | Removed with the rest of the hen and crop field fee |
 | 6 | Hand-watering a bed on a rainy day can still earn the care bonus if rain has not been stamped on it yet | `server/stackacres/watering.ts` | Minor, order dependent |
 | 7 | Wallow (45,000) and Ox Fields (100,000) clear costs are never charged or shown | `sectors.ts` | Dead values |
-| 8 | A sprinkled radish sells for exactly its seed price | `catalogue.ts`, `items.ts` | Balance, low |
+| 8 | A sprinkled radish sold for exactly its seed price. Fixed 2 January 2027: seed is 1 | `catalogue.ts`, `items.ts` | Balance, low |
 | 9 | When hunger runs out at the moment a batch finishes, one more feed is needed (cow 3, not 2) | `units.ts` | Correct behaviour, easy to mis-plan |
 
 Items 4 and 6 are worth a look by whoever owns persistence or kitchens. Nothing found lets a player spend Gold

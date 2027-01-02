@@ -17,6 +17,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - Cut repeated work in the feet test, the map's unit redraw, the action-key sweep, sprinkler cover, obstacle lookups and the water check. None of it is measured in a browser.
 - A second pass closed six of the findings left open, among them the Lounge's snack cap, which two orders at once could pass, and the one-second clock, which no longer hands the map and the screen new units when nothing changed.
 - Eleven findings are left for a decision or a play-through. Two are Kayo's call: potato pay past 50,000 Gold a day, and whether Forestry's swing applies to land-clearing trees.
+- Radish seed costs 1, not 2, so a radish earns more than its seed: approved by Kayo on 2 January. [The balance page](stackacres-balance-recommendations.md#looked-at-again-2-january-2027) has the rest of that look at crops, and one proposal waiting.
 - TypeScript, lint on the changed files, 3,768 StackAcres unit tests, `pnpm test:acres` and the five game-feel browser tests pass. Not played by hand. No migration.
 
 ## Live Homestead opening · `feat/acres-live-homecoming`

@@ -95,7 +95,7 @@ interface StackAcresStockDef {
 const CARROT = { seedCost: 1, durationMs: 2 * STACKACRES_DAY_MS, growDays: 2, hungerMs: null, needsWater: true, spoils: false, muckFee: 2, ownableOutright: false } as const;
 const TIER1 = { seedCost: 1, durationMs: 2 * STACKACRES_DAY_MS, growDays: 2, hungerMs: null, needsWater: true, spoils: false, muckFee: 2, ownableOutright: false } as const;
 const POTATO = { seedCost: 1, durationMs: 3 * STACKACRES_DAY_MS, growDays: 3, hungerMs: null, needsWater: true, spoils: false, muckFee: 2, ownableOutright: false } as const;
-const RADISH = { seedCost: 2, durationMs: 1 * STACKACRES_DAY_MS, growDays: 1, hungerMs: null, needsWater: true, spoils: false, muckFee: 2, ownableOutright: false } as const;
+const RADISH = { seedCost: 1, durationMs: 1 * STACKACRES_DAY_MS, growDays: 1, hungerMs: null, needsWater: true, spoils: false, muckFee: 2, ownableOutright: false } as const;
 const TIER2 = { seedCost: 55, durationMs: 6 * STACKACRES_DAY_MS, growDays: 6, hungerMs: null, needsWater: true, spoils: false, muckFee: 90, ownableOutright: true } as const;
 const WHEAT = { seedCost: 3, durationMs: 4 * STACKACRES_DAY_MS, growDays: 4, hungerMs: null, needsWater: false, spoils: false, muckFee: 26, ownableOutright: false } as const;
 const TIER3 = { seedCost: 120, durationMs: 8 * STACKACRES_DAY_MS, growDays: 8, hungerMs: null, needsWater: true, spoils: false, muckFee: 200, ownableOutright: true } as const;

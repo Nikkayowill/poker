@@ -215,6 +215,7 @@ export function StackAcresPlayScreen({ notice, musicEnabled, toggleMenuMusic, on
           {farmSite && (
             <p className="sa-site-legal-links">
               <a href={`${STACKCHIPS_ORIGIN}/legal/terms`}>Terms</a>
+              <a href={`${STACKCHIPS_ORIGIN}/help`}>Help</a>
               <a href={`${STACKCHIPS_ORIGIN}/legal/support`}>Support</a>
             </p>
           )}

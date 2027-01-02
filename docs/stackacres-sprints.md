@@ -10,6 +10,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Public policies and player help · `docs/onsite-refresh-jan`
+
+- Explain farm access, browser storage, cross-site sign-in, playtime, refunds, save removal and account deletion across Help and Legal. Link Help from the farm site. Keep live prices at checkout.
+- Version the six legal documents. The same four documents still require checkout acceptance. Show all four links when buying the farm and keep Manage membership available while updates are pending.
+- Checked public links, the purchase and refund routes, `pnpm test:acres`, and focused Chromium tests for the legal pages, membership controls and farm cookie notice. Production deletion timing and the source of the isometric plant pack remain unconfirmed.
+
 ## Smoother outdoor frames · `codex/acres-frame-spikes`
 
 - Reuse prepared walking routes for each map until the blocked tiles change. Refresh known schedules over several frames and resume checks for visitors on the next frame when the 3 ms planning allowance runs out.

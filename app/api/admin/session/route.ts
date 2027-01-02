@@ -3,11 +3,12 @@ import { z } from "zod";
 import { confirmationPaths } from "@/lib/admin-access";
 import {
   ADMIN_SESSION_COOKIE, ADMIN_SESSION_TTL_SECONDS, adminIdentity, createAdminSessionToken,
-  isAdminAuthorized, revokeAdminSession, revokeAllAdminSessions,
+  isAdminAuthorized, revokeAdminSession,
 } from "@/lib/server/admin-auth";
 import {
   accountName, adminAccount, adminOrigin, enrollmentReady, matches, passkeyRequired,
 } from "@/lib/server/admin-accounts";
+import { setAdminCookie, clearedAdminSession } from "@/lib/server/admin-cookies";
 import { recordAdminAction } from "@/lib/server/admin-audit";
 import { adminAlert } from "@/lib/server/admin-alert";
 import {
@@ -25,13 +26,6 @@ const bodySchema = z.union([
   z.strictObject({ response: z.record(z.string(), z.unknown()) }),
   z.strictObject({ confirm: z.enum(confirmationPaths), body: z.string().max(64000) }),
 ]);
-
-function setCookie(response: NextResponse, name: string, value: string, maxAge: number) {
-  response.cookies.set({
-    name, value, httpOnly: true, secure: process.env.NODE_ENV === "production",
-    sameSite: "strict", path: "/api/admin", maxAge,
-  });
-}
 
 function failure(status: number, error: string) {
   return NextResponse.json({ authenticated: false, error }, { status });
@@ -55,15 +49,15 @@ async function openSession(request: NextRequest, verified?: { name: string; gene
   await recordAdminAction(request, "admin.login", account.name);
   adminAlert("login");
   const response = NextResponse.json({ authenticated: true, name: account.name, role: account.role });
-  setCookie(response, ADMIN_SESSION_COOKIE, token, ADMIN_SESSION_TTL_SECONDS);
-  setCookie(response, ADMIN_CHALLENGE_COOKIE, "", 0);
+  setAdminCookie(response, ADMIN_SESSION_COOKIE, token, ADMIN_SESSION_TTL_SECONDS);
+  setAdminCookie(response, ADMIN_CHALLENGE_COOKIE, "", 0);
   return response;
 }
 
 function challengeResponse(challenge: Awaited<ReturnType<typeof beginPasskey>>) {
   if (!challenge) return failure(409, "Could not start verification. Sign in again.");
   const response = NextResponse.json({ purpose: challenge.purpose, options: challenge.options });
-  setCookie(response, ADMIN_CHALLENGE_COOKIE, challenge.token, ADMIN_CHALLENGE_TTL_SECONDS);
+  setAdminCookie(response, ADMIN_CHALLENGE_COOKIE, challenge.token, ADMIN_CHALLENGE_TTL_SECONDS);
   return response;
 }
 
@@ -107,7 +101,7 @@ export async function POST(request: NextRequest) {
         adminAlert("registered");
       }
       const response = NextResponse.json(result);
-      setCookie(response, ADMIN_CHALLENGE_COOKIE, "", 0);
+      setAdminCookie(response, ADMIN_CHALLENGE_COOKIE, "", 0);
       return response;
     }
     const account = adminAccount(body.name);
@@ -128,22 +122,10 @@ export async function DELETE(request: NextRequest) {
   const limited = await enforceRateLimit(request, "admin:session:clear", 30, 60 * 1000);
   if (limited) return limited;
   if (!adminOrigin(request)) return failure(403, "Invalid origin.");
-  const response = NextResponse.json({ authenticated: false });
   try {
-    if (request.nextUrl.searchParams.get("all") === "1") {
-      if (!await isAdminAuthorized(request) || adminIdentity(request)?.role !== "owner") {
-        return failure(403, "Owner access required.");
-      }
-      await revokeAllAdminSessions();
-      await recordAdminAction(request, "admin.revoke_all");
-      adminAlert("revoked");
-    } else {
-      await revokeAdminSession(request);
-    }
+    await revokeAdminSession(request);
+    return clearedAdminSession();
   } catch {
     return unavailable();
   }
-  setCookie(response, ADMIN_SESSION_COOKIE, "", 0);
-  setCookie(response, ADMIN_CHALLENGE_COOKIE, "", 0);
-  return response;
 }

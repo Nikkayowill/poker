@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { POST } from "@/app/api/admin/session/route";
+import { DELETE as lockAll } from "@/app/api/admin/session/all/route";
+import { GET, POST } from "@/app/api/admin/session/route";
 import { ADMIN_SESSION_COOKIE, createAdminSessionToken, sessionGeneration } from "./admin-auth";
 import { ADMIN_CHALLENGE_COOKIE, ADMIN_CHALLENGE_TTL_SECONDS } from "./admin-second-step";
 import { adminAccount, passkeyRequired } from "./admin-accounts";
@@ -91,4 +92,20 @@ it("rejects confirmation without a current owner session", async () => {
   vi.stubEnv("ADMIN_STAFF", JSON.stringify([{ name: "helper", role: "moderator", secret: "a".repeat(32), enrollmentKey }]));
   const token = await createAdminSessionToken({ name: "helper", generation: await sessionGeneration() });
   expect((await post(confirm, ADMIN_SESSION_COOKIE + "=" + token)).status).toBe(403);
+});
+
+it("only the owner can revoke every admin session", async () => {
+  vi.stubEnv("ADMIN_STAFF", JSON.stringify([{ name: "staff", role: "admin", secret: "c".repeat(32), enrollmentKey }]));
+  const generation = await sessionGeneration();
+  const staff = await createAdminSessionToken({ name: "staff", generation });
+  const owner = await createAdminSessionToken({ name: "owner", generation });
+  const request = (token: string, method: "GET" | "DELETE") => new NextRequest(
+    origin + (method === "GET" ? "/api/admin/session" : "/api/admin/session/all"),
+    { method, headers: { origin, cookie: ADMIN_SESSION_COOKIE + "=" + token } },
+  );
+  expect((await lockAll(request(staff, "DELETE"))).status).toBe(403);
+  expect((await GET(request(owner, "GET"))).status).toBe(200);
+  expect((await lockAll(request(owner, "DELETE"))).status).toBe(200);
+  expect((await GET(request(staff, "GET"))).status).toBe(401);
+  expect((await GET(request(owner, "GET"))).status).toBe(401);
 });

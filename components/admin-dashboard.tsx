@@ -111,7 +111,7 @@ export function AdminDashboard() {
     setWaitingTables(null);
     setSelectedIds(new Set());
     setError(null);
-    const result = await fetch("/api/admin/session" + (all ? "?all=1" : ""), { method: "DELETE" }).catch(() => null);
+    const result = await fetch(all ? "/api/admin/session/all" : "/api/admin/session", { method: "DELETE" }).catch(() => null);
     if (!result?.ok) setError("This screen is locked. Server logout failed. Reconnect and lock again.");
   }, []);
 

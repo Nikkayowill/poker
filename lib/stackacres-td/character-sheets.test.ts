@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { INTRO_ASSETS } from "@/lib/stackacres/intro";
 
 const FOLDER = path.join(process.cwd(), "public/stackacres-td/characters");
 /** Read as a plain grid of cells by the wardrobe and the rotation prompt. See trim_characters.py. */
@@ -70,12 +71,8 @@ describe("the character sheets", () => {
   });
 });
 
-describe("the opening film's own picture of Ray", () => {
-  it("is a plain grid of 80 by 80 cells, whatever happens to the map's sheet of him", () => {
-    // stackacres-intro.tsx draws him cell by cell from this file. It must never be the packed sheet.
-    const { width, height } = pngSize(path.join(process.cwd(), "public/stackacres/films/ray.png"));
-    expect(width % CELL).toBe(0);
-    expect(height % CELL).toBe(0);
-    expect(width).toBe(1440);
-  });
+it("shares the farmer grid and packed Ray atlas with the opening film", () => {
+  for (const name of ["farmer", "ray"] as const) {
+    expect(INTRO_ASSETS[name]).toBe(`/stackacres-td/characters/${name}.png`);
+  }
 });

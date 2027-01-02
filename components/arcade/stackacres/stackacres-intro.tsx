@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ARRIVAL_FPS, arrivalLine } from "@/lib/stackacres/arrival-timing";
+import { versionedArt } from "@/lib/stackacres-td/art-version";
 import { INTRO_ASSETS } from "@/lib/stackacres/intro";
 import type { FarmerLook } from "@/lib/stackacres/wardrobe/types";
 import { bakeLookImage } from "./wardrobe-bake";
@@ -10,7 +11,7 @@ import { StackAcresSpeech } from "./stackacres-speech";
 
 async function picture(src: string) {
   const image = new Image();
-  image.src = src;
+  image.src = versionedArt(src);
   await image.decode();
   return image;
 }
@@ -32,22 +33,21 @@ export function StackAcresIntro({ look, muted, onDone }: IntroProps) {
   useEffect(() => {
     const modal = dialog.current!;
     const track = audio.current!;
-    const context = canvas.current!.getContext("2d", { willReadFrequently: true });
+    const context = canvas.current!.getContext("2d");
     modal.showModal();
     let active = true;
     let frame = 0;
     async function start() {
       if (!context) throw new Error("Canvas unavailable");
-      const [valley, coach, farmer, ray, porch, title] = await Promise.all([
+      const [valley, farmer, ray, porch, title] = await Promise.all([
         picture(INTRO_ASSETS.valley),
-        picture(INTRO_ASSETS.coach),
         look ? bakeLookImage(look) : picture(INTRO_ASSETS.farmer),
         picture(INTRO_ASSETS.ray),
         picture(INTRO_ASSETS.porch),
         picture(INTRO_ASSETS.title),
       ]);
       if (!active) return;
-      const cast = { valley, coach, farmer, ray, porch, title };
+      const cast = { valley, farmer, ray, porch, title };
       let last = -1;
       const paint = () => {
         const tick = Math.floor(track.currentTime * ARRIVAL_FPS);

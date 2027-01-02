@@ -33,8 +33,8 @@ python3 -I art/stackacres-td/limezu/trim_characters.py .
 node art/stackacres-td/lpc/farmer-sheet.mjs
 ```
 
-The exporter reuses each character's frame IDs and tags, writes dialogue portraits and refreshes
-the opening film's Ray sheet. The trimming step keeps only the farmer in a grid for the wardrobe and phone rotation prompt.
+The exporter reuses each character's frame IDs and tags and writes dialogue portraits.
+The opening film reads Ray from the same atlas as the map. The trimming step keeps only the farmer in a grid for the wardrobe and phone rotation prompt.
 The final command renders the default farmer with the same 48px LPC frames as the rest of the cast.
 The wardrobe and the final command both use `lib/stackacres/wardrobe/lpc/overhead-swing.ts` to draw
 the two-handed swings after palette reduction. The Python exporter sets the timing and reserves eight

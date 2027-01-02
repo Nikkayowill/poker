@@ -10,6 +10,13 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Ray’s roadside welcome · `fix/acres-ray-opening`
+
+- Keep the coach stop in a wide shot. The new pixel coach has turning hubs, folding doors and a step that comes out when the doors open. Ray and the farmer stay at twice their original sprite size, down from the old 5× close-up.
+- Read the current game animation tags and cell offsets. The farmer uses all eight walk poses. Ray shares the town atlas and skips duplicate frames. Match the 16 boot contacts to the existing audio. Drop the full-frame pixel readback and palette conversion.
+- Ray points out the barn, the letter and the starter radishes. His speech box leaves the barn and both characters visible. Replay with `?intro=1`.
+- 235 focused unit and stylesheet checks passed. TypeScript and lint passed. `pnpm test:acres` had 529 passes and 3 skips. Checked the speech layout at 568 × 320, 844 × 390, 960 × 540 and 1280 × 720 in Chromium. Verified Restart, Escape, Skip, the audio handoff and a full run through to gameplay in Chromium. Physical phones still need a check.
+
 ## Title notice and Play cards · `codex/acres-dismiss-cookies`
 
 - Got it clears the cookie notice on the title and rotation prompt. The browser remembers the dismissal for that site when local storage is available. The standalone site keeps Privacy, Terms, Help and Support accessible.
@@ -268,7 +275,7 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 
 | # | Work | Branch | State |
 |---|---|---|---|
-| 1 | Check the opening movie on a fresh farm, or add `?intro=1` to replay it. Try Restart, Skip, Escape, the farm mute and Play intro when the browser blocks sound. An existing save should skip the movie, even if the pouch is unclaimed. Then carry on into the farm | | Full run into gameplay and real phones not tested |
+| 1 | Check the opening movie on a fresh farm, or add `?intro=1` to replay it. Try Restart, Skip, Escape, the farm mute and Play intro when the browser blocks sound. An existing save should skip the movie, even if the pouch is unclaimed. Then carry on into the farm | `fix/acres-ray-opening` | Full run into gameplay passed in Chromium. Check blocked playback and real phones. |
 | 2 | On a fresh farm, follow the first-day check above. Find the Feed Grinder, make Flour and bake Bread. Record the first step that needs help and the Gold spent on equipment. Watch carrot income, bread sales and house rent, which changed in #953 | | Rules pass on a local server: 700 Gold on equipment, bread on farm day 6. By hand, the Feed Grinder is the first machine on the Workshop bench and was built for 200 Gold and 15 Wood. Still to do: a full run to the first loaf by hand |
 | 3 | Build a coop, add four fence sections against it and buy a hen outright. Feed it, reopen the farm the next day and check progress, Straw and Gold | #958, #959, #960 | Done on a local server. It turned up fence, feed and placement bugs, fixed in these pull requests, all merged |
 | 4 | Check bush movement and restaurant service by hand. Their browser checks timed out on 26 December | #979 | Done 27 December in a browser at phone size. Bushes let the farmer through. A paid order was cooked, served and paid 59 Gold; what got in the way is fixed in row 24 |
@@ -361,14 +368,14 @@ The playback check is to-do item 1.
 
 ### Picture and title passes
 
-The scene renders at 640 × 360 with one palette and ordered dithering. The people are drawn after the grade in their farm colours, at 3 or 5 whole pixels per art pixel when the camera is still. The farmer turns side-on at the first gravel step and Ray faces them until both look up at the farm. The window melts into the road and the road into the porch. The camera makes one continuous move on the road (`arrivalCamera`). `drawArrivalPlate` produces text-free frames. `drawArrival` adds the matte, the StackAcres wordmark and the fades. Ray talks in the farm’s own speech box, placed over the canvas by `stackacres-intro.tsx`.
+The scene renders at 640 × 360. The window dissolves into the road and the road into the porch. The camera holds wide for the bus, then moves towards the gate as the farmer and Ray meet. Both sprites stay on a 2× pixel grid. `arrival-coach.ts` draws the coach, `arrival-film.ts` composites the scene and `stackacres-intro.tsx` displays Ray’s speech over the canvas.
 
 ### Sound and picture checks
 
 The audio clock selects one of 1,418 frames at 24 fps. The contact frames in `lib/stackacres/arrival-timing.ts` correspond to the impacts in `arrival-seasons.mp3`. At 48 kHz the sample offset is the frame number multiplied by 2,000. If the walk cycles or the edit change, check the contact frames against the boot poses and retime the sound with them.
 
 - At 11.50 and 12.125 seconds the boots land on metal. At 12.75 and 13.375 seconds they land on gravel.
-- The next walk starts with a gravel contact at 21.75 seconds. Ray joins at 22.5. Both are still before Ray speaks again. The last footfall starts at 25.25 seconds.
+- The next walk starts with a gravel contact at 21.75 seconds. Ray joins at 22.5. Ray’s second line starts as they walk. The last footfall starts at 25.25 seconds.
 - Ray talks from 19.2 to 48 seconds. The theme’s 169-frame phrase from 30.76 seconds plays twice more under him, quieter, and everything after it moves by `TALK_SECONDS`.
 
 ## Townspeople who know you · `claude/lucid-rubin-af696e`

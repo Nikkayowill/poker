@@ -1,12 +1,11 @@
-import { ARRIVAL_FPS, ARRIVAL_SECONDS, GROUND, LANDINGS, TALK_SECONDS, arrivalCamera, walkCell } from "@/lib/stackacres/arrival-timing";
+import { ARRIVAL_FPS, ARRIVAL_SECONDS, LANDINGS, TALK_SECONDS, arrivalCamera, arrivalPoses } from "@/lib/stackacres/arrival-timing";
 
-import { gradePlate } from "./arrival-pixels";
+import { doorGap, drawCoach } from "./arrival-coach";
 import { clamp01, smoothstep } from "@/lib/stackacres/maths";
 
 type Context = CanvasRenderingContext2D;
 interface ArrivalCast {
   valley: HTMLImageElement;
-  coach: HTMLImageElement;
   farmer: HTMLImageElement;
   ray: HTMLImageElement;
   porch: HTMLImageElement;
@@ -125,21 +124,12 @@ function porch(c: Context, cast: ArrivalCast, t: number) {
 const ROAD = { from: 5, to: 6.2 };
 const PORCH = { from: 36.9 + TALK_SECONDS, to: 38.6 + TALK_SECONDS };
 
-/** Two spare layers the size of the film: the place melting in, and the people. */
-const layers: HTMLCanvasElement[] = [];
-function layer(c: Context, i: number): Context {
-  const canvas = (layers[i] ??= document.createElement("canvas"));
-  // Setting the size also wipes it.
-  canvas.width = c.canvas.width;
-  canvas.height = c.canvas.height;
-  return canvas.getContext("2d")!;
-}
+// Only the two dissolves need a second canvas.
+let incoming: HTMLCanvasElement | undefined;
 
-/** One world unit per output pixel. The paintings are twice that size, so they are averaged down, not skipped. */
 function place(c: Context, draw: () => void) {
   c.save();
   c.imageSmoothingEnabled = true;
-  c.imageSmoothingQuality = "high";
   draw();
   c.restore();
 }
@@ -155,23 +145,15 @@ function drawArrivalPlate(c: Context, cast: ArrivalCast, frame: number) {
   now(c);
   const mixed = smooth((t - melt.from) / (melt.to - melt.from));
   if (mixed > 0 && mixed < 1) {
-    const incoming = layer(c, 0);
-    next(incoming);
+    if (!incoming) {
+      incoming = document.createElement("canvas");
+      incoming.width = c.canvas.width;
+      incoming.height = c.canvas.height;
+    }
+    next(incoming.getContext("2d")!);
     c.save();
     c.globalAlpha = mixed;
-    c.drawImage(incoming.canvas, 0, 0);
-    c.restore();
-  }
-  // Grading after the mix keeps a melt inside the one palette.
-  gradePlate(c);
-  // The people go on after the grade, in the flat colours they wear on the farm.
-  const present = arriving ? mixed : 1 - mixed;
-  if (present > 0) {
-    const cut = layer(c, 1);
-    people(cut, cast, frame);
-    c.save();
-    c.globalAlpha = present;
-    c.drawImage(cut.canvas, 0, 0);
+    c.drawImage(incoming, 0, 0);
     c.restore();
   }
 }
@@ -195,71 +177,66 @@ export function drawArrival(c: Context, cast: ArrivalCast, frame: number) {
   c.restore();
 }
 
-/** Where everything on the road is at one frame, shared by the painted plate and the people on top of it. */
-function staging(frame: number) {
-  const t = frame / ARRIVAL_FPS;
-  const beat = (from: number, to: number) => clamp01((t - from) / (to - from));
-  const ease = (from: number, to: number) => smooth(beat(from, to));
-  const coach = -154 - 364 * (1 - beat(6, 10)) ** 2 + 850 * beat(15, 18.75) ** 2;
-  return {
-    t,
-    coach,
-    door: coach + 388,
-    axle: 296 + Math.sin(beat(9.7, 10.3) * Math.PI) * 2,
-    // Folding door leaves retract to expose the farmer on the top step.
-    closed: 1 - ease(10.3, 10.96) + ease(13.88, 14.46),
-    farmer: {
-      // Off the last step they are already walking along the road, toward Ray.
-      x: 234 + 14 * beat(LANDINGS.stairs[1] / 24, LANDINGS.stairs[3] / 24) + 97 * beat(518 / 24, 610 / 24),
-      y: LANDINGS.stairs.reduce((height, contact, i) =>
-        height + [11, 10, 10, 8][i] * smooth((frame - contact + 7) / 7), GROUND - 39),
-    },
-    ray: { x: 446 - 54 * beat(536 / 24, 580 / 24), y: GROUND },
-  };
-}
-
-function look(c: Context, t: number) {
-  const { x, y, zoom } = arrivalCamera(t);
-  // Whole-pixel pans, so the road never crawls under the boots.
-  c.setTransform(zoom, 0, 0, zoom, Math.round(320 - x * zoom), Math.round(180 - y * zoom));
-  return zoom;
-}
-
-const LEAVES = [-1, 1] as const;
+const ROAD_Y = 294;
+const TYRES = 278;
+const STOP = 208;
 
 function roadside(c: Context, cast: ArrivalCast, frame: number) {
-  const { t, coach, door, axle, closed, farmer, ray } = staging(frame);
-  look(c, t);
+  const t = frame / ARRIVAL_FPS;
+  const { x, y, zoom } = arrivalCamera(t);
+  const dx = 320 - x * zoom;
+  const dy = 180 - y * zoom;
+  c.setTransform(zoom, 0, 0, zoom, dx, dy);
   c.drawImage(cast.valley, 0, 0, 640, 360);
+
   const shadow = (x: number, y: number, rx: number, ry: number) => {
-    c.fillStyle = "#341a3380";
+    c.fillStyle = "#341a3366";
     c.beginPath();
     c.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI);
     c.fill();
   };
-  if (coach < 640) {
-    shadow(coach + 253, 295, 242, 9);
-    c.drawImage(cast.coach, coach, axle - 160, 480, 160);
-    for (const side of closed > 0 ? LEAVES : []) {
-      c.save();
-      c.translate(door + side * 21, axle - 109);
-      c.scale(-side * closed, 1);
-      c.fillStyle = "#241e30";
-      c.fillRect(0, 0, 21, 96);
-      c.fillStyle = "#e9bb82";
-      c.fillRect(1, 1, 19, 52);
-      c.fillStyle = "#074755";
-      c.fillRect(1, 53, 19, 42);
-      c.fillStyle = "#193451";
-      c.fillRect(3, 4, 15, 37);
-      c.fillRect(3, 57, 15, 34);
-      c.fillStyle = "#e36b23";
-      c.fillRect(1, 45, 19, 4);
-      c.restore();
-    }
+
+  const beat = (from: number, to: number) => clamp01((t - from) / (to - from));
+  const door = Math.round(STOP - 350 * (1 - beat(5.5, 10)) ** 2 + 640 * beat(15, 18.75) ** 2);
+  const closed = 1 - smoothstep(beat(10.3, 10.96)) + smoothstep(beat(13.88, 14.46));
+  if (door < 840) {
+    shadow(door - 40, TYRES, 152, 7);
+    drawCoach(c, door, TYRES, closed);
   }
-  if (frame >= LANDINGS.stairs[2]) shadow(farmer.x + 3, farmer.y, 19, 4);
-  shadow(ray.x + 3, ray.y, 19, 4);
+
+  const { farmer, ray } = arrivalPoses(frame);
+  // Keep both sprites on a fixed 2x pixel grid throughout the camera move.
+  const actor = (image: HTMLImageElement, pose: typeof farmer, x: number, y: number) => {
+    const { frame: src, spriteSourceSize: offset } = pose;
+    c.save();
+    c.resetTransform();
+    c.imageSmoothingEnabled = false;
+    c.drawImage(image, src.x, src.y, src.w, src.h,
+      Math.round(x * zoom + dx) + (offset.x - 40) * 2,
+      Math.round(y * zoom + dy) + (offset.y - 56) * 2, src.w * 2, src.h * 2);
+    c.restore();
+  };
+  const walk = (contacts: readonly number[]) =>
+    clamp01((frame - contacts[0] + 4) / (contacts[contacts.length - 1] - contacts[0] + 8));
+  if (t >= 10.3) {
+    const x = STOP + 20 * clamp01((frame - 298) / 26) + 80 * walk(LANDINGS.farmer);
+    const y = LANDINGS.stairs.reduce((height, contact, i) =>
+      height + [8, 8, 14, 8][i] * smoothstep(clamp01((frame - contact + 7) / 7)), TYRES - 22);
+    if (frame >= LANDINGS.stairs[2]) shadow(x + 3, y + 2, 17, 4);
+    c.save();
+    if (t < 11) {
+      const gap = doorGap(closed);
+      c.beginPath();
+      c.rect(door - gap, TYRES - 102, gap * 2, 102);
+      c.clip();
+    }
+    actor(cast.farmer, farmer, x, y);
+    c.restore();
+  }
+  const rayX = 408 - 44 * walk(LANDINGS.ray);
+  shadow(rayX + 3, ROAD_Y + 2, 17, 4);
+  actor(cast.ray, ray, rayX, ROAD_Y);
+
   // Autumn leaves at different depths and sunlit road dust.
   for (let i = 0; i < 62; i++) {
     const px = (i * 117 + t * (6 + i % 14)) % 650;
@@ -267,44 +244,4 @@ function roadside(c: Context, cast: ArrivalCast, frame: number) {
     c.fillStyle = i < 9 ? "#da681d" : "#ffed9bab";
     c.fillRect(px, py, i < 9 ? 4 : 1, i < 9 ? 1.7 + Math.sin(t * 4 + i) : 1);
   }
-}
-
-/** First cell of each pose in the two 18-column sheets. Their tagged frame indices differ. */
-const FARMER = { walkDown: 152, walkRight: 170 };
-const RAY = { walkLeft: 28 };
-/** When Ray turns to look at the farm. The farmer follows a beat later. */
-const UP_THE_HILL = 34 + TALK_SECONDS;
-/** The farm's six standing cells per facing, at the 160 ms each the game holds them. */
-const idle = (first: number, last: number) => (t: number) =>
-  [first, first + 1, first + 2, first + 3, last, last + 1][Math.floor(t / 0.16) % 6];
-
-function people(c: Context, cast: ArrivalCast, frame: number) {
-  const { t, door, axle, closed, farmer, ray } = staging(frame);
-  const zoom = look(c, t);
-  const view = c.getTransform();
-  c.imageSmoothingEnabled = false;
-  // Keep all 48 LPC pixels, including tall hats and the four rows below the foot anchor.
-  const side = Math.round(48 * (1 + 2 * zoom));
-  const actor = (image: HTMLImageElement, cell: number, at: { x: number; y: number }) => {
-    const left = Math.round(at.x * view.a + view.e - side / 2);
-    const top = Math.round(at.y * view.d + view.f - side * 44 / 48);
-    c.save();
-    c.resetTransform();
-    c.drawImage(image, cell % 18 * 80 + 16, Math.floor(cell / 18) * 80 + 12, 48, 48, left, top, side, side);
-    c.restore();
-  };
-  if (t >= 10.3) {
-    // Down the steps facing out of the door, then side-on from the first boot on the gravel.
-    const onSteps = frame < (LANDINGS.stairs[1] + LANDINGS.stairs[2]) / 2;
-    const standing = onSteps ? idle(0, 144) : t >= UP_THE_HILL + 0.55 ? idle(4, 146) : idle(12, 150);
-    actor(cast.farmer, walkCell(frame, LANDINGS.stairs, onSteps ? FARMER.walkDown : FARMER.walkRight)
-      ?? walkCell(frame, LANDINGS.farmer, FARMER.walkRight) ?? standing(t), farmer);
-  }
-  if (closed > 0 && t < 12) {
-    // Still behind the door leaves while they fold back.
-    c.globalCompositeOperation = "destination-out";
-    for (const leaf of LEAVES) c.fillRect(leaf < 0 ? door - 21 : door + 21 - 21 * closed, axle - 109, 21 * closed, 96);
-    c.globalCompositeOperation = "source-over";
-  }
-  actor(cast.ray, walkCell(frame, LANDINGS.ray, RAY.walkLeft) ?? (t >= UP_THE_HILL ? idle(4, 170) : idle(8, 172))(t), ray);
 }

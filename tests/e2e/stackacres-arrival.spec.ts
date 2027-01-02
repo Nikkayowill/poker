@@ -1,0 +1,33 @@
+import { test, expect } from "./fixtures";
+import { admitGuest, pickSaveOne } from "./farm";
+
+test("Ray's welcome leaves both walkers and the replay controls clear", async ({ context, page }) => {
+  await admitGuest(context);
+  await page.goto("/games/stackacres?intro=1");
+  await pickSaveOne(page);
+  const movie = page.getByRole("dialog", { name: "Homecoming" });
+  const audio = movie.locator("audio");
+  await expect.poll(() => audio.evaluate((track: HTMLAudioElement) => track.currentTime), { timeout: 30_000 }).toBeGreaterThan(0);
+  await audio.evaluate((track: HTMLAudioElement) => {
+    track.pause();
+    track.currentTime = 29;
+  });
+  const speech = movie.locator(".sa-intro-speech");
+  await expect(speech).toContainText("barn");
+  await speech.click();
+  for (const [width, height] of [[1280, 720], [844, 390], [568, 320], [960, 540]]) {
+    await page.setViewportSize({ width, height });
+    const box = (await speech.boundingBox())!;
+    const controls = (await movie.locator(".sa-intro-actions").boundingBox())!;
+    expect(box.y).toBeGreaterThan(controls.y + controls.height);
+    // The top of a 2x48px farmer cell at the gate, including room for a hat.
+    const scale = Math.min(width / 640, height / 360);
+    expect(box.y + box.height).toBeLessThan(height / 2 + (281 - 88 - 180) * scale);
+    expect(box.x + box.width).toBeLessThan(width / 2 + 78 * scale);
+  }
+  await movie.getByRole("button", { name: "Restart" }).click();
+  await expect(speech).toHaveCount(0);
+  await expect.poll(() => audio.evaluate((track: HTMLAudioElement) => track.currentTime)).toBeLessThan(1);
+  await page.keyboard.press("Escape");
+  await expect(movie).toHaveCount(0);
+});

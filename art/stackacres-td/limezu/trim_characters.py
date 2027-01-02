@@ -13,10 +13,7 @@ which Phaser reads, so every frame is drawn exactly where it was.
 Left alone, because other code reads them as a plain grid of cells:
   farmer  the wardrobe bakes the player's look over it cell by cell, and a stylesheet shows one cell of it
 
-The opening film draws Ray cell by cell too, from its own copy of his grid, public/stackacres/films/ray.png. If
-characters.py changes how Ray is drawn, copy his fresh sheet there before running this.
-
-Anything new that shows a character outside the map should read the frame from the .json,.
+Anything new that shows a character outside the map should read the frame from the .json.
 A stylesheet cannot, so a character shown from one has to be added here.
 
 The script checks its own work: every frame is rebuilt from the packed sheet and compared with the original cell.

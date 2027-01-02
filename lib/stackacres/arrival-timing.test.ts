@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ARRIVAL_FPS, ARRIVAL_SECONDS, LANDINGS, arrivalCamera, arrivalLine, walkCell } from "./arrival-timing";
+import farmer from "@/public/stackacres-td/characters/farmer.json";
+import ray from "@/public/stackacres-td/characters/ray.json";
+import { ARRIVAL_FPS, ARRIVAL_SECONDS, LANDINGS, arrivalCamera, arrivalLine, arrivalPoses } from "./arrival-timing";
 
 describe("Homecoming contact sheet", () => {
   it("matches the 16 measured impacts in the 59-second mix", () => {
@@ -9,28 +11,40 @@ describe("Homecoming contact sheet", () => {
     ]);
   });
 
-  it("alternates planted boots and stops before the next beat", () => {
-    for (const [contacts, firstCell, cut] of [
-      [LANDINGS.stairs, 152, 14.5],
-      [LANDINGS.farmer, 170, 26],
-      [LANDINGS.ray, 28, 26],
+  it("plants the correct boot on each impact in both live atlases", () => {
+    const tag = (atlas: typeof farmer | typeof ray, name: string) => {
+      const { from, to } = atlas.meta.frameTags.find(t => t.name === name)!;
+      return Object.values(atlas.frames).slice(from, to + 1);
+    };
+    const down = tag(farmer, "walk_down");
+    const right = tag(farmer, "walk_right");
+    const left = tag(ray, "walk_left");
+    for (const [actor, contacts, steps] of [
+      ["farmer", LANDINGS.stairs, [down[0], down[4], right[0], right[4]]],
+      ["farmer", LANDINGS.farmer, [right[0], right[4]]],
+      ["ray", LANDINGS.ray, [left[0], left[3]]],
     ] as const) {
-      const actual: number[] = [];
-      for (let f = 0; f < ARRIVAL_SECONDS * ARRIVAL_FPS; f++) {
-        const cell = walkCell(f, contacts, firstCell);
-        if (cell === null) continue;
-        expect(f).toBeLessThan(cut * ARRIVAL_FPS);
-        if (walkCell(f - 1, contacts, firstCell) === cell) continue;
-        if (cell === firstCell + 1 || cell === firstCell + 4) actual.push(f);
-      }
-      expect(actual).toEqual(contacts);
+      contacts.forEach((frame, i) => {
+        const plant = steps[i % steps.length];
+        expect(arrivalPoses(frame)[actor]).toBe(plant);
+        expect(arrivalPoses(frame - 1)[actor].frame).not.toEqual(plant.frame);
+      });
     }
+    const cycle = Array.from({ length: 24 }, (_, i) => arrivalPoses(522 + i).farmer);
+    expect([...new Set(cycle)]).toEqual(right);
+    for (let frame = 620; frame < 1154; frame++) {
+      expect(tag(farmer, "idle_right")).toContain(arrivalPoses(frame).farmer);
+      expect(tag(ray, "idle_left")).toContain(arrivalPoses(frame).ray);
+    }
+    expect(tag(farmer, "idle_up")).toContain(arrivalPoses(1180).farmer);
+    expect(tag(ray, "idle_up")).toContain(arrivalPoses(1180).ray);
   });
 
   it("moves the road camera without a cut and never past the painting", () => {
     let last = arrivalCamera(0);
     for (let f = 0; f < ARRIVAL_SECONDS * ARRIVAL_FPS; f++) {
       const now = arrivalCamera(f / ARRIVAL_FPS);
+      expect(now.zoom).toBeLessThanOrEqual(1.2);
       expect(now.x - 320 / now.zoom).toBeGreaterThanOrEqual(-0.001);
       expect(now.x + 320 / now.zoom).toBeLessThanOrEqual(640.001);
       expect(now.y - 180 / now.zoom).toBeGreaterThanOrEqual(-0.001);

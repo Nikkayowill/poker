@@ -4866,16 +4866,21 @@
 .sa-speech.sa-intro-speech {
   --sa-px: 1px;
   position: absolute;
-  inset: auto 0 6%;
-  width: min(390px, calc(100vw - 32px));
-  margin: 0 auto;
+  /* Keep the barn to the right of Ray's words in the letterboxed 16:9 shot. */
+  top: max(16%, calc(62px + env(safe-area-inset-top, 0px)));
+  left: max(5vw, calc(50% - 80vh));
+  width: min(390px, 54vw, 96vh);
+  margin: 0;
   animation: sa-dock-in 220ms cubic-bezier(.2, 1.4, .4, 1) both;
 }
 .sa-intro-speech .sa-speech-name { font-size: 10px; line-height: 9px; }
 @media (min-height: 521px) and (min-width: 700px) {
-  .sa-speech.sa-intro-speech { --sa-px: 2px; width: min(760px, calc(100vw - 32px)); }
-  .sa-intro-speech .sa-speech-name { font-size: 18px; line-height: 18px; }
-  .sa-intro-speech .sa-speech-line { font-size: 26px; }
+  .sa-speech.sa-intro-speech { --sa-px: 1.5px; width: min(680px, 54vw, 96vh); }
+  .sa-intro-speech .sa-speech-name { font-size: 15px; line-height: 14px; }
+  .sa-intro-speech .sa-speech-line { font-size: clamp(16px, 1.8vw, 23px); }
+}
+@media (orientation: portrait) {
+  .sa-speech.sa-intro-speech { width: 90vw; top: 10%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sa-speech.sa-intro-speech { animation: none; }

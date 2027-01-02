@@ -131,8 +131,6 @@ def export_sprite(name, native_dir):
     contract["meta"]["size"] = dict(w=sheet.width, h=sheet.height)
     contract_path.write_text(json.dumps(contract, separators=(",", ":")))
     sheet.save(SPRITES / f"{name}.png", optimize=True)
-    if name == "ray":
-        sheet.save(ROOT / "public/stackacres/films/ray.png", optimize=True)
     if name == "farmer":
         (SPRITES.parent / "wardrobe/lpc/frame-map.json").write_text(json.dumps(mapping))
 

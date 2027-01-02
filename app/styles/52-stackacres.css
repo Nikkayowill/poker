@@ -153,11 +153,20 @@
 }
 
 .sa-theme .sa-cookie-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0;
   font: 600 13px/1.35 var(--sa-font);
   text-wrap: pretty;
 }
 
+.sa-cookie-notice .sa-cta {
+  flex: none;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 4px;
+}
 .sa-cookie-notice a { color: inherit; text-decoration: underline; }
 .sa-theme .sa-gate-card .sa-cookie-notice { margin-top: 12px; }
 .sa-theme .sa-rotate-card .sa-cookie-notice { color: var(--sa-cream); }

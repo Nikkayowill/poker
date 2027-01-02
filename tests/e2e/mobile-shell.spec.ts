@@ -48,6 +48,8 @@ test.describe("phone lobby", () => {
     await expect(acres).toHaveAttribute("data-locked", "true");
     await expect(acres).toContainText("Beta testers only");
     await expect(acres).toContainText(/\d+\/15/);
+    await expect(acres).toHaveCSS("background-image", /homestead-shore\.webp/);
+    await expect(acres.getByRole("img", { name: "StackAcres" })).toHaveAttribute("src", "/brand/stackacres/wordmark.png");
     await expect(page.locator(".mshell-play-dead")).toContainText("Free");
     const anteUp = pane(page, "Texas Hold'em").locator('[aria-labelledby="mshell-anteup-heading"]');
     await expect(anteUp.locator(".mshell-rail").getByText("Chess", { exact: true })).toHaveCount(1);

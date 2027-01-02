@@ -3,6 +3,7 @@
 import { BrowserOnly } from "@/components/shell/browser-only";
 
 import { FormEvent, useState, type CSSProperties } from "react";
+import { getImageProps } from "next/image";
 import Link from "next/link";
 import { LockKeyhole, Users, X } from "lucide-react";
 import { CHEAPEST_TIER, TIER_CONFIG, type StakesTier } from "@/lib/game/tiers";
@@ -34,6 +35,15 @@ import { LOBBY_TOUR_STEPS } from "@/lib/onboarding/tour-steps";
 import { ArcadePanel } from "./arcade-panel";
 import { BuyInModal } from "./buy-in-modal";
 import { MobileShell } from "./mobile-shell";
+
+// Share a card-sized background across both lobby layouts. The full scene loads on the title.
+const homestead = getImageProps({
+  src: "/brand/stackacres/homestead-shore.webp",
+  alt: "",
+  width: 320,
+  height: 180,
+}).props.src;
+const lobbyArt = { "--acres-cover": `url("${homestead}")` } as CSSProperties;
 
 function tileIndexStyle(index: number): CSSProperties {
   return { "--tile-index": index } as CSSProperties;
@@ -209,7 +219,7 @@ export function Lobby({
 
   if (phone) {
     return (
-      <main className="lobby lobby-hub lobby-shell">
+      <main className="lobby lobby-hub lobby-shell" style={lobbyArt}>
         <section className="hub">
           <MobileShell
             profile={profile}
@@ -254,7 +264,7 @@ export function Lobby({
   }
 
   return (
-    <main className="lobby lobby-hub">
+    <main className="lobby lobby-hub" style={lobbyArt}>
       <section className="hub">
         <LobbyNotices
           loading={loading}
@@ -310,7 +320,7 @@ export function Lobby({
             prefetch={false}
           >
             <span className="hub-tile-body">
-              <StackAcresLogo variant="title" className="hub-tile-stackacres-logo" />
+              <StackAcresLogo variant="wordmark" className="hub-tile-stackacres-logo" />
               {profile.stackacresAccess ? (
                 <small>Beta tester <BetaSpots compact /></small>
               ) : (

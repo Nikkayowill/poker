@@ -142,6 +142,8 @@ test("the title is public, Play requires sign-in, and the lobby tile is locked",
   await expect(tile).toHaveAttribute("data-locked", "true");
   await expect(tile).toContainText("Beta testers only");
   await expect(tile).toContainText("1/15");
+  await expect(tile).toHaveCSS("background-image", /homestead-shore\.webp/);
+  await expect(tile.getByRole("img", { name: "StackAcres" })).toHaveAttribute("src", "/brand/stackacres/wordmark.png");
   await page.goto("/games/stackacres");
   await expect(page.locator(".sa-beta-spots")).toContainText("1/15");
   await page.getByRole("button", { name: "Play", exact: true }).click();

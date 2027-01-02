@@ -10,9 +10,17 @@ body:has(.sa-own-site) .app-loading-screen { display: none; }
   gap: 12px;
   width: 100%;
   padding: 8px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  background: #211124d9;
+  min-height: calc(52px + max(8px, env(safe-area-inset-bottom)));
   color: #fff5d6;
   text-align: center;
+}
+
+/* Only the farm site keeps a compact row of links after dismissal. */
+.sa-site-legal:has(.sa-cookie-notice) { background: #211124d9; }
+.sa-site-legal:has(.sa-cookie-notice) .sa-site-privacy { display: none; }
+.sa-site-legal:not(:has(.sa-cookie-notice)) .sa-site-legal-links {
+  background: #211124d9;
+  border-radius: var(--sa-r-chip);
 }
 
 .sa-site-legal-links {

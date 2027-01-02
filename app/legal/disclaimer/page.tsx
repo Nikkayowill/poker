@@ -3,7 +3,7 @@ import { LegalPage } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "App Disclaimer · StackChips",
-  description: "StackChips app disclaimer and service limitations.",
+  description: "Game availability, accuracy, third-party services and limits of responsibility.",
 };
 
 export default function DisclaimerPage() {

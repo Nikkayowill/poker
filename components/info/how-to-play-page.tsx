@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CHALLENGEABLE_DUELS } from "@/lib/pvp/duel-list";
 import { STAKES_TIERS, TIER_CONFIG } from "@/lib/game/tiers";
 
 type RankingCard = { rank: string; suit: "♠" | "♥" | "♦" | "♣" };
@@ -78,7 +79,7 @@ const HAND_RANKINGS: Array<{ name: string; description: string; cards: RankingCa
   },
   {
     name: "High card",
-    description: "No combination — the highest card plays.",
+    description: "Compare the highest cards first, then the next highest until a tie breaks.",
     cards: [
       { rank: "A", suit: "♠" }, { rank: "Q", suit: "♥" }, { rank: "9", suit: "♦" },
       { rank: "7", suit: "♣" }, { rank: "4", suit: "♠" },
@@ -92,32 +93,36 @@ export function HowToPlayPage() {
       <header className="legal-page-header">
         <div>
           <p className="legal-page-kicker">StackChips · How to Play</p>
-          <h1>Texas Hold&rsquo;em, six-max.</h1>
+          <h1>How to play StackChips</h1>
         </div>
         <Link className="legal-page-back" href="/">Back to StackChips</Link>
       </header>
 
       <article className="legal-page-document">
-        <section className="info-page-section">
-          <h2>The table</h2>
-          <p>
-            Up to six players share a table. Two seats post the small and big
-            blind automatically each hand, and the blinds rotate one seat
-            clockwise as each hand ends — there&rsquo;s never an ante on top of
-            them, at any stakes. Every player buys in with Gold and plays the
-            stack in front of them — there&rsquo;s no reaching into your balance
-            mid-hand.
-          </p>
-        </section>
+        <nav aria-label="Game guides">
+          <ul>
+            <li><a href="#poker">Texas Hold’em</a> and <a href="#rankings">hand rankings</a></li>
+            <li><a href="#duels">Duels and Cribbage</a></li>
+            <li><a href="#puzzles">Daily puzzles</a></li>
+            <li><a href="#stackacres">StackAcres</a></li>
+            <li><a href="#stackdead">StackDead</a></li>
+          </ul>
+        </nav>
 
-        <section className="info-page-section">
-          <h2>How a hand plays out</h2>
+        <section className="info-page-section" id="poker">
+          <h2>Six-seat Texas Hold’em</h2>
+          <p>
+            Choose a table and bring its buy-in from your Gold balance. Play only the stack in
+            front of you during a hand. Two seats post the small and big blinds automatically.
+            The blinds move clockwise after each hand. Guests face computer opponents. Regular
+            tables can include both people and computer opponents.
+          </p>
           <ol>
-            <li><strong>Preflop</strong> — everyone gets two private hole cards; betting starts left of the big blind.</li>
+            <li><strong>Preflop</strong> — everyone gets two private hole cards. Betting starts left of the big blind.</li>
             <li><strong>Flop</strong> — three shared community cards are dealt face up, then another round of betting.</li>
             <li><strong>Turn</strong> — a fourth community card, then betting.</li>
             <li><strong>River</strong> — the fifth and final community card, then a last round of betting.</li>
-            <li><strong>Showdown</strong> — anyone still in makes their best five-card hand from their two hole cards and the five on the board; the best hand takes the whole pot. The house never takes a cut.</li>
+            <li><strong>Showdown</strong> — make the best five-card hand using any combination of your two cards and the five on the board. Each pot goes to the best eligible hand. Tied winners split that pot. The house takes no cut.</li>
           </ol>
           <p>
             A hand can also end early — everyone but one player folds, and the
@@ -127,31 +132,23 @@ export function HowToPlayPage() {
 
         <section className="info-page-section">
           <h2>Betting on each street</h2>
-          <p>
-            On your turn you&rsquo;ll always see only the actions that are
-            actually legal to make:
-          </p>
           <ul>
-            <li><strong>Check</strong> — pass the action along without betting. Only available when nobody&rsquo;s bet yet this street.</li>
-            <li><strong>Call</strong> — match the current bet to stay in.</li>
-            <li><strong>Raise</strong> — increase the bet. A raise has to be at least as large as the last bet or raise on that street (the big blind, the first time a street sees one), so a raise can&rsquo;t be so small it&rsquo;s barely worth reacting to.</li>
-            <li><strong>Fold</strong> — give up the hand and whatever you&rsquo;ve already put in the pot.</li>
-            <li><strong>All-in</strong> — bet your entire remaining stack. If that&rsquo;s less than a full raise, it still gets you to showdown, but it doesn&rsquo;t reopen betting for anyone who&rsquo;s already acted this street — they can call it, but they can&rsquo;t raise again unless someone else makes a full-size raise first.</li>
+            <li><strong>Check</strong> — pass when you owe nothing, including when the big blind comes back to you unraised.</li>
+            <li><strong>Bet</strong> — put in the first chips on a betting round.</li>
+            <li><strong>Call</strong> — match the bet, or put in your remaining chips if you have less.</li>
+            <li><strong>Raise</strong> — increase the bet by at least the last full raise, or the size of the opening bet if nobody has raised.</li>
+            <li><strong>Fold</strong> — leave the hand and give up any chips already committed.</li>
+            <li><strong>All-in</strong> — commit your remaining stack. A short all-in can be less than the minimum raise. By itself it does not reopen raising for players who already acted.</li>
           </ul>
         </section>
 
         <section className="info-page-section">
           <h2>All-in and side pots</h2>
           <p>
-            Going all-in for less than the current bet doesn&rsquo;t end the hand
-            for everyone else — it caps what you can win. Anyone who keeps
-            betting past your stack is playing for a separate side pot you
-            have no claim on; you can only win the portion of the pot that
-            you and the players you&rsquo;re contesting it with both covered. With
-            several players all-in for different amounts, the table can split
-            into multiple pots this way, each awarded on its own — it&rsquo;s
-            possible to lose the side pot and still win the main one, or the
-            other way around.
+            Suppose three players put in 100, 250 and 250 chips and nobody folds. The first 100
+            from each player makes a main pot of 300 that anyone can win. The other two players
+            compete for a separate 300-chip side pot. More all-ins at different amounts can create
+            more side pots.
           </p>
         </section>
 
@@ -173,38 +170,23 @@ export function HowToPlayPage() {
         <section className="info-page-section">
           <h2>Busting and rebuying</h2>
           <p>
-            Run your stack to zero and your seat sits out until you rebuy —
-            the table keeps playing without you, so there&rsquo;s no rush. You
-            can rebuy the moment the hand that busted you is actually decided
-            (not mid-hand), and always for the same fixed buy-in the table
-            started at. There&rsquo;s no way to buy Gold from the table itself; if
-            you&rsquo;re short, the busted screen offers a one-time top-up when
-            you&rsquo;re eligible for one, and <Link href="/rewards">every other
-            way to earn Gold</Link> is one tap back to the lobby.
+            At a regular table, wait for your last hand to finish. If your stack is empty,
+            you sit out until you rebuy at the table’s fixed amount. If you are short, check{" "}
+            <Link href="/rewards">Rewards</Link> for a recovery top-up and other ways to earn Gold.
           </p>
         </section>
 
         <section className="info-page-section">
-          <h2>Other ways to play</h2>
-          <ul>
-            <li>
-              <strong>Heads-Up</strong> — you against one opponent, hand after
-              hand, for a fixed buy-in with no rebuys and no bots. Blinds open
-              at 100 big blinds deep and step up every 15 minutes to force a
-              decision inside the hour. Bust and the match is over
-              immediately; your opponent takes both stacks.
-            </li>
-            <li>
-              <strong>Sit &amp; Go</strong> — a 6-max tournament for real
-              registrants only. Entry fee doubles as your starting stack,
-              blinds escalate on a fast turbo schedule to force a winner in
-              roughly 30-50 hands, there are no rebuys, and it&rsquo;s
-              winner-take-all across every seat&rsquo;s entry fee.
-            </li>
-          </ul>
+          <h2>Poker tournaments</h2>
+          <p>
+            Sign in to enter. Both formats use human players, increasing blinds and no rebuys.
+            In <Link href="/games/heads-up">Heads-Up</Link>, play one opponent for both stacks.
+            In a <Link href="/games/sit-and-go">Sit &amp; Go</Link>, up to six players compete.
+            The last player with chips takes the combined entry fees.
+          </p>
         </section>
 
-        <section className="info-page-section">
+        <section className="info-page-section" id="rankings">
           <h2>Hand rankings, best to worst</h2>
           <p className="hand-ranking-intro">The examples below show the pattern to look for. Suits never break a tie in Hold&rsquo;em.</p>
           <ol className="hand-ranking-list">
@@ -227,19 +209,65 @@ export function HowToPlayPage() {
           </ol>
         </section>
 
-        <section className="info-page-section">
-          <h2>Duels</h2>
+        <section className="info-page-section" id="duels">
+          <h2>Duels and Cribbage</h2>
           <p>
-            Outside the table, <Link href="/">head-to-head duels</Link> pit two
-            players directly against each other: Chess, Checkers, Trivia
-            Showdown, and Word Race. Both players stake Gold up front, and
-            whoever wins takes the whole pot — the house never takes a cut.
+            For a duel, sign in and challenge a player. Both players put up the same Gold stake.
+            The winner takes both stakes. A draw returns each player’s stake.
+          </p>
+          <ul>
+            {CHALLENGEABLE_DUELS.map(({ id, label }) => (
+              <li key={id}><Link href={`/games/${id}`}>{label}</Link></li>
+            ))}
+          </ul>
+          <p>
+            <Link href="/games/cribbage">Cribbage</Link> seats three or four players. Discard to
+            the dealer’s crib, take turns playing cards without pushing the count over 31, then
+            score your hands. The dealer also scores the crib. The first player to 121 wins the pot.
+          </p>
+        </section>
+
+        <section className="info-page-section" id="puzzles">
+          <h2>Daily puzzles</h2>
+          <p>
+            In <Link href="/games/word-stack">Word Stack</Link>, guess a five-letter word in six tries.
+            Green means a letter is in the right spot. Gold means it belongs elsewhere.
+            In <Link href="/games/connections">Connections</Link>, sort 16 words into four groups
+            of four before you run out of mistakes.
           </p>
           <p>
-            Cribbage runs alongside them on the same no-house-cut terms, but
-            it&rsquo;s a 3-4 player free-for-all rather than a 1v1 challenge —
-            everyone seated antes in, and whoever wins the race to 121 takes
-            the whole table&rsquo;s pot.
+            Choose before opening each daily board. Play the shared puzzle for free or stake Gold
+            on a private puzzle. Check the payout first. A late solve can return less than your
+            stake, and a failed round loses it. You can also try <Link href="/games/sudoku">Sudoku</Link>{" "}
+            or <Link href="/games/minesweeper">Minesweeper</Link>.
+          </p>
+        </section>
+
+        <section className="info-page-section" id="stackacres">
+          <h2>StackAcres</h2>
+          <p>
+            Open <Link href="/games/stackacres">StackAcres</Link> with your phone sideways or on a
+            computer. Choose Play, then pick an empty slot for a new farm or a named farm to continue.
+            Sign in to the same account when switching devices.
+          </p>
+          <p>
+            Start by digging a bed, planting seeds and watering the soil. Check your crops each
+            morning and harvest when ripe. Bring produce to the Market, look after your animals
+            and sleep at home to start the next day. Your farm saves as you play. Let saving
+            finish before closing the game.
+          </p>
+        </section>
+
+        <section className="info-page-section" id="stackdead">
+          <h2>StackDead</h2>
+          <p>
+            Survive waves of zombies in <Link href="/stackdead">StackDead</Link>. On touchscreens,
+            move with your left thumb and tap to aim and fire. On a keyboard, move with WASD,
+            aim with the mouse, click to fire and press R to reload.
+          </p>
+          <p>
+            Hold Use or E beside a window to repair it. Spend points on weapons and ammunition.
+            Give yourself space to recover health between attacks. Scores and medals stay in this browser.
           </p>
         </section>
       </article>

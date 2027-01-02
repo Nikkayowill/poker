@@ -95,7 +95,9 @@ export function StackAcresBuy({ offer, registered }: { offer: StackAcresOffer; r
       <SwipeToPay label={`Swipe to pay ${price}`} busy={busy} onConfirm={() => void buy()} />
       <p className="sa-gate-fine">
         By buying you agree to the <Link href="/legal/terms">Terms</Link> and{" "}
-        <Link href="/legal/privacy">Privacy Policy</Link>. Changed your mind? You can ask for a full refund within
+        <Link href="/legal/privacy">Privacy Policy</Link>, as well as the{" "}
+        <Link href="/legal/gold-disclosure">Gold</Link> and <Link href="/legal/support">support</Link> disclosures.
+        This payment buys StackAcres only. Changed your mind? You can ask for a full refund within
         14 days if you have played under 2 hours. See the <Link href="/legal/stackacres-refunds">refund policy</Link>.
       </p>
       {error && <p role="alert">{error}</p>}

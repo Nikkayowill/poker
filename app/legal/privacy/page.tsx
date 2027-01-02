@@ -3,7 +3,7 @@ import { LegalPage } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "Privacy Policy · StackChips",
-  description: "What StackChips collects, why, and who else sees it.",
+  description: "How StackChips, StackAcres and StackDead use profile data, cookies, game records and payments, and how to request deletion.",
 };
 
 export default function PrivacyPage() {

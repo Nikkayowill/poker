@@ -6,7 +6,7 @@ export function CreditsPage() {
       <header className="legal-page-header">
         <div>
           <p className="legal-page-kicker">StackChips · Credits</p>
-          <h1>Art &amp; sound in StackAcres and StackDead.</h1>
+          <h1>Art and sound credits</h1>
         </div>
         <Link className="legal-page-back" href="/">Back to StackChips</Link>
       </header>
@@ -15,21 +15,17 @@ export function CreditsPage() {
         <section className="info-page-section">
           <h2>How the farm is drawn</h2>
           <p>
-            StackAcres combines LimeZu and Mana Seed pixel art. The logo, menus, icons, crops and a few farm sprites are
-            drawn for the game in its own pixel art, and the rest is credited below.
+            StackAcres uses LimeZu buildings and interiors, Mana Seed grass and characters adapted from
+            the Liberated Pixel Cup collection. The credits below cover the farm, StackDead and their soundtracks.
           </p>
         </section>
 
         <section className="info-page-section">
           <h2>Generated art</h2>
           <p>
-            The cow, hen, sheep, ox, hog, Ray, the barn, the
-            windmill, and the trowel/iron shovel/golden spade tools were all
-            generated locally with FLUX.1-schnell, an open-weight
-            text-to-image model, from a &ldquo;flat vector&rdquo; prompt Kayo
-            picked after comparing several rounds of output. They&rsquo;re
-            original art, not a photo or someone else&rsquo;s drawing — no
-            license or credit is owed, it&rsquo;s listed here for the record.
+            Earlier StackAcres artwork created locally with FLUX.1-schnell includes the cow, hen,
+            sheep, ox, hog, Ray, barn, windmill, trowel, iron shovel and golden spade. See the
+            individual sprite credits below for the current characters and clothing.
           </p>
         </section>
 
@@ -98,7 +94,7 @@ export function CreditsPage() {
               Zimmerman (Sharm), bluecarrot16, Hyptosis, Richard Kettering (Jetrel) and YuriNikolai, under OGA-BY 3.0,
               listed in <a href="/stackdead/art/lpc/rooms-CREDITS.md">rooms-CREDITS.md</a>. The silo, windmill, guard tower, smokestack,
               plant, mine, bridge, corn, cellar hatch and gates were drawn pixel by pixel for this game, and so were
-              the guns and muzzle flashes. Those are original, so no credit is owed.
+              the guns and muzzle flashes. These are original game assets.
             </li>
             <li>
               <strong>Sound and music</strong> — all CC0. Gun shots are from The Free Firearm Sound Library by
@@ -123,14 +119,16 @@ export function CreditsPage() {
           <h2>Unattributed, pending a source</h2>
           <ul>
             <li>
-              <strong>Wild flora</strong> — the trees, pines, bushes, grass,
-              scrub, and weeds scattered across the map come from a supplied
-              &ldquo;isometric plant pack,&rdquo; but no pack name or license
-              was ever recorded.
+              <strong>Wild flora</strong> — our records describe a supplied isometric plant pack
+              with trees, bushes, grass and weeds. The pack name and licence are still unconfirmed.
             </li>
           </ul>
         </section>
       </article>
+      <footer className="legal-page-footer">
+        <Link href="/about">About StackChips</Link>
+        <a href="mailto:support@stackchips.app?subject=Credits">Report a missing credit</a>
+      </footer>
     </main>
   );
 }

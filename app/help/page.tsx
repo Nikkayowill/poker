@@ -3,7 +3,7 @@ import { HelpPage } from "@/components/info/help-page";
 
 export const metadata: Metadata = {
   title: "Help · StackChips",
-  description: "Frequently asked questions, and how to reach support.",
+  description: "Get help with sign-in, farm saves, Gold, notifications, refunds, monthly support and account deletion.",
 };
 
 export default function Page() {

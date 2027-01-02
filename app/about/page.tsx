@@ -3,8 +3,7 @@ import { AboutPage } from "@/components/info/about-page";
 
 export const metadata: Metadata = {
   title: "About · StackChips",
-  description:
-    "What StackChips is — poker, 1v1 skill duels, cribbage and puzzles on one Gold wallet — and who's behind it.",
+  description: "Meet StackChips, StackAcres and StackDead. Learn who can play, how Gold works and where to find support.",
 };
 
 export default function Page() {

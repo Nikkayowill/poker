@@ -467,7 +467,7 @@ export function AccountEntryCard({
       <div className="entry-scroll-footer">
         {!farm && <BrowserOnly><InstallLine /></BrowserOnly>}
         <p className="account-entry-footnote">
-          Adults only (18+ or local age of majority if higher). {farm ? "Gold is virtual." : "Simulated poker uses virtual Gold."} No cash prizes, withdrawals or redemption. Guest progress stays on this device.
+          Adults only (18+ or local age of majority if higher). {farm ? "Gold is virtual." : "Simulated poker uses virtual Gold."} No cash prizes, withdrawals or redemption. Guest access depends on this device’s session.
         </p>
         <a className="entry-support" href="mailto:support@stackchips.app">
           support@stackchips.app

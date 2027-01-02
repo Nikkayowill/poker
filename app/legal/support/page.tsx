@@ -3,7 +3,7 @@ import { LegalPage } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
   title: "Supporting StackChips · StackChips",
-  description: "What a StackChips support payment does and doesn't do.",
+  description: "How voluntary contributions work and how to cancel monthly support.",
 };
 
 export default function SupportPage() {
